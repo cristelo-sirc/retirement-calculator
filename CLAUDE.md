@@ -9,8 +9,8 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 **Resume point (2026-11-10):** V19.22 (F9 linked-settings notes) shipped and live-verified desktop
 (1680px) + 375px emulation in the built-in browser, console clean, 10,000-path screens open. NEXT: none
 queued &mdash; pick from BACKLOG. Cris phone-checked the V19.21 guardrail line and V19.22 note on his
-iPhone (OK, 2026-11-10). Still open: iPhone Safari 7-day storage test (F11) &mdash; raised 2026-11-10, needs
-8 days away from the site, so no result before ~2026-11-18.
+iPhone (OK, 2026-11-10). Still open: iPhone Safari 7-day storage test (F11) &mdash; raised 2026-11-10,
+needs 8 days away from the site; ask Cris for the result before relying on stored-plan persistence.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
 **Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`)
@@ -28,8 +28,9 @@ Seven releases intentionally changed `engine.js` math: **V18.11**, **V19.5**, **
 
 ## Working Style (project-specific)
 
-Cris's global preferences already cover the basics &mdash; he doesn't code, no changes without an
-approved plan, accuracy is non-negotiable, audit after every change. Those are not restated here.
+Cris's global preferences already cover the basics &mdash; he doesn't code, accuracy is
+non-negotiable, audit after every change. Those are not restated here. When work needs his approval
+first is set by Development Workflow step 1 below (Cris, 2026-12-09).
 What's specific to THIS project:
 
 - **Claude does all testing; Cris does not test.** After every change: deploy, then live browser
@@ -47,7 +48,7 @@ What's specific to THIS project:
 - **The session model is the brain.** Design decisions, UX analysis, architecture planning, code
   review, evaluating tradeoffs, test assessment, reasoning about what to build and why, deploy/git
   operations, and final live-browser audits are never delegated. Cris selects the session model
-  (Opus 5 preferred).
+  (the current Opus preferred).
 - **Sonnet subagents execute mechanical steps.** Once a plan is approved, well-specified mechanical
   work (version/cache-buster bumps, copy changes, UI relocations, spacing/layout changes, test
   boilerplate) may be delegated. **Always explicitly set the subagent model to Sonnet** &mdash; an
@@ -65,9 +66,20 @@ What's specific to THIS project:
 
 ## Development Workflow
 
-1. Propose, await approval, implement.
+1. **Two kinds of work** (Cris wants to be involved for decisions, not every step):
+   - **Go ahead, then report:** routine work that is clearly scoped, has one obvious right answer
+     and is easy to undo &mdash; stale docs, typos, version/cache-buster bumps, test fixes, bug fixes
+     with a single clear fix. Do it on a branch, verify it, then tell Cris what changed and how it
+     was checked.
+   - **Ask first:** anything with trade-offs or product choices (features, design, copy), anything
+     touching `engine.js` math or adapter scoring logic, anything that costs money or touches
+     credentials or user data, and anything hard to undo. Propose in plain English with a
+     recommendation and wait for approval.
+   - When unsure which kind it is, ask. Going live still needs step 3's "ship it" either way.
 2. Work on a scoped branch; stage only intended files.
-3. Merge to `main` and let GitHub Pages deploy.
+3. **Release gate:** report the tested change and wait for Cris's explicit "ship it" (or "deploy to
+   production"). It covers only that exact change and commit. Then merge to `main` and let GitHub
+   Pages deploy (see "Releasing to `main`" under Git and deploy).
 4. Live browser test against the deployed URL &mdash; desktop and mobile.
 5. Audit for OUTCOMES, not implementation: does the original problem still exist (search broader than
    the original diagnosis), does the same class of issue exist elsewhere, do all affected UI sections
@@ -76,8 +88,8 @@ What's specific to THIS project:
    manual bumps once shipped a mixed 19.10/19.10b state. **See the version-stamp gotcha below: the
    script does not cover everything.**
 
-`scripts/deploy.sh` is an emergency direct-to-`main` fallback, not the standard workflow. It bypasses
-the pull-request review gate and broadly mirrors the local project folder &mdash; use it only with
+`scripts/deploy.sh` is an emergency direct-to-`main` fallback, not the standard workflow. It skips the
+release branch and broadly mirrors the local project folder onto `main` &mdash; use it only with
 explicit approval and a verified clean scope.
 
 ---
@@ -286,30 +298,36 @@ These are known, deliberate limits currently live in the app. Don't "fix" them s
 
 ### Git and deploy
 
-- **This project folder is FUSE-mounted: `unlink`/`rename` are blocked.** A failed `git commit` here
+- **In the Cowork desktop app, this project folder is FUSE-mounted: `unlink`/`rename` are blocked.** A failed `git commit` here
   can leave a permanent `.git/index.lock`. Do all git WRITES (`add`/`commit`/`merge`/`push`) in a
   disposable clone under `/tmp`, syncing edited files over with `cp`. Read/Write/Edit and read-only
   git in this folder are fine. Delete CAN be enabled per-session via Cowork's permission prompt, but
   the /tmp-clone pattern remains standard.
 - **`/tmp` persists across sessions with a different owner** &mdash; use a fresh clone directory name
   each session.
-- **Push auth:** fresh /tmp clones have no credentials; the token lives in gitignored
-  `data/deploy-token.txt`, used as `https://x-access-token:<token>@github.com/...`.
+- **Push auth:** fresh /tmp clones have no credentials; the token lives in the gitignored
+  `data/deploy-token.txt` in the project folder. Hand it to git with a one-off credential helper,
+  never inside the URL or the command line, so it can't land in shell history, logs, or the clone's
+  `.git/config`. Cris never types or pastes it:
+  `git -c credential.helper= -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$(tr -d "[:space:]" < <project folder>/data/deploy-token.txt)"; }; f' push https://github.com/cristelo-sirc/retirement-calculator.git <branch>`
+  (the empty `credential.helper=` stops any other helper from saving it). `scripts/deploy.sh`, the
+  emergency fallback, still puts the token in its clone URL.
 - **Author commits as `cristelo-sirc <cristelo-sirc@users.noreply.github.com>`.** Authoring as
   `cristelo@hotmail.com` trips GitHub's email privacy protection and the push is rejected with
   `GH007` (V19.15).
 - **The deploy token lacks `workflow` scope, by design.** Any change under `.github/workflows/` needs
   Cris's web-UI commit (Add file &rarr; Create new file) &mdash; a normal content push will be
   refused. Do not broaden the token's scope to work around this.
-- **PR reality:** there's no logged-in browser session, so release branches are merged into `main`
-  locally with `git merge --no-ff` in the /tmp clone and pushed directly &mdash; matching the repo's
-  own merge-commit history since V19.5.
+- **Releasing to `main`:** only after Cris's "ship it" for the exact tested change (Development
+  Workflow step 3). Where GitHub access allows, open a pull request and merge it. In the Cowork
+  sandbox, where GitHub's API is blocked, merge the release branch into `main` locally with
+  `git merge --no-ff` in the /tmp clone and push. The approval is the same either way.
 - **If a Pages deploy fails, check WHICH pipeline produced it first.** `"pages build and deployment"`
   = the legacy branch-build pipeline, which should no longer exist. `"Deploy to GitHub Pages"` = ours
   (`.github/workflows/deploy.yml`, with a required `test` job and 3 deploy attempts at 20s/30s
   backoff). If ours failed, the retry already ran and still lost &mdash; show Cris directly rather
   than silently re-pushing.
-- **`api.github.com` and `*.github.io` are blocked by the sandbox proxy.** Deployed-site checks must
+- **In the Cowork sandbox, `api.github.com` and `*.github.io` are blocked by the proxy.** Deployed-site checks must
   run in the browser (Chrome MCP); Actions/Pages status is readable via a browser-context
   `fetch('https://api.github.com/...')` (public repo, CORS-allowed).
 
