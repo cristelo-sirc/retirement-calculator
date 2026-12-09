@@ -28,8 +28,9 @@ Seven releases intentionally changed `engine.js` math: **V18.11**, **V19.5**, **
 
 ## Working Style (project-specific)
 
-Cris's global preferences already cover the basics &mdash; he doesn't code, no changes without an
-approved plan, accuracy is non-negotiable, audit after every change. Those are not restated here.
+Cris's global preferences already cover the basics &mdash; he doesn't code, accuracy is
+non-negotiable, audit after every change. Those are not restated here. When work needs his approval
+first is set by Development Workflow step 1 below (Cris, 2026-12-09).
 What's specific to THIS project:
 
 - **Claude does all testing; Cris does not test.** After every change: deploy, then live browser
@@ -65,7 +66,16 @@ What's specific to THIS project:
 
 ## Development Workflow
 
-1. Propose, await approval, implement.
+1. **Two kinds of work** (Cris wants to be involved for decisions, not every step):
+   - **Go ahead, then report:** routine work that is clearly scoped, has one obvious right answer
+     and is easy to undo &mdash; stale docs, typos, version/cache-buster bumps, test fixes, bug fixes
+     with a single clear fix. Do it on a branch, verify it, then tell Cris what changed and how it
+     was checked.
+   - **Ask first:** anything with trade-offs or product choices (features, design, copy), anything
+     touching `engine.js` math or adapter scoring logic, anything that costs money or touches
+     credentials or user data, and anything hard to undo. Propose in plain English with a
+     recommendation and wait for approval.
+   - When unsure which kind it is, ask. Going live still needs step 3's "ship it" either way.
 2. Work on a scoped branch; stage only intended files.
 3. **Release gate:** report the tested change and wait for Cris's explicit "ship it" (or "deploy to
    production"). It covers only that exact change and commit. Then merge to `main` and let GitHub
