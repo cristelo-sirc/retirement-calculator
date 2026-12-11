@@ -66,6 +66,11 @@
     // V20.0 (S3): a job that does NOT pay Social Security tax (Medicare only). Off = covered,
     // the usual case; older plans have no key -> off.
     jobNoSS: false, spouseJobNoSS: false,
+    // V20.0 (S4): Rule of 55 answer per person, asked only when they retire at 54-59 with pre-tax
+    // savings. 'all' | 'part' (rule55Amount = how much) | 'no' | 'unsure'. 'unsure' (the default,
+    // and every older plan) is modeled cautiously as 'no' -- the 10% applies -- and Results shows
+    // how much the answer matters.
+    rule55: 'unsure', rule55Amount: 0, spouseRule55: 'unsure', spouseRule55Amount: 0,
 
     enableWindfall: false, windfallAmount: 0, windfallAge: 70,
     enableRothConversion: false, rothConversionAmount: 0, rothConversionStartAge: 65, rothConversionEndAge: 72,
@@ -115,7 +120,8 @@
     savingsDest: ['pretax', 'roth', 'split'], spouseSavingsDest: ['pretax', 'roth', 'split'],
     employerContributionDest: ['pretax', 'roth'], spouseEmployerContributionDest: ['pretax', 'roth'],
     housingType: ['own', 'rent'],
-    partTimeType: ['work', 'other'], spousePartTimeType: ['work', 'other']   // V20.0 (S2)
+    partTimeType: ['work', 'other'], spousePartTimeType: ['work', 'other'],   // V20.0 (S2)
+    rule55: ['all', 'part', 'no', 'unsure'], spouseRule55: ['all', 'part', 'no', 'unsure']   // V20.0 (S4)
   };
   function normalizeParams(raw) {
     raw = (raw && typeof raw === 'object') ? raw : {};
@@ -177,6 +183,20 @@
     return { params: out, changed: notes.length > 0, notes: notes };
   }
 
+  // V20.0 (S4): the Rule of 55 question applies to a person who retires at 54-59 (54 only if they
+  // turn 55 later that calendar year, which their answer confirms) and has pre-tax savings now or
+  // pre-tax contributions going in. Shared by desktop, mobile and mapToReal so they cannot drift.
+  function rule55Relevant(m, who) {
+    if (!m) return false;
+    if (who === 'spouse') {
+      if (!m.hasPartner) return false;
+      return m.spouseRetireAge >= 54 && m.spouseRetireAge <= 59 &&
+        ((m.spousePreTax || 0) > 0 || ((m.spouseSalary || 0) > 0 && (m.spouseSavingsRate || 0) > 0 && m.spouseSavingsDest !== 'roth'));
+    }
+    return m.retireAge >= 54 && m.retireAge <= 59 &&
+      ((m.userPreTax || 0) > 0 || ((m.salary || 0) > 0 && (m.savingsRate || 0) > 0 && m.savingsDest !== 'roth'));
+  }
+
   // ---- Map mockup params -> real engine params (collectInputs() shape) ----------
   // Real engine stores rates/allocations as FRACTIONS and income as ANNUAL dollars.
   function mapToReal(m, numPaths) {
@@ -204,6 +224,11 @@
       spousePartTimeEndAge: m.spousePartTimeEndAge || m.endAge,
       partTimeType: m.partTimeType === 'other' ? 'other' : 'work',                          // V20.0 (S2)
       userSSCovered: !m.jobNoSS,                                                            // V20.0 (S3)
+      // V20.0 (S4): Rule of 55 -- only when the person said yes AND the question applies to them.
+      userRule55On: rule55Relevant(m, 'user') && (m.rule55 === 'all' || m.rule55 === 'part'),
+      userRule55Balance: m.rule55 === 'part' ? Math.min(m.rule55Amount || 0, m.userPreTax || 0) : (m.userPreTax || 0),
+      spouseRule55On: partner && rule55Relevant(m, 'spouse') && (m.spouseRule55 === 'all' || m.spouseRule55 === 'part'),
+      spouseRule55Balance: m.spouseRule55 === 'part' ? Math.min(m.spouseRule55Amount || 0, m.spousePreTax || 0) : (partner ? (m.spousePreTax || 0) : 0),
       spouseSSCovered: partner ? !m.spouseJobNoSS : true,                                   // V20.0 (S3)
       spousePartTimeType: (partner && m.spousePartTimeType === 'other') ? 'other' : 'work',  // V20.0 (S2)
 
@@ -757,7 +782,7 @@
 
   window.MockEngine = {
     DEFAULTS: DEFAULTS, compute: compute, scoreAsync: scoreAsync, computeMoves: computeMoves,
-    normalizeParams: normalizeParams,
+    normalizeParams: normalizeParams, rule55Relevant: rule55Relevant,   // V20.0 (S4)
     formatCurrency: formatCurrency, formatPct: formatPct, clone: clone, ssFactor: ssFactor
   };
 })();

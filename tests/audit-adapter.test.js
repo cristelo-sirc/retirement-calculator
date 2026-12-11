@@ -24,6 +24,8 @@ const ENGINE_PARAM_NAMES = new Set([
   'partTimeType', 'spousePartTimeType',
   // V20.0 (S3): Social Security coverage of each job (absent = covered).
   'userSSCovered', 'spouseSSCovered',
+  // V20.0 (S4): Rule of 55 (on only when answered yes and applicable).
+  'userRule55On', 'userRule55Balance', 'spouseRule55On', 'spouseRule55Balance',
   'enableWindfall', 'windfallAmount', 'windfallAge',
   'userPreTaxBalance', 'userRothBalance', 'spousePreTaxBalance', 'spouseRothBalance',
   'taxableBalance', 'currentSalary', 'userSavingsRate', 'userEmployerContributionRate',

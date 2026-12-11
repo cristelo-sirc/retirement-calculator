@@ -490,6 +490,17 @@
               {partner && <MStep field="spousePreTax" label="Partner's pre-tax" value={params.spousePreTax} step={10000} min={0} max={5000000} onChange={v => update('spousePreTax', v)} format={money} />}
               {partner && <MStep field="spouseRoth" label="Partner's Roth" value={params.spouseRoth} step={10000} min={0} max={3000000} onChange={v => update('spouseRoth', v)} format={money} />}
             </MSub>
+            {/* V20.0 (S4): Rule of 55, shown only to someone retiring at 54-59 with pre-tax savings. */}
+            {((window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user')) || (window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse'))) && (
+              <MSub title="Before 59&frac12;">
+                {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user') && <MSelect field="rule55" label={partner ? 'Your employer plan, penalty-free after you leave?' : 'Employer plan, penalty-free after you leave?'} value={params.rule55} onChange={v => update('rule55', v)}
+                  options={[{ v: 'all', label: 'Yes, all my pre-tax savings is in that plan' }, { v: 'part', label: 'Yes, part of it' }, { v: 'no', label: 'No' }, { v: 'unsure', label: 'I\u2019m not sure' }]} />}
+                {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user') && params.rule55 === 'part' && <MStep field="rule55Amount" label="Amount in that plan" value={params.rule55Amount} step={10000} min={0} max={Math.max(0, params.userPreTax)} onChange={v => update('rule55Amount', v)} format={money} />}
+                {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse') && <MSelect field="rule55" label="Partner's employer plan, penalty-free after leaving?" value={params.spouseRule55} onChange={v => update('spouseRule55', v)}
+                  options={[{ v: 'all', label: 'Yes, all my pre-tax savings is in that plan' }, { v: 'part', label: 'Yes, part of it' }, { v: 'no', label: 'No' }, { v: 'unsure', label: 'I\u2019m not sure' }]} />}
+                {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse') && params.spouseRule55 === 'part' && <MStep field="rule55Amount" label="Amount in partner's plan" value={params.spouseRule55Amount} step={10000} min={0} max={Math.max(0, params.spousePreTax)} onChange={v => update('spouseRule55Amount', v)} format={money} />}
+              </MSub>
+            )}
             <MSub title="One-time windfall">
               <MToggle field="windfall" label="One-time windfall" value={params.enableWindfall} onChange={v => update('enableWindfall', v)} />
               {params.enableWindfall && <MStep field="windfallAmount" label="Amount" value={params.windfallAmount} step={10000} min={0} max={5000000} onChange={v => update('windfallAmount', v)} format={money} />}

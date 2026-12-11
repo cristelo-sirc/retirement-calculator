@@ -346,6 +346,17 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                 {partner && <CField field="spousePreTax" label="Partner's pre-tax" value={params.spousePreTax} step={10000} min={0} max={5000000} onChange={v => update('spousePreTax', v)} format={money} theme={theme} />}
                 {partner && <CField field="spouseRoth" label="Partner's Roth" value={params.spouseRoth} step={10000} min={0} max={3000000} onChange={v => update('spouseRoth', v)} format={money} theme={theme} />}
               </CSub>
+              {/* V20.0 (S4): Rule of 55, shown only to someone retiring at 54-59 with pre-tax savings. */}
+              {((window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user')) || (window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse'))) && (
+                <CSub title="Before 59&frac12;">
+                  {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user') && <CSelect field="rule55" label={partner ? 'Your employer plan, penalty-free after you leave?' : 'Employer plan, penalty-free after you leave?'} value={params.rule55} onChange={v => update('rule55', v)} theme={theme}
+                    options={[{ v: 'all', label: 'Yes, all my pre-tax savings is in that plan' }, { v: 'part', label: 'Yes, part of it' }, { v: 'no', label: 'No' }, { v: 'unsure', label: 'I\u2019m not sure' }]} />}
+                  {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user') && params.rule55 === 'part' && <CField field="rule55Amount" label="Amount in that plan" value={params.rule55Amount} step={10000} min={0} max={Math.max(0, params.userPreTax)} onChange={v => update('rule55Amount', v)} format={money} theme={theme} />}
+                  {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse') && <CSelect field="rule55" label="Partner's employer plan, penalty-free after leaving?" value={params.spouseRule55} onChange={v => update('spouseRule55', v)} theme={theme}
+                    options={[{ v: 'all', label: 'Yes, all my pre-tax savings is in that plan' }, { v: 'part', label: 'Yes, part of it' }, { v: 'no', label: 'No' }, { v: 'unsure', label: 'I\u2019m not sure' }]} />}
+                  {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse') && params.spouseRule55 === 'part' && <CField field="rule55Amount" label="Amount in partner's plan" value={params.spouseRule55Amount} step={10000} min={0} max={Math.max(0, params.spousePreTax)} onChange={v => update('spouseRule55Amount', v)} format={money} theme={theme} />}
+                </CSub>
+              )}
               <CSub title="One-time windfall">
                 <CToggle field="windfall" label="One-time windfall" value={params.enableWindfall}
                   onChange={v => update('enableWindfall', v)} theme={theme} />

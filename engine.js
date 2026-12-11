@@ -19,6 +19,7 @@
             // with national wages), Medicare 1.45% on all wages, and the 0.9% Additional Medicare
             // Tax on household wages above $200k single / $250k joint (statutory, not indexed).
             const SS_WAGE_BASE = 184500;
+            const EARLY_WITHDRAWAL_PENALTY = 0.10;   // V20.0 (S4): IRC 72(t) additional tax before 59 1/2
             const SS_PAYROLL_RATE = 0.062;
             const MEDICARE_PAYROLL_RATE = 0.0145;
             const ADDL_MEDICARE_RATE = 0.009;
@@ -1868,6 +1869,22 @@
                 let firstShortfallAmount = 0;
                 let pathLog = [];
                 let totalTaxPaid = 0;
+                // V20.0 (S4, audit finding 32): early access to pre-tax money. Before 59 1/2, pre-tax
+                // withdrawals owe a 10% additional tax unless an exception applies. Compass models one
+                // exception, the Rule of 55: money in the plan of the employer a person leaves in or
+                // after the calendar year they turn 55 can be drawn penalty-free once they have left.
+                // userElig/spouseElig track that employer-plan money separately inside each person's
+                // pre-tax balance (it grows with the portfolio, takes that person's pre-tax
+                // contributions while they work there, and is drawn first). IRAs and earlier employers'
+                // plans never qualify. The adapter sends userRule55On/Balance only when the person said
+                // yes and retires at 54-59 (54 = turning 55 later that calendar year, per their answer).
+                let userElig = params.userRule55On ? Math.max(0, Math.min(params.userRule55Balance || 0, userPreTax)) : 0;
+                let spouseElig = params.spouseRule55On ? Math.max(0, Math.min(params.spouseRule55Balance || 0, spousePreTax)) : 0;
+                // Share of a year's early withdrawals that fall before 59 1/2 (annual model: the year a
+                // person is 59 is split half and half). Penalty = 10% x that share.
+                const earlyShare = (age) => age >= 60 ? 0 : (age >= 59 ? 0.5 : 1);
+                let rothEarlyTotal = 0;          // Roth drawn by someone under 59 1/2 (may be taxed + penalized)
+                let earlyPenaltyTotal = 0;
                 let userSSCreditMonths = 0, spouseSSCreditMonths = 0;   // V20.0 (S2): earnings-test months credited back at FRA
                 let magiHistory = [];  // V18.11 (item 4): per-year MAGI, feeds the 2-year IRMAA lookback
 
@@ -1924,6 +1941,8 @@
                     const spousePreTax_priorYearEnd = spousePreTax;
 
                     // Apply return to start-of-year balances
+                    userElig *= (1 + portfolioR);        // V20.0 (S4)
+                    spouseElig *= (1 + portfolioR);
                     userPreTax *= (1 + portfolioR);
                     userRoth *= (1 + portfolioR);
                     spousePreTax *= (1 + portfolioR);
@@ -1932,6 +1951,8 @@
 
                     const userPreTax_startOfYear = userPreTax;
                     const spousePreTax_startOfYear = spousePreTax;
+                    const userElig_startOfYear = Math.min(userElig, userPreTax);       // V20.0 (S4)
+                    const spouseElig_startOfYear = Math.min(spouseElig, spousePreTax);
                     const taxable_startOfYear = taxable;
                     const userRoth_startOfYear = userRoth;
                     const spouseRoth_startOfYear = spouseRoth;
@@ -2207,6 +2228,7 @@
                     let finalTaxableGains = 0;
                     let irmaa = 0;
                     let totalNeed = baseSpending; // FIX: Initialize totalNeed before the loop
+                    let earlyPenalty_converged = 0, rothEarly_converged = 0;   // V20.0 (S4)
 
                     // V19.9 (B1): the loop used to hard-stop after 5 passes even when the tax bill
                     // and required withdrawal had NOT converged, committing withdrawals that were
@@ -2238,6 +2260,7 @@
 
                         let withdrawals_this_pass = { taxable: 0, userPreTax: 0, spousePreTax: 0, userRoth: 0, spouseRoth: 0 };
                         let taxableGains_this_pass = 0;
+                        let earlyPenalty_this_pass = 0;   // V20.0 (S4): 10% additional tax on early pre-tax (and worst-case Roth) withdrawals
 
                         if (gap > 0) {
                             // Waterfall Order: Taxable -> Pre-Tax (User/Spouse, oldest first) -> Roth
@@ -2249,13 +2272,29 @@
                             }
 
                             // 2. Pre-Tax (Order by age to manage RMDs/tax more logically)
+                            // V20.0 (S4): two tiers. First pre-tax money that can come out with NO 10%
+                            // additional tax (anyone 59 1/2+, or Rule-of-55 employer-plan money of a person
+                            // who has left that job), oldest first; then penalized pre-tax money, oldest
+                            // first. With nobody under 59 1/2 this is exactly the pre-V20 order.
                             const userIsOlder = currentYearAge >= spouseCurrentAge;
-                            if (userIsOlder) {
-                                if (gap > 0 && temp_userPreTax > 0) { const pull = Math.min(temp_userPreTax, gap); temp_userPreTax -= pull; gap -= pull; withdrawals_this_pass.userPreTax = pull; }
-                                if (gap > 0 && temp_spousePreTax > 0) { const pull = Math.min(temp_spousePreTax, gap); temp_spousePreTax -= pull; gap -= pull; withdrawals_this_pass.spousePreTax = pull; }
-                            } else {
-                                if (gap > 0 && temp_spousePreTax > 0) { const pull = Math.min(temp_spousePreTax, gap); temp_spousePreTax -= pull; gap -= pull; withdrawals_this_pass.spousePreTax = pull; }
-                                if (gap > 0 && temp_userPreTax > 0) { const pull = Math.min(temp_userPreTax, gap); temp_userPreTax -= pull; gap -= pull; withdrawals_this_pass.userPreTax = pull; }
+                            const userFree = earlyShare(currentYearAge) === 0 ? temp_userPreTax
+                                : ((params.userRule55On && currentYearAge >= params.retireAge) ? Math.min(temp_userPreTax, userElig_startOfYear) : 0);
+                            const spouseFree = (params.spouseAge > 0 && earlyShare(spouseCurrentAge) === 0) ? temp_spousePreTax
+                                : ((params.spouseRule55On && params.spouseAge > 0 && spouseCurrentAge >= params.spouseRetireAge) ? Math.min(temp_spousePreTax, spouseElig_startOfYear) : 0);
+                            const pullPreTax = (who, cap) => {
+                                if (gap <= 0 || cap <= 0) return 0;
+                                const pull = Math.min(cap, gap);
+                                if (who === 'user') { temp_userPreTax -= pull; withdrawals_this_pass.userPreTax += pull; }
+                                else { temp_spousePreTax -= pull; withdrawals_this_pass.spousePreTax += pull; }
+                                gap -= pull; return pull;
+                            };
+                            const order = userIsOlder ? ['user', 'spouse'] : ['spouse', 'user'];
+                            for (const who of order) pullPreTax(who, who === 'user' ? userFree : spouseFree);
+                            for (const who of order) {
+                                const before = who === 'user' ? temp_userPreTax : temp_spousePreTax;
+                                const pulled = pullPreTax(who, before);
+                                const share = earlyShare(who === 'user' ? currentYearAge : spouseCurrentAge);
+                                earlyPenalty_this_pass += EARLY_WITHDRAWAL_PENALTY * share * pulled;
                             }
 
                             // 3. Roth (No tax effect, used for convergence stability)
@@ -2264,6 +2303,15 @@
                         }
 
                         totalWithdrawal = withdrawals_this_pass.taxable + withdrawals_this_pass.userPreTax + withdrawals_this_pass.spousePreTax + withdrawals_this_pass.userRoth + withdrawals_this_pass.spouseRoth;
+
+                        // V20.0 (S4): Roth drawn by someone under 59 1/2. Compass keeps no Roth contribution
+                        // history; the headline assumes these are contributions (tax- and penalty-free). The
+                        // internal _rothEarlyWorstCase run treats them as earnings instead (ordinary income
+                        // + 10%), which the Results flag uses to show how much that assumption matters.
+                        const rothEarly_this_pass = withdrawals_this_pass.userRoth * earlyShare(currentYearAge)
+                            + (params.spouseAge > 0 ? withdrawals_this_pass.spouseRoth * earlyShare(spouseCurrentAge) : 0);
+                        const rothEarlyTaxable_this_pass = params._rothEarlyWorstCase ? rothEarly_this_pass : 0;
+                        earlyPenalty_this_pass += EARLY_WITHDRAWAL_PENALTY * rothEarlyTaxable_this_pass;
 
                         // V19.5 (F-ROTHCONV-PHANTOM fix): tax only the conversion that can
                         // actually execute this pass. `rothConversion` (computed earlier) is the
@@ -2287,7 +2335,7 @@
                         const ordIncomeFromSalary = userNetSalary + spouseNetSalary;
                         const ordIncomeFromContributions = userRothContrib + spouseRothContrib; // Roth contributions are taxed income
 
-                        let currentOrdIncome = ordIncomeFromSalary + ordIncomeFromContributions + otherIncome + ptIncome + totalRmd + executedConversion + ordIncomeFromWithdrawals;
+                        let currentOrdIncome = ordIncomeFromSalary + ordIncomeFromContributions + otherIncome + ptIncome + totalRmd + executedConversion + ordIncomeFromWithdrawals + rothEarlyTaxable_this_pass;
 
                         // 5c. SS Tax calculation (SS taxability depends on other income + capital gains per IRS)
                         const taxableSS = calculateTaxableSS(ssIncome, currentOrdIncome + taxableGains_this_pass, filingStatus);
@@ -2337,7 +2385,7 @@
                         const niitTax = calculateNIIT(currentOrdIncome, taxableGains_this_pass, filingStatus);
                         const stateTax = calculateStateTax(currentOrdIncome, taxableGains_this_pass, params.stateTaxRate, filingStatus, bracketMult);
 
-                        let newTax = federalOrdinaryTax + capGainsTax + niitTax + stateTax;
+                        let newTax = federalOrdinaryTax + capGainsTax + niitTax + stateTax + earlyPenalty_this_pass;   // V20.0 (S4): penalty is owed with the tax
 
                         // 5f. Check for Convergence / Finalize
                         // V19.5 (F-IRMAA-SKIP fix): converge only once BOTH the tax bill AND the
@@ -2347,6 +2395,8 @@
                         if ((Math.abs(newTax - iterationTax) < 1 && needStable) || iteration === MAX_TAX_PASSES - 1) { // Converged if diff < $1, else safety cap (V19.9: 100, was 5)
                             finalTax = newTax;
                             withdrawals_converged = withdrawals_this_pass;
+                            earlyPenalty_converged = earlyPenalty_this_pass;   // V20.0 (S4)
+                            rothEarly_converged = rothEarly_this_pass;
                             finalOrdIncome = currentOrdIncome;
                             finalTaxableGains = taxableGains_this_pass;
                             break;
@@ -2367,6 +2417,13 @@
                     spousePreTax = spousePreTax_startOfYear - spouseRmd - withdrawals_converged.spousePreTax + spousePreTaxContrib;
                     taxable = taxable_startOfYear - withdrawals_converged.taxable;
                     userRoth = userRoth_startOfYear - withdrawals_converged.userRoth + userRothContrib;
+                    // V20.0 (S4): employer-plan money is drawn first; it receives this person's pre-tax
+                    // contributions while they still work there. Clamped to the pre-tax balance again
+                    // after conversions below (conversions draw the other pre-tax money first).
+                    userElig = Math.max(0, userElig_startOfYear - withdrawals_converged.userPreTax) + (params.userRule55On ? userPreTaxContrib : 0);
+                    spouseElig = Math.max(0, spouseElig_startOfYear - withdrawals_converged.spousePreTax) + (params.spouseRule55On ? spousePreTaxContrib : 0);
+                    rothEarlyTotal += rothEarly_converged;
+                    earlyPenaltyTotal += earlyPenalty_converged;
                     spouseRoth = spouseRoth_startOfYear - withdrawals_converged.spouseRoth + spouseRothContrib;
 
                     // V19.5 (F-SURPLUS fix): guaranteed RETIREMENT income (SS + pension +
@@ -2414,6 +2471,9 @@
                     if (unfundedNeed > 0 && !everShortfall) {
                         everShortfall = true; firstShortfallAge = currentYearAge; firstShortfallAmount = unfundedNeed;
                     }
+
+                    userElig = Math.min(userElig, userPreTax);        // V20.0 (S4): never more than the pre-tax balance
+                    spouseElig = Math.min(spouseElig, spousePreTax);
 
                     // 7. Solvency Check & Log
                     totalTaxPaid += finalTax;
@@ -2466,6 +2526,9 @@
                         wdRoth: withdrawals_converged.userRoth + withdrawals_converged.spouseRoth,
                         inflation: inflation,
                         isSolvent: isSolvent,
+                        earlyPenalty: earlyPenalty_converged,   // V20.0 (S4): 10% additional tax on early withdrawals (inside taxBill)
+                        rothEarly: rothEarly_converged,         // V20.0 (S4): Roth drawn by someone under 59 1/2
+                        rule55Balance: userElig + spouseElig,   // V20.0 (S4): remaining Rule-of-55 employer-plan money
                         payrollTax: payrollTax,           // V20.0 (S3): employee Social Security + Medicare tax on wages and work income
                         unfundedNeed: unfundedNeed,       // V20.0 (S1): spending + tax this year that no cash covered
                         windfallToBills: windfallToBills, // V20.0 (S1): part of this year's windfall spent on unpaid bills (not banked)
@@ -2479,7 +2542,7 @@
                     guardrailPrevIrmaa = irmaa;
                     guardrailPrevTaxState = guardrailTaxState;
                 }
-                return { log: pathLog, finalBalance: userPreTax + spousePreTax + userRoth + spouseRoth + taxable, totalTax: totalTaxPaid, solvent: isSolvent, depletionAge: depletionAge, everDepleted: everDepleted, firstDepletionAge: firstDepletionAge, everShortfall: everShortfall, firstShortfallAge: firstShortfallAge, firstShortfallAmount: firstShortfallAmount, guardrailTriggers: guardrailTriggersThisPath };
+                return { log: pathLog, finalBalance: userPreTax + spousePreTax + userRoth + spouseRoth + taxable, totalTax: totalTaxPaid, solvent: isSolvent, depletionAge: depletionAge, everDepleted: everDepleted, firstDepletionAge: firstDepletionAge, everShortfall: everShortfall, firstShortfallAge: firstShortfallAge, firstShortfallAmount: firstShortfallAmount, rothEarlyTotal: rothEarlyTotal, earlyPenaltyTotal: earlyPenaltyTotal, guardrailTriggers: guardrailTriggersThisPath };
             }
 
             function generateKeyObservations(params, stats) {

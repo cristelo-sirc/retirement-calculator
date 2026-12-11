@@ -52,7 +52,9 @@ const HELP_ALIASES = {
   spousePartTimeStartAge: 'partTimeStartAge',
   spousePartTimeEndAge: 'partTimeEndAge',
   spousePartTimeType: 'partTimeType',
-  spouseJobNoSS: 'jobNoSS',              // V20.0 (S3)   // V20.0 (S2): partner shares the help entry
+  spouseJobNoSS: 'jobNoSS',              // V20.0 (S3)
+  spouseRule55: 'rule55',                // V20.0 (S4)
+  spouseRule55Amount: 'rule55Amount',   // V20.0 (S2): partner shares the help entry
   enableGlidePath: 'glidePath',
   enableRothConversion: 'rothConversion',
   enableTCJASunset: 'tcjaSunset',

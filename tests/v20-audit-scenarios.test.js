@@ -72,3 +72,12 @@ test('audit 31: 65-year-old filer gets the age deductions ($4,054, not $5,020)',
   const y = steady('31').log[0];
   assert.ok(Math.abs(y.taxBill - 4054) <= 1, `got ${y.taxBill}`);
 });
+
+test('audit 32: retiring at 55 -- 10% applies unless the Rule of 55 answer is yes', () => {
+  const noAns = steady('32').log.find(y => y.age === 55);
+  assert.ok(noAns.earlyPenalty > 9000, `not sure -> penalty, got ${noAns.earlyPenalty}`);
+  const { real } = run('32', { rule55: 'all', numPaths: 500 });
+  const yes = A.simulatePath(Object.assign({}, real, { stockVol: 0, bondVol: 0 }), 0).log.find(y => y.age === 55);
+  assert.equal(yes.earlyPenalty, 0);
+  assert.ok(Math.abs(yes.totalWithdrawal - 91242) <= 2, `got ${yes.totalWithdrawal}`);
+});
