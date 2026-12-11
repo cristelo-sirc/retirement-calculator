@@ -333,12 +333,22 @@ test('2c. FIXED F-DEPLETED-WINDFALL: a late windfall is banked and the plan can 
   const at67 = r.log.find(y => y.age === 67);
   const at68 = r.log.find(y => y.age === 68);
   const at69 = r.log.find(y => y.age === 69);
-  close(at67.totalBal, 500000, 'windfall banked in full at 67');
-  assert.equal(at67.isSolvent, true, 'plan is resolvent the instant the windfall lands');
-  close(at68.totalBal, 380000, 'age 68 draws down normally from the banked windfall');
-  close(at69.totalBal, 260000, 'age 69 continues drawing down normally');
+  // V20.0 (S1) EXPECTATION CHANGE (audit 2026-12-11, finding 1): the windfall year (67) has
+  // $120k of bills and an empty portfolio. The windfall pays those bills FIRST; only $380k is
+  // banked. The pre-V20 expectation (all $500k banked) counted the same dollars twice: the
+  // bills were treated as paid AND the full windfall was kept.
+  close(at67.windfallToBills, 120000, 'windfall pays the $120k of unpaid bills first');
+  close(at67.unfundedNeed, 0, 'no bills left unpaid in the windfall year');
+  close(at67.totalBal, 380000, 'only the remainder ($380k) is banked at 67');
+  assert.equal(at67.isSolvent, true, 'plan is resolvent once the windfall remainder lands');
+  close(at68.totalBal, 260000, 'age 68 draws down normally from the banked remainder');
+  close(at69.totalBal, 140000, 'age 69 continues drawing down normally');
   assert.equal(r.solvent, true, 'plan is solvent at the end, thanks to the windfall');
   assert.equal(r.depletionAge, null, 'depletionAge clears once the plan resurrects and stays solvent');
+  // Age 64 had only $20k left for $120k of bills ($100k unpaid); 65 and 66 were fully unpaid.
+  assert.equal(r.everShortfall, true, 'unpaid years are recorded');
+  assert.equal(r.firstShortfallAge, 64, 'first unpaid year is 64');
+  close(r.firstShortfallAmount, 100000, 'first unpaid amount is $100k');
 });
 
 test('2c. guardrails: ceiling cuts and floor raises move spending as configured', () => {

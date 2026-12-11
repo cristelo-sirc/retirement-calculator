@@ -314,11 +314,22 @@
   // Legacy safety: at goal 0, a path that never depleted always ends >= 0, so goal 0 remains
   // a pure "never went broke" test -- and a plan that never goes broke scores identically to
   // before (everDepleted false == solvent true when there was never a dip).
+  // V20.0 (S1): a path FAILS if it ever hit $0 OR ever had a year whose bills the available cash
+  // could not cover (engine `everShortfall`) -- the second case used to hide behind a same-year
+  // contribution or windfall that kept the balance above $1. firstFailAgeOf is the earliest age
+  // either happened (shortfall ages are the cash-flow year; depletion ages are the birthday the
+  // balance hit $0, i.e. the first year the bills could no longer be paid -- the same moment).
+  function failedOf(r) { return !!(r && (r.everDepleted || r.everShortfall)); }
+  function firstFailAgeOf(r) {
+    var a = (r && r.everDepleted && r.firstDepletionAge != null) ? r.firstDepletionAge : null;
+    var b = (r && r.everShortfall && r.firstShortfallAge != null) ? r.firstShortfallAge : null;
+    if (a == null) return b; if (b == null) return a; return Math.min(a, b);
+  }
   function successOf(results, goal) {
     goal = goal || 0;
     var solved = 0;
     for (var i = 0; i < results.length; i++) {
-      if (!results[i].everDepleted && results[i].finalBalance >= goal) solved++;
+      if (!failedOf(results[i]) && results[i].finalBalance >= goal) solved++;
     }
     return Math.round((solved / results.length) * 100);
   }
@@ -331,8 +342,8 @@
   function depletionSummaryOf(results) {
     var ages = [];
     for (var i = 0; i < results.length; i++) {
-      if (results[i].everDepleted && results[i].firstDepletionAge != null) {
-        ages.push(results[i].firstDepletionAge);
+      if (failedOf(results[i]) && firstFailAgeOf(results[i]) != null) {   // V20.0 (S1): includes unpaid-bill years
+        ages.push(firstFailAgeOf(results[i]));
       }
     }
     var share = Math.round((ages.length / results.length) * 100);
@@ -485,7 +496,8 @@
     // V19.9 (A2): carry the latching everDepleted / firstDepletionAge so the table banner can
     // state "ran out at age X" even when a later recovery cleared depletionAge (V19.5 semantics).
     return { rows: tableRowsOf(result.log), depletionAge: result.depletionAge,
-      everDepleted: !!result.everDepleted, firstDepletionAge: result.firstDepletionAge,
+      everDepleted: failedOf(result), firstDepletionAge: firstFailAgeOf(result),   // V20.0 (S1): failure = $0 OR unpaid bills
+      firstShortfallAge: result.firstShortfallAge, firstShortfallAmount: result.firstShortfallAmount || 0,
       solvent: !!result.solvent, finalBalance: result.finalBalance };
   }
   function buildYearTables(real, sortedResults) {
@@ -521,7 +533,7 @@
     real._solverSeedBase = SEED_BASE;
     var goal = m.legacyGoal || 0;
     var total = real.numPaths, i = 0, cancelled = false;
-    // Only the two fields successOf reads are kept, so a 10,000-path run doesn't hold
+    // Only the fields successOf reads (V20.0: plus everShortfall) are kept, so a 10,000-path run doesn't hold
     // 10,000 full year-by-year logs alive just to count them.
     var slim = [];
     var SLICE_MS = 40;
@@ -530,7 +542,7 @@
       var t0 = Date.now();
       while (i < total) {
         var r = window.simulatePath(real, i);
-        slim.push({ everDepleted: r.everDepleted, finalBalance: r.finalBalance });
+        slim.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance });
         i++;
         if ((i & 15) === 0 && (Date.now() - t0) >= SLICE_MS) break;
       }
@@ -623,14 +635,14 @@
     // hit $0 at 61 and recovered by 65 has depletionAge === null; reading that alone reported a
     // full-plan runway for a plan that plainly ran out. Base the runway on the FIRST time the
     // median path ran dry, and carry a recovered flag so displays can state both facts.
-    var mFirstDep = (p50.everDepleted && p50.firstDepletionAge != null) ? p50.firstDepletionAge : null;
+    var mFirstDep = failedOf(p50) ? firstFailAgeOf(p50) : null;   // V20.0 (S1): $0 or unpaid bills
     var mRunwayEndAge = (mFirstDep != null) ? mFirstDep
       : (p50.depletionAge !== null ? p50.depletionAge : m.endAge);
     var runwayYears = mRunwayEndAge - m.retireAge;
     var medianDepletion = {
-      everDepleted: !!p50.everDepleted,
+      everDepleted: failedOf(p50),
       firstDepletionAge: mFirstDep,
-      recovered: !!(p50.everDepleted && p50.depletionAge === null),
+      recovered: !!(failedOf(p50) && p50.depletionAge === null && p50.finalBalance >= 1),
       endAge: m.endAge
     };
 

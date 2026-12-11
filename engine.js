@@ -1827,6 +1827,15 @@
                 // pre-V19.6 consumer; purely additive.
                 let everDepleted = false;
                 let firstDepletionAge = null;
+                // V20.0 (S1, audit 2026-12-11 finding 1): a year whose bills the household could NOT pay.
+                // Withdrawals stop when the accounts run dry, but a same-year deposit (an employee/employer
+                // contribution or a windfall) used to keep the closing balance above $1, so the year was
+                // never counted as a failure. `everShortfall` latches the first year spending + tax exceeded
+                // the cash actually available (wages, income, RMDs, withdrawals, and any windfall applied to
+                // the bills) by more than $1. Scoring treats it exactly like hitting $0.
+                let everShortfall = false;
+                let firstShortfallAge = null;
+                let firstShortfallAmount = 0;
                 let pathLog = [];
                 let totalTaxPaid = 0;
                 let magiHistory = [];  // V18.11 (item 4): per-year MAGI, feeds the 2-year IRMAA lookback
@@ -2292,9 +2301,26 @@
                         spousePreTax -= spouseConvert; spouseRoth += spouseConvert;
                     }
 
-                    // Apply Windfall
+                    // V20.0 (S1): bills left unpaid this year. availableCash in the tax loop is
+                    // net wages + pensions + part-time + SS + RMD; totalWithdrawal is the converged
+                    // discretionary draw. Only counted once retirement spending has started (while
+                    // everyone works, spending is not modeled and wages fund real life).
+                    let unfundedNeed = retirementStarted
+                        ? Math.max(0, totalNeed + finalTax - (userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome + totalRmd + totalWithdrawal))
+                        : 0;
+
+                    // Apply Windfall. V20.0 (S1): a windfall arriving in a year with unpaid bills pays
+                    // those bills first; only the remainder is banked. Previously the full amount was
+                    // banked AND the bills were treated as paid, counting the same dollars twice.
+                    let windfallToBills = 0;
                     if (params.enableWindfall && currentYearAge === params.windfallAge) {
-                        taxable += params.windfallAmount; // Amount is assumed to be in dollars at the age received
+                        windfallToBills = Math.min(params.windfallAmount, unfundedNeed);
+                        unfundedNeed -= windfallToBills;
+                        taxable += params.windfallAmount - windfallToBills; // Amount is assumed to be in dollars at the age received
+                    }
+                    if (unfundedNeed < 1) unfundedNeed = 0;
+                    if (unfundedNeed > 0 && !everShortfall) {
+                        everShortfall = true; firstShortfallAge = currentYearAge; firstShortfallAmount = unfundedNeed;
                     }
 
                     // 7. Solvency Check & Log
@@ -2348,6 +2374,8 @@
                         wdRoth: withdrawals_converged.userRoth + withdrawals_converged.spouseRoth,
                         inflation: inflation,
                         isSolvent: isSolvent,
+                        unfundedNeed: unfundedNeed,       // V20.0 (S1): spending + tax this year that no cash covered
+                        windfallToBills: windfallToBills, // V20.0 (S1): part of this year's windfall spent on unpaid bills (not banked)
                         surplusBanked: surplusCash, // V19.5 (F-SURPLUS): leftover guaranteed-income cash banked into taxable this year
                         guardrailMult: guardrailSpendingMultiplier // V19.21: share of planned lifestyle spending after guardrail cuts/raises (1 = as planned)
                     });
@@ -2358,7 +2386,7 @@
                     guardrailPrevIrmaa = irmaa;
                     guardrailPrevTaxState = guardrailTaxState;
                 }
-                return { log: pathLog, finalBalance: userPreTax + spousePreTax + userRoth + spouseRoth + taxable, totalTax: totalTaxPaid, solvent: isSolvent, depletionAge: depletionAge, everDepleted: everDepleted, firstDepletionAge: firstDepletionAge, guardrailTriggers: guardrailTriggersThisPath };
+                return { log: pathLog, finalBalance: userPreTax + spousePreTax + userRoth + spouseRoth + taxable, totalTax: totalTaxPaid, solvent: isSolvent, depletionAge: depletionAge, everDepleted: everDepleted, firstDepletionAge: firstDepletionAge, everShortfall: everShortfall, firstShortfallAge: firstShortfallAge, firstShortfallAmount: firstShortfallAmount, guardrailTriggers: guardrailTriggersThisPath };
             }
 
             function generateKeyObservations(params, stats) {
