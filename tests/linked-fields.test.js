@@ -76,9 +76,19 @@ test('F9: rules 8-13 (sensible engine readings) are NOT flagged', () => {
     enablePartTime: true, partTimeStartAge: 50, partTimeEndAge: 60,          // 8: start before now
     enableRothConversion: true, rothConversionStartAge: 50, rothConversionEndAge: 60, // 9
     housingType: 'own', mortgagePayment: 2000, mortgageLastAge: 50,           // 10
-    enableWindfall: true, windfallAge: 100,                                    // 11: past horizon
   });
   assert.deepEqual(ids(p), []);
+});
+
+// V20.0 (S6) EXPECTATION CHANGE: V19.22 rule 11 treated a windfall at/after the plan's end as a
+// sensible reading and did not flag it. The 2026-12-11 audit (case 03) showed the chart text can
+// mention a windfall the math never counts; Cris approved flagging it (fix #6). The plan's last
+// modeled year is endAge - 1, so a windfall at endAge or later is now flagged.
+test('V20 S6: a windfall at or after the plan end age is flagged; one year before is fine', () => {
+  assert.deepEqual(ids(plan({ enableWindfall: true, windfallAge: 100 })), ['windfallAfterEnd']);
+  const endAge = plan({}).endAge;
+  assert.deepEqual(ids(plan({ enableWindfall: true, windfallAge: endAge })), ['windfallAfterEnd']);
+  assert.deepEqual(ids(plan({ enableWindfall: true, windfallAge: endAge - 1 })), []);
 });
 
 test('F9: several conflicts are all reported, each tied to the box to fix', () => {

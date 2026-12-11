@@ -320,6 +320,13 @@
           ' now, so the plan leaves it out. Already received it? Then it belongs in your balances. ' +
           'Still coming? Update the age.' });
     }
+    // V20.0 (S6, audit case 03): the plan's last year is the one before its end age, so a windfall at
+    // or after the end age never reaches the math. Say so instead of letting a chart mention it.
+    if (p.enableWindfall && num(p.windfallAge) && num(p.endAge) && p.windfallAge >= p.endAge) {
+      out.push({ id: 'windfallAfterEnd', field: 'windfallAge',
+        text: 'Your windfall is set for age ' + p.windfallAge + ', but the plan ends at ' + p.endAge +
+          ', so it isn’t counted. Set it to age ' + (p.endAge - 1) + ' or earlier, or extend the plan.' });
+    }
     if (p.enableSpendingReduction && num(p.spendingReductionAge) && num(p.retireAge) &&
         p.spendingReductionAge < p.retireAge) {
       out.push({ id: 'slowDownEarly', field: 'spendingReductionAge',

@@ -320,19 +320,23 @@
   // plan). Reads the engine's logged guardrailMult. null when guardrails are off.
   function guardrailSummaryOf(results, m) {
     if (!m || !m.enableGuardrails || !results.length) return null;
-    var lows = [];
+    var lows = [], years = [];
     for (var i = 0; i < results.length; i++) {
-      var log = results[i].log || [], low = 1;
+      var log = results[i].log || [], low = 1, cutYears = 0;
       for (var j = 0; j < log.length; j++) {
         var g = log[j].guardrailMult;
         if (typeof g === 'number' && g < low) low = g;
+        if (typeof g === 'number' && Math.round(g * 100) < 100) cutYears++;   // V20.0 (S6): years spent below plan
       }
-      if (Math.round(low * 100) < 100) lows.push(low);   // a trim that would display as 100% isn't reported
+      if (Math.round(low * 100) < 100) { lows.push(low); years.push(cutYears); }   // a trim that would display as 100% isn't reported
     }
     lows.sort(function (a, b) { return a - b; });
+    years.sort(function (a, b) { return a - b; });
     return {
       cutShare: Math.round((lows.length / results.length) * 100),
-      typicalLow: lows.length ? Math.round(lows[Math.floor((lows.length - 1) / 2)] * 100) : null
+      cutCount: lows.length,
+      typicalLow: lows.length ? Math.round(lows[Math.floor((lows.length - 1) / 2)] * 100) : null,
+      typicalCutYears: years.length ? years[Math.floor((years.length - 1) / 2)] : null   // V20.0 (S6)
     };
   }
 
@@ -368,7 +372,47 @@
     for (var i = 0; i < results.length; i++) {
       if (!failedOf(results[i]) && results[i].finalBalance >= goal) solved++;
     }
-    return Math.round((solved / results.length) * 100);
+    // V20.0 (S6, audit section 04): never round a plan with failures up to 100, or one with
+    // successes down to 0 -- "100" with 4 failures in 5,000 claimed none. The endpoints are
+    // reserved for exactly all / exactly none; the UI says "over 99%" / "under 1%" there.
+    var r = Math.round((solved / results.length) * 100);
+    if (r === 100 && solved < results.length) r = 99;
+    if (r === 0 && solved > 0) r = 1;
+    return r;
+  }
+  // V20.0 (S6): unrounded success share (0-100), for decisions that must not ride on rounding
+  // (the safe-to-spend 90% target).
+  function successExactOf(results, goal) {
+    goal = goal || 0;
+    var solved = 0;
+    for (var i = 0; i < results.length; i++) if (!failedOf(results[i]) && results[i].finalBalance >= goal) solved++;
+    return results.length ? (solved / results.length) * 100 : 0;
+  }
+  // V20.0 (S6, audit section 04): the score combines two goals -- bills always paid and the
+  // legacy target -- so report them separately, plus how many ever hit $0.
+  function outcomeCountsOf(results, goal) {
+    goal = goal || 0;
+    var c = { n: results.length, success: 0, funded: 0, depleted: 0, shortfall: 0, legacyMet: 0, legacyMissedOnly: 0 };
+    for (var i = 0; i < results.length; i++) {
+      var r = results[i], failed = failedOf(r);
+      if (!failed) c.funded++;
+      if (r.everDepleted) c.depleted++;
+      if (r.everShortfall) c.shortfall++;
+      if (r.finalBalance >= goal) c.legacyMet++;
+      if (!failed && r.finalBalance >= goal) c.success++;
+      if (!failed && r.finalBalance < goal) c.legacyMissedOnly++;
+    }
+    return c;
+  }
+  // V20.0 (S6): plain share wording that never says 0% or 100% when that would be false.
+  function shareText(count, n) {
+    if (!n) return '0%';
+    if (count === 0) return '0%';
+    if (count === n) return '100%';
+    var p = Math.round(count / n * 100);
+    if (p === 0) return 'under 1%';
+    if (p === 100) return 'over 99%';
+    return p + '%';
   }
 
   // V19.6 (2d): plain-English "danger age" summary derived from the sorted results.
@@ -384,12 +428,13 @@
       }
     }
     var share = Math.round((ages.length / results.length) * 100);
+    if (share === 0 && ages.length > 0) share = 0.5;   // V20.0 (S6): "some, under 1%" -- never reads as none
     var medianAge = null;
     if (ages.length) {
       ages.sort(function (a, b) { return a - b; });
       medianAge = ages[Math.floor(ages.length / 2)];
     }
-    return { everDepletedShare: share, firstDepletionMedianAge: medianAge };
+    return { everDepletedShare: share, firstDepletionMedianAge: medianAge, failedCount: ages.length, n: results.length };
   }
 
   // V19.3: exact move deltas at the FULL path count (Cris: accuracy over speed).
@@ -420,12 +465,19 @@
     var RETIRE_CAP = 80;
     var delayedRet = Math.min(RETIRE_CAP, m.retireAge + 2);
     if (delayedRet > m.retireAge) {
-      var r1 = successOf(runPaths(Object.assign({}, real, { retireAge: delayedRet })), goal);
+      // V20.0 (S6, audit case 04): score the delay through the SAME normalizer that applying it
+      // uses, so the card can't promise a result the applied plan won't deliver. If applying it
+      // also moves the plan's end age, the card says so.
+      var mDelay = normalizeParams(Object.assign({}, m, { retireAge: delayedRet })).params;
+      var realDelay = mapToReal(mDelay, real.numPaths);
+      var r1 = successOf(runPaths(realDelay), goal);
       var delayYrs = delayedRet - m.retireAge;
+      var endMoved = mDelay.endAge !== m.endAge;
       moves.push({ id: 'delay', title: 'Delay retirement ' + delayYrs + (delayYrs === 1 ? ' year' : ' years'),
-        detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge,
-        note: 'at ' + delayedRet, rate: r1, delta: r1 - base });
+        detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge + (endMoved ? ' (also extends the plan to age ' + mDelay.endAge + ')' : ''),
+        note: 'at ' + delayedRet, rate: r1, delta: r1 - base, endAgeMovedTo: endMoved ? mDelay.endAge : null });
       combinedPatch.retireAge = delayedRet;
+      if (endMoved) combinedPatch.endAge = mDelay.endAge;
     }
 
     // Cut spending 10% (always available)
@@ -468,7 +520,22 @@
   // word, which read as more reassuring than a 70 deserves. Now: 90+ On Track, 80-89
   // Tight, 65-79 Shaky (new), under 65 At Risk. Wording/thresholds only — successOf()'s
   // definition of a "successful" path (V19.6, everDepleted-based) is unchanged.
-  function verdictFor(rate) {
+  // V20.0 (S6, audit section 04): when most failing futures paid every bill but ended below the
+  // legacy target, the verdict says so instead of warning about running out of money.
+  function verdictFor(rate, counts, goal) {
+    var v = verdictForRate(rate);
+    if (counts && goal > 0 && rate < 90) {
+      var billFails = counts.n - counts.funded;
+      if (counts.legacyMissedOnly > billFails) {
+        var fmtG = formatCurrency(goal, { compact: true });
+        v = Object.assign({}, v, { failCause: 'legacy',
+          verdictBlurb: 'Your bills are covered in ' + shareText(counts.funded, counts.n) + ' of futures. What falls short is the ' +
+            fmtG + ' you want to leave: ' + shareText(counts.success, counts.n) + ' of futures get there.' });
+      }
+    }
+    return v;
+  }
+  function verdictForRate(rate) {
     if (rate >= 90) return { verdict: 'green', verdictWord: 'On Track',
       verdictBlurb: 'Your plan has strong odds. You can likely retire as planned without changes.' };
     if (rate >= 80) return { verdict: 'yellow', verdictWord: 'Tight',
@@ -585,7 +652,7 @@
       }
       if (i < total) { setTimeout(step, 0); return; }
       var rate = successOf(slim, goal);
-      var v = verdictFor(rate);
+      var v = verdictFor(rate, outcomeCountsOf(slim, goal), goal);   // V20.0 (S6)
       onDone({ params: m, successRate: rate, numPaths: total, verdict: v.verdict,
         verdictWord: v.verdictWord, verdictBlurb: v.verdictBlurb });
     }
@@ -697,35 +764,18 @@
     // full-count verification that tripled recompute time). If no level — down to $0 — reaches
     // the target, report unavailable (null) rather than a false floor. The figure is labeled an
     // estimate in the UI (a "~" prefix and "estimate" wording) so it's never read as exact.
-    var SUSTAIN_TARGET = 90;
-    var full = real.numPaths || 5000;
-    var bp = Math.max(50, Math.round(full * 250 / 1500));      // fast bracketing/bisection sample
-    var SPEND_CAP = 2000000;                                   // sane upper bound for the ceiling walk
-    function sAt(spend) {
-      return successOf(runPaths(Object.assign({}, real, { lifestyleSpending: spend, numPaths: bp })), goal);
+    // Safe-to-spend, fast sample estimate (V19.9 B2 logic). V20.0 (S6): the target test is now the
+    // UNROUNDED 90%; the full-count check, the no-cuts figure and the sensitivity runs happen in
+    // extrasAsync() after the score is on screen (compute stays as fast as V19.22).
+    var sustainableSpending = sustainableSampleEstimate(real, goal);
+    var outcomeCounts = outcomeCountsOf(results, goal);
+    var earlyPenaltyPaths = 0, rothEarlyPaths = 0;
+    for (var ep = 0; ep < results.length; ep++) {
+      if (results[ep].earlyPenaltyTotal > 1) earlyPenaltyPaths++;
+      if (results[ep].rothEarlyTotal > 1) rothEarlyPaths++;
     }
-    var lo = 20000, hi = Math.max(80000, Math.round(real.lifestyleSpending * 2));
-    var bracketOk = true;
-    if (sAt(lo) < SUSTAIN_TARGET) {
-      // Even $20k/yr misses the target — walk the floor down toward $0.
-      var downs = [10000, 5000, 2000, 0];
-      var placed = false;
-      for (var di = 0; di < downs.length; di++) {
-        if (sAt(downs[di]) >= SUSTAIN_TARGET) { hi = (di === 0 ? lo : downs[di - 1]); lo = downs[di]; placed = true; break; }
-      }
-      if (!placed) bracketOk = false;   // nothing down to $0 reaches the target
-    } else {
-      // The floor passes — expand the ceiling up while it also still passes.
-      while (sAt(hi) >= SUSTAIN_TARGET && hi < SPEND_CAP) { lo = hi; hi = Math.min(SPEND_CAP, hi * 2); }
-    }
-    var sustainableSpending = null;      // null => no level meets the target ("unavailable")
-    if (bracketOk) {
-      for (var k = 0; k < 9; k++) {
-        var mid = (lo + hi) / 2;
-        if (sAt(mid) >= SUSTAIN_TARGET) lo = mid; else hi = mid;
-      }
-      sustainableSpending = Math.floor(lo / 1000) * 1000;   // round down so the estimate leans safe
-    }
+    var medianEarlyPenalty = Math.round(p50.earlyPenaltyTotal || 0);
+    var vBase = verdictFor(successRate, outcomeCounts, goal);
 
     // Per-year series from the median path
     var path = buildBalancePath(medianLog, m);
@@ -751,16 +801,140 @@
 
     var totalSavings = initialPortfolioBalance(m);
 
-    var v = verdictFor(successRate);
+    var v = vBase;
     return Object.assign({
       params: m, successRate: successRate, numPaths: real.numPaths,
       sustainableSpending: sustainableSpending, runwayYears: runwayYears, medianLegacy: medianLegacy,
+      sustainableSpendingNoCuts: null, sustainableChecked: false,           // V20.0 (S6): filled by extrasAsync
+      outcomeCounts: outcomeCounts, sensitivity: null,                      // V20.0 (S6): null = not run yet
+      earlyAccess: { penaltyPaths: earlyPenaltyPaths, medianPenalty: medianEarlyPenalty, rothEarlyPaths: rothEarlyPaths },
+      goal: goal,
       roughLegacy: roughLegacy, strongLegacy: strongLegacy,
       paycheck: paycheck,
       path: path, incomeByYear: incomeByYear, allocByYear: allocByYear, paths: paths, totalSavings: totalSavings,
       yearTables: yearTables, depletionSummary: depletionSummary, medianDepletion: medianDepletion,
       guardrailSummary: guardrailSummary
     }, v);
+  }
+
+
+  // ---- V20.0 (S6): safe-to-spend search, shared by compute (sample) and extrasAsync (full) ----
+  var SUSTAIN_TARGET = 90;          // percent, compared UNROUNDED
+  var SPEND_CAP = 2000000;          // sane upper bound for the ceiling walk
+  function samplePathsFor(full) { return Math.max(50, Math.round(full * 250 / 1500)); }
+  // Bracket + bisect on the fast sample. Returns the rounded-down estimate, or null if nothing
+  // down to $0 reaches the target. evalAt(spend) -> unrounded success %.
+  function* sustainableSearch(baseReal) {
+    var lo = 20000, hi = Math.max(80000, Math.round(baseReal.lifestyleSpending * 2));
+    if ((yield lo) < SUSTAIN_TARGET) {
+      var downs = [10000, 5000, 2000, 0], placed = false;
+      for (var di = 0; di < downs.length; di++) {
+        if ((yield downs[di]) >= SUSTAIN_TARGET) { hi = (di === 0 ? lo : downs[di - 1]); lo = downs[di]; placed = true; break; }
+      }
+      if (!placed) return null;
+    } else {
+      while (hi < SPEND_CAP && (yield hi) >= SUSTAIN_TARGET) { lo = hi; hi = Math.min(SPEND_CAP, hi * 2); }
+    }
+    for (var k = 0; k < 9; k++) {
+      var mid = (lo + hi) / 2;
+      if ((yield mid) >= SUSTAIN_TARGET) lo = mid; else hi = mid;
+    }
+    return Math.floor(lo / 1000) * 1000;   // round down so the estimate leans safe
+  }
+  function sustainableSampleEstimate(baseReal, goal) {
+    var bp = samplePathsFor(baseReal.numPaths || 5000);
+    var it = sustainableSearch(baseReal), step = it.next();
+    while (!step.done) {
+      step = it.next(successExactOf(runPaths(Object.assign({}, baseReal, { lifestyleSpending: step.value, numPaths: bp })), goal));
+    }
+    return step.value;
+  }
+
+  // Runs one set of paths in ~40ms slices so the page stays responsive (same seeds as runPaths,
+  // so results are identical to the synchronous run -- determinism by construction, as scoreAsync).
+  var CANCELLED = { cancelled: true };
+  function tick() { return new Promise(function (res) { setTimeout(res, 0); }); }
+  async function runPathsAsync(real, tok) {
+    real = Object.assign({}, real, { _solverDeterministic: true, _solverSeedBase: SEED_BASE });
+    var out = [], t0 = Date.now();
+    for (var i = 0; i < real.numPaths; i++) {
+      var r = window.simulatePath(real, i);
+      out.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance });
+      if ((i & 15) === 15 && Date.now() - t0 >= 40) {
+        await tick(); if (tok.cancelled) throw CANCELLED; t0 = Date.now();
+      }
+    }
+    return out;
+  }
+
+  // V20.0 (S6): the slower checks, after the score is on screen. Delivers once:
+  //   sustainableSpending      -- the sample estimate CONFIRMED at the full path count against the
+  //                               unrounded 90% (lowered until it truly passes)
+  //   sustainableSpendingNoCuts -- with guardrails on: the level that works with no automatic cuts
+  //   sensitivity              -- [{kind:'rule55'|'roth', base, alt, delta, verdictChanges, material}]
+  //                               material = 3+ points OR a different verdict (Cris, 2026-12-11)
+  // `base` is compute()'s result for the same params. Returns a cancel function.
+  function extrasAsync(params, base, onDone) {
+    var tok = { cancelled: false };
+    if (!window.simulatePath || !base) { setTimeout(function () { onDone(null); }, 0); return function () {}; }
+    var m = normalizeParams(params).params;
+    var goal = m.legacyGoal || 0;
+    var real = mapToReal(m, m.numPaths || 5000);
+    var full = real.numPaths;
+    async function exactAt(baseReal, spend, n) {
+      return successExactOf(await runPathsAsync(Object.assign({}, baseReal, { lifestyleSpending: spend, numPaths: n }), tok), goal);
+    }
+    async function confirm(baseReal, cand) {
+      if (cand == null) return (await exactAt(baseReal, 0, full)) >= SUSTAIN_TARGET ? 0 : null;
+      if ((await exactAt(baseReal, cand, full)) >= SUSTAIN_TARGET) return cand;
+      for (var st = 1; st <= 3; st++) {       // usually one or two $1k steps
+        var c2 = cand - st * 1000;
+        if (c2 < 0) return null;
+        if ((await exactAt(baseReal, c2, full)) >= SUSTAIN_TARGET) return c2;
+      }
+      var hiF = cand - 3000, loF = Math.floor(hiF * 0.8 / 1000) * 1000;
+      while (loF > 0 && (await exactAt(baseReal, loF, full)) < SUSTAIN_TARGET) { hiF = loF; loF = Math.floor(loF * 0.8 / 1000) * 1000; }
+      if (loF <= 0 && (await exactAt(baseReal, 0, full)) < SUSTAIN_TARGET) return null;
+      while (hiF - loF > 1000) {
+        var midF = Math.floor((loF + hiF) / 2000) * 1000;
+        if (midF <= loF) break;
+        if ((await exactAt(baseReal, midF, full)) >= SUSTAIN_TARGET) loF = midF; else hiF = midF;
+      }
+      return loF;
+    }
+    async function searchAsync(baseReal) {
+      var bp = samplePathsFor(full), it = sustainableSearch(baseReal), step = it.next();
+      while (!step.done) step = it.next(await exactAt(baseReal, step.value, bp));
+      return confirm(baseReal, step.value);
+    }
+    (async function () {
+      var out = { sustainableChecked: true };
+      out.sustainableSpending = await confirm(real, base.sustainableSpending);
+      out.sustainableSpendingNoCuts = m.enableGuardrails
+        ? await searchAsync(Object.assign({}, real, { enableGuardrails: false })) : null;
+      var vBase = verdictForRate(base.successRate);
+      function sens(kind, altRate, extra) {
+        var vAlt = verdictForRate(altRate);
+        return Object.assign({ kind: kind, base: base.successRate, alt: altRate, delta: altRate - base.successRate,
+          verdictChanges: vAlt.verdict !== vBase.verdict, altVerdictWord: vAlt.verdictWord,
+          material: Math.abs(altRate - base.successRate) >= 3 || vAlt.verdict !== vBase.verdict }, extra || {});
+      }
+      var list = [];
+      var unsureUser = rule55Relevant(m, 'user') && m.rule55 === 'unsure';
+      var unsureSpouse = rule55Relevant(m, 'spouse') && m.spouseRule55 === 'unsure';
+      if (unsureUser || unsureSpouse) {
+        var mYes = Object.assign({}, m, unsureUser ? { rule55: 'all' } : {}, unsureSpouse ? { spouseRule55: 'all' } : {});
+        list.push(sens('rule55', successOf(await runPathsAsync(mapToReal(mYes, full), tok), goal),
+          { who: unsureUser && unsureSpouse ? 'both' : (unsureUser ? 'user' : 'spouse') }));
+      }
+      if (base.earlyAccess && base.earlyAccess.rothEarlyPaths > 0) {
+        list.push(sens('roth', successOf(await runPathsAsync(Object.assign({}, real, { _rothEarlyWorstCase: true }), tok), goal),
+          { pathShare: shareText(base.earlyAccess.rothEarlyPaths, full) }));
+      }
+      out.sensitivity = list;
+      if (!tok.cancelled) onDone(out);
+    })().catch(function (e) { if (e !== CANCELLED) { console.error('extrasAsync', e); if (!tok.cancelled) onDone(null); } });
+    return function () { tok.cancelled = true; };
   }
 
   // ---- formatting helpers (same as mock-engine) --------------------------------
@@ -783,6 +957,8 @@
   window.MockEngine = {
     DEFAULTS: DEFAULTS, compute: compute, scoreAsync: scoreAsync, computeMoves: computeMoves,
     normalizeParams: normalizeParams, rule55Relevant: rule55Relevant,   // V20.0 (S4)
-    formatCurrency: formatCurrency, formatPct: formatPct, clone: clone, ssFactor: ssFactor
+    extrasAsync: extrasAsync,                                            // V20.0 (S6)
+    formatCurrency: formatCurrency, formatPct: formatPct, clone: clone, ssFactor: ssFactor,
+    shareText: shareText   // V20.0 (S6)
   };
 })();

@@ -265,8 +265,10 @@
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
               {window.cvGuardrailLine(results)}</p>
           )}
+          {window.CoverScoreAlert && <window.CoverScoreAlert results={results} compact />}
           {window.CoverRetireNote && <window.CoverRetireNote warnings={retireWarnings} compact />}
           {window.CoverConflictNote && <window.CoverConflictNote params={params} compact />}
+          {window.CoverScoreDetails && <window.CoverScoreDetails results={results} compact />}
           <p style={{ fontSize: 14, lineHeight: 1.55, color: cm.ink70, margin: '0 auto', maxWidth: 300,
             textWrap: 'pretty' }}>{dirty ? results.verdictBlurb : 'These are example numbers, not yours yet. Enter your data and this fills in with your real plan.'}</p>
           {!dirty && (
@@ -504,7 +506,7 @@
             <MSub title="One-time windfall">
               <MToggle field="windfall" label="One-time windfall" value={params.enableWindfall} onChange={v => update('enableWindfall', v)} />
               {params.enableWindfall && <MStep field="windfallAmount" label="Amount" value={params.windfallAmount} step={10000} min={0} max={5000000} onChange={v => update('windfallAmount', v)} format={money} />}
-              {params.enableWindfall && <MStep field="windfallAge" label="At age" value={params.windfallAge} min={params.currentAge} max={params.endAge} onChange={v => update('windfallAge', v)} note={noteFor('windfallAge')} />}
+              {params.enableWindfall && <MStep field="windfallAge" label="At age" value={params.windfallAge} min={params.currentAge} max={params.endAge - 1} onChange={v => update('windfallAge', v)} note={noteFor('windfallAge')} />}
             </MSub>
           </React.Fragment>)}
 
@@ -741,7 +743,8 @@
     const [localParams, setLocalParams] = React.useState(ME.DEFAULTS); const params = props.params || localParams; const setParams = props.setParams || setLocalParams;
     // V19.15: results are computed only for the Results screen — the wizard never shows
     // a score (that's the point of the redesign), so entry keystrokes skip the simulation.
-    const results = React.useMemo(() => (tab === 'cover' ? ME.compute(params) : null), [tab, params]);
+    const baseResults = React.useMemo(() => (tab === 'cover' ? ME.compute(params) : null), [tab, params]);
+    const results = window.useResultsExtras(params, baseResults);   // V20.0 (S6): background checks fill in
     const update = (k, v) => setParams(p => ({ ...p, [k]: v }));
     const vc = results ? (results.verdict === 'green' ? cm.sage : results.verdict === 'yellow' ? cm.amber
       : results.verdict === 'orange' ? cm.rust : cm.clay) : cm.ink;

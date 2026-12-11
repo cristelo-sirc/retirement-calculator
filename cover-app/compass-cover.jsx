@@ -67,11 +67,102 @@ window.cvDangerLine = cvDangerLine;
 // Shared by desktop and mobile. results.guardrailSummary is null when guardrails are off.
 function cvGuardrailLine(results) {
   var g = results && results.guardrailSummary;
-  if (!g || !g.cutShare || g.typicalLow == null) return null;
-  return 'With guardrails on, Compass trims your other spending in ' + g.cutShare + '% of futures. ' +
-    'In a typical one, it bottoms out at ' + g.typicalLow + '% of plan.';
+  if (!g || !g.cutCount || g.typicalLow == null) return null;
+  var share = window.MockEngine.shareText(g.cutCount, results.numPaths || 1);
+  // V20.0 (S6): concise and always directly under the score when guardrails cut (Cris, 2026-12-11).
+  return 'This score assumes spending cuts: in ' + share + ' of futures Compass trims your everyday spending' +
+    (g.typicalCutYears ? ', typically for ' + g.typicalCutYears + (g.typicalCutYears === 1 ? ' year' : ' years') : '') +
+    ', down to as low as ' + g.typicalLow + '% of plan.';
 }
 window.cvGuardrailLine = cvGuardrailLine;
+
+// V20.0 (S6): ONE alert under the score, chosen by priority so warnings never stack up. Material
+// early-Roth uncertainty comes first (it sits beside the headline, per Cris), then a material Rule of
+// 55 "not sure". Everything else lives in the collapsed details. sensitivity is null until the
+// background checks finish (extrasAsync); then the alert appears.
+function cvScoreAlert(results) {
+  var list = (results && results.sensitivity) || [];
+  var roth = list.filter(function (x) { return x.kind === 'roth' && x.material; })[0];
+  if (roth) return { kicker: 'Depends on Roth money before 59½',
+    body: 'In ' + roth.pathShare + ' of futures this plan uses Roth savings before 59½. The score assumes that money is what you put in, which comes out tax- and penalty-free. If it’s growth or a recent conversion, taxes and a 10% penalty could apply, and the score could drop to ' + roth.alt + (roth.verdictChanges ? ' (' + roth.altVerdictWord + ')' : '') + '.' };
+  var r55 = list.filter(function (x) { return x.kind === 'rule55' && x.material; })[0];
+  if (r55) return { kicker: 'Worth checking: the Rule of 55',
+    body: 'You said you’re not sure your employer plan allows penalty-free withdrawals after you leave. The score assumes it doesn’t. If it does, the score rises to ' + r55.alt + (r55.verdictChanges ? ' (' + r55.altVerdictWord + ')' : '') + '. Ask your plan administrator whether you can take withdrawals after leaving at 55 or later, and how often.' };
+  return null;
+}
+window.cvScoreAlert = cvScoreAlert;
+function CoverScoreAlert({ results, compact }) {
+  var n = cvScoreAlert(results);
+  if (!n) return null;
+  return (
+    <div role="note" style={{ borderLeft: `3px solid ${cvStyles.clay}`, background: cvStyles.paperWarm,
+      padding: compact ? '12px 14px' : '14px 18px', textAlign: 'left', margin: compact ? '0 0 14px' : '20px auto 0',
+      maxWidth: compact ? 'none' : 520 }}>
+      <div style={{ fontFamily: cvStyles.body, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase',
+        color: cvStyles.clay, fontWeight: 600, marginBottom: 5 }}>{n.kicker}</div>
+      <div style={{ fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink }}>{n.body}</div>
+    </div>
+  );
+}
+window.CoverScoreAlert = CoverScoreAlert;
+
+// V20.0 (S6): "What's behind this score" -- collapsed by default. The separate counts the audit
+// asked for, both safe-to-spend figures, early-withdrawal costs and any sensitivity that did NOT
+// make the alert. Plain lines; shared by desktop and mobile.
+function cvScoreDetails(results) {
+  if (!results || !results.outcomeCounts) return [];
+  var ME = window.MockEngine, c = results.outcomeCounts, n = c.n, fmt = ME.formatCurrency, lines = [];
+  lines.push('Bills paid every year: ' + ME.shareText(c.funded, n) + ' of futures.');
+  lines.push('Savings ever ran to $0: ' + ME.shareText(c.depleted, n) + ' of futures.');
+  if (c.shortfall > c.depleted) lines.push('Some futures came up short on a year’s bills even though a deposit kept savings above $0. Those count as failures.');
+  if ((results.goal || 0) > 0) lines.push('Left at least ' + fmt(results.goal, { compact: true }) + ' at the end: ' + ME.shareText(c.legacyMet, n) + ' of futures.');
+  if (results.sustainableChecked) {
+    if (results.params.enableGuardrails) {
+      lines.push('Safe to spend with guardrails: ' + (results.sustainableSpending != null ? fmt(results.sustainableSpending, { compact: true }) + '/yr' : 'none') +
+        '. Without any automatic cuts: ' + (results.sustainableSpendingNoCuts != null ? fmt(results.sustainableSpendingNoCuts, { compact: true }) + '/yr' : 'none') + '.');
+    } else if (results.sustainableSpending != null) {
+      lines.push('Safe to spend: ' + fmt(results.sustainableSpending, { compact: true }) + '/yr, checked across all ' + n.toLocaleString() + ' futures for 90% success.');
+    }
+  } else {
+    lines.push('Checking safe-to-spend across all futures…');
+  }
+  var ea = results.earlyAccess;
+  if (ea && ea.penaltyPaths > 0) lines.push('Early withdrawals before 59½ add a 10% penalty in ' + ME.shareText(ea.penaltyPaths, n) + ' of futures' +
+    (ea.medianPenalty > 0 ? ' (about ' + fmt(ea.medianPenalty, { compact: true }) + ' over the plan in a typical one)' : '') + '. It’s included in the score.');
+  (results.sensitivity || []).forEach(function (x) {
+    if (x.material) return;   // already the alert above
+    if (x.kind === 'rule55') lines.push('Rule of 55: whether your employer plan allows penalty-free withdrawals barely changes this score (' + x.base + ' vs ' + x.alt + ').');
+    if (x.kind === 'roth') lines.push('Roth money used before 59½: even if it were all taxed and penalized, the score would be ' + x.alt + '.');
+  });
+  return lines;
+}
+window.cvScoreDetails = cvScoreDetails;
+function CoverScoreDetails({ results, compact }) {
+  var lines = cvScoreDetails(results);
+  if (!lines.length) return null;
+  var body = { fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink70 };
+  return (
+    <details style={{ textAlign: 'left', margin: compact ? '4px 0 14px' : '18px auto 0', maxWidth: compact ? 'none' : 520 }}>
+      <summary style={{ cursor: 'pointer', fontFamily: cvStyles.body, fontSize: 11, letterSpacing: '0.16em',
+        textTransform: 'uppercase', color: cvStyles.ink70, fontWeight: 600 }}>What’s behind this score</summary>
+      <ul style={{ ...body, margin: '8px 0 0', paddingLeft: 18 }}>{lines.map((t, i) => <li key={i} style={{ marginBottom: 4 }}>{t}</li>)}</ul>
+    </details>
+  );
+}
+window.CoverScoreDetails = CoverScoreDetails;
+
+// V20.0 (S6): merges the background checks (extrasAsync) into a results object once they finish.
+// Until then the fast results show, with safe-to-spend labeled an estimate.
+function useResultsExtras(params, results) {
+  const [extras, setExtras] = React.useState(null);
+  React.useEffect(() => {
+    setExtras(null);
+    if (!results || !window.MockEngine.extrasAsync) return undefined;
+    return window.MockEngine.extrasAsync(params, results, (ex) => setExtras(ex));
+  }, [results]);
+  return React.useMemo(() => (results && extras ? Object.assign({}, results, extras) : results), [results, extras]);
+}
+window.useResultsExtras = useResultsExtras;
 
 // V19.20 (F1): the persistent Cover note for a retirement age the APP moved because the
 // person's age reached it. Shared by desktop and mobile (same discipline as cvDangerLine).
@@ -197,8 +288,13 @@ function cvGlanceFacts(params, results) {
     { label: 'Everyday spending', value: fmt(p.spending, { compact: true }) + '/yr',
       sub: 'excl. housing & healthcare' },
     { label: 'Safe to spend',
-      value: (r.sustainableSpending != null ? '~' + fmt(r.sustainableSpending, { compact: true }) + '/yr' : 'None'),
-      sub: (r.sustainableSpending != null ? 'estimate for ~90% success' : 'no level reaches ~90% here') },
+      // V20.0 (S6): "~" + "estimate" until the full-count check finishes, then the checked figure;
+      // with guardrails, both figures.
+      value: (r.sustainableSpending != null ? (r.sustainableChecked ? '' : '~') + fmt(r.sustainableSpending, { compact: true }) + '/yr' : 'None'),
+      sub: (r.sustainableSpending == null ? 'no level reaches 90% here'
+        : !r.sustainableChecked ? 'estimate for 90% success (checking\u2026)'
+        : (p.enableGuardrails ? 'with guardrails \u00b7 ' + (r.sustainableSpendingNoCuts != null ? fmt(r.sustainableSpendingNoCuts, { compact: true }) : 'none') + ' with no cuts'
+          : 'for 90% success, all futures checked')) },
     { label: 'Legacy goal',
       value: (p.legacyGoal || 0) > 0 ? fmt(p.legacyGoal, { compact: true }) : 'None set',
       sub: (p.legacyGoal || 0) > 0 ? 'target left at the end (future $)' : 'no target set' },
@@ -289,7 +385,8 @@ function cvOutcomes(results) {
   var fmt = window.MockEngine.formatCurrency;
   var d = r.depletionSummary || {};
   var endAge = r.params ? r.params.endAge : null;
-  var everShare = Math.round(d.everDepletedShare || 0);
+  var everShare = d.everDepletedShare || 0;
+  var everText = window.MockEngine.shareText(d.failedCount != null ? d.failedCount : Math.round(everShare), d.n || 100);   // V20.0 (S6)
   // V19.9 (A2): base the longevity claim on the median path's LATCHING depletion facts, not on
   // runwayYears derived from the end-state depletionAge (which V19.5 clears on recovery). Reserve
   // "lasts the full plan" for a median path that never hit $0; if it depleted then recovered, say
@@ -309,8 +406,9 @@ function cvOutcomes(results) {
       (endAge != null ? ' (through age ' + endAge + ')' : '') + '.';
   }
   var riskLine;
-  if (everShare <= 0) riskLine = 'No simulated future ever ran the balance down to $0.';
-  else riskLine = everShare + '% of futures ran the balance to $0 at some point' +
+  // V20.0 (S6): a failure is running to $0 OR a year whose bills couldn't be paid; never "none" when some.
+  if (!(d.failedCount > 0) && everShare <= 0) riskLine = 'No simulated future ran out of money for the bills.';
+  else riskLine = everText + ' of futures ran out of money for the bills at some point' +
     (d.firstDepletionMedianAge && everShare >= 10 ? ' — first around age ' + d.firstDepletionMedianAge : '') + '.';
   return {
     cards: [
@@ -584,11 +682,12 @@ window.CoverSaveLoadCallout = CoverSaveLoadCallout;
 
 function CoverDesktop(props) {
   props = props || {}; const [localParams, setLocalParams] = React.useState(window.MockEngine.DEFAULTS); const params = props.params || localParams; const setParams = props.setParams || setLocalParams;
-  const results = React.useMemo(() => window.MockEngine.compute(params), [params]);
+  const baseResults = React.useMemo(() => window.MockEngine.compute(params), [params]);
+  const results = useResultsExtras(params, baseResults);   // V20.0 (S6)
   // V19.3: exact move deltas at the FULL path count, from the single computeMoves
   // source the Try Changes bars also read — the cards and the bars can never disagree.
   // The headline successRate is passed in so the base run isn't repeated.
-  const moves = React.useMemo(() => window.MockEngine.computeMoves(params, results.successRate), [params, results]);
+  const moves = React.useMemo(() => window.MockEngine.computeMoves(params, baseResults.successRate), [params, baseResults]);
   // V19.13 (Release 2a): >=1-point rule, replacing the old >=0 filter — see cvQualifyingMoves.
   const moveCards = window.cvQualifyingMoves(moves.moves).slice(0, 3);
   const fmt = window.MockEngine.formatCurrency;
@@ -690,8 +789,10 @@ function CoverDesktop(props) {
                 {cvGuardrailLine(results)}
               </div>
             )}
+            <CoverScoreAlert results={results} />
             <CoverRetireNote warnings={props.retireWarnings} />
             <CoverConflictNote params={params} />
+            <CoverScoreDetails results={results} />
           </div>
         </div>
 
@@ -1209,7 +1310,8 @@ function CoverAdjust(props) {
 // ============================================================================
 function CoverCharts(props) {
   props = props || {}; const [localParams] = React.useState(window.MockEngine.DEFAULTS); const params = props.params || localParams;
-  const results = React.useMemo(() => window.MockEngine.compute(params), [params]);
+  const baseResults = React.useMemo(() => window.MockEngine.compute(params), [params]);
+  const results = useResultsExtras(params, baseResults);   // V20.0 (S6)
   const fmt = window.MockEngine.formatCurrency;
   const theme = cvTheme(cvVerdictColor(results.verdict));
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
@@ -1271,7 +1373,7 @@ function CoverCharts(props) {
           paddingTop: 32, borderTop: `1px solid ${cvStyles.rule}` }}>
           <CoverBigStat big={`${results.successRate}`} unit="/100" label="Plans that succeed" />
           <CoverBigStat big={fmt(results.medianLegacy, { compact: true })} label={`Median legacy at ${params.endAge}`} />
-          <CoverBigStat big={results.sustainableSpending != null ? '~' + fmt(results.sustainableSpending, { compact: true }) : 'None'} label="Safe to spend / yr (est.)" />
+          <CoverBigStat big={results.sustainableSpending != null ? (results.sustainableChecked ? '' : '~') + fmt(results.sustainableSpending, { compact: true }) : 'None'} label={results.sustainableChecked ? (params.enableGuardrails ? 'Safe to spend / yr (with guardrails)' : 'Safe to spend / yr') : 'Safe to spend / yr (est.)'} />
           <CoverBigStat big={`${results.runwayYears}`} unit="yrs" label="Runway in retirement" />
         </div>
 

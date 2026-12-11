@@ -88,3 +88,30 @@ test('audit 12/13: swapping who retires first no longer changes the score with g
   const count = (rs) => rs.filter(r => !(r.everDepleted || r.everShortfall)).length;
   assert.equal(count(a), count(b), 'identical path counts');
 });
+
+test('audit 04: a missed legacy goal is named as such, not as running out of money', () => {
+  const r = A.engine.compute(plan('04'));
+  assert.equal(r.outcomeCounts.depleted, 0);
+  assert.equal(r.outcomeCounts.funded, 5000, 'bills paid in every future');
+  assert.equal(r.failCause, 'legacy');
+  assert.match(r.verdictBlurb, /what falls short/i);
+  assert.doesNotMatch(r.verdictBlurb, /runs out of money/i);
+  assert.equal(r.successRate, 1, '19 successes of 5,000 is "under 1%", never 0');
+});
+
+test('audit 04: the delay card scores exactly what applying it produces (and says the plan end moves)', () => {
+  const p = plan('04');
+  const mv = A.engine.computeMoves(p, null, {}).moves.find(x => x.id === 'delay');
+  const applied = A.normalizeParams(Object.assign({}, A.normalizeParams(p).params, { retireAge: 63 })).params;
+  const rApplied = A.successOf(A.runPaths(A.mapToReal(applied, 5000)), applied.legacyGoal);
+  assert.equal(mv.rate, rApplied);
+  assert.equal(mv.endAgeMovedTo, 64);
+  assert.match(mv.detail, /extends the plan to age 64/);
+});
+
+test('audit 05: 4 failures in 5,000 never show as 100 or as "none"', () => {
+  const r = A.engine.compute(plan('05'));
+  assert.ok(r.outcomeCounts.n - r.outcomeCounts.success > 0, 'some futures fail');
+  assert.ok(r.successRate <= 99);
+  assert.ok(r.depletionSummary.failedCount > 0 && r.depletionSummary.everDepletedShare > 0);
+});

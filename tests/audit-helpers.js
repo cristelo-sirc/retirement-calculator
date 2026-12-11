@@ -64,6 +64,7 @@ function loadAdapter() {
       ' window.__tableRowsOf = tableRowsOf; window.__buildYearTables = buildYearTables;' +
       ' window.__computeMoves = computeMoves; window.__DEFAULTS = DEFAULTS;' +
       ' window.__guardrailSummaryOf = guardrailSummaryOf; window.__normalizeParams = normalizeParams;' +
+      ' window.__successExactOf = successExactOf; window.__outcomeCountsOf = outcomeCountsOf;' +
       ' window.MockEngine = {');
   // Give the adapter the real simulatePath so runPaths / compute work headlessly.
   const eng = loadFinancialEngine();
@@ -87,6 +88,8 @@ function loadAdapter() {
     computeMoves: window.__computeMoves,
     guardrailSummaryOf: window.__guardrailSummaryOf,
     normalizeParams: window.__normalizeParams,
+    successExactOf: window.__successExactOf,
+    outcomeCountsOf: window.__outcomeCountsOf,
     simulatePath: eng.simulatePath,
     DEFAULTS: window.__DEFAULTS
   };

@@ -362,7 +362,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                   onChange={v => update('enableWindfall', v)} theme={theme} />
                 {params.enableWindfall && <CField field="windfallAmount" label="Amount" value={params.windfallAmount} step={10000} min={0} max={5000000}
                   onChange={v => update('windfallAmount', v)} format={money} theme={theme} />}
-                {params.enableWindfall && <CField field="windfallAge" label="At age" value={params.windfallAge} min={params.currentAge} max={params.endAge}
+                {params.enableWindfall && <CField field="windfallAge" label="At age" value={params.windfallAge} min={params.currentAge} max={params.endAge - 1}
                   onChange={v => update('windfallAge', v)} theme={theme} note={noteFor('windfallAge')} />}
               </CSub>
             </React.Fragment>)}

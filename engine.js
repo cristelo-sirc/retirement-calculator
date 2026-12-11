@@ -2059,15 +2059,19 @@
                     const ssWageBaseNominal = SS_WAGE_BASE * inflation;
                     const userWorkPt = (params.partTimeType || 'work') === 'work' ? userPtEarnings : 0;
                     const spouseWorkPt = (params.spousePartTimeType || 'work') === 'work' ? spousePtEarnings : 0;
-                    const payrollFor = (salaryPart, ptPart, covered) =>
-                        SS_PAYROLL_RATE * Math.min((covered ? salaryPart : 0) + ptPart, ssWageBaseNominal);
                     const addlMedicareThreshold = filingStatus === 'MFJ' ? ADDL_MEDICARE_MFJ : ADDL_MEDICARE_SINGLE;
-                    const payrollTotal = (u, s2, up, sp) => payrollFor(u, up, params.userSSCovered !== false)
-                        + payrollFor(s2, sp, params.spouseSSCovered !== false)
-                        + MEDICARE_PAYROLL_RATE * (u + s2 + up + sp)
-                        + ADDL_MEDICARE_RATE * Math.max(0, (u + s2 + up + sp) - addlMedicareThreshold);
-                    const payrollTax = payrollTotal(userSalary, spouseSalary, userWorkPt, spouseWorkPt);
-                    const ptPayrollTax = payrollTax - payrollTotal(userSalary, spouseSalary, 0, 0);   // share caused by other-income work
+                    let payrollTax = 0, ptPayrollTax = 0;
+                    if (userSalary > 0 || spouseSalary > 0 || userWorkPt > 0 || spouseWorkPt > 0) {
+                        const uCov = params.userSSCovered !== false ? userSalary : 0;
+                        const sCov = params.spouseSSCovered !== false ? spouseSalary : 0;
+                        const wagesOnly = userSalary + spouseSalary;
+                        const allWork = wagesOnly + userWorkPt + spouseWorkPt;
+                        const taxWagesOnly = SS_PAYROLL_RATE * (Math.min(uCov, ssWageBaseNominal) + Math.min(sCov, ssWageBaseNominal))
+                            + MEDICARE_PAYROLL_RATE * wagesOnly + ADDL_MEDICARE_RATE * Math.max(0, wagesOnly - addlMedicareThreshold);
+                        payrollTax = SS_PAYROLL_RATE * (Math.min(uCov + userWorkPt, ssWageBaseNominal) + Math.min(sCov + spouseWorkPt, ssWageBaseNominal))
+                            + MEDICARE_PAYROLL_RATE * allWork + ADDL_MEDICARE_RATE * Math.max(0, allWork - addlMedicareThreshold);
+                        ptPayrollTax = payrollTax - taxWagesOnly;   // share caused by other-income work
+                    }
 
                     // V20.0 (S2, audit findings 26-28): Social Security per person.
                     //  (a) own benefit (with earnings-test credit months restored from FRA on),
@@ -2105,11 +2109,11 @@
                         }
                     }
 
-                    const withholdFor = (benefit, earnings, age) =>
-                        (benefit <= 0 || age >= FRA || earnings <= ssLimitNominal) ? 0
-                            : Math.min(benefit, (earnings - ssLimitNominal) / 2 / inflation);   // today's dollars
-                    const userWithheld = withholdFor(userSSBenefit, userTestEarnings, currentYearAge);
-                    const spouseWithheld = params.spouseAge > 0 ? withholdFor(spouseSSBenefit, spouseTestEarnings, spouseCurrentAge) : 0;
+                    // earnings test, today's dollars
+                    const userWithheld = (userSSBenefit <= 0 || currentYearAge >= FRA || userTestEarnings <= ssLimitNominal) ? 0
+                        : Math.min(userSSBenefit, (userTestEarnings - ssLimitNominal) / 2 / inflation);
+                    const spouseWithheld = (params.spouseAge <= 0 || spouseSSBenefit <= 0 || spouseCurrentAge >= FRA || spouseTestEarnings <= ssLimitNominal) ? 0
+                        : Math.min(spouseSSBenefit, (spouseTestEarnings - ssLimitNominal) / 2 / inflation);
                     if (userWithheld > 0) userSSCreditMonths += Math.min(12, Math.floor(userWithheld / (userSSBenefit / 12) + 1e-9));
                     if (spouseWithheld > 0) spouseSSCreditMonths += Math.min(12, Math.floor(spouseWithheld / (spouseSSBenefit / 12) + 1e-9));
                     userSSBenefit -= userWithheld;
@@ -2288,20 +2292,22 @@
                                 : ((params.userRule55On && currentYearAge >= params.retireAge) ? Math.min(temp_userPreTax, userElig_startOfYear) : 0);
                             const spouseFree = (params.spouseAge > 0 && earlyShare(spouseCurrentAge) === 0) ? temp_spousePreTax
                                 : ((params.spouseRule55On && params.spouseAge > 0 && spouseCurrentAge >= params.spouseRetireAge) ? Math.min(temp_spousePreTax, spouseElig_startOfYear) : 0);
-                            const pullPreTax = (who, cap) => {
-                                if (gap <= 0 || cap <= 0) return 0;
-                                const pull = Math.min(cap, gap);
-                                if (who === 'user') { temp_userPreTax -= pull; withdrawals_this_pass.userPreTax += pull; }
-                                else { temp_spousePreTax -= pull; withdrawals_this_pass.spousePreTax += pull; }
-                                gap -= pull; return pull;
-                            };
-                            const order = userIsOlder ? ['user', 'spouse'] : ['spouse', 'user'];
-                            for (const who of order) pullPreTax(who, who === 'user' ? userFree : spouseFree);
-                            for (const who of order) {
-                                const before = who === 'user' ? temp_userPreTax : temp_spousePreTax;
-                                const pulled = pullPreTax(who, before);
-                                const share = earlyShare(who === 'user' ? currentYearAge : spouseCurrentAge);
-                                earlyPenalty_this_pass += EARLY_WITHDRAWAL_PENALTY * share * pulled;
+                            // (inlined for speed: this runs several times per simulated year)
+                            const firstUser = userIsOlder;
+                            for (let tier = 0; tier < 2; tier++) {
+                                for (let k = 0; k < 2; k++) {
+                                    if (gap <= 0) break;
+                                    const isUser = (k === 0) === firstUser;
+                                    let cap = isUser ? (tier === 0 ? userFree : temp_userPreTax) : (tier === 0 ? spouseFree : temp_spousePreTax);
+                                    if (isUser && tier === 0) cap = Math.min(cap, temp_userPreTax);
+                                    if (!isUser && tier === 0) cap = Math.min(cap, temp_spousePreTax);
+                                    if (cap <= 0) continue;
+                                    const pull = Math.min(cap, gap);
+                                    if (isUser) { temp_userPreTax -= pull; withdrawals_this_pass.userPreTax += pull; }
+                                    else { temp_spousePreTax -= pull; withdrawals_this_pass.spousePreTax += pull; }
+                                    gap -= pull;
+                                    if (tier === 1) earlyPenalty_this_pass += EARLY_WITHDRAWAL_PENALTY * earlyShare(isUser ? currentYearAge : spouseCurrentAge) * pull;
+                                }
                             }
 
                             // 3. Roth (No tax effect, used for convergence stability)
