@@ -20,6 +20,8 @@ const ENGINE_PARAM_NAMES = new Set([
   // V19.10: two part-time channels, one per partner (partTimeOwner retired)
   'enablePartTime', 'partTimeIncome', 'partTimeStartAge', 'partTimeEndAge',
   'spouseEnablePartTime', 'spousePartTimeIncome', 'spousePartTimeStartAge', 'spousePartTimeEndAge',
+  // V20.0 (S2): what each channel is ('work' | 'other'). Absent in the legacy DOM app = 'work'.
+  'partTimeType', 'spousePartTimeType',
   'enableWindfall', 'windfallAmount', 'windfallAge',
   'userPreTaxBalance', 'userRothBalance', 'spousePreTaxBalance', 'spouseRothBalance',
   'taxableBalance', 'currentSalary', 'userSavingsRate', 'userEmployerContributionRate',

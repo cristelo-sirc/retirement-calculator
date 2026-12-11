@@ -35,3 +35,29 @@ test('audit 02: windfall in a short year pays the bills first; no path is fully 
   const s = steady('02').log.find(y => y.age === 61);
   assert.ok(Math.abs(s.windfallToBills - 38873) <= 1, 'steady view: $38,873 of the windfall pays age-61 bills');
 });
+
+test('audit 26: wages from a job count toward the earnings test (all of a $21k benefit withheld at 62)', () => {
+  const { m, log } = steady('26');
+  const y62 = log.find(y => y.age === 62);
+  assert.equal(m.salary, 80000);
+  assert.ok(y62.ssIncome < 1, `benefit fully withheld, got ${y62.ssIncome}`);
+});
+
+test('audit 27: an annuity in the other-income box is NOT earnings-tested; work pay still is', () => {
+  const work = steady('27').log.find(y => y.age === 63);
+  assert.ok(Math.abs(work.ssIncome - 8240) <= 1, 'work pay: $21,000 - $12,760 withheld');
+  const { real } = run('27', { partTimeType: 'other', numPaths: 500 });
+  const other = A.simulatePath(Object.assign({}, real, { stockVol: 0, bondVol: 0 }), 0).log.find(y => y.age === 63);
+  assert.ok(Math.abs(other.ssIncome - 21000) <= 1, 'annuity: full $21,000');
+});
+
+test('audit 28: both claim at 62 -> own reduced + reduced spousal excess, added ($49,800)', () => {
+  const y62 = steady('28').log.find(y => y.age === 62);
+  assert.ok(Math.abs(y62.ssIncome - 49800) <= 1, `got ${y62.ssIncome}`);
+});
+
+test('audit 29: a COLA pension starts at the entered amount and grows from its first payment', () => {
+  const log = steady('29').log;
+  assert.ok(Math.abs(log.find(y => y.age === 65).pensionIncome - 50000) <= 1);
+  assert.ok(Math.abs(log.find(y => y.age === 66).pensionIncome - 51500) <= 1);
+});

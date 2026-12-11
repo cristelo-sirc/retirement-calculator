@@ -1292,7 +1292,7 @@
                 return table[age] !== undefined ? table[age] : 2.0; // 120+ per the IRS table
             }
 
-            function calculateSSBenefit(baseFRA, claimAge, currentAge, FRA, annualCOLA, earnings, limit, inflationMult = 1) {
+            function calculateSSBenefit(baseFRA, claimAge, currentAge, FRA, annualCOLA, earnings, limit, inflationMult = 1, creditMonths = 0) {
                 if (baseFRA <= 0) return 0;
                 if (currentAge < claimAge) return 0;
 
@@ -1304,7 +1304,11 @@
                     // BUG-002 fix: SSA tiered early claiming reduction
                     // First 36 months early: 5/9 of 1% per month (6.67%/yr)
                     // Beyond 36 months: 5/12 of 1% per month (5%/yr)
-                    const monthsEarly = Math.abs(yearsDiff) * 12;
+                    // V20.0 (S2): from FRA on, SSA's adjustment of the reduction factor (ARF) removes
+                    // every month whose benefit was fully withheld under the earnings test, as if the
+                    // person had claimed that much later. creditMonths defaults to 0 (unchanged math).
+                    let monthsEarly = Math.abs(yearsDiff) * 12;
+                    if (currentAge >= FRA && creditMonths > 0) monthsEarly = Math.max(0, monthsEarly - creditMonths);
                     if (monthsEarly <= 36) {
                         factor -= monthsEarly * (5 / 900); // 5/9 of 1% = 5/900
                     } else {
@@ -1398,18 +1402,22 @@
                 const userSpousalBenefit = calculateSpousalBenefit(spousePIA, userClaimAge, 67);
                 const spouseSpousalBenefit = calculateSpousalBenefit(userPIA, spouseClaimAge, 67);
 
-                // Check if spouse would benefit from spousal benefit based on user's record
-                // Compare properly adjusted amounts: spousal benefit vs own benefit (both at spouse's claiming age)
-                if (spouseSpousalBenefit > spouseOwnBenefit) {
-                    return { recipient: 'spouse', higherPIA: userPIA, lowerClaimAge: spouseClaimAge };
+                // V20.0 (S2, audit finding 28): SSA pays a dually entitled spouse their own (reduced)
+                // retirement benefit PLUS the spousal EXCESS -- half the worker's PIA minus the
+                // recipient's own PIA -- reduced separately for the months the spousal benefit starts
+                // before FRA (POMS RS 00615.010: "RIB plus excess paid"). Eligibility is therefore
+                // PIA-based. The spousal benefit can't start before BOTH have filed, so its start age
+                // (in the recipient's years) is the later of their own claim and the worker's filing.
+                // userOwnBenefit/spouseSpousalBenefit etc. above are kept for reference only.
+                const ageOffset = spouseCurrentAge - currentYearAge;   // spouse's age minus user's age
+                if (userPIA * 0.5 > spousePIA) {
+                    return { recipient: 'spouse', higherPIA: userPIA, lowerClaimAge: spouseClaimAge,
+                        excessPIA: userPIA * 0.5 - spousePIA, spousalStartAge: Math.max(spouseClaimAge, userClaimAge + ageOffset) };
                 }
-
-                // Check if user would benefit from spousal benefit based on spouse's record
-                // Compare properly adjusted amounts: spousal benefit vs own benefit (both at user's claiming age)
-                if (userSpousalBenefit > userOwnBenefit) {
-                    return { recipient: 'user', higherPIA: spousePIA, lowerClaimAge: userClaimAge };
+                if (spousePIA * 0.5 > userPIA) {
+                    return { recipient: 'user', higherPIA: spousePIA, lowerClaimAge: userClaimAge,
+                        excessPIA: spousePIA * 0.5 - userPIA, spousalStartAge: Math.max(userClaimAge, spouseClaimAge - ageOffset) };
                 }
-
                 // Neither qualifies
                 return { recipient: 'none', higherPIA: 0, lowerClaimAge: 0 };
             }
@@ -1838,6 +1846,7 @@
                 let firstShortfallAmount = 0;
                 let pathLog = [];
                 let totalTaxPaid = 0;
+                let userSSCreditMonths = 0, spouseSSCreditMonths = 0;   // V20.0 (S2): earnings-test months credited back at FRA
                 let magiHistory = [];  // V18.11 (item 4): per-year MAGI, feeds the 2-year IRMAA lookback
 
                 // Guardrail tracking variables
@@ -1971,8 +1980,15 @@
 
                     // 3. Guaranteed Income & RMDs
                     let otherIncome = 0;
-                    const userPensionMult = params.enablePensionCOLA ? inflation : 1;
-                    const spousePensionMult = params.enableSpousePensionCOLA ? inflation : 1;
+                    // V20.0 (S2, audit finding 29): the pension input is the estimated benefit AT ITS
+                    // START (the help text asks for the statement's benefit at retirement), so a COLA
+                    // compounds from the first payment year, not from today. A pension already being
+                    // paid (start age at or before today) grows from today. Pre-V20 it compounded from
+                    // year 0, overstating a deferred COLA pension (e.g. +34% after 10 years at 3%).
+                    const userPensionMult = params.enablePensionCOLA
+                        ? Math.pow(1 + params.lifestyleInflation, Math.max(0, currentYearAge - Math.max(params.pensionAge, params.currentAge))) : 1;
+                    const spousePensionMult = (params.enableSpousePensionCOLA && params.spouseAge > 0)
+                        ? Math.pow(1 + params.lifestyleInflation, Math.max(0, spouseCurrentAge - Math.max(params.spousePensionAge, params.spouseAge))) : 1;
                     if (currentYearAge >= params.pensionAge) otherIncome += params.pension * userPensionMult;
                     if (spouseCurrentAge >= params.spousePensionAge && params.spouseAge > 0) otherIncome += params.spousePension * spousePensionMult;
                     // V19.10: TWO independent part-time channels, one per partner (supersedes the
@@ -1986,36 +2002,51 @@
                     if (params.spouseAge > 0 && params.spouseEnablePartTime && spouseCurrentAge >= params.spousePartTimeStartAge && spouseCurrentAge <= params.spousePartTimeEndAge) spousePtEarnings = params.spousePartTimeIncome * inflation;
                     const ptIncome = userPtEarnings + spousePtEarnings;
 
-                    // Calculate individual SS benefits
-                    let userSSBenefit = calculateSSBenefit(params.userSS, params.userClaimAge, currentYearAge, FRA, SS_COLA, userPtEarnings, SS_EARNINGS_LIMIT * inflation, inflation);
+                    // V20.0 (S2, audit findings 26-28): Social Security per person.
+                    //  (a) own benefit (with earnings-test credit months restored from FRA on),
+                    //  (b) plus the spousal EXCESS for a lower earner, reduced separately,
+                    //  (c) then the earnings test on that person's OWN work earnings: gross wages from
+                    //      their job plus "work"-type other income. Pension/annuity/rental-type other
+                    //      income is NOT earnings (pre-V20 it was tested and job wages were not).
+                    //  (d) months fully withheld are credited back at FRA (SSA's ARF).
+                    // Disclosed simplifications: a worker's excess earnings do not reduce the benefit
+                    // their spouse draws on the worker's record, and ARF credit applies to the own
+                    // benefit only (not the spousal excess).
+                    const ssLimitNominal = SS_EARNINGS_LIMIT * inflation;
+                    const userTestEarnings = userSalary + ((params.partTimeType || 'work') === 'work' ? userPtEarnings : 0);
+                    const spouseTestEarnings = spouseSalary + ((params.spousePartTimeType || 'work') === 'work' ? spousePtEarnings : 0);
+                    let userSSBenefit = calculateSSBenefit(params.userSS, params.userClaimAge, currentYearAge, FRA, SS_COLA, 0, Infinity, inflation, userSSCreditMonths);
                     let spouseSSBenefit = 0;
                     if (params.spouseAge > 0) {
-                        spouseSSBenefit = calculateSSBenefit(params.spouseSS, params.spouseClaimAge, spouseCurrentAge, FRA, SS_COLA, spousePtEarnings, SS_EARNINGS_LIMIT * inflation, inflation);
+                        spouseSSBenefit = calculateSSBenefit(params.spouseSS, params.spouseClaimAge, spouseCurrentAge, FRA, SS_COLA, 0, Infinity, inflation, spouseSSCreditMonths);
                     }
 
-                    // Apply spousal benefit if enabled
                     if (params.enableSpousalBenefit && params.spouseAge > 0) {
                         const spousalInfo = determineSpousalBenefitRecipient(
-                            params.userSS,
-                            params.spouseSS,
-                            params.userClaimAge,
-                            params.spouseClaimAge,
-                            currentYearAge,
-                            spouseCurrentAge
+                            params.userSS, params.spouseSS, params.userClaimAge, params.spouseClaimAge,
+                            currentYearAge, spouseCurrentAge
                         );
-
-                        if (spousalInfo.recipient === 'spouse') {
-                            // Spouse gets spousal benefit based on user's record
-                            // COLA handled externally via * inflation (BUG-001 fix)
-                            const spousalAmount = calculateSpousalBenefit(spousalInfo.higherPIA, spousalInfo.lowerClaimAge, FRA);
-                            spouseSSBenefit = Math.max(spouseSSBenefit, spousalAmount);
-                        } else if (spousalInfo.recipient === 'user') {
-                            // User gets spousal benefit based on spouse's record
-                            // COLA handled externally via * inflation (BUG-001 fix)
-                            const spousalAmount = calculateSpousalBenefit(spousalInfo.higherPIA, spousalInfo.lowerClaimAge, FRA);
-                            userSSBenefit = Math.max(userSSBenefit, spousalAmount);
+                        if (spousalInfo.recipient !== 'none') {
+                            const recipientAge = spousalInfo.recipient === 'spouse' ? spouseCurrentAge : currentYearAge;
+                            if (recipientAge >= spousalInfo.spousalStartAge) {
+                                // calculateSpousalBenefit(2, age, FRA) = the spousal reduction factor at that
+                                // start age (no delayed credits); apply it to the excess. COLA external (BUG-001).
+                                const factor = calculateSpousalBenefit(2, spousalInfo.spousalStartAge, FRA);
+                                const excess = spousalInfo.excessPIA * factor;
+                                if (spousalInfo.recipient === 'spouse') spouseSSBenefit += excess; else userSSBenefit += excess;
+                            }
                         }
                     }
+
+                    const withholdFor = (benefit, earnings, age) =>
+                        (benefit <= 0 || age >= FRA || earnings <= ssLimitNominal) ? 0
+                            : Math.min(benefit, (earnings - ssLimitNominal) / 2 / inflation);   // today's dollars
+                    const userWithheld = withholdFor(userSSBenefit, userTestEarnings, currentYearAge);
+                    const spouseWithheld = params.spouseAge > 0 ? withholdFor(spouseSSBenefit, spouseTestEarnings, spouseCurrentAge) : 0;
+                    if (userWithheld > 0) userSSCreditMonths += Math.min(12, Math.floor(userWithheld / (userSSBenefit / 12) + 1e-9));
+                    if (spouseWithheld > 0) spouseSSCreditMonths += Math.min(12, Math.floor(spouseWithheld / (spouseSSBenefit / 12) + 1e-9));
+                    userSSBenefit -= userWithheld;
+                    spouseSSBenefit -= spouseWithheld;
 
                     let ssIncome = (userSSBenefit + spouseSSBenefit) * inflation;
 
