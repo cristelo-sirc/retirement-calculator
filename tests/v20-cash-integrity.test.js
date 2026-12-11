@@ -12,8 +12,9 @@ const { simulatePath } = loadFinancialEngine();
 function identityViolations(r) {
   const bad = [];
   for (const y of r.log) {
+    // V20.0 (S3): payroll tax comes out of wages/work income before anything is spent.
     const sources = y.wages + y.pensionIncome + y.partTimeIncome + y.ssIncome + y.rmd + y.totalWithdrawal
-      + (y.windfallToBills || 0) + (y.unfundedNeed || 0);
+      + (y.windfallToBills || 0) + (y.unfundedNeed || 0) - (y.payrollTax || 0);
     const uses = y.spending + y.taxBill + (y.surplusBanked || 0);
     // Only years with modeled spending: once anyone is retired, or any year with unpaid need.
     if (y.spending > 0 || y.unfundedNeed > 0) {
@@ -21,7 +22,7 @@ function identityViolations(r) {
       // excess salary is assumed spent on unmodeled living costs and is never banked. Anything
       // else -- a deficit, or an excess larger than wages -- is a real imbalance.
       const excess = sources - uses;
-      if (excess < -1 || excess > y.wages + 1) bad.push({ age: y.age, diff: excess });
+      if (excess < -1 || excess > y.wages - (y.payrollTax || 0) + 1) bad.push({ age: y.age, diff: excess });
     }
   }
   return bad;

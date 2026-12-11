@@ -63,6 +63,9 @@
     // Social Security earnings test and payroll tax); 'other' = pension, annuity or rental income
     // (does not). Absent in older plans -> 'work', which is exactly how they were modeled before.
     partTimeType: 'work', spousePartTimeType: 'work',
+    // V20.0 (S3): a job that does NOT pay Social Security tax (Medicare only). Off = covered,
+    // the usual case; older plans have no key -> off.
+    jobNoSS: false, spouseJobNoSS: false,
 
     enableWindfall: false, windfallAmount: 0, windfallAge: 70,
     enableRothConversion: false, rothConversionAmount: 0, rothConversionStartAge: 65, rothConversionEndAge: 72,
@@ -200,6 +203,8 @@
       spousePartTimeStartAge: m.spousePartTimeStartAge || m.spouseRetireAge || m.retireAge,
       spousePartTimeEndAge: m.spousePartTimeEndAge || m.endAge,
       partTimeType: m.partTimeType === 'other' ? 'other' : 'work',                          // V20.0 (S2)
+      userSSCovered: !m.jobNoSS,                                                            // V20.0 (S3)
+      spouseSSCovered: partner ? !m.spouseJobNoSS : true,                                   // V20.0 (S3)
       spousePartTimeType: (partner && m.spousePartTimeType === 'other') ? 'other' : 'work',  // V20.0 (S2)
 
       enableWindfall: !!m.enableWindfall,

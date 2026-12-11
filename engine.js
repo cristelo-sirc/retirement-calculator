@@ -2,6 +2,28 @@
             const MODEL_BASE_YEAR = 2026;
             const STD_DEDUCTION_SINGLE = 16100;
             const STD_DEDUCTION_MFJ = 32200;
+            // V20.0 (S3, audit finding 31): age-based deductions (2026). The additional standard
+            // deduction is per person 65+ and inflation-indexed (grown with bracketMult like the SD).
+            // The temporary senior deduction (OBBBA) is $6,000 per person 65+ for tax years 2025-2028,
+            // reduced by 6% of MAGI over $75k single / $150k joint, computed separately for each
+            // qualifying spouse; its dollar amounts are fixed by statute (not indexed).
+            const ADDL_SD_65_SINGLE = 2050;
+            const ADDL_SD_65_MFJ = 1650;
+            const SENIOR_DEDUCTION = 6000;
+            const SENIOR_DEDUCTION_LAST_YEAR = 2028;
+            const SENIOR_PHASEOUT_SINGLE = 75000;
+            const SENIOR_PHASEOUT_MFJ = 150000;
+            const SENIOR_PHASEOUT_RATE = 0.06;
+            // V20.0 (S3, audit payroll finding): employee payroll taxes on wages. Social Security
+            // 6.2% up to the 2026 wage base (assumed to grow with inflation; the real base grows
+            // with national wages), Medicare 1.45% on all wages, and the 0.9% Additional Medicare
+            // Tax on household wages above $200k single / $250k joint (statutory, not indexed).
+            const SS_WAGE_BASE = 184500;
+            const SS_PAYROLL_RATE = 0.062;
+            const MEDICARE_PAYROLL_RATE = 0.0145;
+            const ADDL_MEDICARE_RATE = 0.009;
+            const ADDL_MEDICARE_SINGLE = 200000;
+            const ADDL_MEDICARE_MFJ = 250000;
 
             // Pre-TCJA Standard Deductions (for 2026+ if sunset enabled)
             const STD_DEDUCTION_SINGLE_PRE_TCJA = 7850;  // Approx 2017 adjusted
@@ -1896,6 +1918,11 @@
                     }
                     const portfolioR = (currentStockAllocation * stockR) + ((1 - currentStockAllocation) * bondR);
 
+                    // V20.0 (S3, audit finding 30): the IRS RMD uses the PRIOR December 31 balance,
+                    // i.e. the balance before this year's return. Captured here, before growth.
+                    const userPreTax_priorYearEnd = userPreTax;
+                    const spousePreTax_priorYearEnd = spousePreTax;
+
                     // Apply return to start-of-year balances
                     userPreTax *= (1 + portfolioR);
                     userRoth *= (1 + portfolioR);
@@ -2002,6 +2029,24 @@
                     if (params.spouseAge > 0 && params.spouseEnablePartTime && spouseCurrentAge >= params.spousePartTimeStartAge && spouseCurrentAge <= params.spousePartTimeEndAge) spousePtEarnings = params.spousePartTimeIncome * inflation;
                     const ptIncome = userPtEarnings + spousePtEarnings;
 
+                    // V20.0 (S3): employee payroll tax. Gross wages (pre-tax 401k contributions do NOT
+                    // reduce payroll-tax wages) plus "work"-type other income. A job marked as not
+                    // covered by Social Security (many Texas school districts) pays Medicare only;
+                    // other work is assumed covered. Work-type other income is taxed at the employee
+                    // rate (disclosed: self-employment pays roughly double).
+                    const ssWageBaseNominal = SS_WAGE_BASE * inflation;
+                    const userWorkPt = (params.partTimeType || 'work') === 'work' ? userPtEarnings : 0;
+                    const spouseWorkPt = (params.spousePartTimeType || 'work') === 'work' ? spousePtEarnings : 0;
+                    const payrollFor = (salaryPart, ptPart, covered) =>
+                        SS_PAYROLL_RATE * Math.min((covered ? salaryPart : 0) + ptPart, ssWageBaseNominal);
+                    const addlMedicareThreshold = filingStatus === 'MFJ' ? ADDL_MEDICARE_MFJ : ADDL_MEDICARE_SINGLE;
+                    const payrollTotal = (u, s2, up, sp) => payrollFor(u, up, params.userSSCovered !== false)
+                        + payrollFor(s2, sp, params.spouseSSCovered !== false)
+                        + MEDICARE_PAYROLL_RATE * (u + s2 + up + sp)
+                        + ADDL_MEDICARE_RATE * Math.max(0, (u + s2 + up + sp) - addlMedicareThreshold);
+                    const payrollTax = payrollTotal(userSalary, spouseSalary, userWorkPt, spouseWorkPt);
+                    const ptPayrollTax = payrollTax - payrollTotal(userSalary, spouseSalary, 0, 0);   // share caused by other-income work
+
                     // V20.0 (S2, audit findings 26-28): Social Security per person.
                     //  (a) own benefit (with earnings-test credit months restored from FRA on),
                     //  (b) plus the spousal EXCESS for a lower earner, reduced separately,
@@ -2053,10 +2098,10 @@
 
                     let userRmd = 0, spouseRmd = 0;
                     const userDistPeriod = getDistributionPeriod(currentYearAge);
-                    if (userDistPeriod > 0 && userPreTax > 0) { userRmd = userPreTax_startOfYear / userDistPeriod; }
+                    if (userDistPeriod > 0 && userPreTax > 0) { userRmd = Math.min(userPreTax_startOfYear, userPreTax_priorYearEnd / userDistPeriod); }   // V20.0 (S3)
                     if (params.spouseAge > 0) {
                         const spouseDistPeriod = getDistributionPeriod(spouseCurrentAge);
-                        if (spouseDistPeriod > 0 && spousePreTax > 0) { spouseRmd = spousePreTax_startOfYear / spouseDistPeriod; }
+                        if (spouseDistPeriod > 0 && spousePreTax > 0) { spouseRmd = Math.min(spousePreTax_startOfYear, spousePreTax_priorYearEnd / spouseDistPeriod); }   // V20.0 (S3)
                     }
                     const totalRmd = userRmd + spouseRmd;
 
@@ -2081,6 +2126,8 @@
                         housing += params.propertyTax * Math.pow(1 + params.lifestyleInflation, i);
                     } else if (retirementStarted) { housing += (params.monthlyRent * 12) * inflation; }
 
+                    // V20.0 (S3): people 65+ by year-end, for the age-based deductions.
+                    const age65Count = (currentYearAge >= 65 ? 1 : 0) + (params.spouseAge > 0 && spouseCurrentAge >= 65 ? 1 : 0);
                     let medicareCount = 0;
                     if (currentYearAge >= 65) medicareCount++;
                     if (spouseCurrentAge >= 65) medicareCount++;
@@ -2119,7 +2166,7 @@
                         const guardrailIrmaaEstimate = (medicareCount > 0 && i >= 2 && magiHistory[i - 2] != null)
                             ? calculateIRMAA(magiHistory[i - 2], filingStatus, bracketMult) * medicareCount
                             : (guardrailTaxUsable ? guardrailPrevIrmaa * (1 + params.lifestyleInflation) : 0);
-                        const guardrailIncome = userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome;
+                        const guardrailIncome = userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome - payrollTax;   // V20.0 (S3): net of payroll tax
                         const guardrailPortfolioNeed = Math.max(0, baseLifestyle * inflation * guardrailSpendingMultiplier + housing + health + guardrailTaxEstimate + guardrailIrmaaEstimate - guardrailIncome);
                         const projectedWithdrawalRate = guardrailPortfolioNeed / currentTotalBalance;
 
@@ -2180,7 +2227,7 @@
                         let temp_spouseRoth = spouseRoth_startOfYear;
 
                         // 5a. Calculate available non-portfolio/non-tax-burdened cash
-                        const availableCash = userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome + totalRmd;
+                        const availableCash = userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome + totalRmd - payrollTax;   // V20.0 (S3): net of payroll tax
 
                         // V19.5 (F-IRMAA-SKIP fix): snapshot the totalNeed this pass's withdrawals
                         // are actually based on, so convergence can confirm it hasn't since moved.
@@ -2271,8 +2318,22 @@
                         const currentCalendarYear = MODEL_BASE_YEAR + i;
                         const useTCJASunset = params.enableTCJASunset && currentCalendarYear >= 2026;
 
-                        const federalOrdinaryTax = calculateFederalOrdinaryTax(currentOrdIncome, filingStatus, bracketMult, bracketMult, useTCJASunset);
-                        const capGainsTax = calculateCapGainsTax(taxableGains_this_pass, currentOrdIncome, filingStatus, bracketMult, bracketMult);
+                        // V20.0 (S3): age-based deductions act exactly like extra standard deduction, so the
+                        // ordinary income handed to the ordinary and capital-gains routines is reduced by
+                        // them (gains still stack on top, and any leftover deduction offsets gains, F-CG-SD).
+                        // NIIT, IRMAA, taxable-SS and state tax keep using undeducted income.
+                        let ageDeduction = 0;
+                        if (age65Count > 0) {
+                            ageDeduction += age65Count * (filingStatus === 'MFJ' ? ADDL_SD_65_MFJ : ADDL_SD_65_SINGLE) * bracketMult;
+                            if (currentCalendarYear <= SENIOR_DEDUCTION_LAST_YEAR) {
+                                const magi = currentOrdIncome + taxableGains_this_pass;
+                                const over = Math.max(0, magi - (filingStatus === 'MFJ' ? SENIOR_PHASEOUT_MFJ : SENIOR_PHASEOUT_SINGLE));
+                                ageDeduction += age65Count * Math.max(0, SENIOR_DEDUCTION - SENIOR_PHASEOUT_RATE * over);
+                            }
+                        }
+                        const ordinaryAfterAgeDeduction = currentOrdIncome - ageDeduction;
+                        const federalOrdinaryTax = calculateFederalOrdinaryTax(ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult, useTCJASunset);
+                        const capGainsTax = calculateCapGainsTax(taxableGains_this_pass, ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult);
                         const niitTax = calculateNIIT(currentOrdIncome, taxableGains_this_pass, filingStatus);
                         const stateTax = calculateStateTax(currentOrdIncome, taxableGains_this_pass, params.stateTaxRate, filingStatus, bracketMult);
 
@@ -2320,7 +2381,7 @@
                     // take-home pay is assumed to fund real, unmodeled living expenses -- sweeping
                     // leftover salary into savings here would silently double-count it as both
                     // implicit living expenses AND portfolio growth.
-                    const finalAvailableCash = otherIncome + ptIncome + ssIncome + totalRmd;
+                    const finalAvailableCash = otherIncome + ptIncome + ssIncome + totalRmd - ptPayrollTax;   // V20.0 (S3)
                     const surplusCash = retirementStarted ? Math.max(0, finalAvailableCash + totalWithdrawal - totalNeed - finalTax) : 0;
                     taxable += surplusCash;
 
@@ -2337,7 +2398,7 @@
                     // discretionary draw. Only counted once retirement spending has started (while
                     // everyone works, spending is not modeled and wages fund real life).
                     let unfundedNeed = retirementStarted
-                        ? Math.max(0, totalNeed + finalTax - (userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome + totalRmd + totalWithdrawal))
+                        ? Math.max(0, totalNeed + finalTax - (userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome + totalRmd + totalWithdrawal - payrollTax))
                         : 0;
 
                     // Apply Windfall. V20.0 (S1): a windfall arriving in a year with unpaid bills pays
@@ -2405,6 +2466,7 @@
                         wdRoth: withdrawals_converged.userRoth + withdrawals_converged.spouseRoth,
                         inflation: inflation,
                         isSolvent: isSolvent,
+                        payrollTax: payrollTax,           // V20.0 (S3): employee Social Security + Medicare tax on wages and work income
                         unfundedNeed: unfundedNeed,       // V20.0 (S1): spending + tax this year that no cash covered
                         windfallToBills: windfallToBills, // V20.0 (S1): part of this year's windfall spent on unpaid bills (not banked)
                         surplusBanked: surplusCash, // V19.5 (F-SURPLUS): leftover guaranteed-income cash banked into taxable this year

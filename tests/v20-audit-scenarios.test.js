@@ -61,3 +61,14 @@ test('audit 29: a COLA pension starts at the entered amount and grows from its f
   assert.ok(Math.abs(log.find(y => y.age === 65).pensionIncome - 50000) <= 1);
   assert.ok(Math.abs(log.find(y => y.age === 66).pensionIncome - 51500) <= 1);
 });
+
+test('audit 30: RMD at 75 is the prior-year pre-tax balance / 24.6 (~$79,966), not the post-return $85,563', () => {
+  const log = steady('30').log;
+  const y75 = log.find(y => y.age === 75);
+  assert.ok(Math.abs(y75.rmd - 79966) <= 2, `got ${y75.rmd}`);
+});
+
+test('audit 31: 65-year-old filer gets the age deductions ($4,054, not $5,020)', () => {
+  const y = steady('31').log[0];
+  assert.ok(Math.abs(y.taxBill - 4054) <= 1, `got ${y.taxBill}`);
+});

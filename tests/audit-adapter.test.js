@@ -22,6 +22,8 @@ const ENGINE_PARAM_NAMES = new Set([
   'spouseEnablePartTime', 'spousePartTimeIncome', 'spousePartTimeStartAge', 'spousePartTimeEndAge',
   // V20.0 (S2): what each channel is ('work' | 'other'). Absent in the legacy DOM app = 'work'.
   'partTimeType', 'spousePartTimeType',
+  // V20.0 (S3): Social Security coverage of each job (absent = covered).
+  'userSSCovered', 'spouseSSCovered',
   'enableWindfall', 'windfallAmount', 'windfallAge',
   'userPreTaxBalance', 'userRothBalance', 'spousePreTaxBalance', 'spouseRothBalance',
   'taxableBalance', 'currentSalary', 'userSavingsRate', 'userEmployerContributionRate',
