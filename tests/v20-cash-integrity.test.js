@@ -82,3 +82,17 @@ test('V20 S1: a plan with no shortfall years is unaffected (no unpaid need anywh
   assert.equal(r.everShortfall, false);
   assert.ok(r.log.every(y => y.unfundedNeed === 0 && y.windfallToBills === 0));
 });
+
+test('V20 S5: couple symmetry holds WITH guardrails on (household trigger)', () => {
+  const mk = (uR, sR) => auditParams({ currentAge: 55, spouseAge: 55, retireAge: uR, spouseRetireAge: sR, endAge: 90,
+    userPreTaxBalance: 500000, spousePreTaxBalance: 500000, taxableBalance: 90000, lifestyleSpending: 110000,
+    currentSalary: 50000, spouseCurrentSalary: 50000, userPriorYearWages: 50000, spousePriorYearWages: 50000,
+    userSS: 20000, spouseSS: 20000, userClaimAge: 67, spouseClaimAge: 67,
+    enableGuardrails: true, guardrailCeiling: 0.06, guardrailFloor: 0.04, guardrailAdjustment: 0.10, guardrailMinSpending: 0.75,
+    stockVol: 0.15, bondVol: 0.05 });
+  for (let i = 0; i < 50; i++) {
+    const a = simulatePath(mk(56, 61), i), b = simulatePath(mk(61, 56), i);
+    assert.ok(Math.abs(a.finalBalance - b.finalBalance) < 1, `path ${i}`);
+    assert.equal(a.everShortfall || a.everDepleted, b.everShortfall || b.everDepleted);
+  }
+});

@@ -81,3 +81,10 @@ test('audit 32: retiring at 55 -- 10% applies unless the Rule of 55 answer is ye
   assert.equal(yes.earlyPenalty, 0);
   assert.ok(Math.abs(yes.totalWithdrawal - 91242) <= 2, `got ${yes.totalWithdrawal}`);
 });
+
+test('audit 12/13: swapping who retires first no longer changes the score with guardrails on', () => {
+  const a = run('12').results, b = run('13').results;
+  assert.equal(A.successOf(a, 0), A.successOf(b, 0));
+  const count = (rs) => rs.filter(r => !(r.everDepleted || r.everShortfall)).length;
+  assert.equal(count(a), count(b), 'identical path counts');
+});

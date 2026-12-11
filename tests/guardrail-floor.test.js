@@ -154,7 +154,12 @@ test('G13. the year after Roth conversions end, last year\'s conversion tax does
     lifestyleSpending: 95000, enableRothConversion: true, rothConversionAmount: 150000,
     rothConversionStartAge: 60, rothConversionEndAge: 64 }), 0);
   const at = (a) => r.log.find(y => y.age === a).guardrailMult;
-  close(at(64), 0.9, 'the age-64 cut is real (draw 7.5%)');
+  // V20.0 (S5) EXPECTATION CHANGE: the gauge now reads the START-of-year balance (this year's
+  // return is unknown when spending is set), which is ~4% lower here, so the conversion-heavy years
+  // cross the ceiling one year earlier: cuts at 63 and 64 (0.9 x 0.9 = 0.81) instead of 64 only.
+  // The property under test is unchanged: the conversions' tax does not cause an extra cut at 65.
+  close(at(63), 0.9, 'the age-63 cut is real');
+  close(at(64), 0.81, 'the age-64 cut is real');
   close(at(65), at(64), 'no extra cut at 65');
 });
 

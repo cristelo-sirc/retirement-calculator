@@ -1890,6 +1890,7 @@
 
                 // Guardrail tracking variables
                 let previousYearBalance = userPreTax + userRoth + spousePreTax + spouseRoth + taxable;
+                let previousStartBalance = previousYearBalance;   // V20.0 (S5)
                 let guardrailSpendingMultiplier = 1.0;  // Cumulative adjustment from guardrails
                 let guardrailTriggersThisPath = 0;
                 // V19.21: the gauge's tax estimate is last year's tax bill grown by inflation, used only when
@@ -2171,10 +2172,16 @@
                     if (params.enableSpendingReduction && currentYearAge >= params.spendingReductionAge) baseLifestyle *= (1 - params.spendingReductionPercent);
 
                     // Apply Guardrails (Guyton-Klinger style)
-                    const currentTotalBalance = userPreTax_startOfYear + spousePreTax_startOfYear + taxable_startOfYear + userRoth_startOfYear + spouseRoth_startOfYear;
+                    // V20.0 (S5, audit section 03): the gauge is set from the balance at the START of the
+                    // year (last year's ending balance) -- this year's market return isn't known when the
+                    // year's spending is decided. Pre-V20 it used the balance after this year's return.
+                    const currentTotalBalance = startingTotalBalance;
                     // V19.21: this year's tax situation, for the gauge's tax-estimate rule (see guardrailPrevTax).
                     const guardrailTaxState = (userWorking ? 1 : 0) + (spouseWorking ? 2 : 0) + (rothConversion > 0 ? 4 : 0);
-                    if (params.enableGuardrails && currentYearAge >= params.retireAge && currentTotalBalance > 0 && i > 0) {
+                    // V20.0 (S5, audit cases 12/13): guardrails start when the HOUSEHOLD's retirement spending
+                    // starts (either partner retired), the same trigger spending uses. Pre-V20 they waited for
+                    // the primary person, so listing the earlier retiree as "partner" changed the score.
+                    if (params.enableGuardrails && retirementStarted && currentTotalBalance > 0 && i > 0) {
                         // V19.21: the gauge measures what the PORTFOLIO must pay this year: spending +
                         // housing + healthcare + estimated taxes, minus wages, pensions, part-time pay and
                         // Social Security, as a share of the portfolio. Before V19.21 it divided the lifestyle
@@ -2204,13 +2211,13 @@
                         // V19.21: raises only win back earlier trims; spending never rises above plan. Uncapped,
                         // the corrected gauge (near 0% when income covers the budget) raised spending ~2x, and the
                         // down-year reset below then dropped it 25%+ in one year in about half of futures.
-                        else if (projectedWithdrawalRate < params.guardrailFloor && currentTotalBalance > previousYearBalance && guardrailSpendingMultiplier < 1) {
+                        else if (projectedWithdrawalRate < params.guardrailFloor && currentTotalBalance > previousStartBalance && guardrailSpendingMultiplier < 1) {
                             guardrailSpendingMultiplier = Math.min(1, guardrailSpendingMultiplier * (1 + params.guardrailAdjustment));
                             guardrailTriggersThisPath++;
                         }
                         // Capital preservation: never increase beyond original if portfolio dropped
                         // (inert since V19.21's raise cap keeps the multiplier at or below 1; kept as a guard)
-                        if (currentTotalBalance < previousYearBalance && guardrailSpendingMultiplier > 1.0) {
+                        if (currentTotalBalance < previousStartBalance && guardrailSpendingMultiplier > 1.0) {
                             guardrailSpendingMultiplier = Math.min(guardrailSpendingMultiplier, 1.0);
                         }
                     }
@@ -2537,6 +2544,9 @@
                     });
 
                     // Update previous year balance for guardrails
+                    // V20.0 (S5): "did the portfolio grow?" now compares this year's starting balance
+                    // with last year's starting balance (both known when spending is set).
+                    previousStartBalance = startingTotalBalance;
                     previousYearBalance = totalBal;
                     guardrailPrevTax = finalTax;              // V19.21: feeds next year's gauge tax estimate
                     guardrailPrevIrmaa = irmaa;
