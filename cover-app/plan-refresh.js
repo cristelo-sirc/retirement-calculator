@@ -350,6 +350,36 @@
     return null;
   }
 
+  // V20.0 (S7, audit section 04): what a plan file must contain before it may replace the plan in
+  // this browser. A file with ONE recognizable field used to load and fill the rest with the
+  // sample household ($950,000 of invented balances), which auto-save then made permanent.
+  // Required: ages, the spending target and at least one savings/salary figure. Settings that
+  // older Compass versions never wrote are not "missing" -- they get their standard values, as
+  // they always have. Returns { ok, error } or { ok: true, missing: [keys] } for the preview.
+  var PLAN_KEYS_ADDED_LATER = ['partTimeType', 'spousePartTimeType', 'jobNoSS', 'spouseJobNoSS',
+    'rule55', 'rule55Amount', 'spouseRule55', 'spouseRule55Amount', 'guardrailMinSpending',
+    'salaryGrowth', 'spouseSalaryGrowth', 'priorYearWages', 'spousePriorYearWages',
+    'employerContributionRate', 'spouseEmployerContributionRate', 'employerContributionDest',
+    'spouseEmployerContributionDest', 'spouseEnablePartTime', 'spousePartTimeIncome',
+    'spousePartTimeStartAge', 'spousePartTimeEndAge', 'numPaths'];
+  var PLAN_REQUIRED = ['currentAge', 'retireAge', 'spending'];
+  var PLAN_MONEY = ['userPreTax', 'userRoth', 'taxable', 'salary', 'spousePreTax', 'spouseRoth'];
+  function checkPlanFile(raw, defaults) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'That doesn’t look like a Compass plan file.' };
+    var absent = PLAN_REQUIRED.filter(function (k) { return raw[k] === undefined; });
+    var hasMoney = PLAN_MONEY.some(function (k) { return raw[k] !== undefined; });
+    if (absent.length || !hasMoney) {
+      return { ok: false, error: 'That file is missing basic plan numbers (ages, spending or savings), so Compass didn’t load it. Your current plan is unchanged.' };
+    }
+    var missing = Object.keys(defaults || {}).filter(function (k) {
+      if (raw[k] !== undefined) return false;
+      if (PLAN_KEYS_ADDED_LATER.indexOf(k) !== -1) return false;
+      if (raw.hasPartner === false && /^spouse/.test(k)) return false;
+      return true;
+    });
+    return { ok: true, missing: missing };
+  }
+
   var api = {
     decideStamp: decideStamp,
     describeStaleness: describeStaleness,
@@ -368,7 +398,9 @@
     adjustedFields: adjustedFields,
     updateHeadline: updateHeadline,
     findConflicts: findConflicts,
-    conflictNote: conflictNote
+    conflictNote: conflictNote,
+    checkPlanFile: checkPlanFile,
+    PLAN_KEYS_ADDED_LATER: PLAN_KEYS_ADDED_LATER
   };
 
   if (typeof module === 'object' && module.exports) module.exports = api;

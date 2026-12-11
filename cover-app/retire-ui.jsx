@@ -77,7 +77,7 @@ const FIELD_INFO = {
 
   savingsDest: { help: 'Where new savings land.', detail: 'Pre-tax (traditional 401k/IRA) lowers today’s taxes but is taxed on withdrawal; Roth is taxed now but tax-free later. Split puts half in each. This shapes your future tax bill, not how much you save.' },
 
-  healthcare65: { help: 'Medicare premiums, supplements, out-of-pocket.', detail: 'Medicare premiums plus out-of-pocket costs once you’re eligible at 65, per person, in today’s dollars. Added on top of your spending for the rest of the plan. Leaving this at $0 understates a real, lifelong cost.' },
+  healthcare65: { help: 'Medicare premiums, supplements, out-of-pocket.', detail: 'Medicare premiums plus out-of-pocket costs once you’re eligible at 65, per person, in today’s dollars. Added on top of your spending for the rest of the plan. The sample plan uses $2,435, the 2026 standard Medicare Part B premium alone; most people pay more once drug coverage, a supplement, dental and out-of-pocket costs are added. Leaving this at $0 understates a real, lifelong cost.' },
   healthcareInflation: { help: 'Medical costs rise faster than everyday prices.', detail: 'Medical costs have historically grown faster than general inflation, so this is set higher than the everyday inflation figure by default.' },
   spendingReduction: { help: 'Many people naturally slow down in their 80s.', detail: 'Research shows spending often tapers in the “slow-go” years. Turn this on to model a permanent step-down in the budget from a chosen age onward.' },
   spendingReductionAge: { help: 'When the slowdown starts.', detail: 'From this age, your annual spending drops by the percentage below and stays there for the rest of the plan.' },

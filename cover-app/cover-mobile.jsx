@@ -547,7 +547,8 @@
             </MSub>
             <MSub title="Healthcare">
               <MStep field="healthcare" label="Healthcare / yr to 65" value={params.healthcare} step={1000} min={0} max={60000} onChange={v => update('healthcare', v)} format={money} />
-              <MStep field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money} />
+              <MStep field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money}
+                note={params.healthcare65 === 0 ? '$0 means no health costs after 65. Even the standard Medicare Part B premium alone is about $2,435 a person a year (2026).' : params.healthcare65 === 2435 ? 'This is the 2026 standard Medicare Part B premium alone. It leaves out drug coverage, supplements, dental and out-of-pocket costs.' : undefined} />
               <MStep field="healthcareInflation" label="Healthcare inflation" value={params.healthcareInflation} step={0.5} min={0} max={12} onChange={v => update('healthcareInflation', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
             </MSub>
             <MSub title="Later-life changes">

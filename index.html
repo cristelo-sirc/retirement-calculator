@@ -87,6 +87,17 @@
       // retirement age still showed 65) while the engine silently used a corrected 66.
       const [adjustNote, setAdjustNote] = useState(null);
       const [params, setParamsRaw] = useState(() => {
+        // V20.0 (S7): before V20 re-saves the stored plan (it adds the new settings), keep a one-time
+        // untouched copy of what was stored. Older versions ignore this key; it is the restore point
+        // for a rollback. Never overwritten once written.
+        try {
+          var prior = localStorage.getItem(SAVE_KEY);
+          if (prior && localStorage.getItem('compassParamsPreV20') === null) {
+            localStorage.setItem('compassParamsPreV20', prior);
+            var priorStamp = localStorage.getItem(STAMP_KEY);
+            if (priorStamp !== null) localStorage.setItem('compassParamsSavedAtPreV20', priorStamp);
+          }
+        } catch (e) {}
         try { var s = localStorage.getItem(SAVE_KEY); if (s) return window.MockEngine.normalizeParams(JSON.parse(s)).params; } catch (e) {}
         return window.MockEngine.normalizeParams(window.MockEngine.DEFAULTS).params;
       });
@@ -288,7 +299,7 @@
     window._engineReady.then((engineLoaded) => {
       if (!engineLoaded) { root.render(<EngineLoadError />); return; }
       rootEl.dataset.appRendered = 'true'; // tells the plain-JS vendor-failure fallback to stand down
-      root.render(<AppErrorBoundary><App /></AppErrorBoundary>);
+      root.render(<AppErrorBoundary><App />{window.PlanLoadPreview && <window.PlanLoadPreview />}</AppErrorBoundary>);   // V20.0 (S7): load preview overlay
     });
   </script>
 </body>

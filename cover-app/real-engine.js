@@ -46,7 +46,10 @@
     salaryGrowth: 2.5, spouseSalaryGrowth: 2.5,
 
     spending: 115000, inflation: 2.5, legacyGoal: 0,
-    healthcare: 8000, healthcare65: 0, healthcareInflation: 5.0,            // healthcare = pre-65, annual/person
+    // V20.0 (S7, audit section 03): the sample's post-65 health cost is the 2026 standard Medicare
+    // Part B premium ALONE ($202.90 x 12 = $2,434.80 -> $2,435 per person), labeled as such in the
+    // inputs. It was $0, which the score accepted silently.
+    healthcare: 8000, healthcare65: 2435, healthcareInflation: 5.0,         // healthcare = pre-65, annual/person
     enableSpendingReduction: false, spendingReductionAge: 75, spendingReductionPercent: 20,
 
     ssBenefit: 33600, ssClaimAge: 67, spouseSS: 22800, spouseClaimAge: 67,  // annual
@@ -123,6 +126,17 @@
     partTimeType: ['work', 'other'], spousePartTimeType: ['work', 'other'],   // V20.0 (S2)
     rule55: ['all', 'part', 'no', 'unsure'], spouseRule55: ['all', 'part', 'no', 'unsure']   // V20.0 (S4)
   };
+  var V20_ADDED_KEYS = ['partTimeType', 'spousePartTimeType', 'jobNoSS', 'spouseJobNoSS',
+    'rule55', 'rule55Amount', 'spouseRule55', 'spouseRule55Amount'];
+  function isLegacySampleV1922(raw) {
+    var keys = Object.keys(DEFAULTS);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (k === 'healthcare65' || V20_ADDED_KEYS.indexOf(k) !== -1) continue;
+      if (raw[k] !== DEFAULTS[k]) return false;
+    }
+    return true;
+  }
   function normalizeParams(raw) {
     raw = (raw && typeof raw === 'object') ? raw : {};
     // V19.10 migration: plans saved under V19.9's single-channel model with
@@ -161,6 +175,10 @@
         else out[k] = String(v);
       } else { out[k] = dv; }
     });
+    // V20.0 (S7): an UNTOUCHED V19.22 sample (every pre-V20 setting equal to the old sample, with
+    // the old $0 post-65 health cost) is upgraded to the new sample, so it is still recognized as the
+    // sample rather than relabeled as a personal plan. Checked on RAW (migration rule). Idempotent.
+    if (raw.healthcare65 === 0 && isLegacySampleV1922(raw)) { out.healthcare65 = DEFAULTS.healthcare65; }
     // Cross-field rules: ages must strictly increase.
     if (out.retireAge <= out.currentAge) { out.retireAge = Math.min(101, out.currentAge + 1); notes.push('retireAge'); }
     if (out.endAge <= out.retireAge) { out.endAge = Math.min(110, out.retireAge + 1); notes.push('endAge'); }

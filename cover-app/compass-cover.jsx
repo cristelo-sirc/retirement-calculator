@@ -584,12 +584,16 @@ window.CompassIO = {
     var keys = Object.keys(DEF), hit = 0;
     for (var i = 0; i < keys.length; i++) if (raw[keys[i]] !== undefined) hit++;
     if (hit === 0) return { ok: false, error: 'No recognizable plan settings in that file.' };
+    // V20.0 (S7): an incomplete file is refused; one with gaps or adjusted values is previewed first.
+    var check = window.PlanRefresh.checkPlanFile(raw, DEF);
+    if (!check.ok) return { ok: false, error: check.error };
     // Validate + clamp through the engine's normalizer (V18.10+) so an out-of-range or
     // wrong-typed file can never reach the simulation; missing fields fall back to DEFAULTS.
     var norm = ME.normalizeParams ? ME.normalizeParams(raw)
       : { params: Object.assign({}, DEF, raw), changed: false };
     var res = { ok: true, params: norm.params };
     if (norm.changed) res.note = 'Plan loaded. Some values were out of range and were adjusted to safe limits.';
+    if (check.missing.length || norm.changed) res.preview = { missing: check.missing, adjusted: norm.notes || [] };
     // V19.19: hand the file's own savedAt to the app shell so loading a 2025 plan does NOT
     // reset the staleness clock to today. The numbers in that file are as old as the file;
     // the Welcome screen should still say so. Set here rather than threaded through props
@@ -599,10 +603,16 @@ window.CompassIO = {
     // next unrelated edit to consume.
     // V19.20 (F8): only a file that also carries exportedAt (V19.20+) has a real edit date in
     // savedAt; anything else hands over UNKNOWN_STAMP, which clears the clock to "we don't know".
-    this._pendingSavedAt = window.PlanRefresh.fileEditStamp(obj);
-    // V19.20 (F1, F6): tells the app shell's setParams boundary that the next write is a
-    // DIFFERENT plan, so the old plan's retirement-age record and wizard position are dropped.
-    this._justLoaded = true;
+    // V20.0 (S7): these hand-offs now happen only when the load is actually COMMITTED (after the
+    // preview's "Load it", or straight away when no preview is needed) -- a cancelled load must
+    // leave the current plan and its records exactly as they were.
+    var self = this;
+    res.commit = function () {
+      self._pendingSavedAt = window.PlanRefresh.fileEditStamp(obj);
+      // V19.20 (F1, F6): tells the app shell's setParams boundary that the next write is a
+      // DIFFERENT plan, so the old plan's retirement-age record and wizard position are dropped.
+      self._justLoaded = true;
+    };
     return res;
   },
   pickPlanFile: function (onResult) {
@@ -614,7 +624,20 @@ window.CompassIO = {
         var f = e.target.files && e.target.files[0];
         if (!f) { onResult({ ok: false, error: 'No file selected.' }); return; }
         var reader = new FileReader();
-        reader.onload = function () { onResult(self.parsePlan(String(reader.result))); };
+        reader.onload = function () {
+          var res = self.parsePlan(String(reader.result));
+          if (!res.ok) { onResult(res); return; }
+          // V20.0 (S7): gaps or adjusted values -> show what will change and ask first.
+          if (res.preview && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('compass-load-preview', { detail: {
+              preview: res.preview,
+              confirm: function () { res.commit(); onResult(res); },
+              cancel: function () { onResult({ ok: false, cancelled: true, error: 'Load cancelled. Your current plan is unchanged.' }); }
+            } }));
+            return;
+          }
+          res.commit(); onResult(res);
+        };
         reader.onerror = function () { onResult({ ok: false, error: 'Could not read that file.' }); };
         reader.readAsText(f);
       };
@@ -622,6 +645,61 @@ window.CompassIO = {
     } catch (e) { onResult({ ok: false, error: 'Could not open the file picker.' }); }
   }
 };
+
+// V20.0 (S7): the load preview, mounted once at the app root. Lists what a file leaves out (filled
+// with Compass's sample values) and what was adjusted, and asks before anything is replaced.
+var CV_PLAN_LABELS = { hasPartner: 'whether you have a partner', spouseAge: 'partner’s age', spouseRetireAge: 'partner’s retirement age',
+  endAge: 'plan end age', userPreTax: 'your pre-tax savings', userRoth: 'your Roth savings', spousePreTax: 'partner’s pre-tax savings',
+  spouseRoth: 'partner’s Roth savings', taxable: 'taxable savings', salary: 'your salary', spouseSalary: 'partner’s salary',
+  savingsRate: 'your savings rate', spouseSavingsRate: 'partner’s savings rate', ssBenefit: 'your Social Security',
+  spouseSS: 'partner’s Social Security', ssClaimAge: 'your Social Security age', spouseClaimAge: 'partner’s Social Security age',
+  pension: 'your pension', spousePension: 'partner’s pension', healthcare: 'health costs before 65', healthcare65: 'health costs after 65',
+  inflation: 'inflation', stockReturn: 'stock returns', bondReturn: 'bond returns', mortgagePayment: 'mortgage payment', propertyTax: 'property tax' };
+function cvLoadPreviewText(preview) {
+  var miss = (preview.missing || []).map(function (k) { return CV_PLAN_LABELS[k] || null; }).filter(Boolean);
+  var otherMissing = (preview.missing || []).length - miss.length;
+  var lines = [];
+  if ((preview.missing || []).length) {
+    lines.push('This file leaves out ' + (miss.length ? miss.slice(0, 8).join(', ') : 'some settings') +
+      (miss.length > 8 || otherMissing > 0 ? ' and ' + (Math.max(0, miss.length - 8) + otherMissing) + ' other settings' : '') +
+      '. Compass would fill those with its sample values, which are not yours.');
+  }
+  if ((preview.adjusted || []).length) lines.push('Some values were outside Compass’s limits and would be adjusted.');
+  lines.push('Loading replaces the plan in this browser. Save your current plan to a file first if you want to keep it.');
+  return lines;
+}
+window.cvLoadPreviewText = cvLoadPreviewText;
+function PlanLoadPreview() {
+  const [req, setReq] = React.useState(null);
+  React.useEffect(() => {
+    const on = (e) => setReq(e.detail);
+    window.addEventListener('compass-load-preview', on);
+    return () => window.removeEventListener('compass-load-preview', on);
+  }, []);
+  if (!req) return null;
+  const close = (fn) => { setReq(null); fn(); };
+  const btn = (primary) => ({ padding: '12px 18px', cursor: 'pointer', fontFamily: cvStyles.body, fontSize: 12,
+    letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600, border: `1px solid ${cvStyles.ink}`,
+    background: primary ? cvStyles.ink : 'transparent', color: primary ? cvStyles.paper : cvStyles.ink });
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Check this file before loading" style={{ position: 'fixed', inset: 0, zIndex: 1000,
+      background: 'rgba(26,24,21,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ background: cvStyles.paper, maxWidth: 460, width: '100%', padding: '22px 22px 18px', boxSizing: 'border-box',
+        borderLeft: `3px solid ${cvStyles.clay}` }}>
+        <div style={{ fontFamily: cvStyles.body, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase',
+          color: cvStyles.clay, fontWeight: 600, marginBottom: 8 }}>Check this file before loading</div>
+        {cvLoadPreviewText(req.preview).map((t, i) => (
+          <p key={i} style={{ fontFamily: cvStyles.body, fontSize: 14, lineHeight: 1.55, color: cvStyles.ink, margin: '0 0 10px' }}>{t}</p>
+        ))}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
+          <button onClick={() => close(req.cancel)} style={btn(true)}>Keep my current plan</button>
+          <button onClick={() => close(req.confirm)} style={btn(false)}>Load it anyway</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+window.PlanLoadPreview = PlanLoadPreview;
 
 // Small shared Save/Load control row used on the cover + questionnaire.
 function CoverSaveLoad({ params, setParams, align }) {

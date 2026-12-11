@@ -246,6 +246,10 @@ test('V19.7: compute() exposes rough/strong legacy matching yearTables, correctl
 });
 
 // V19.7: adding the outcomes fields must not move the score. DEFAULTS stays 64/100.
+// V20.0 EXPECTATION CHANGE (documented): 64 -> 50. Measured cause: the sample's post-65 health cost
+// changed from $0 to the 2026 Part B premium ($2,435/person, Cris-approved). V19.22 with that same
+// input scores 51; the remaining point is the V20 accuracy fixes (payroll tax in the staggered years,
+// etc.). The gate still pins the sample exactly.
 test('V19.7: DEFAULTS score unchanged (regression gate)', () => {
-  assert.equal(engine.compute(engine.DEFAULTS).successRate, 64);
+  assert.equal(engine.compute(engine.DEFAULTS).successRate, 50);
 });

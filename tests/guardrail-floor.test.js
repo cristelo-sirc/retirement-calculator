@@ -123,7 +123,11 @@ test('G11. the original bug: $160k spending no longer reads 100/100 with guardra
   const off = A.engine.compute(D).successRate;
   const on = A.engine.compute({ ...D, enableGuardrails: true }).successRate;
   assert.ok(off < 20, `off ${off}`);
-  assert.ok(on >= 40 && on <= 58, `guardrails on now ${on} (49 at 1,000 paths; was 100 before V19.21)`);
+  // V20.0 EXPECTATION CHANGE: window recentred 40-58 -> 28-46 (now 37). Measured cause: the sample's
+  // post-65 health cost is now the Part B premium ($2,435/person); V19.22 with that input reads 36.
+  // The property is unchanged: far below the old 100, above guardrails-off, and floor-driven.
+  assert.ok(on >= 28 && on <= 46, `guardrails on now ${on} (37 at 1,000 paths; was 100 before V19.21)`);
+  assert.ok(on > off, 'guardrails still help');
   // The floor is what drives it: accept cuts to 50% and the plan survives; refuse cuts and it's back to "off".
   assert.ok(A.engine.compute({ ...D, enableGuardrails: true, guardrailMinSpending: 50 }).successRate > 90);
   assert.equal(A.engine.compute({ ...D, enableGuardrails: true, guardrailMinSpending: 100 }).successRate, off);
