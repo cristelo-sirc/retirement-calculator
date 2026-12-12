@@ -4,7 +4,7 @@
 !CHANGELOG.md
 !CLAUDE.md
 !CLAUDE-legacy.md
-!AGENTS.md
+!/AGENTS.md
 *.txt
 
 # Personal data files — NEVER commit (repo is public; e.g. saved scenario JSONs)
