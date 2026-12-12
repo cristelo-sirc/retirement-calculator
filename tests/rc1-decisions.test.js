@@ -187,3 +187,15 @@ test('headline label: covering all expenses (and the legacy goal when set)', () 
   assert.equal(W.cvChanceLabel({ legacyGoal: 0 }), 'Chance of covering all expenses');
   assert.equal(W.cvChanceLabel({ legacyGoal: 500000 }), 'Chance of covering all expenses and leaving $500k');
 });
+
+test('performance: progressive delivery gives confirmed figures first, then the what-ifs', async () => {
+  const m = edge('both-alerts'), base = ME.compute(m), got = [];
+  await new Promise(res => ME.extrasAsync(m, base, (ex) => { got.push(ex); if (!ex.partial) res(); }, { progressive: true }));
+  assert.equal(got.length, 2);
+  assert.equal(got[0].partial, true); assert.equal(got[0].sensitivity, null);
+  assert.equal(got[0].sustainableSpending, got[1].sustainableSpending, 'same confirmed figure in both deliveries');
+  assert.equal(got[1].sensitivity.length, 2);
+  const r = merged(base, got[0]);
+  assert.equal(W.cvScoreAlert(r), null, 'no alert until the checks finish');
+  assert.match(detailText(r), /Checking how much your answers matter/);
+});

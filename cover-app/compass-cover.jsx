@@ -258,7 +258,7 @@ function useResultsExtras(params, results) {
         if (ex) setState({ forResults: results, data: ex });
         else if (tries < 2) start();
         else setState({ forResults: results, error: true });
-      });
+      }, { progressive: true });                                            // RC1: confirmed figures first
     };
     start();
     return () => { live = false; if (cancel) cancel(); };

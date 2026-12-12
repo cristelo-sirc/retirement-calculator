@@ -973,7 +973,11 @@
   //   sensitivity              -- [{kind:'rule55'|'roth', base, alt, delta, verdictChanges, material}]
   //                               material = 3+ points OR a different verdict (Cris, 2026-12-11)
   // `base` is compute()'s result for the same params. Returns a cancel function.
-  function extrasAsync(params, base, onDone) {
+  // RC1 (performance): opts.progressive delivers twice -- first the confirmed safe-to-spend figures
+  // (sensitivity: null = still checking), then the full result with the "what if" checks, which
+  // now confirm their own safe-to-spend and take longer. Without it, one final delivery (tests).
+  function extrasAsync(params, base, onDone, opts) {
+    var progressive = !!(opts && opts.progressive);
     var tok = { cancelled: false };
     if (!window.simulatePath || !base) { setTimeout(function () { onDone(null); }, 0); return function () {}; }
     var m = normalizeParams(params).params;
@@ -1037,6 +1041,7 @@
         var cNo = outcomeCountsOf(noAdj, goal);
         out.noAdjust = { n: cNo.n, funded: cNo.funded, success: cNo.success };
       } else out.noAdjust = null;
+      if (progressive && !tok.cancelled) onDone(Object.assign({}, out, { sensitivity: null, partial: true }));
       // RC1 (F2a, F2c): each "what if" changes ONE assumption from the current plan. Material when the
       // score moves 3+ points, the verdict changes (exact rates), OR the confirmed safe-to-spend moves
       // 5%+ of the current plan's confirmed amount, either direction. $0 vs a positive amount flags

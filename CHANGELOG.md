@@ -27,7 +27,7 @@ Corrections from the second independent review of 20.0 (brief "Compass v20.0 RC1
 
 **Disclosed limits**
 - Mobile has no year table (unchanged), so the first-unpaid-year link is desktop only; mobile shows the year and amount in the details.
-- Background checks take longer because each &ldquo;what if&rdquo; now confirms its own safe-to-spend (measured in the RC1 handoff).
+- Background checks take longer because each &ldquo;what if&rdquo; now confirms its own safe-to-spend. The confirmed figures arrive first; the &ldquo;what if&rdquo; alert follows when its check finishes. Measured in Node on the 2-core build machine, case 05: first figures 14s (V20.0: all checks 10s), all checks 24s; the browser on a desktop Mac is several times faster.
 - Typical cut sizes come in steps (10%, 19%, 25%) because guardrails cut 10% at a time with a 75% floor.
 
 ## 20.0.0 — 2026-12-11
