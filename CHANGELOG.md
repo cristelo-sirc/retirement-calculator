@@ -1,5 +1,9 @@
 # Change log
 
+## 20.0.0 &mdash; 2026-12-12 (released)
+
+RC3 `f094daf` published unchanged as V20.0 (`main` `6c6755a`, PR #6). See the RC1&ndash;RC3 entries below for the full change list.
+
 ## 20.0.0-rc3 &mdash; 2026-12-12 (release candidate, not deployed)
 
 Narrow correction of the three findings Codex left open in its round 3 review of RC2 (PR #5). Built on RC2 530d959, which stays as a checkpoint. Display layer only: no change to `engine.js`, the adapter, scores, verdicts or any safe-to-spend figure.
