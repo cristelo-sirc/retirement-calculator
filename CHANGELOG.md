@@ -1,5 +1,15 @@
 # Change log
 
+## 20.0.0-rc3 &mdash; 2026-12-12 (release candidate, not deployed)
+
+Narrow correction of the three findings Codex left open in its round 3 review of RC2 (PR #5). Built on RC2 530d959, which stays as a checkpoint. Display layer only: no change to `engine.js`, the adapter, scores, verdicts or any safe-to-spend figure.
+
+- **Limits at the $2,000,000 ceiling (RC1-04).** When one or both spending limits stop at the ceiling and the difference can&rsquo;t be proven to be 5% or more, the &ldquo;What could change your result&rdquo; rows now say the effect is unknown and that the check stops at $2,000,000. They no longer say &ldquo;barely changes&rdquo;. This covers all three checks (Roth at the recommended budget, Roth, Rule of 55) and both directions. When either figure is capped, the Glance safe-to-spend note no longer calls it &ldquo;the most you can spend&rdquo;.
+- **No &ldquo;savings build&rdquo; claim (RC1-08).** A $0-start plan that ended with savings was told that &ldquo;leftover income is saved each year, so savings build over time&rdquo;, even when a windfall was being drawn down. That sentence is removed from both Results details and the Charts outcome line. The starting $0 row and the coverage facts remain.
+- **&ldquo;Adds up&rdquo; check (RC1-07).** A row ending at $0 no longer gets a one-sided pass: a row that drew $4,000 more than it had now fails. Across all 35 fixtures, every real $0 row reconciles to within $0.00000001, so the plain $2 tolerance applies to every row. The F3e reconciliation test is now two-sided for $0 rows as well.
+
+**Tests:** 5 new checks in `tests/rc3-corrections.test.js`, each built from Codex&rsquo;s reproduction. One RC1 test tightened (`rc1-cashflow`). 338/338 pass and the 32 golden pins are unchanged.
+
 ## 20.0.0-rc2 — 2026-12-12 (release candidate, not deployed)
 
 Corrections from Codex&rsquo;s independent RC1 review (PR #5, rounds 1&ndash;2, findings RC1-01 to RC1-13). Built on RC1 578b80f; production stays on 19.22 until release approval. No change to `engine.js` or to the scoring rule.

@@ -5,7 +5,7 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.0 RC2 (branch `claude/ecstatic-knuth-p7trm7`, built on RC1 578b80f; NOT merged or deployed)
+**Current Version:** 20.0 RC3 (branch `claude/ecstatic-knuth-p7trm7`, built on RC2 530d959; NOT merged or deployed)
 **Resume point (2026-12-12):** RC2 implements the plan Codex and Cris agreed on PR #5 (RC1-01 to RC1-13,
 rounds 1&ndash;2). Next: Codex round 3 reviews the pinned RC2 candidate; release still needs Cris's "ship it".
 Rollback = V19.22 (2e107be), V20.0 (bd342235) or RC1 (578b80f). Still open: iPhone Safari 7-day storage
@@ -479,7 +479,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 - **The untouched-DEFAULTS regression gate is 64/100**, asserted in `audit-adapter.test.js`.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 333 checks (RC2).
+  decide a migration before updating the pin. Suite: 338 checks (RC3).
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

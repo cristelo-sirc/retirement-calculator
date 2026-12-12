@@ -19,8 +19,8 @@ test('F3e: every row of every table view reconciles (cash in = cash out; start -
     for (const view of ['average', 'rough', 'strong']) {
       for (const r of out.yearTables[view].rows) {
         const end = r.startBalance + r.growth + r.contributions - r.grossWithdrawals + r.savedBack;
-        if (r.endBalance === 0) assert.ok(end < 1, `${path.basename(f)} ${view} ${r.age}: clamp only below $1`);
-        else assert.ok(Math.abs(end - r.endBalance) <= 1, `${path.basename(f)} ${view} age ${r.age}: balance off by ${end - r.endBalance}`);
+        // RC3 (RC1-07): two-sided, $0 rows included (a large negative pre-clamp balance is a real gap).
+        assert.ok(Math.abs(end - r.endBalance) <= 1, `${path.basename(f)} ${view} age ${r.age}: balance off by ${end - r.endBalance}`);
         if (r.retired) {
           const inflow = r.wages + r.ss + r.pensionOther + r.grossWithdrawals + r.windfallToBills + r.unpaid;
           const outflow = r.expenses + r.taxes + r.payrollTax + (r.savedBack - r.windfallBanked);

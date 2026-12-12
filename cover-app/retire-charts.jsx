@@ -282,9 +282,9 @@ function rcRowChecks(r) {
   const bal = r.startBalance + r.growth + r.contributions - r.grossWithdrawals + r.savedBack - r.endBalance;
   const cash = r.retired ? (r.wages + r.ss + r.pensionOther + r.grossWithdrawals + r.windfallToBills + r.unpaid
     - r.expenses - r.taxes - r.payrollTax - (r.savedBack - (r.windfallBanked || 0))) : 0;
-  // RC2 (RC1-07): the $0-balance shortcut covers the BALANCE side only; the cash side must still pass.
-  const balOk = (r.endBalance === 0 && r.startBalance + r.growth + r.contributions - r.grossWithdrawals + r.savedBack < 1) || Math.abs(bal) <= 2;
-  return { bal, cash, ok: balOk && Math.abs(cash) <= 2 };
+  // RC3 (RC1-07): no $0-balance shortcut. The old one-sided test let a row that drew more than it had
+  // pass; a $0 row's pre-clamp residue is ~1e-11 over every fixture, well inside the $2 tolerance.
+  return { bal, cash, ok: Math.abs(bal) <= 2 && Math.abs(cash) <= 2 };
 }
 function YearByYearTable({ results, theme: th }) {
   const focus = React.useRef(window.__cvYearFocus || null);

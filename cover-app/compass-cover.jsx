@@ -71,6 +71,10 @@ function cvSafeAmt(v, capped) {
   return (capped ? 'at least ' : '') + window.MockEngine.formatCurrency(v);
 }
 window.cvSafeAmt = cvSafeAmt;
+// RC3 (RC1-04): when either limit stopped at the cap, the size of the change is unknown -- say so,
+// never "barely changes". safeIndeterminate comes from MockEngine.safeChangeOf (one or both capped).
+function cvCapNote() { return 'the check stops at ' + window.MockEngine.formatCurrency(window.MockEngine.SPEND_CAP); }
+window.cvCapNote = cvCapNote;
 
 // V19.6 (2d): plain-English "danger age" line from results.depletionSummary. Returns null
 // when too few futures deplete to be worth surfacing, so it self-hides on healthy plans.
@@ -198,8 +202,8 @@ function cvScoreDetails(results) {
   var ea = results.earlyAccess;
   if (ea && ea.penaltyPaths > 0) sec.rows.push({ label: '10% early-withdrawal penalty (included)', value: ME.shareText(ea.penaltyPaths, n) + ' of simulations' + (ea.medianPenalty > 0 ? ', about ' + fmt(ea.medianPenalty, { compact: true }) + ' in a typical one' : '') });
   if (!p.enableGuardrails) sec.rows.push({ label: 'Highest spending passing the 90% test', value: limit(results.sustainableSpending, results.sustainableCapped) });
-  // RC2 (RC1-08): only claim a reserve builds when the typical simulation actually ends with savings.
-  if (c.startedAtZero === n && c.funded === n && results.medianLegacy > 0) sec.note = 'Leftover income is saved each year, so savings build over time in a typical simulation.';
+  // RC3 (RC1-08): no "savings build" claim -- an ending balance doesn't show savings grew (a windfall
+  // can be drawn down to it). The $0 starting row above and the coverage rows are the facts.
   groups.push(sec);
   if (p.enableGuardrails && g) {
     var flex = { title: 'Spending flexibility', rows: [] };
@@ -231,10 +235,15 @@ function cvScoreDetails(results) {
     if (x === material[0]) return;                       // already the alert above
     var t = cvSensText(x);
     if (x.material) change.rows.push({ label: t.kicker, value: t.body, warn: true });
-    else if (x.kind === 'rothAtSafe') change.rows.push({ label: 'Roth money before 59\u00bd at the recommended budget',
-      value: 'Barely changes the recommended amount (' + cvSafeAmt(x.safeBase, x.safeBaseCapped) + ' vs ' + (x.safeAlt == null ? 'none' : cvSafeAmt(x.safeAlt, x.safeAltCapped)) + ').' });
-    else change.rows.push({ label: x.kind === 'roth' ? 'Roth money before 59\u00bd' : 'Rule of 55',
-      value: 'Barely changes your result (score ' + x.base + ' vs ' + x.alt + (x.safeChangePct != null && x.safeAlt != null ? '; safe to spend ' + (x.safeChangePct >= 0 ? '+' : '') + x.safeChangePct + '%' : '') + ').' });
+    else {
+      var amts = cvSafeAmt(x.safeBase, x.safeBaseCapped) + ' vs ' + (x.safeAlt == null ? 'none' : cvSafeAmt(x.safeAlt, x.safeAltCapped));
+      if (x.kind === 'rothAtSafe') change.rows.push({ label: 'Roth money before 59\u00bd at the recommended budget',
+        value: x.safeIndeterminate ? 'Unknown effect on the recommended amount (' + amts + '): ' + cvCapNote() + '.'
+          : 'Barely changes the recommended amount (' + amts + ').' });
+      else change.rows.push({ label: x.kind === 'roth' ? 'Roth money before 59\u00bd' : 'Rule of 55',
+        value: x.safeIndeterminate ? 'Score barely changes (' + x.base + ' vs ' + x.alt + '). Unknown effect on safe to spend (' + amts + '): ' + cvCapNote() + '.'
+          : 'Barely changes your result (score ' + x.base + ' vs ' + x.alt + (x.safeChangePct != null && x.safeAlt != null ? '; safe to spend ' + (x.safeChangePct >= 0 ? '+' : '') + x.safeChangePct + '%' : '') + ').' });
+    }
   });
   if (change.rows.length) { change.note = 'Each check changes one thing at a time.'; groups.push(change); }
   return groups;
@@ -490,6 +499,9 @@ function cvSafeFact(p, r) {
   var v = r.sustainableSpending != null ? cvSafeAmt(r.sustainableSpending, r.sustainableCapped) + '/yr' : 'None';
   var alt = p.enableGuardrails ? (r.sustainableSpendingNoCuts != null ? cvSafeAmt(r.sustainableSpendingNoCuts, r.sustainableNoCutsCapped) + '/yr' : 'none') + ' without automatic adjustments \u00b7 ' : '';
   var none = g > 0 ? 'no spending level covers every expense and leaves ' + fmt(g, { compact: true }) + ' in 9 of 10 simulations' : 'no spending level passes the 90% test';
+  // RC3 (RC1-04): a figure at the cap is a lower bound, not "the most you can spend".
+  var anyCap = r.sustainableCapped || (p.enableGuardrails && r.sustainableNoCutsCapped);
+  if (anyCap) plain = 'still covers every expense' + goalPart + ' in at least 9 of 10 simulations; ' + cvCapNote() + ', so an \u201cat least\u201d figure may go higher';
   return { label: 'Safe to spend', value: v, sub: alt + (r.sustainableSpending == null ? none : plain) };
 }
 window.cvSafeFact = cvSafeFact;
@@ -577,7 +589,8 @@ function cvOutcomes(results) {
   if (!(d.failedCount > 0)) {
     riskLine = 'No simulation came up short on expenses.';
     // RC2 (RC1-08): no "guaranteed income" or "balances build" claim unless the results show it.
-    if (oc.n && oc.startedAtZero === oc.n) riskLine = 'Savings start at $0. ' + (r.medianLegacy > 0 ? 'Leftover income is saved each year, so savings build over time in a typical simulation. ' : '') + riskLine;
+    // RC3 (RC1-08): starting reserve and coverage only; no "savings build" claim.
+    if (oc.n && oc.startedAtZero === oc.n) riskLine = 'Savings start at $0. ' + riskLine;
     else if (oc.depleted > 0) riskLine += ' Savings ran down to $0 in ' + window.MockEngine.shareText(oc.depleted, oc.n) + ' of simulations while income still covered the bills.';
   } else {
     riskLine = 'Expenses went unpaid in ' + everText + ' of simulations' +
