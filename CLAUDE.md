@@ -313,11 +313,10 @@ Deriving values instead of using actual simulation data causes mismatches.
 
 These are known, deliberate limits currently live in the app. Don't "fix" them silently.
 
-- **Safe-to-spend is a labeled estimate**, not a full-count-verified number &mdash; a fast bisection
-  at sample count. It's prefixed "~" and says "estimate" in the UI, and returns **null ("None")** when
-  no level reaches ~90%. (This bullet claimed the bisection keeps live recompute "~1s" until V19.19.
-  It does not &mdash; see the measured timings below. The sampling is still a real saving; the ~1s
-  figure was simply never true.)
+- **Safe-to-spend shows only CONFIRMED figures (V20.0).** The fast sample estimate is never displayed:
+  the screen says "Confirming&hellip;" until `extrasAsync` confirms the exact amount at the full path count,
+  and "None" when no level passes the 90% test. A figure at the $2,000,000 search cap reads "at least".
+  (Pre-V20 it was a "~" estimate; that bullet is retired.)
 - **The user's age does not advance on its own.** `currentAge` is a stored number, not a birth date,
   so a plan reopened two years later still plans from the age last entered. Deliberate: deriving age
   from a birth date would move the floor under six dependent fields (retirement age, windfall age,
@@ -476,7 +475,8 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 
 - **Grade flows against executable invariants, not documentation.** When explaining a computed value,
   compare against the computed value itself, not the raw inputs feeding it.
-- **The untouched-DEFAULTS regression gate is 64/100**, asserted in `audit-adapter.test.js`.
+- **The untouched-DEFAULTS regression gate is 50/100** (V20.0; was 64 &mdash; the change is documented at
+  `tests/audit-adapter.test.js` line 250), asserted in that file.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
   decide a migration before updating the pin. Suite: 338 checks (RC3).
