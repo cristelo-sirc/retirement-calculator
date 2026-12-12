@@ -1,5 +1,37 @@
 # Change log
 
+## 20.0.0-rc2 — 2026-12-12 (release candidate, not deployed)
+
+Corrections from Codex&rsquo;s independent RC1 review (PR #5, rounds 1&ndash;2, findings RC1-01 to RC1-13). Built on RC1 578b80f; production stays on 19.22 until release approval. No change to `engine.js` or to the scoring rule.
+
+**Figures you can trust**
+- Safe to spend shows the exact confirmed amount everywhere ($1,137,000/yr, not $1.14M, which failed the 90% test). The search now tests its $2,000,000 ceiling itself; a figure at the ceiling reads &ldquo;at least $2,000,000&rdquo;, and no percentage change is ever worked out from two &ldquo;at least&rdquo; figures. (RC1-04, Cris decision)
+- When the entered budget uses no Roth money before 59&frac12; but the recommended one does, Results says so and shows the effect at the recommended amount, with the two budgets named apart. (RC1-01)
+- The 3-point &ldquo;what if&rdquo; trigger and its priority use the exact difference: 96.8% &rarr; 99.4% is 2.6 points and no longer counts as 3. (RC1-13, Cris decision)
+- A background check that fails ends in &ldquo;Not available&rdquo;, not an endless &ldquo;Confirming&hellip;&rdquo;; figures confirmed before the failure stay. (RC1-10)
+
+**Wording**
+- Automatic cuts are described as happening (&ldquo;reduced spending in 85% of simulations&rdquo;), not as something the plan &ldquo;relies on&rdquo;; details show the same markets with and without adjustments side by side. (RC1-02)
+- With a legacy goal, Charts, the score tooltip and the safe-to-spend explanation all name the combined result. (RC1-05)
+- A plan that starts with no savings gets factual statements only: no credit to guaranteed income and no &ldquo;reserve builds&rdquo; unless the results show it. (RC1-08)
+- Every year spent below plan counts, however small the cut, and $0-planned years never do. Case 05&rsquo;s median goes from 15 to 16 years. (RC1-06, Cris decision)
+- In Today&rsquo;s dollars the &ldquo;Adds up&rdquo; column says it checks future dollars and explains the inflation gap; a $0 ending balance no longer skips the cash check. (RC1-07, Cris decision)
+- Charts and Try Changes show V20.0; the market-view notes use the real simulation count. (RC1-11)
+
+**Saved plans and early access**
+- An explicit $0 post-65 health cost on a current plan is kept; only an untouched V19.22 sample (which never had the V20 settings) is upgraded. (RC1-03)
+- Employer pre-tax contributions count when deciding whether to ask the Rule of 55 question, for both partners. It still only asks. (RC1-09)
+
+**Public repo**
+- `.gitignore` lists each approved fixture by exact path; any other JSON in the fixture folders (e.g. a family plan) stays ignored, and a test checks it. (RC1-12)
+
+**Tests**
+- 12 new checks in `tests/rc2-corrections.test.js`; five RC1 expectations updated with reasons. The 32 pinned plans are unchanged under the new year-below-plan definition.
+
+**Disclosed limits**
+- Background checks can take a little longer: plans whose entered budget uses no early Roth money now get one extra check at the recommended amount.
+- Release-candidate stamps and cache-busters stay at 20.0 (never deployed).
+
 ## 20.0.0-rc1 — 2026-12-11 (release candidate, not deployed)
 
 Corrections from the second independent review of 20.0 (brief "Compass v20.0 RC1"). Built on the reviewed 20.0 commit bd342235; production stays on 19.22 until release approval.

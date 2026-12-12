@@ -5,11 +5,11 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.0 RC1 (branch `v20.0-rc1`, built on reviewed V20.0 bd342235; NOT merged or deployed)
-**Resume point (2026-12-11):** RC1 built in 5 stages from the RC1 consolidated brief (second independent
-review of V20.0). Plan + mockups approved by Cris 2026-12-11. Awaiting independent review of the RC1
-preview and Cris's explicit release approval; further fixes go in RC2. Rollback = V19.22 (2e107be) or V20.0
-(bd342235). Still open: iPhone Safari 7-day storage test (F11); physical-phone check of RC1.
+**Current Version:** 20.0 RC2 (branch `claude/ecstatic-knuth-p7trm7`, built on RC1 578b80f; NOT merged or deployed)
+**Resume point (2026-12-12):** RC2 implements the plan Codex and Cris agreed on PR #5 (RC1-01 to RC1-13,
+rounds 1&ndash;2). Next: Codex round 3 reviews the pinned RC2 candidate; release still needs Cris's "ship it".
+Rollback = V19.22 (2e107be), V20.0 (bd342235) or RC1 (578b80f). Still open: iPhone Safari 7-day storage
+test (F11); physical-phone check of RC1/RC2.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
 **Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`)
@@ -241,10 +241,20 @@ Deriving values instead of using actual simulation data causes mismatches.
   = confirm (step down) + climb (verify $1,000 more fails). Sensitivity material = 3+ pts OR verdict change
   OR `safeChangeOf` >= 5% (integer test). `sortSensitivity` sets alert priority.
 - **RC1 background results** are tagged to their results object (`cvMergeExtras`); never merge in an effect.
+- **RC2 safe-to-spend:** show the EXACT confirmed amount (`cvSafeAmt`), never compact or rounded (Cris
+  2026-12-12). `climb` tests `SPEND_CAP` itself before stopping; a result equal to the cap is a lower bound
+  (`sustainableCapped`, "at least"). `safeChangeOf(b, a, bCap, aCap)` never computes a % from a lower bound.
+- **RC2 one "year below plan" definition:** `isCutYear` = `guardrailMult < 1` AND `lifestylePlanned > 0`, used
+  by `guardrailSummaryOf`, `scoreAsync`'s cut flag and the golden pins. Never round the multiplier first.
+- **RC2 sensitivity:** the score trigger is `scoreMovedExact` (integer test on counts); sort uses
+  `deltaExact`. `rothAtSafe` = Roth check at the recommended budget when the entered one has no early Roth.
+- **RC2 extras failure:** `cvExtrasNext` keeps figures confirmed before a failure (same plan only); every
+  pending row has a final "Not available" state. Display reads `sustainableChecked` BEFORE `extrasError`.
 - **RC1 year rows reconcile:** start + `investmentReturn` + contributions - (rmd + totalWithdrawal) +
   surplusBanked + `windfallBanked` = end; retired-year cash identity includes payrollTax and unfundedNeed.
   Tested over all fixtures (`tests/rc1-cashflow.test.js`).
-- **RC1 tests are portable:** fixtures under tests/fixtures (only JSON exceptions in .gitignore), pinned
+- **RC1 tests are portable:** fixtures under tests/fixtures (RC2: each fixture's EXACT path is a .gitignore
+  exception -- a new fixture needs its own line; wildcards are refused by a test), pinned
   V19.22 under tests/reference/v19.22 (SHA256SUMS), golden outputs need a logged reason to change.
 - **SS:** earnings test uses each person's gross salary + `partTimeType: 'work'` income; withheld whole
   months credited back from FRA (ARF, `creditMonths`). Spousal = own (reduced) + PIA-based excess reduced
@@ -469,7 +479,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 - **The untouched-DEFAULTS regression gate is 64/100**, asserted in `audit-adapter.test.js`.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 321 checks (RC1).
+  decide a migration before updating the pin. Suite: 333 checks (RC2).
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

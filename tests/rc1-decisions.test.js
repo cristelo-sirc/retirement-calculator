@@ -119,7 +119,7 @@ test('F2c: priority order holds in both directions', () => {
 });
 
 // ---- F3d ----
-test('F3d: "without changes" never appears when the result relies on automatic cuts', () => {
+test('F3d: "without changes" never appears when automatic cuts happened (RC2: occurrence, not dependence)', () => {
   const off = ME.compute(Object.assign({}, audit('06'), { numPaths: 1000 }));
   assert.equal(off.params.enableGuardrails, false);
   const noCuts = ME.compute(Object.assign({}, edge('pension-hundred'), { enableGuardrails: true, numPaths: 500 }));
@@ -128,7 +128,10 @@ test('F3d: "without changes" never appears when the result relies on automatic c
   const c05 = ME.compute(audit('05'));
   assert.equal(c05.verdictWord, 'On Track');
   assert.doesNotMatch(c05.verdictBlurb, /without changes/);
-  assert.match(c05.verdictBlurb, /relies on automatic spending cuts in 85% of simulations/);
+  // RC2 (RC1-02): replaces /relies on automatic spending cuts in 85%/. 3,964 of the 4,230 cut paths are
+  // funded either way, so the wording states what happened, not a dependence.
+  assert.match(c05.verdictBlurb, /Automatic adjustments reduced spending in 85% of simulations/);
+  assert.doesNotMatch(c05.verdictBlurb, /relies on|assumes automatic/);
   assert.match(c05.verdictBlurb, /planned 35% reduction at 75 is separate/);
   assert.equal(W.cvGuardrailLine(c05), 'Automatic adjustments reduced spending in about 85% of simulations.');
   assert.equal(W.cvDangerLine(c05), 'Your plan covered expenses in nearly every simulation.');
@@ -170,7 +173,8 @@ test('F3f: a late or mismatched background result is never merged; errors are la
 test('F1 copy: Pension-Zero says income covered everything and never mentions unpaid bills', async () => {
   const m = edge('pension-zero'), base = ME.compute(m), r = merged(base, await extras(m, base));
   assert.equal(r.successRate, 100); assert.equal(r.verdictWord, 'On Track');
-  assert.match(W.cvDangerLine(r), /guaranteed income covered all expenses in every simulation/);
+  // RC2 (RC1-08): factual statements only -- no attribution to guaranteed income.
+  assert.equal(W.cvDangerLine(r), 'Every simulation covered all expenses. You start retirement with no savings to fall back on.');
   const all = W.cvDangerLine(r) + detailText(r) + JSON.stringify(W.cvOutcomes(r));
   assert.doesNotMatch(all, /unpaid|ran out of money|came up short in/i);
   assert.match(detailText(r), /Savings when retirement starts.*\$0/);

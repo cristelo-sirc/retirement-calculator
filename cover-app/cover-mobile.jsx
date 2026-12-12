@@ -251,7 +251,7 @@
           <div style={{ ...mKick, marginBottom: 4, display: 'inline-flex', alignItems: 'center', gap: 5,
             justifyContent: 'center' }}>
             {window.cvChanceLabel ? window.cvChanceLabel(params) : 'Chance of never running out'}
-            {window.InfoTip && window.CV_CHANCE_TOOLTIP && <window.InfoTip text={window.CV_CHANCE_TOOLTIP} label="how the score counts" theme={cm} />}
+            {window.InfoTip && window.CV_CHANCE_TOOLTIP && <window.InfoTip text={window.cvChanceTooltip ? window.cvChanceTooltip(params) : window.CV_CHANCE_TOOLTIP} label="how the score counts" theme={cm} />}
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
             <span style={{ fontFamily: cm.display, fontSize: 150, lineHeight: 0.84, color: cm.ink,

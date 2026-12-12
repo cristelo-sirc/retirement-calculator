@@ -282,7 +282,9 @@ function rcRowChecks(r) {
   const bal = r.startBalance + r.growth + r.contributions - r.grossWithdrawals + r.savedBack - r.endBalance;
   const cash = r.retired ? (r.wages + r.ss + r.pensionOther + r.grossWithdrawals + r.windfallToBills + r.unpaid
     - r.expenses - r.taxes - r.payrollTax - (r.savedBack - (r.windfallBanked || 0))) : 0;
-  return { bal, cash, ok: (r.endBalance === 0 && r.startBalance + r.growth + r.contributions - r.grossWithdrawals + r.savedBack < 1) || (Math.abs(bal) <= 2 && Math.abs(cash) <= 2) };
+  // RC2 (RC1-07): the $0-balance shortcut covers the BALANCE side only; the cash side must still pass.
+  const balOk = (r.endBalance === 0 && r.startBalance + r.growth + r.contributions - r.grossWithdrawals + r.savedBack < 1) || Math.abs(bal) <= 2;
+  return { bal, cash, ok: balOk && Math.abs(cash) <= 2 };
 }
 function YearByYearTable({ results, theme: th }) {
   const focus = React.useRef(window.__cvYearFocus || null);
@@ -298,10 +300,12 @@ function YearByYearTable({ results, theme: th }) {
   if (!yt) return null;
   const params = results.params;
   const fmt$ = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString();
+  const nSims = Number(params.numPaths || 5000).toLocaleString();
   const VIEWS = [
     { id: 'average', label: 'Average markets', blurb: 'Steady projection: markets earn their long-run average every year. It is a baseline, not one of the simulations behind your score.' },
-    { id: 'rough', label: 'Rough markets', blurb: 'One simulated future from the 5,000: a bad run of luck. Only 1 in 10 turns out worse.' },
-    { id: 'strong', label: 'Strong markets', blurb: 'One simulated future from the 5,000: a good run of luck. Only 1 in 10 turns out better.' }
+    // RC2 (RC1-11): the actual simulation count, not a hard-coded 5,000.
+    { id: 'rough', label: 'Rough markets', blurb: `One simulated future from the ${nSims}: a bad run of luck. Only 1 in 10 turns out worse.` },
+    { id: 'strong', label: 'Strong markets', blurb: `One simulated future from the ${nSims}: a good run of luck. Only 1 in 10 turns out better.` }
   ];
   const v = yt[view] || yt.average;
   const rows = v.rows || [];
@@ -342,7 +346,10 @@ function YearByYearTable({ results, theme: th }) {
     { key: 'contributions', label: 'Contributions' },
     { key: 'growth', label: 'Market growth' },
     { key: 'endBalance', label: 'End balance' },
-    { key: 'check', label: 'Adds up' }
+    // RC2 (RC1-07, Cris 2026-12-12): the check always runs in FUTURE dollars; in Today's view the
+    // column says so rather than implying the deflated figures sum exactly.
+    { key: 'check', label: todays ? 'Adds up (future $)' : 'Adds up',
+      title: 'Checked in future dollars: money in equals money out, and the balance reconciles. In Today\u2019s dollars each figure is deflated separately, so the shown numbers can differ by inflation.' }
   ];
   const money = (val, f) => (Math.abs(val) > 0.5 ? fmt$(d(val, f)) : '—');
   if (!open) {
@@ -395,7 +402,7 @@ function YearByYearTable({ results, theme: th }) {
           <thead>
             <tr>
               {COLS.map(c => (
-                <th key={c.key} style={{ ...thStyle, textAlign: c.left ? 'left' : 'right' }}>{c.label}</th>
+                <th key={c.key} title={c.title} style={{ ...thStyle, textAlign: c.left ? 'left' : 'right' }}>{c.label}</th>
               ))}
             </tr>
           </thead>
@@ -427,7 +434,7 @@ function YearByYearTable({ results, theme: th }) {
                   <td style={tdStyle}>{money(r.contributions, r.inflation)}</td>
                   <td style={tdStyle}>{money(r.growth, r.inflation)}</td>
                   <td style={{ ...tdStyle, fontWeight: 600 }}>{fmt$(d(r.endBalance, endFactor(i)))}</td>
-                  <td style={{ ...tdStyle, textAlign: 'center', color: chk.ok ? th.sage : th.clay }} title={chk.ok ? 'Money in equals money out' : 'Does not reconcile'}>{chk.ok ? '✓' : '!'}</td>
+                  <td style={{ ...tdStyle, textAlign: 'center', color: chk.ok ? th.sage : th.clay }} title={chk.ok ? 'Money in equals money out (checked in future dollars)' : 'Does not reconcile'}>{chk.ok ? '✓' : '!'}</td>
                 </tr>
               );
             })}
@@ -445,7 +452,9 @@ function YearByYearTable({ results, theme: th }) {
         Before retirement, take-home pay left after taxes covers living costs Compass doesn't model.
         {view === 'average' && (' The Average view usually finishes above the projection chart’s median line: '
           + 'a steady ride beats a bumpy one with the same average return when you’re withdrawing.')}
-        {todays && ' Today’s dollars remove assumed inflation so amounts are comparable to your budget now.'}
+        {todays && (' Today’s dollars remove assumed inflation so amounts are comparable to your budget now. '
+          + 'The Adds up check is done in future dollars. In this view each figure is divided by its own year’s inflation, '
+          + 'and End balance uses the next birthday’s, so the shown numbers can be off by thousands. That gap is inflation, not missing money.')}
         {params.enableWindfall && ` A windfall of ${fmt$(params.windfallAmount)} arrives at age ${params.windfallAge} (it appears in the balance, not as income).`}
       </div>
     </div>

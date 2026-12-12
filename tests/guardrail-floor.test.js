@@ -196,16 +196,23 @@ test('G16. income above the budget: gauge clamps at 0, nothing breaks', () => {
   assert.ok(r.log.every(y => Number.isFinite(y.totalBal)));
 });
 
-test('G17. guardrailSummary never reports a trim that would display as 100%', () => {
-  const s = A.engine.compute({ ...A.DEFAULTS, numPaths: 500, enableGuardrails: true, guardrailAdjustment: 0.5 }).guardrailSummary;
-  assert.ok(s.typicalLow == null || s.typicalLow < 100, `typicalLow ${s.typicalLow}`);
-  // Hand-built logs: a 0.996 low would round to "100%", so it isn't a reported trim.
-  const logs = (lows) => lows.map(l => ({ log: [{ guardrailMult: 1 }, { guardrailMult: l }] }));
-  assert.deepEqual({ ...A.guardrailSummaryOf(logs([0.996, 0.90]), { enableGuardrails: true }) },
-    { cutShare: 50, cutCount: 1, cutRate: 50, typicalLow: 90, typicalCutYears: 1, medianCutPct: null, medianCutDollars: null });   // V20.0 (S6): + cutCount, typicalCutYears; RC1 Stage 2: + cutRate, medianCutPct/Dollars (additive; null here because these hand-built logs carry no planned spending)
+// RC2 (RC1-06, Cris 2026-12-12): replaces "never reports a trim that would display as 100%". A year is
+// below plan whenever the multiplier is under 1 -- however small -- AND planned everyday spending is
+// positive; $0-planned years never count. (RC1 rounded to a whole percent first, so a 0.996 year was
+// invisible and the year counts disagreed with the trims actually applied.)
+test('G17. guardrailSummary counts every year below plan, and only years with planned spending', () => {
+  const logs = (lows, planned) => lows.map(l => ({ log: [{ guardrailMult: 1, lifestylePlanned: 100000 }, { guardrailMult: l, lifestylePlanned: planned == null ? 100000 : planned }] }));
+  const s1 = { ...A.guardrailSummaryOf(logs([0.996, 0.90]), { enableGuardrails: true }) };
+  assert.equal(s1.cutCount, 2, 'a 0.4% trim is a year below plan');
+  assert.equal(s1.typicalCutYears, 1);
+  assert.equal(s1.medianCutPct, 0.4, 'lower-middle of the two paths (0.4% and 10%)');
   assert.deepEqual({ ...A.guardrailSummaryOf(logs([0.80, 0.90, 0.75]), { enableGuardrails: true }) },
-    { cutShare: 100, cutCount: 3, cutRate: 100, typicalLow: 80, typicalCutYears: 1, medianCutPct: null, medianCutDollars: null });
+    { cutShare: 100, cutCount: 3, cutRate: 100, typicalLow: 80, typicalCutYears: 1, medianCutPct: 20, medianCutDollars: 20000 });
+  assert.equal(A.guardrailSummaryOf(logs([0.80], 0), { enableGuardrails: true }).cutCount, 0, '$0 planned: never a cut year');
   assert.equal(A.guardrailSummaryOf(logs([0.8]), { enableGuardrails: false }), null);
+  assert.equal(A.engine.isCutYear({ guardrailMult: 0.99825, lifestylePlanned: 100000 }), true, 'the review example (age 73, $175 below plan)');
+  assert.equal(A.engine.isCutYear({ guardrailMult: 1, lifestylePlanned: 100000 }), false);
+  assert.equal(A.engine.isCutYear({ guardrailMult: 0.9, lifestylePlanned: 0 }), false);
 });
 
 test('G18. the gauge counts the Medicare surcharge (IRMAA)', () => {

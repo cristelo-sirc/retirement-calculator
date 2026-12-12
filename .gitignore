@@ -9,8 +9,44 @@
 # Personal data files — NEVER commit (repo is public; e.g. saved scenario JSONs)
 *.json
 # RC1 (F3a): the ONLY tracked JSON -- fictional audit fixtures. Personal plans in data/ stay ignored.
-!tests/fixtures/audit-v19.22/*.json
-!tests/fixtures/edge-cases/*.json
+# RC2 (RC1-12): each approved fixture is listed BY NAME (no folder wildcards), so any other JSON
+# dropped into these folders -- e.g. a real family plan -- stays ignored. Adding a fixture means
+# adding its exact path here (tests/rc1-portability.test.js checks the list matches the folders).
+!tests/fixtures/audit-v19.22/01-staggered.json
+!tests/fixtures/audit-v19.22/02-windfall.json
+!tests/fixtures/audit-v19.22/03-end-age.json
+!tests/fixtures/audit-v19.22/04-legacy-delay.json
+!tests/fixtures/audit-v19.22/05-retire-55.json
+!tests/fixtures/audit-v19.22/06-no-cuts.json
+!tests/fixtures/audit-v19.22/07-slowdown-only.json
+!tests/fixtures/audit-v19.22/08-guardrails-only.json
+!tests/fixtures/audit-v19.22/09-floor-90.json
+!tests/fixtures/audit-v19.22/10-lower-returns.json
+!tests/fixtures/audit-v19.22/11-safe-estimate.json
+!tests/fixtures/audit-v19.22/12-partner-first.json
+!tests/fixtures/audit-v19.22/13-primary-first.json
+!tests/fixtures/audit-v19.22/14-partner-no-cuts.json
+!tests/fixtures/audit-v19.22/15-primary-no-cuts.json
+!tests/fixtures/audit-v19.22/16-default.json
+!tests/fixtures/audit-v19.22/17-default-10k.json
+!tests/fixtures/audit-v19.22/18-health-2435.json
+!tests/fixtures/audit-v19.22/19-health-6000.json
+!tests/fixtures/audit-v19.22/20-default-at-99k.json
+!tests/fixtures/audit-v19.22/21-health-at-99k.json
+!tests/fixtures/audit-v19.22/22-default-guardrails.json
+!tests/fixtures/audit-v19.22/23-guardrails-at-127k.json
+!tests/fixtures/audit-v19.22/24-fixed-at-127k.json
+!tests/fixtures/audit-v19.22/25-floor-100.json
+!tests/fixtures/audit-v19.22/26-working-claimant.json
+!tests/fixtures/audit-v19.22/27-income-type.json
+!tests/fixtures/audit-v19.22/28-dual-benefits.json
+!tests/fixtures/audit-v19.22/29-pension-start.json
+!tests/fixtures/audit-v19.22/30-rmd-base.json
+!tests/fixtures/audit-v19.22/31-older-filer.json
+!tests/fixtures/audit-v19.22/32-early-access.json
+!tests/fixtures/edge-cases/both-alerts.json
+!tests/fixtures/edge-cases/pension-hundred.json
+!tests/fixtures/edge-cases/pension-zero.json
 
 # macOS
 .DS_Store

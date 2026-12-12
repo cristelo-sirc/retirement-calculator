@@ -31,11 +31,18 @@ test('RC1 F3a: audit fixtures are tracked; personal plan files stay ignored', (t
   const gi = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8').split('\n').map(s => s.trim());
   assert.ok(gi.includes('*.json') && gi.includes('data/'), 'JSON and data/ stay ignored');
   const exceptions = gi.filter(l => l.startsWith('!') && l.includes('json'));
-  assert.deepEqual(exceptions.sort(), ['!tests/fixtures/audit-v19.22/*.json', '!tests/fixtures/edge-cases/*.json']);
+  // RC2 (RC1-12): exact approved paths only -- no wildcard exception -- and the list matches the folders.
+  assert.ok(exceptions.every(l => !/[*?\[]/.test(l)), 'no wildcard JSON exceptions');
+  const onDisk = ['audit-v19.22', 'edge-cases'].flatMap(d => fs.readdirSync(path.join(ROOT, 'tests', 'fixtures', d))
+    .filter(f => f.endsWith('.json')).map(f => '!tests/fixtures/' + d + '/' + f));
+  assert.deepEqual(exceptions.slice().sort(), onDisk.sort(), 'every fixture listed by exact path, and nothing else');
   if (!inGit) return;
   const probe = (p) => { try { execFileSync('git', ['check-ignore', '-q', '--no-index', p], { cwd: ROOT, stdio: 'pipe' }); return true; } catch (e) { return false; } };
   for (const p of ['data/my-plan.json', 'my-plan.json', 'cover-app/plan.json', 'tests/plan.json', 'tests/fixtures/other/plan.json'])
     assert.ok(probe(p), `${p} must be ignored`);
+  for (const p of ['tests/fixtures/audit-v19.22/family.json', 'tests/fixtures/edge-cases/family.json',
+    'tests/fixtures/audit-v19.22/33-new.json', 'tests/fixtures/edge-cases/my-plan.json'])
+    assert.ok(probe(p), `${p} must be ignored (RC1-12: only approved names are tracked)`);
   assert.ok(!probe('tests/fixtures/audit-v19.22/01-staggered.json'), 'audit fixtures must be tracked');
   assert.ok(!probe('tests/fixtures/edge-cases/pension-zero.json'), 'edge-case fixtures must be tracked');
 });

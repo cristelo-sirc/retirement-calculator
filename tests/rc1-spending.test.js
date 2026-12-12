@@ -17,7 +17,9 @@ test('Stage 2: case 05 "both unsure" reproduces the review and fills the unknown
   const c = base.outcomeCounts, g = base.guardrailSummary;
   assert.equal(c.n - c.funded, 6, '6 of 5,000 fail with adjustments');
   assert.equal(g.cutCount, 4230); assert.equal(g.cutRate, 84.6);
-  assert.equal(g.typicalCutYears, 15, 'median 15 years below plan among affected');
+  // RC2 (RC1-06, Cris 2026-12-12): every year below plan counts, so the median is 16 (was 15 under
+  // whole-percent rounding; 2,746 of 5,000 paths changed their count -- confirmed by Codex Round 2).
+  assert.equal(g.typicalCutYears, 16, 'median 16 years below plan among affected');
   assert.equal(ex.sustainableSpending, 132000); assert.equal(ex.sustainableSpendingNoCuts, 103000);
   assert.equal(ex.noAdjust.n, 5000);
   assert.equal(ex.noAdjust.funded, 4734, 'entered $100,000 budget, no adjustments: 4,734 of 5,000 funded');

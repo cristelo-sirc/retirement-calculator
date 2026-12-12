@@ -10,7 +10,8 @@ function outputsFor(A, file) {
   const res = A.runPaths(A.mapToReal(m, m.numPaths || 5000));
   const c = A.outcomeCountsOf(res, m.legacyGoal || 0);
   let cut = 0;
-  for (const r of res) if (r.log.some(y => typeof y.guardrailMult === 'number' && Math.round(y.guardrailMult * 100) < 100)) cut++;
+  // RC2 (RC1-06): the adapter's own year-below-plan definition, so the pin matches the app.
+  for (const r of res) if (r.log.some(A.engine.isCutYear)) cut++;
   const exact = 100 * c.success / c.n;
   return { n: c.n, success: c.success, funded: c.funded, depleted: c.depleted, shortfall: c.shortfall,
     score: A.successOf(res, m.legacyGoal || 0), verdictExact: A.verdictForRate(exact).verdictWord, cutPaths: cut };

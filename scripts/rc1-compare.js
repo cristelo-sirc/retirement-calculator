@@ -28,7 +28,10 @@ const extras = (p, r) => new Promise(res => E.extrasAsync(p, r, ex => res(ex || 
       guardrails: keep(r.guardrailSummary, ['cutShare', 'cutCount', 'typicalLow', 'typicalCutYears', 'cutRate', 'medianYearsBelow', 'medianCutPct', 'medianCutDollars']),
       spending: r.spendingAnalysis || ex.spendingAnalysis || null,
       safe: ex.sustainableSpending, safeNoCuts: ex.sustainableSpendingNoCuts,
-      sensitivity: (ex.sensitivity || []).map(s => keep(s, ['kind', 'base', 'alt', 'material', 'safeBase', 'safeAlt', 'safeChangePct', 'reasons'])),
+      safeCapped: ex.sustainableCapped, safeNoCutsCapped: ex.sustainableNoCutsCapped,   // RC2 (RC1-04)
+      noAdjust: ex.noAdjust || null,                                                     // RC2: both strategies
+      blurb: r.verdictBlurb,
+      sensitivity: (ex.sensitivity || []).map(s => keep(s, ['kind', 'base', 'alt', 'deltaExact', 'material', 'safeBase', 'safeAlt', 'safeAltCapped', 'safeChangePct', 'reasons', 'fundedAtSafe', 'fundedAtSafeStressed'])),
       ms: Date.now() - t0
     };
     process.stderr.write(f + ' ' + (Date.now() - t0) + 'ms\n');

@@ -128,7 +128,11 @@
   };
   var V20_ADDED_KEYS = ['partTimeType', 'spousePartTimeType', 'jobNoSS', 'spouseJobNoSS',
     'rule55', 'rule55Amount', 'spouseRule55', 'spouseRule55Amount'];
+  // RC2 (RC1-03): only a POSITIVELY identified V19.22 sample migrates. V19.22 never wrote any of the
+  // V20-added keys, so a plan that has even one of them (a 20.x save, file or stored plan) is not an
+  // old sample, and an explicit $0 post-65 health cost on it is the user's own value.
   function isLegacySampleV1922(raw) {
+    for (var a = 0; a < V20_ADDED_KEYS.length; a++) if (raw[V20_ADDED_KEYS[a]] !== undefined) return false;
     var keys = Object.keys(DEFAULTS);
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
@@ -204,15 +208,23 @@
   // V20.0 (S4): the Rule of 55 question applies to a person who retires at 54-59 (54 only if they
   // turn 55 later that calendar year, which their answer confirms) and has pre-tax savings now or
   // pre-tax contributions going in. Shared by desktop, mobile and mapToReal so they cannot drift.
+  // RC2 (RC1-09): employer pre-tax deposits count too -- an employer-only contribution still builds
+  // a pre-tax balance the question applies to. Asking never presumes eligibility.
   function rule55Relevant(m, who) {
     if (!m) return false;
     if (who === 'spouse') {
       if (!m.hasPartner) return false;
+      var sPay = (m.spouseSalary || 0) > 0;
       return m.spouseRetireAge >= 54 && m.spouseRetireAge <= 59 &&
-        ((m.spousePreTax || 0) > 0 || ((m.spouseSalary || 0) > 0 && (m.spouseSavingsRate || 0) > 0 && m.spouseSavingsDest !== 'roth'));
+        ((m.spousePreTax || 0) > 0 ||
+         (sPay && (m.spouseSavingsRate || 0) > 0 && m.spouseSavingsDest !== 'roth') ||
+         (sPay && (m.spouseEmployerContributionRate || 0) > 0 && m.spouseEmployerContributionDest !== 'roth'));
     }
+    var uPay = (m.salary || 0) > 0;
     return m.retireAge >= 54 && m.retireAge <= 59 &&
-      ((m.userPreTax || 0) > 0 || ((m.salary || 0) > 0 && (m.savingsRate || 0) > 0 && m.savingsDest !== 'roth'));
+      ((m.userPreTax || 0) > 0 ||
+       (uPay && (m.savingsRate || 0) > 0 && m.savingsDest !== 'roth') ||
+       (uPay && (m.employerContributionRate || 0) > 0 && m.employerContributionDest !== 'roth'));
   }
 
   // ---- Map mockup params -> real engine params (collectInputs() shape) ----------
@@ -332,7 +344,7 @@
   }
 
   // V19.21: the score alone can't show how much belt-tightening guardrails assumed, so this
-  // reports it. cutShare = % of ALL paths whose lifestyle spending was ever trimmed below plan
+  // reports it. cutShare = % of ALL paths whose lifestyle spending was ever trimmed below plan (RC2: any trim, see isCutYear)
   // (by at least half a percent, so the line never says "bottoms out at 100%");
   // typicalLow = the median, over those trimmed paths, of each one's lowest spending level (% of
   // plan). Reads the engine's logged guardrailMult. null when guardrails are off.
@@ -347,6 +359,14 @@
   // Planned = after any scheduled reduction (the slow-go plan), so a scheduled reduction is never
   // counted as a cut. Years with $0 planned everyday spending can't be cut and are skipped.
   // Medians: lower middle value (same convention as typicalLow).
+  // RC2 (RC1-06, Cris 2026-12-12): ONE definition of a year below plan, used by the summary, the
+  // Welcome score (scoreAsync) and the verdict wording: the multiplier is below 1 -- however small the
+  // trim -- in a year with positive planned everyday spending. (RC1 rounded to a whole percent first,
+  // which hid trims under 0.5% and could count $0-planned years.)
+  function isCutYear(y) {
+    return !!y && typeof y.guardrailMult === 'number' && y.guardrailMult < 1 &&
+      typeof y.lifestylePlanned === 'number' && y.lifestylePlanned > 0;
+  }
   function medianLow(arr) { arr.sort(function (a, b) { return a - b; }); return arr.length ? arr[Math.floor((arr.length - 1) / 2)] : null; }
   function guardrailSummaryOf(results, m) {
     if (!m || !m.enableGuardrails || !results.length) return null;
@@ -354,18 +374,15 @@
     for (var i = 0; i < results.length; i++) {
       var log = results[i].log || [], low = 1, cutYears = 0, pcts = [], dollars = [];
       for (var j = 0; j < log.length; j++) {
-        var g = log[j].guardrailMult;
-        if (typeof g !== 'number') continue;
+        if (!isCutYear(log[j])) continue;                   // RC2 (RC1-06): every year below plan
+        var g = log[j].guardrailMult, planned = log[j].lifestylePlanned;
         if (g < low) low = g;
-        if (Math.round(g * 100) < 100) {                    // V20.0 (S6): years spent below plan
-          cutYears++;
-          var planned = log[j].lifestylePlanned;
-          if (typeof planned === 'number' && planned > 0) { pcts.push(1 - g); dollars.push(planned * (1 - g)); }
-        }
+        cutYears++;
+        pcts.push(1 - g); dollars.push(planned * (1 - g));
       }
-      if (Math.round(low * 100) < 100) {                    // a trim that would display as 100% isn't reported
+      if (cutYears > 0) {
         lows.push(low); years.push(cutYears);
-        if (pcts.length) { pathPct.push(medianLow(pcts)); pathDollars.push(medianLow(dollars)); }
+        pathPct.push(medianLow(pcts)); pathDollars.push(medianLow(dollars));
       }
     }
     var mp = medianLow(pathPct), md = medianLow(pathDollars);
@@ -608,8 +625,10 @@
         : v.verdictBlurb + ' Automatic spending cuts never triggered.';
     } else {
       var share = shareText(cutCount, n);
-      blurb = v.verdict === 'green' ? 'Your plan has strong odds, but it relies on automatic spending cuts in ' + share + ' of simulations.' + slow
-        : v.verdictBlurb + ' This already assumes automatic spending cuts in ' + share + ' of simulations.' + slow;
+      // RC2 (RC1-02): a cut HAPPENING is not a cut being NEEDED -- most cut paths are funded either
+      // way. Say what occurred; the same-markets comparison with adjustments off is in the details.
+      blurb = v.verdict === 'green' ? 'Your plan has strong odds. Automatic adjustments reduced spending in ' + share + ' of simulations.' + slow
+        : v.verdictBlurb + ' Automatic adjustments reduced spending in ' + share + ' of simulations.' + slow;
     }
     return Object.assign({}, v, { verdictBlurb: blurb });
   }
@@ -735,7 +754,7 @@
         var r = window.simulatePath(real, i);
         slim.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance,
           reserveDepleted: r.reserveDepleted, retireStartBalance: r.retireStartBalance,   // RC1 (F1)
-          cut: r.log.some(function (y) { return typeof y.guardrailMult === 'number' && Math.round(y.guardrailMult * 100) < 100; }) });   // RC1 (F3d)
+          cut: r.log.some(isCutYear) });   // RC1 (F3d); RC2 (RC1-06): same definition as the summary
         i++;
         if ((i & 15) === 0 && (Date.now() - t0) >= SLICE_MS) break;
       }
@@ -958,7 +977,8 @@
     for (var i = 0; i < real.numPaths; i++) {
       var r = window.simulatePath(real, i);
       out.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance,
-          reserveDepleted: r.reserveDepleted, retireStartBalance: r.retireStartBalance });   // RC1 (F1)
+          reserveDepleted: r.reserveDepleted, retireStartBalance: r.retireStartBalance,   // RC1 (F1)
+          rothEarly: r.rothEarlyTotal > 1 });                                               // RC2 (RC1-01)
       if ((i & 15) === 15 && Date.now() - t0 >= 40) {
         await tick(); if (tok.cancelled) throw CANCELLED; t0 = Date.now();
       }
@@ -1007,12 +1027,15 @@
     }
     // RC1 (F2b): a confirmed limit must pass at the full path count AND $1,000 more must fail.
     // confirm() only steps down; climb() checks the next step up and keeps going if it passes.
+    // RC2 (RC1-04): a step that would overshoot the cap tests the CAP ITSELF first. If the cap passes,
+    // the result is the cap and reads "at least" (capped); if it fails, the bracket ends at the cap.
+    // RC1 returned the last passing step, so the same plan could show $2,000,000 or $1,999,000.
     async function climb(baseReal, v) {
       if (v == null) return v;
       var lo = v, hi = null, stepUp = 1000;
       while (hi == null) {
-        var t = lo + stepUp;
-        if (t > SPEND_CAP) return lo;
+        if (lo >= SPEND_CAP) return SPEND_CAP;
+        var t = Math.min(lo + stepUp, SPEND_CAP);
         if ((await exactAt(baseReal, t, full)) >= SUSTAIN_TARGET) { lo = t; stepUp *= 2; } else hi = t;
       }
       while (hi - lo > 1000) {
@@ -1033,6 +1056,8 @@
       out.sustainableSpending = await confirmedLimit(real, base.sustainableSpending);
       out.sustainableSpendingNoCuts = m.enableGuardrails
         ? await searchAsync(Object.assign({}, real, { enableGuardrails: false })) : null;
+      out.sustainableCapped = isCapped(out.sustainableSpending);                 // RC2 (RC1-04)
+      out.sustainableNoCutsCapped = isCapped(out.sustainableSpendingNoCuts);
       // RC1 (Stage 2): the entered budget with automatic adjustments OFF, on the SAME market paths
       // (paths are seeded by index, so path i sees identical returns in both runs). Everything else,
       // including scheduled reductions, is held fixed. Never touches the saved plan.
@@ -1049,22 +1074,27 @@
       // material items are kept, sorted by priority: verdict change, then larger score change, then
       // larger safe-to-spend change, then Rule of 55 before Roth. Results shows the first; details
       // list the rest.
-      var baseExact = base.successExact != null ? base.successExact : base.successRate;
-      var vBase = verdictForRate(baseExact);
-      var safeBase = out.sustainableSpending;
+      // RC2 (RC1-13, Cris 2026-12-12): the 3-point trigger and the priority use the EXACT difference
+      // (integer arithmetic on simulation counts, so exactly 3.00 points qualifies and 2.6 doesn't).
+      var baseCounts = base.outcomeCounts || { n: full, success: Math.round((base.successExact || 0) * full / 100) };
+      var vBase = verdictForRate(base.successExact != null ? base.successExact : base.successRate);
+      var safeBase = out.sustainableSpending, safeBaseCap = out.sustainableCapped;
       async function sens(kind, altReal, extra) {
         var altRes = await runPathsAsync(altReal, tok);
         var altRate = successOf(altRes, goal), altExact = successExactOf(altRes, goal);
+        var altSucc = outcomeCountsOf(altRes, goal).success, nA = altRes.length, nB = baseCounts.n;
         var vAlt = verdictForRate(altExact);
         var safeAlt = await searchAsync(altReal);                       // async: never blocks the page
-        var sc = safeChangeOf(safeBase, safeAlt), delta = altRate - base.successRate;
+        var sc = safeChangeOf(safeBase, safeAlt, safeBaseCap, isCapped(safeAlt));
+        var deltaExact = altExact - (base.successExact != null ? base.successExact : base.successRate);
         var reasons = [];
-        if (Math.abs(delta) >= 3) reasons.push('score');
+        if (scoreMovedExact(baseCounts.success, nB, altSucc, nA)) reasons.push('score');
         if (vAlt.verdict !== vBase.verdict) reasons.push('verdict');
         if (sc.material) reasons.push('safe');
-        return Object.assign({ kind: kind, base: base.successRate, alt: altRate, delta: delta,
-          verdictChanges: vAlt.verdict !== vBase.verdict, altVerdictWord: vAlt.verdictWord,
-          safeBase: safeBase, safeAlt: safeAlt, safeChangePct: sc.pct,
+        return Object.assign({ kind: kind, base: base.successRate, alt: altRate, delta: altRate - base.successRate,
+          deltaExact: deltaExact, verdictChanges: vAlt.verdict !== vBase.verdict, altVerdictWord: vAlt.verdictWord,
+          safeBase: safeBase, safeAlt: safeAlt, safeBaseCapped: safeBaseCap, safeAltCapped: isCapped(safeAlt),
+          safeChangePct: sc.pct, safeIndeterminate: sc.indeterminate,
           material: reasons.length > 0, reasons: reasons }, extra || {});
       }
       var list = [];
@@ -1078,6 +1108,24 @@
       if (base.earlyAccess && base.earlyAccess.rothEarlyPaths > 0) {
         list.push(await sens('roth', Object.assign({}, real, { _rothEarlyWorstCase: true }),
           { pathShare: shareText(base.earlyAccess.rothEarlyPaths, full) }));
+      } else if (safeBase != null && safeBase > 0) {
+        // RC2 (RC1-01): the entered budget uses no Roth money before 59 1/2, but the RECOMMENDED
+        // budget (the confirmed safe-to-spend) might. Check there, and say so before the user moves to
+        // it. Compared on safe-to-spend only: the entered budget's score is unaffected by definition.
+        var atSafe = Object.assign({}, real, { lifestyleSpending: safeBase });
+        var safeRes = await runPathsAsync(atSafe, tok);
+        var rothAtSafe = safeRes.filter(function (x) { return x.rothEarly; }).length;
+        if (rothAtSafe > 0) {
+          var stressed = Object.assign({}, atSafe, { _rothEarlyWorstCase: true });
+          var stRes = await runPathsAsync(stressed, tok);
+          var safeSt = await searchAsync(Object.assign({}, real, { _rothEarlyWorstCase: true }));
+          var sc2 = safeChangeOf(safeBase, safeSt, safeBaseCap, isCapped(safeSt));
+          list.push({ kind: 'rothAtSafe', base: base.successRate, alt: base.successRate, delta: 0, deltaExact: 0,
+            verdictChanges: false, safeBase: safeBase, safeAlt: safeSt, safeBaseCapped: safeBaseCap, safeAltCapped: isCapped(safeSt),
+            safeChangePct: sc2.pct, safeIndeterminate: sc2.indeterminate, material: sc2.material, reasons: sc2.material ? ['safe'] : [],
+            pathShare: shareText(rothAtSafe, full), entered: m.spending,
+            fundedAtSafe: outcomeCountsOf(safeRes, goal).funded, fundedAtSafeStressed: outcomeCountsOf(stRes, goal).funded, n: full });
+        }
       }
       out.sensitivity = sortSensitivity(list);
       if (!tok.cancelled) onDone(out);
@@ -1087,19 +1135,34 @@
 
   // RC1 (F2a): change in CONFIRMED safe-to-spend vs the current plan's confirmed amount.
   // null ("no amount works") compares as $0. Pending figures must never reach here.
-  function safeChangeOf(b, a) {
+  // RC2 (RC1-04): a capped figure is only a LOWER bound ("at least"). No percentage is ever computed
+  // from a lower bound. Material only when the bound alone proves a 5%+ change: base capped and alt
+  // >= 5% below the cap (the true drop can only be larger), or alt capped and the cap >= 5% above base.
+  // Otherwise (incl. both capped) the change is indeterminate and not flagged on safe-to-spend.
+  // RC2 (RC1-13): "the score moved 3+ points" on the EXACT rates, in integer arithmetic on the
+  // simulation counts, so exactly 3.00 points qualifies and 2.99 doesn't (no floating-point edge).
+  function scoreMovedExact(baseSucc, nB, altSucc, nA) {
+    return Math.abs(altSucc * nB - baseSucc * nA) * 100 >= 3 * nA * nB;
+  }
+  function isCapped(v) { return v != null && v >= SPEND_CAP; }
+  function safeChangeOf(b, a, bCap, aCap) {
     var B = b == null ? 0 : b, Aa = a == null ? 0 : a;
+    if (bCap || aCap) {
+      if (bCap && aCap) return { pct: null, material: false, indeterminate: true };
+      if (bCap) return (SPEND_CAP - Aa) * 20 >= SPEND_CAP ? { pct: null, material: true, indeterminate: false } : { pct: null, material: false, indeterminate: true };
+      return (B === 0 || (SPEND_CAP - B) * 20 >= B) ? { pct: null, material: true, indeterminate: false } : { pct: null, material: false, indeterminate: true };
+    }
     if (B === 0 && Aa === 0) return { pct: 0, material: false };
     if (B === 0) return { pct: null, material: true };                   // $0 -> positive: flag, no division
     return { pct: Math.round(1000 * (Aa - B) / B) / 10, material: Math.abs(Aa - B) * 20 >= B };   // |change| >= 5%, exact for whole dollars
   }
   // RC1 (F2c): priority order for "what could change your result" items (material first).
-  var SENS_ORDER = { rule55: 0, roth: 1 };
+  var SENS_ORDER = { rule55: 0, roth: 1, rothAtSafe: 2 };
   function sortSensitivity(list) {
     return list.slice().sort(function (a, b) {
       if (a.material !== b.material) return a.material ? -1 : 1;
       if (a.verdictChanges !== b.verdictChanges) return a.verdictChanges ? -1 : 1;
-      var d = Math.abs(b.delta) - Math.abs(a.delta); if (d) return d;
+      var d = Math.abs(b.deltaExact != null ? b.deltaExact : b.delta) - Math.abs(a.deltaExact != null ? a.deltaExact : a.delta); if (d) return d;   // RC2 (RC1-13): exact
       var pa = a.safeChangePct == null ? Infinity : Math.abs(a.safeChangePct), pb = b.safeChangePct == null ? Infinity : Math.abs(b.safeChangePct);
       if (pa !== pb) return pb - pa;
       var oa = a.kind in SENS_ORDER ? SENS_ORDER[a.kind] : 9, ob = b.kind in SENS_ORDER ? SENS_ORDER[b.kind] : 9;   // 0 is a real rank
@@ -1130,6 +1193,8 @@
     extrasAsync: extrasAsync,                                            // V20.0 (S6)
     formatCurrency: formatCurrency, formatPct: formatPct, clone: clone, ssFactor: ssFactor,
     shareText: shareText,   // V20.0 (S6)
-    safeChangeOf: safeChangeOf, sortSensitivity: sortSensitivity   // RC1 (F2a, F2c)
+    safeChangeOf: safeChangeOf, sortSensitivity: sortSensitivity,   // RC1 (F2a, F2c)
+    isCapped: isCapped, SPEND_CAP: SPEND_CAP, isCutYear: isCutYear,   // RC2 (RC1-04, RC1-06)
+    scoreMovedExact: scoreMovedExact                                  // RC2 (RC1-13)
   };
 })();

@@ -59,7 +59,9 @@ test('F3e: windfall used for bills appears in its own column (case 02, age 61)',
 test('F3e: the steady projection is labelled apart from simulated outcomes; a link goes only to it', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'cover-app', 'retire-charts.jsx'), 'utf8');
   assert.match(src, /Steady projection: markets earn their long-run average every year/);
-  assert.match(src, /One simulated future from the 5,000/);
+  // RC2 (RC1-11): the real simulation count, never a hard-coded 5,000.
+  assert.match(src, /One simulated future from the \$\{nSims\}/);
+  assert.doesNotMatch(src, /from the 5,000/);
   const out = ME.compute(load(path.join(DIR, 'audit-v19.22', '01-staggered.json')));
   assert.equal(out.firstShortfall.view, 'average');
   const pz = ME.compute(load(path.join(DIR, 'edge-cases', 'pension-zero.json')));
