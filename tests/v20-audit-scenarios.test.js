@@ -96,7 +96,11 @@ test('audit 04: a missed legacy goal is named as such, not as running out of mon
   assert.equal(r.failCause, 'legacy');
   assert.match(r.verdictBlurb, /what falls short/i);
   assert.doesNotMatch(r.verdictBlurb, /runs out of money/i);
-  assert.equal(r.successRate, 1, '19 successes of 5,000 is "under 1%", never 0');
+  // RC1 (F3g, Cris "Score display"): the headline rounds down, so 19 of 5,000 (0.38%) shows 0;
+  // the details give the exact count, never "none".
+  assert.equal(r.successRate, 0);
+  assert.equal(r.outcomeCounts.success, 19);
+  assert.equal(A.engine.shareText(19, 5000), 'under 1%');
 });
 
 test('audit 04: the delay card scores exactly what applying it produces (and says the plan end moves)', () => {

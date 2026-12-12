@@ -418,13 +418,11 @@
     for (var i = 0; i < results.length; i++) {
       if (!failedOf(results[i]) && results[i].finalBalance >= goal) solved++;
     }
-    // V20.0 (S6, audit section 04): never round a plan with failures up to 100, or one with
-    // successes down to 0 -- "100" with 4 failures in 5,000 claimed none. The endpoints are
-    // reserved for exactly all / exactly none; the UI says "over 99%" / "under 1%" there.
-    var r = Math.round((solved / results.length) * 100);
-    if (r === 100 && solved < results.length) r = 99;
-    if (r === 0 && solved > 0) r = 1;
-    return r;
+    // RC1 (F3g; Cris decision "Score display"): the headline ROUNDS DOWN, so a failing rate can
+    // never display as a pass (89.54% shows 89) and only a perfect run shows 100. Integer
+    // arithmetic (solved*100/n) keeps exact boundaries exact (4,500 of 5,000 -> 90). Under 1%
+    // shows 0; details say "under 1%". Decisions and verdicts use successExactOf, never this.
+    return results.length ? Math.floor(solved * 100 / results.length) : 0;
   }
   // V20.0 (S6): unrounded success share (0-100), for decisions that must not ride on rounding
   // (the safe-to-spend 90% target).
@@ -432,7 +430,7 @@
     goal = goal || 0;
     var solved = 0;
     for (var i = 0; i < results.length; i++) if (!failedOf(results[i]) && results[i].finalBalance >= goal) solved++;
-    return results.length ? (solved / results.length) * 100 : 0;
+    return results.length ? (solved * 100) / results.length : 0;   // RC1: exact at 90 (4,500 of 5,000)
   }
   // V20.0 (S6, audit section 04): the score combines two goals -- bills always paid and the
   // legacy target -- so report them separately, plus how many ever hit $0.
@@ -579,8 +577,8 @@
       if (counts.legacyMissedOnly > billFails) {
         var fmtG = formatCurrency(goal, { compact: true });
         v = Object.assign({}, v, { failCause: 'legacy',
-          verdictBlurb: 'Your bills are covered in ' + shareText(counts.funded, counts.n) + ' of futures. What falls short is the ' +
-            fmtG + ' you want to leave: ' + shareText(counts.success, counts.n) + ' of futures get there.' });
+          verdictBlurb: 'Your bills are covered in ' + shareText(counts.funded, counts.n) + ' of simulations. What falls short is the ' +
+            fmtG + ' you want to leave: ' + shareText(counts.success, counts.n) + ' of simulations get there.' });
       }
     }
     return v;
@@ -589,11 +587,31 @@
     if (rate >= 90) return { verdict: 'green', verdictWord: 'On Track',
       verdictBlurb: 'Your plan has strong odds. You can likely retire as planned without changes.' };
     if (rate >= 80) return { verdict: 'yellow', verdictWord: 'Tight',
-      verdictBlurb: 'Your plan works in most futures, but a run of bad markets could squeeze you.' };
+      verdictBlurb: 'Your plan works in most simulations, but a run of bad markets could squeeze you.' };
     if (rate >= 65) return { verdict: 'orange', verdictWord: 'Shaky',
-      verdictBlurb: 'More than 1 in 5 futures run out of money at some point. Worth strengthening before you count on this.' };
+      verdictBlurb: 'More than 1 in 5 simulations leave some expenses unpaid. Worth strengthening before you count on this.' };
     return { verdict: 'red', verdictWord: 'At Risk',
-      verdictBlurb: 'Your plan runs out of money in too many futures. Changes are needed.' };
+      verdictBlurb: 'Expenses go unpaid in too many simulations. Changes are needed.' };
+  }
+
+  // RC1 (F3d): the green verdict used to say "retire as planned without changes" even when the
+  // score relied on automatic spending cuts. The wording now follows whether cuts happened; a
+  // scheduled (planned) reduction is part of the plan and is named separately, never as a cut.
+  // cutCount: simulations with an automatic cut (null when adjustments are off).
+  function verdictWithCuts(v, m, cutCount, n) {
+    if (!v || v.failCause === 'legacy' || !m || !m.enableGuardrails || cutCount == null) return v;
+    var slow = m.enableSpendingReduction && m.spendingReductionPercent > 0
+      ? ' Your planned ' + Math.round(m.spendingReductionPercent) + '% reduction at ' + m.spendingReductionAge + ' is separate and already counted.' : '';
+    var blurb;
+    if (cutCount === 0) {
+      blurb = v.verdict === 'green' ? 'Your plan has strong odds, and it never needed an automatic spending cut.'
+        : v.verdictBlurb + ' Automatic spending cuts never triggered.';
+    } else {
+      var share = shareText(cutCount, n);
+      blurb = v.verdict === 'green' ? 'Your plan has strong odds, but it relies on automatic spending cuts in ' + share + ' of simulations.' + slow
+        : v.verdictBlurb + ' This already assumes automatic spending cuts in ' + share + ' of simulations.' + slow;
+    }
+    return Object.assign({}, v, { verdictBlurb: blurb });
   }
 
   function initialPortfolioBalance(m) {
@@ -652,6 +670,12 @@
     return { rows: tableRowsOf(result.log), depletionAge: result.depletionAge,
       everDepleted: failedOf(result), firstDepletionAge: firstFailAgeOf(result),   // V20.0 (S1): failure = $0 OR unpaid bills
       firstShortfallAge: result.firstShortfallAge, firstShortfallAmount: result.firstShortfallAmount || 0,
+      // RC1 (F3e): payroll tax inside that first unpaid amount (counted once, in the same year)
+      firstShortfallPayroll: (function () {
+        if (!result.everShortfall) return 0;
+        for (var i = 0; i < result.log.length; i++) if (result.log[i].age === result.firstShortfallAge) return result.log[i].payrollTax || 0;
+        return 0;
+      })(),
       solvent: !!result.solvent, finalBalance: result.finalBalance };
   }
   function buildYearTables(real, sortedResults) {
@@ -697,14 +721,16 @@
       while (i < total) {
         var r = window.simulatePath(real, i);
         slim.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance,
-          reserveDepleted: r.reserveDepleted, retireStartBalance: r.retireStartBalance });   // RC1 (F1)
+          reserveDepleted: r.reserveDepleted, retireStartBalance: r.retireStartBalance,   // RC1 (F1)
+          cut: r.log.some(function (y) { return typeof y.guardrailMult === 'number' && Math.round(y.guardrailMult * 100) < 100; }) });   // RC1 (F3d)
         i++;
         if ((i & 15) === 0 && (Date.now() - t0) >= SLICE_MS) break;
       }
       if (i < total) { setTimeout(step, 0); return; }
-      var rate = successOf(slim, goal);
-      var v = verdictFor(rate, outcomeCountsOf(slim, goal), goal);   // V20.0 (S6)
-      onDone({ params: m, successRate: rate, numPaths: total, verdict: v.verdict,
+      var rate = successOf(slim, goal), exact = successExactOf(slim, goal);
+      var cuts = m.enableGuardrails ? slim.filter(function (x) { return x.cut; }).length : null;
+      var v = verdictWithCuts(verdictFor(exact, outcomeCountsOf(slim, goal), goal), m, cuts, total);   // RC1 (F3g, F3d): exact rate
+      onDone({ params: m, successRate: rate, successExact: exact, numPaths: total, verdict: v.verdict,
         verdictWord: v.verdictWord, verdictBlurb: v.verdictBlurb });
     }
     setTimeout(step, 0);
@@ -826,7 +852,9 @@
       if (results[ep].rothEarlyTotal > 1) rothEarlyPaths++;
     }
     var medianEarlyPenalty = Math.round(p50.earlyPenaltyTotal || 0);
-    var vBase = verdictFor(successRate, outcomeCounts, goal);
+    var successExact = successExactOf(results, goal);                     // RC1 (F3g): thresholds read the exact rate
+    var vBase = verdictWithCuts(verdictFor(successExact, outcomeCounts, goal), m,
+      guardrailSummary ? guardrailSummary.cutCount : null, results.length);  // RC1 (F3d)
 
     // Per-year series from the median path
     var path = buildBalancePath(medianLog, m);
@@ -851,10 +879,15 @@
     var yearTables = buildYearTables(real, results);
 
     var totalSavings = initialPortfolioBalance(m);
+    // RC1 (F3e): the first unpaid year in the steady (average-markets) projection, for the sentence
+    // under the verdict and the link to that row of the year table.
+    var av = yearTables && yearTables.average;
+    var firstShortfall = (av && av.firstShortfallAge != null)
+      ? { age: av.firstShortfallAge, amount: Math.round(av.firstShortfallAmount), payroll: Math.round(av.firstShortfallPayroll), view: 'average' } : null;
 
     var v = vBase;
     return Object.assign({
-      params: m, successRate: successRate, numPaths: real.numPaths,
+      params: m, successRate: successRate, successExact: successExact, numPaths: real.numPaths,
       sustainableSpending: sustainableSpending, runwayYears: runwayYears, medianLegacy: medianLegacy,
       sustainableSpendingNoCuts: null, sustainableChecked: false,           // V20.0 (S6): filled by extrasAsync
       outcomeCounts: outcomeCounts, sensitivity: null,                      // V20.0 (S6): null = not run yet
@@ -864,6 +897,7 @@
       paycheck: paycheck,
       path: path, incomeByYear: incomeByYear, allocByYear: allocByYear, paths: paths, totalSavings: totalSavings,
       yearTables: yearTables, depletionSummary: depletionSummary, medianDepletion: medianDepletion,
+      firstShortfall: firstShortfall,                                        // RC1 (F3e)
       guardrailSummary: guardrailSummary
     }, v);
   }
@@ -954,14 +988,32 @@
       }
       return loF;
     }
+    // RC1 (F2b): a confirmed limit must pass at the full path count AND $1,000 more must fail.
+    // confirm() only steps down; climb() checks the next step up and keeps going if it passes.
+    async function climb(baseReal, v) {
+      if (v == null) return v;
+      var lo = v, hi = null, stepUp = 1000;
+      while (hi == null) {
+        var t = lo + stepUp;
+        if (t > SPEND_CAP) return lo;
+        if ((await exactAt(baseReal, t, full)) >= SUSTAIN_TARGET) { lo = t; stepUp *= 2; } else hi = t;
+      }
+      while (hi - lo > 1000) {
+        var mid = lo + Math.floor((hi - lo) / 2000) * 1000;
+        if (mid <= lo) break;
+        if ((await exactAt(baseReal, mid, full)) >= SUSTAIN_TARGET) lo = mid; else hi = mid;
+      }
+      return lo;
+    }
+    async function confirmedLimit(baseReal, cand) { return climb(baseReal, await confirm(baseReal, cand)); }
     async function searchAsync(baseReal) {
       var bp = samplePathsFor(full), it = sustainableSearch(baseReal), step = it.next();
       while (!step.done) step = it.next(await exactAt(baseReal, step.value, bp));
-      return confirm(baseReal, step.value);
+      return confirmedLimit(baseReal, step.value);
     }
     (async function () {
       var out = { sustainableChecked: true };
-      out.sustainableSpending = await confirm(real, base.sustainableSpending);
+      out.sustainableSpending = await confirmedLimit(real, base.sustainableSpending);
       out.sustainableSpendingNoCuts = m.enableGuardrails
         ? await searchAsync(Object.assign({}, real, { enableGuardrails: false })) : null;
       // RC1 (Stage 2): the entered budget with automatic adjustments OFF, on the SAME market paths
@@ -972,29 +1024,69 @@
         var cNo = outcomeCountsOf(noAdj, goal);
         out.noAdjust = { n: cNo.n, funded: cNo.funded, success: cNo.success };
       } else out.noAdjust = null;
-      var vBase = verdictForRate(base.successRate);
-      function sens(kind, altRate, extra) {
-        var vAlt = verdictForRate(altRate);
-        return Object.assign({ kind: kind, base: base.successRate, alt: altRate, delta: altRate - base.successRate,
+      // RC1 (F2a, F2c): each "what if" changes ONE assumption from the current plan. Material when the
+      // score moves 3+ points, the verdict changes (exact rates), OR the confirmed safe-to-spend moves
+      // 5%+ of the current plan's confirmed amount, either direction. $0 vs a positive amount flags
+      // without dividing by zero; two zeros don't. "No amount works" (null) compares as $0. All
+      // material items are kept, sorted by priority: verdict change, then larger score change, then
+      // larger safe-to-spend change, then Rule of 55 before Roth. Results shows the first; details
+      // list the rest.
+      var baseExact = base.successExact != null ? base.successExact : base.successRate;
+      var vBase = verdictForRate(baseExact);
+      var safeBase = out.sustainableSpending;
+      async function sens(kind, altReal, extra) {
+        var altRes = await runPathsAsync(altReal, tok);
+        var altRate = successOf(altRes, goal), altExact = successExactOf(altRes, goal);
+        var vAlt = verdictForRate(altExact);
+        var safeAlt = await searchAsync(altReal);                       // async: never blocks the page
+        var sc = safeChangeOf(safeBase, safeAlt), delta = altRate - base.successRate;
+        var reasons = [];
+        if (Math.abs(delta) >= 3) reasons.push('score');
+        if (vAlt.verdict !== vBase.verdict) reasons.push('verdict');
+        if (sc.material) reasons.push('safe');
+        return Object.assign({ kind: kind, base: base.successRate, alt: altRate, delta: delta,
           verdictChanges: vAlt.verdict !== vBase.verdict, altVerdictWord: vAlt.verdictWord,
-          material: Math.abs(altRate - base.successRate) >= 3 || vAlt.verdict !== vBase.verdict }, extra || {});
+          safeBase: safeBase, safeAlt: safeAlt, safeChangePct: sc.pct,
+          material: reasons.length > 0, reasons: reasons }, extra || {});
       }
       var list = [];
       var unsureUser = rule55Relevant(m, 'user') && m.rule55 === 'unsure';
       var unsureSpouse = rule55Relevant(m, 'spouse') && m.spouseRule55 === 'unsure';
       if (unsureUser || unsureSpouse) {
         var mYes = Object.assign({}, m, unsureUser ? { rule55: 'all' } : {}, unsureSpouse ? { spouseRule55: 'all' } : {});
-        list.push(sens('rule55', successOf(await runPathsAsync(mapToReal(mYes, full), tok), goal),
+        list.push(await sens('rule55', mapToReal(mYes, full),
           { who: unsureUser && unsureSpouse ? 'both' : (unsureUser ? 'user' : 'spouse') }));
       }
       if (base.earlyAccess && base.earlyAccess.rothEarlyPaths > 0) {
-        list.push(sens('roth', successOf(await runPathsAsync(Object.assign({}, real, { _rothEarlyWorstCase: true }), tok), goal),
+        list.push(await sens('roth', Object.assign({}, real, { _rothEarlyWorstCase: true }),
           { pathShare: shareText(base.earlyAccess.rothEarlyPaths, full) }));
       }
-      out.sensitivity = list;
+      out.sensitivity = sortSensitivity(list);
       if (!tok.cancelled) onDone(out);
     })().catch(function (e) { if (e !== CANCELLED) { console.error('extrasAsync', e); if (!tok.cancelled) onDone(null); } });
     return function () { tok.cancelled = true; };
+  }
+
+  // RC1 (F2a): change in CONFIRMED safe-to-spend vs the current plan's confirmed amount.
+  // null ("no amount works") compares as $0. Pending figures must never reach here.
+  function safeChangeOf(b, a) {
+    var B = b == null ? 0 : b, Aa = a == null ? 0 : a;
+    if (B === 0 && Aa === 0) return { pct: 0, material: false };
+    if (B === 0) return { pct: null, material: true };                   // $0 -> positive: flag, no division
+    return { pct: Math.round(1000 * (Aa - B) / B) / 10, material: Math.abs(Aa - B) * 20 >= B };   // |change| >= 5%, exact for whole dollars
+  }
+  // RC1 (F2c): priority order for "what could change your result" items (material first).
+  var SENS_ORDER = { rule55: 0, roth: 1 };
+  function sortSensitivity(list) {
+    return list.slice().sort(function (a, b) {
+      if (a.material !== b.material) return a.material ? -1 : 1;
+      if (a.verdictChanges !== b.verdictChanges) return a.verdictChanges ? -1 : 1;
+      var d = Math.abs(b.delta) - Math.abs(a.delta); if (d) return d;
+      var pa = a.safeChangePct == null ? Infinity : Math.abs(a.safeChangePct), pb = b.safeChangePct == null ? Infinity : Math.abs(b.safeChangePct);
+      if (pa !== pb) return pb - pa;
+      var oa = a.kind in SENS_ORDER ? SENS_ORDER[a.kind] : 9, ob = b.kind in SENS_ORDER ? SENS_ORDER[b.kind] : 9;   // 0 is a real rank
+      return oa - ob;
+    });
   }
 
   // ---- formatting helpers (same as mock-engine) --------------------------------
@@ -1019,6 +1111,7 @@
     normalizeParams: normalizeParams, rule55Relevant: rule55Relevant,   // V20.0 (S4)
     extrasAsync: extrasAsync,                                            // V20.0 (S6)
     formatCurrency: formatCurrency, formatPct: formatPct, clone: clone, ssFactor: ssFactor,
-    shareText: shareText   // V20.0 (S6)
+    shareText: shareText,   // V20.0 (S6)
+    safeChangeOf: safeChangeOf, sortSensitivity: sortSensitivity   // RC1 (F2a, F2c)
   };
 })();

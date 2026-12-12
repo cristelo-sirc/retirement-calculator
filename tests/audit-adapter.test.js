@@ -124,7 +124,7 @@ test('2d. successOf: grades on everDepleted (never went broke), goal >= boundary
   assert.equal(successOf(results, 0), 50, 'goal 0 counts every path that never went broke');
   assert.equal(successOf(results), 50, 'missing goal defaults to 0');
   assert.equal(successOf([{ everDepleted: false, finalBalance: 1 }, { everDepleted: false, finalBalance: 1 },
-    { everDepleted: true, everShortfall: true, finalBalance: 0 }], 0), 67, 'percentage is rounded to an integer');
+    { everDepleted: true, everShortfall: true, finalBalance: 0 }], 0), 66, 'RC1 (F3g): 66.67% rounds DOWN to 66');
 });
 
 test('2d. percentile stories pick floor(n×0.10/0.90) of the sorted-results array', () => {

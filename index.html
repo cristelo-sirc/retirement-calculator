@@ -10,6 +10,8 @@
   <style>
     * { box-sizing: border-box; }
     html, body, #root { height: 100%; margin: 0; }
+    details > summary { list-style: none; } details > summary::-webkit-details-marker { display: none; }
+    details > summary .cv-chev::before { content: '\25B8'; } details[open] > summary .cv-chev::before { content: '\25BE'; }
     body { background: #f6f2ea; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-thumb { background: rgba(26,24,21,0.2); border-radius: 5px; }

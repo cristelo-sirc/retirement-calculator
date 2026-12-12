@@ -48,7 +48,7 @@ module.exports = {
   "funded": 5000,
   "depleted": 0,
   "shortfall": 0,
-  "score": 1,
+  "score": 0,
   "verdictExact": "At Risk",
   "cutPaths": 0
  },
@@ -81,7 +81,7 @@ module.exports = {
   "funded": 4734,
   "depleted": 266,
   "shortfall": 266,
-  "score": 95,
+  "score": 94,
   "verdictExact": "On Track",
   "cutPaths": 0
  },
@@ -92,7 +92,7 @@ module.exports = {
   "funded": 4877,
   "depleted": 123,
   "shortfall": 123,
-  "score": 98,
+  "score": 97,
   "verdictExact": "On Track",
   "cutPaths": 4327
  },
@@ -103,7 +103,7 @@ module.exports = {
   "funded": 4940,
   "depleted": 60,
   "shortfall": 60,
-  "score": 99,
+  "score": 98,
   "verdictExact": "On Track",
   "cutPaths": 4230
  },
@@ -125,7 +125,7 @@ module.exports = {
   "funded": 4477,
   "depleted": 523,
   "shortfall": 523,
-  "score": 90,
+  "score": 89,
   "verdictExact": "Tight",
   "cutPaths": 4993
  },
@@ -136,7 +136,7 @@ module.exports = {
   "funded": 1632,
   "depleted": 3368,
   "shortfall": 3368,
-  "score": 33,
+  "score": 32,
   "verdictExact": "At Risk",
   "cutPaths": 5000
  },
@@ -147,7 +147,7 @@ module.exports = {
   "funded": 1632,
   "depleted": 3368,
   "shortfall": 3368,
-  "score": 33,
+  "score": 32,
   "verdictExact": "At Risk",
   "cutPaths": 5000
  },
@@ -158,7 +158,7 @@ module.exports = {
   "funded": 84,
   "depleted": 4916,
   "shortfall": 4916,
-  "score": 2,
+  "score": 1,
   "verdictExact": "At Risk",
   "cutPaths": 0
  },
@@ -169,7 +169,7 @@ module.exports = {
   "funded": 84,
   "depleted": 4916,
   "shortfall": 4916,
-  "score": 2,
+  "score": 1,
   "verdictExact": "At Risk",
   "cutPaths": 0
  },
@@ -224,7 +224,7 @@ module.exports = {
   "funded": 4490,
   "depleted": 510,
   "shortfall": 510,
-  "score": 90,
+  "score": 89,
   "verdictExact": "Tight",
   "cutPaths": 0
  },
@@ -257,7 +257,7 @@ module.exports = {
   "funded": 4547,
   "depleted": 453,
   "shortfall": 453,
-  "score": 91,
+  "score": 90,
   "verdictExact": "On Track",
   "cutPaths": 4534
  },
@@ -268,7 +268,7 @@ module.exports = {
   "funded": 2186,
   "depleted": 2814,
   "shortfall": 2814,
-  "score": 44,
+  "score": 43,
   "verdictExact": "At Risk",
   "cutPaths": 0
  },
@@ -279,7 +279,7 @@ module.exports = {
   "funded": 3184,
   "depleted": 1816,
   "shortfall": 1816,
-  "score": 64,
+  "score": 63,
   "verdictExact": "At Risk",
   "cutPaths": 0
  },
@@ -290,7 +290,7 @@ module.exports = {
   "funded": 2776,
   "depleted": 2225,
   "shortfall": 2224,
-  "score": 56,
+  "score": 55,
   "verdictExact": "At Risk",
   "cutPaths": 0
  },
@@ -301,7 +301,7 @@ module.exports = {
   "funded": 1990,
   "depleted": 3010,
   "shortfall": 3010,
-  "score": 40,
+  "score": 39,
   "verdictExact": "At Risk",
   "cutPaths": 0
  },
@@ -365,6 +365,36 @@ module.exports = {
     { date: '2026-12-11', stage: 'RC1 Stage 1 (F1)', plan: '26-working-claimant.json', field: 'success', from: 2775, to: 2776,
       reason: 'Path 3284 pays every bill and its balance reaches exactly $0 at the final birthday (age 70). Under Success Option A a $0 balance alone is not a failure, so it now counts as funded.' },
     { date: '2026-12-11', stage: 'RC1 Stage 1 (F1)', plan: '26-working-claimant.json', field: 'funded', from: 2775, to: 2776,
-      reason: 'Same path as above: no year had an unpaid obligation, so it is funded. Score stays 56 (55.50% -> 55.52%).' }
+      reason: 'Same path as above: no year had an unpaid obligation, so it is funded. Score stays 56 (55.50% -> 55.52%).' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '04-legacy-delay.json', field: 'score', from: 1, to: 0,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 0.38% shows 0. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '07-slowdown-only.json', field: 'score', from: 95, to: 94,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 94.68% shows 94. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '08-guardrails-only.json', field: 'score', from: 98, to: 97,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 97.54% shows 97. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '09-floor-90.json', field: 'score', from: 99, to: 98,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 98.8% shows 98. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '11-safe-estimate.json', field: 'score', from: 90, to: 89,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 89.54% shows 89. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '12-partner-first.json', field: 'score', from: 33, to: 32,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 32.64% shows 32. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '13-primary-first.json', field: 'score', from: 33, to: 32,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 32.64% shows 32. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '14-partner-no-cuts.json', field: 'score', from: 2, to: 1,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 1.68% shows 1. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '15-primary-no-cuts.json', field: 'score', from: 2, to: 1,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 1.68% shows 1. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '20-default-at-99k.json', field: 'score', from: 90, to: 89,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 89.8% shows 89. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '23-guardrails-at-127k.json', field: 'score', from: 91, to: 90,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 90.94% shows 90. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '24-fixed-at-127k.json', field: 'score', from: 44, to: 43,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 43.72% shows 43. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '25-floor-100.json', field: 'score', from: 64, to: 63,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 63.68% shows 63. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '26-working-claimant.json', field: 'score', from: 56, to: 55,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 55.52% shows 55. Counts unchanged.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 3 (F3g)', plan: '27-income-type.json', field: 'score', from: 40, to: 39,
+      reason: 'Headline now rounds down (Cris decision "Score display"): exact rate 39.8% shows 39. Counts unchanged.' }
   ]
 };

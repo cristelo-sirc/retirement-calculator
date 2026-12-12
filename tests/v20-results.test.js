@@ -6,12 +6,12 @@ const A = loadAdapter();
 const ME = A.engine;
 const extras = (p, base) => new Promise(res => ME.extrasAsync(p, base, res));
 
-test('V20 S6: successOf keeps 0/100 for exactly none/all only', () => {
+test('V20 S6 / RC1 F3g: 100 only for all; failures never round up', () => {
   const ok = { everDepleted: false, finalBalance: 1 }, bad = { everDepleted: true, everShortfall: true, finalBalance: 0 };   // RC1 F1: failure = unpaid bills
   const many = (k, n) => Array.from({ length: n }, (_, i) => (i < k ? ok : bad));
   assert.equal(A.successOf(many(4996, 5000), 0), 99);
   assert.equal(A.successOf(many(5000, 5000), 0), 100);
-  assert.equal(A.successOf(many(19, 5000), 0), 1);
+  assert.equal(A.successOf(many(19, 5000), 0), 0);   // RC1 (F3g, Cris): headline rounds down; details say "under 1%"
   assert.equal(A.successOf(many(0, 5000), 0), 0);
   assert.equal(ME.shareText(4, 5000), 'under 1%');
   assert.equal(ME.shareText(4996, 5000), 'over 99%');

@@ -236,6 +236,10 @@
       : moves.moves.filter(l => l.delta >= 1).sort((a, b) => b.delta - a.delta).slice(0, 3);
     return (
       <div style={{ padding: '22px 20px 28px' }}>
+        {/* RC1: compact Save / Load at the top replaces the large saved-plan box */}
+        <div style={{ marginBottom: 18 }}>
+          <window.CoverSaveCompact params={params} setParams={setParams} compact />
+        </div>
         <div style={{ textAlign: 'center', paddingBottom: 22, marginBottom: 22,
           borderBottom: `1px solid ${cm.rule}` }}>
           {!dirty && (
@@ -279,10 +283,6 @@
           )}
         </div>
 
-        <div style={{ marginBottom: 26 }}>
-          <window.CoverSaveLoadCallout params={params} setParams={setParams}
-            prompt="Save this plan to a file, or load another." primary="save" compact />
-        </div>
 
         <MGlance params={params} results={results} />
 
