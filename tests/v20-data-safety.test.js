@@ -51,7 +51,7 @@ test('V20 S7: an untouched V19.22 sample is still recognized as the sample; edit
 });
 
 test('V20 S7: rollback -- a V20 plan opens in V19.22, which ignores exactly the V20-only settings', () => {
-  const v1922 = require('/home/claude/v1922/tests/audit-helpers.js').loadAdapter();
+  const v1922 = require('./reference/v19.22/tests/audit-helpers.js').loadAdapter();   // RC1 (F3b): pinned copy, checked by SHA256SUMS
   const v20plan = A.normalizeParams({ ...D, rule55: 'all', partTimeType: 'other', jobNoSS: true }).params;
   const back = v1922.engine.normalizeParams(v20plan);
   const ignored = Object.keys(v20plan).filter(k => !(k in back.params)).sort();

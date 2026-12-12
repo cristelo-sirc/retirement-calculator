@@ -8,6 +8,9 @@
 
 # Personal data files — NEVER commit (repo is public; e.g. saved scenario JSONs)
 *.json
+# RC1 (F3a): the ONLY tracked JSON -- fictional audit fixtures. Personal plans in data/ stay ignored.
+!tests/fixtures/audit-v19.22/*.json
+!tests/fixtures/edge-cases/*.json
 
 # macOS
 .DS_Store

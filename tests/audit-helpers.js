@@ -65,6 +65,7 @@ function loadAdapter() {
       ' window.__computeMoves = computeMoves; window.__DEFAULTS = DEFAULTS;' +
       ' window.__guardrailSummaryOf = guardrailSummaryOf; window.__normalizeParams = normalizeParams;' +
       ' window.__successExactOf = successExactOf; window.__outcomeCountsOf = outcomeCountsOf;' +
+      ' window.__verdictForRate = verdictForRate;' +
       ' window.MockEngine = {');
   // Give the adapter the real simulatePath so runPaths / compute work headlessly.
   const eng = loadFinancialEngine();
@@ -90,6 +91,7 @@ function loadAdapter() {
     normalizeParams: window.__normalizeParams,
     successExactOf: window.__successExactOf,
     outcomeCountsOf: window.__outcomeCountsOf,
+    verdictForRate: window.__verdictForRate,
     simulatePath: eng.simulatePath,
     DEFAULTS: window.__DEFAULTS
   };
