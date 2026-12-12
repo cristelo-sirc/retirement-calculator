@@ -325,7 +325,7 @@ These are known, deliberate limits currently live in the app. Don't "fix" them s
   depends on the user acting on the prompt rather than being guaranteed by the app.
 - **No "already retired" state (V19.20).** When a person's age reaches their retirement age, the
   retirement age is moved forward and the plan models more working years, so the score reads
-  optimistic. Disclosed in the update summary and by a persistent Cover note; not fixed (BACKLOG).
+  optimistic. Disclosed in the update summary and by a persistent Cover note; not fixed, and Cris decided (2026-12-12) not to build an "already retired" mode.
 - **The FRA-year SS earnings test is not modeled.** The engine always applies the under-FRA limit; the
   special rule for the year a person reaches FRA needs a birth month the annual model lacks. Disclosed
   in the SS claim-age tooltip, an `engine.js` comment, and the README.
@@ -451,7 +451,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 - `normalizeParams` forces `retireAge > currentAge`, so **the app has no "already retired" state**:
   `stepsFor`'s retired branch is unreachable from stored plans (pinned in `tests/state-fix.test.js`).
   A plan whose age passed its retirement age is modeled as still working. Accepted as a disclosed
-  accuracy risk (Cris, 2026-11-10); the real fix is engine work, in BACKLOG.
+  accuracy risk (Cris, 2026-11-10); Cris decided (2026-12-12) not to build an "already retired" mode; the disclosure stays.
 - `PlanRefresh.trackRetireMove` runs at the `setParams` boundary and keeps a record in
   `localStorage['compassRetireAgeMoved']`; the Cover shows `CoverRetireNote` (shared desktop/mobile
   builder `cvRetireMoveNote`) while the stored retirement age still equals the moved one. The user
