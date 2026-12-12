@@ -1,5 +1,35 @@
 # Change log
 
+## 20.0.0-rc1 — 2026-12-11 (release candidate, not deployed)
+
+Corrections from the second independent review of 20.0 (brief "Compass v20.0 RC1"). Built on the reviewed 20.0 commit bd342235; production stays on 19.22 until release approval.
+
+**What counts as success**
+- A simulation fails only when some year&rsquo;s expenses go unpaid. A $0 balance alone is not a failure: a pension that pays every bill with no savings behind it now scores 100 (was 0), and $100 of savings no longer flips the result. Savings reaching $0 is reported separately, split into &ldquo;started retirement with $0&rdquo; and &ldquo;used up savings it had&rdquo;. (F1)
+- The headline score rounds down, so 89.54% shows 89 and only a perfect run shows 100. Verdicts and the 90% safe-to-spend test use the exact rate. (F3g)
+
+**Figures you can trust**
+- Safe to spend shows only the confirmed amount; until the full check finishes it reads &ldquo;Confirming&hellip;&rdquo; with no number. The confirmed limit passes the 90% test and $1,000 more fails it. (F2b)
+- A Rule of 55 or Roth &ldquo;what if&rdquo; is flagged when it moves the confirmed safe-to-spend by 5% or more, as well as 3+ score points or a verdict change. (F2a)
+- When two warnings matter, the higher-priority one shows and the closed details say &ldquo;1 more warning&rdquo;; the other is listed inside. (F2c)
+- Old figures never flash after a plan change: background results are matched to the plan they were computed for. (F3f)
+- &ldquo;Retire as planned without changes&rdquo; no longer appears when the result relies on automatic spending cuts; planned reductions are named separately. (F3d)
+
+**Spending analysis**
+- With automatic adjustments on, Results compares the same market paths with and without them: how often cuts happen, the median years below plan, the typical cut (median across simulations of each one&rsquo;s median cut, in % and today&rsquo;s dollars), the budget&rsquo;s funded rate without adjustments, and both 90% limits. Cuts are mentioned on the first view when they happen in at least 10% of simulations.
+
+**Screens**
+- Results: &ldquo;Chance of covering all expenses&rdquo;, one specific sentence under the verdict, grouped details (Financial security, Spending flexibility, What could change your result), compact Save/Load in the masthead in place of the large saved-plan box.
+- Year table: withdrawals, windfall used for bills, payroll tax (its own column, counted once), unpaid, saved back, contributions and market growth; every row reconciles (&ldquo;Adds up&rdquo;); unpaid years shaded; the steady projection is labelled apart from simulated futures. On desktop, Results links to the first unpaid year&rsquo;s row and back.
+
+**Tests**
+- The 32 audit plans are tracked (tests/fixtures/audit-v19.22) with a manifest, file hashes and pinned results; any change needs a logged reason. A pinned copy of 19.22 replaces a machine-specific folder. Edge cases (Pension-Zero, Pension-Hundred, Both-alerts) are recreations from case 32. (F3a&ndash;c)
+
+**Disclosed limits**
+- Mobile has no year table (unchanged), so the first-unpaid-year link is desktop only; mobile shows the year and amount in the details.
+- Background checks take longer because each &ldquo;what if&rdquo; now confirms its own safe-to-spend (measured in the RC1 handoff).
+- Typical cut sizes come in steps (10%, 19%, 25%) because guardrails cut 10% at a time with a 75% floor.
+
 ## 20.0.0 — 2026-12-11
 
 An accuracy release built from an independent audit of 19.22. Many scores change, most of them down, because the old ones were too optimistic. Every change was checked against the auditor's 32 test plans, which are now permanent tests.

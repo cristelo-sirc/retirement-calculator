@@ -5,12 +5,11 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.0 (branch `v20.0`, awaiting Cris's review; NOT merged or deployed)
-**Resume point (2026-12-11):** V20.0 built on branch `v20.0` in 8 stages from the 2026-12-11
-independent audit (Compass-Audit-v19.22). All 245 tests pass. Cris must review the preview and say
-"ship it" before merge/deploy. Rollback = V19.22 (commit 2e107be); V19.22 opens V20 plans and
-ignores the 8 V20-only settings; V20 keeps a one-time `compassParamsPreV20` copy of the stored plan.
-Still open: iPhone Safari 7-day storage test (F11).
+**Current Version:** 20.0 RC1 (branch `v20.0-rc1`, built on reviewed V20.0 bd342235; NOT merged or deployed)
+**Resume point (2026-12-11):** RC1 built in 5 stages from the RC1 consolidated brief (second independent
+review of V20.0). Plan + mockups approved by Cris 2026-12-11. Awaiting independent review of the RC1
+preview and Cris's explicit release approval; further fixes go in RC2. Rollback = V19.22 (2e107be) or V20.0
+(bd342235). Still open: iPhone Safari 7-day storage test (F11); physical-phone check of RC1.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
 **Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`)
@@ -231,9 +230,22 @@ Deriving values instead of using actual simulation data causes mismatches.
 ---
 
 ### V20.0 engine contract (audit 2026-12-11)
-- **Failure = $0 OR unpaid bills.** `unfundedNeed` per year (spending + tax minus wages, income, RMD,
-  withdrawals, net of payroll tax), latched as `everShortfall`/`firstShortfallAge`/`Amount`. A windfall
-  pays that year's unfunded need first (`windfallToBills`). Adapter `failedOf()` is the ONLY scoring test.
+- **RC1: Failure = unpaid obligation ONLY** (Cris "Success Option A"). `unfundedNeed` per year (spending +
+  tax minus wages, income, RMD, withdrawals, net of payroll tax), latched as `everShortfall`/
+  `firstShortfallAge`/`Amount`. A $0 balance alone is NOT a failure (`everDepleted` is now display-only).
+  A windfall pays that year's unfunded need first (`windfallToBills`). Adapter `failedOf()` is the ONLY
+  scoring test. Reserves: engine `retireStartBalance`, `reserveDepleted`; counts `startedAtZero`, `depleted`.
+- **RC1 scoring display:** `successOf` = floor(solved*100/n) (integer math); verdicts, the 90% test and
+  sensitivity read `successExact`. Never round a rate before comparing it to a threshold.
+- **RC1 safe-to-spend:** only CONFIRMED figures reach the screen (`sustainableChecked`); `confirmedLimit`
+  = confirm (step down) + climb (verify $1,000 more fails). Sensitivity material = 3+ pts OR verdict change
+  OR `safeChangeOf` >= 5% (integer test). `sortSensitivity` sets alert priority.
+- **RC1 background results** are tagged to their results object (`cvMergeExtras`); never merge in an effect.
+- **RC1 year rows reconcile:** start + `investmentReturn` + contributions - (rmd + totalWithdrawal) +
+  surplusBanked + `windfallBanked` = end; retired-year cash identity includes payrollTax and unfundedNeed.
+  Tested over all fixtures (`tests/rc1-cashflow.test.js`).
+- **RC1 tests are portable:** fixtures under tests/fixtures (only JSON exceptions in .gitignore), pinned
+  V19.22 under tests/reference/v19.22 (SHA256SUMS), golden outputs need a logged reason to change.
 - **SS:** earnings test uses each person's gross salary + `partTimeType: 'work'` income; withheld whole
   months credited back from FRA (ARF, `creditMonths`). Spousal = own (reduced) + PIA-based excess reduced
   at the spousal start age (later of own claim and worker filing). `determineSpousalBenefitRecipient`
@@ -457,7 +469,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 - **The untouched-DEFAULTS regression gate is 64/100**, asserted in `audit-adapter.test.js`.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 199 checks.
+  decide a migration before updating the pin. Suite: 320 checks (RC1).
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

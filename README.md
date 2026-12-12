@@ -8,6 +8,8 @@ projection with a plain-English verdict.
 
 ## Current release
 
+**V20.0 RC1** (2026-12-11, candidate on branch `v20.0-rc1`, not deployed): a simulation fails only when an expense goes unpaid (a $0 balance alone is not a failure), the score rounds down, only confirmed safe-to-spend figures are shown, a with/without-adjustments spending analysis, and a reconciled year table. See `CHANGELOG.md`.
+
 **V20.0** (2026-12-11) is an accuracy release from an independent audit of V19.22: a future now
 fails if any year's bills go unpaid; Social Security earnings test on job pay with credit back at 67,
 spousal top-ups added correctly, pension raises from the first payment; RMDs from last year's
