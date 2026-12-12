@@ -1867,6 +1867,15 @@
                 let everShortfall = false;
                 let firstShortfallAge = null;
                 let firstShortfallAmount = 0;
+                // RC1 (F1): reserves are reported apart from funding. `retireStartBalance` is the savings
+                // balance at the start of the first year retirement spending begins; `reserveDepleted`
+                // latches the first retired year a balance the household HAD (positive at retirement
+                // start, or rebuilt later) closes under $1. Starting retirement at $0 is not a depletion.
+                // Neither field affects any calculation; scoring reads `everShortfall` alone.
+                let retireStartBalance = null;
+                let reserveHad = false;
+                let reserveDepleted = false;
+                let firstReserveDepletedAge = null;
                 let pathLog = [];
                 let totalTaxPaid = 0;
                 // V20.0 (S4, audit finding 32): early access to pre-tax money. Before 59 1/2, pre-tax
@@ -2503,6 +2512,11 @@
                     // the moment solvency is first lost); if new money (windfall or banked
                     // surplus) brings the balance back to $1+, the plan resumes and depletionAge
                     // clears -- there is no depletionAge for a plan that's solvent at the end.
+                    if (retirementStarted) {                  // RC1 (F1): reserve bookkeeping, display only
+                        if (retireStartBalance === null) { retireStartBalance = startingTotalBalance; reserveHad = startingTotalBalance >= 1; }
+                        if (totalBal >= 1) reserveHad = true;
+                        else if (reserveHad && !reserveDepleted) { reserveDepleted = true; firstReserveDepletedAge = balanceAge; }
+                    }
                     if (totalBal < 1) {
                         if (isSolvent) { depletionAge = balanceAge; }
                         if (!everDepleted) { everDepleted = true; firstDepletionAge = balanceAge; } // V19.6: latch, never clears
@@ -2546,7 +2560,8 @@
                         unfundedNeed: unfundedNeed,       // V20.0 (S1): spending + tax this year that no cash covered
                         windfallToBills: windfallToBills, // V20.0 (S1): part of this year's windfall spent on unpaid bills (not banked)
                         surplusBanked: surplusCash, // V19.5 (F-SURPLUS): leftover guaranteed-income cash banked into taxable this year
-                        guardrailMult: guardrailSpendingMultiplier // V19.21: share of planned lifestyle spending after guardrail cuts/raises (1 = as planned)
+                        guardrailMult: guardrailSpendingMultiplier, // V19.21: share of planned lifestyle spending after guardrail cuts/raises (1 = as planned)
+                        retired: retirementStarted        // RC1 (F1): retirement spending has started (either spouse)
                     });
 
                     // Update previous year balance for guardrails
@@ -2558,7 +2573,7 @@
                     guardrailPrevIrmaa = irmaa;
                     guardrailPrevTaxState = guardrailTaxState;
                 }
-                return { log: pathLog, finalBalance: userPreTax + spousePreTax + userRoth + spouseRoth + taxable, totalTax: totalTaxPaid, solvent: isSolvent, depletionAge: depletionAge, everDepleted: everDepleted, firstDepletionAge: firstDepletionAge, everShortfall: everShortfall, firstShortfallAge: firstShortfallAge, firstShortfallAmount: firstShortfallAmount, rothEarlyTotal: rothEarlyTotal, earlyPenaltyTotal: earlyPenaltyTotal, guardrailTriggers: guardrailTriggersThisPath };
+                return { log: pathLog, finalBalance: userPreTax + spousePreTax + userRoth + spouseRoth + taxable, totalTax: totalTaxPaid, solvent: isSolvent, depletionAge: depletionAge, everDepleted: everDepleted, firstDepletionAge: firstDepletionAge, everShortfall: everShortfall, firstShortfallAge: firstShortfallAge, firstShortfallAmount: firstShortfallAmount, retireStartBalance: retireStartBalance, reserveDepleted: reserveDepleted, firstReserveDepletedAge: firstReserveDepletedAge, rothEarlyTotal: rothEarlyTotal, earlyPenaltyTotal: earlyPenaltyTotal, guardrailTriggers: guardrailTriggersThisPath };
             }
 
             function generateKeyObservations(params, stats) {

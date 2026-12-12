@@ -113,17 +113,18 @@ test('2d. successOf: grades on everDepleted (never went broke), goal >= boundary
   // still score as success. These results carry both flags to prove the rule now reads
   // everDepleted: the fourth path is broke-then-recovered (everDepleted true, solvent true,
   // positive final balance) and must NOT count.
+  // RC1 (F1): failures are now unpaid-bill paths (`everShortfall`); a $0 balance alone passes.
   const results = [
     { everDepleted: false, solvent: true, finalBalance: 100 },
     { everDepleted: false, solvent: true, finalBalance: 99.99 },
-    { everDepleted: true, solvent: false, finalBalance: 0 },
-    { everDepleted: true, solvent: true, finalBalance: 1000 }   // recovered, but went broke => fail
+    { everDepleted: true, everShortfall: true, solvent: false, finalBalance: 0 },
+    { everDepleted: true, everShortfall: true, solvent: true, finalBalance: 1000 }   // recovered, but bills went unpaid => fail
   ];
   assert.equal(successOf(results, 100), 25, 'only the never-broke path that ends >= goal counts');
   assert.equal(successOf(results, 0), 50, 'goal 0 counts every path that never went broke');
   assert.equal(successOf(results), 50, 'missing goal defaults to 0');
   assert.equal(successOf([{ everDepleted: false, finalBalance: 1 }, { everDepleted: false, finalBalance: 1 },
-    { everDepleted: true, finalBalance: 0 }], 0), 67, 'percentage is rounded to an integer');
+    { everDepleted: true, everShortfall: true, finalBalance: 0 }], 0), 67, 'percentage is rounded to an integer');
 });
 
 test('2d. percentile stories pick floor(n×0.10/0.90) of the sorted-results array', () => {

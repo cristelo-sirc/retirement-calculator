@@ -286,8 +286,8 @@ module.exports = {
  "26-working-claimant.json": {
   "sha256": "3fe8f50acdc57cf2ab5e7edd7576a95a5ddea16db08ca5f9039006028087ae96",
   "n": 5000,
-  "success": 2775,
-  "funded": 2775,
+  "success": 2776,
+  "funded": 2776,
   "depleted": 2225,
   "shortfall": 2224,
   "score": 56,
@@ -361,5 +361,10 @@ module.exports = {
   "cutPaths": 0
  }
 },
-  changes: []
+  changes: [
+    { date: '2026-12-11', stage: 'RC1 Stage 1 (F1)', plan: '26-working-claimant.json', field: 'success', from: 2775, to: 2776,
+      reason: 'Path 3284 pays every bill and its balance reaches exactly $0 at the final birthday (age 70). Under Success Option A a $0 balance alone is not a failure, so it now counts as funded.' },
+    { date: '2026-12-11', stage: 'RC1 Stage 1 (F1)', plan: '26-working-claimant.json', field: 'funded', from: 2775, to: 2776,
+      reason: 'Same path as above: no year had an unpaid obligation, so it is funded. Score stays 56 (55.50% -> 55.52%).' }
+  ]
 };

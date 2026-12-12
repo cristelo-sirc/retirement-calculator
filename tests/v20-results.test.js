@@ -7,7 +7,7 @@ const ME = A.engine;
 const extras = (p, base) => new Promise(res => ME.extrasAsync(p, base, res));
 
 test('V20 S6: successOf keeps 0/100 for exactly none/all only', () => {
-  const ok = { everDepleted: false, finalBalance: 1 }, bad = { everDepleted: true, finalBalance: 0 };
+  const ok = { everDepleted: false, finalBalance: 1 }, bad = { everDepleted: true, everShortfall: true, finalBalance: 0 };   // RC1 F1: failure = unpaid bills
   const many = (k, n) => Array.from({ length: n }, (_, i) => (i < k ? ok : bad));
   assert.equal(A.successOf(many(4996, 5000), 0), 99);
   assert.equal(A.successOf(many(5000, 5000), 0), 100);

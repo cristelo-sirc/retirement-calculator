@@ -361,6 +361,7 @@
   // A path "succeeds" if it NEVER went broke AND finishes with at least the legacy goal
   // left over. The goal is a FLAT future-dollar amount (no inflation growth).
   //
+  // [History -- superseded by the RC1 rule below; kept for context.]
   // V19.6 (honest scoring): we grade on `everDepleted` (the latching "ever hit $0" flag),
   // NOT the end-state `solvent` flag. After V19.5's F-DEPLETED-WINDFALL fix, `solvent` is
   // re-evaluated every year and CLEARS when new money (a windfall or banked surplus) revives
@@ -378,11 +379,16 @@
   // contribution or windfall that kept the balance above $1. firstFailAgeOf is the earliest age
   // either happened (shortfall ages are the cash-flow year; depletion ages are the birthday the
   // balance hit $0, i.e. the first year the bills could no longer be paid -- the same moment).
-  function failedOf(r) { return !!(r && (r.everDepleted || r.everShortfall)); }
+  // RC1 (F1, brief section 02; Cris decision "Success Option A"): a path FAILS only when some year
+  // had an obligation no cash covered (engine `everShortfall`, more than $1 short). A $0 balance
+  // alone is NOT a failure: a pension that pays every bill with no savings behind it succeeds.
+  // Running out of savings while bills go unpaid is still caught, because those years are
+  // shortfalls. Reserves are reported separately (outcomeCountsOf: startedAtZero / depleted).
+  // This is the ONE scoring rule: headline, verdict, safe-to-spend search, sensitivity runs,
+  // moves, charts and narrative all call failedOf / firstFailAgeOf.
+  function failedOf(r) { return !!(r && r.everShortfall); }
   function firstFailAgeOf(r) {
-    var a = (r && r.everDepleted && r.firstDepletionAge != null) ? r.firstDepletionAge : null;
-    var b = (r && r.everShortfall && r.firstShortfallAge != null) ? r.firstShortfallAge : null;
-    if (a == null) return b; if (b == null) return a; return Math.min(a, b);
+    return (r && r.everShortfall && r.firstShortfallAge != null) ? r.firstShortfallAge : null;
   }
   function successOf(results, goal) {
     goal = goal || 0;
@@ -410,11 +416,15 @@
   // legacy target -- so report them separately, plus how many ever hit $0.
   function outcomeCountsOf(results, goal) {
     goal = goal || 0;
-    var c = { n: results.length, success: 0, funded: 0, depleted: 0, shortfall: 0, legacyMet: 0, legacyMissedOnly: 0 };
+    // RC1 (F1): depleted = used up savings it had during retirement; startedAtZero = began
+    // retirement with under $1 saved (not a depletion); everZero = the raw "balance ever under $1".
+    var c = { n: results.length, success: 0, funded: 0, depleted: 0, startedAtZero: 0, everZero: 0, shortfall: 0, legacyMet: 0, legacyMissedOnly: 0 };
     for (var i = 0; i < results.length; i++) {
       var r = results[i], failed = failedOf(r);
       if (!failed) c.funded++;
-      if (r.everDepleted) c.depleted++;
+      if (r.reserveDepleted) c.depleted++;
+      if (r.retireStartBalance != null && r.retireStartBalance < 1) c.startedAtZero++;
+      if (r.everDepleted) c.everZero++;
       if (r.everShortfall) c.shortfall++;
       if (r.finalBalance >= goal) c.legacyMet++;
       if (!failed && r.finalBalance >= goal) c.success++;
@@ -537,7 +547,7 @@
   // covered both an 89 (arguably fine) and a 70 (1-in-3 chance of running dry) under one
   // word, which read as more reassuring than a 70 deserves. Now: 90+ On Track, 80-89
   // Tight, 65-79 Shaky (new), under 65 At Risk. Wording/thresholds only — successOf()'s
-  // definition of a "successful" path (V19.6, everDepleted-based) is unchanged.
+  // definition of a "successful" path is set by failedOf (RC1: unpaid obligations only).
   // V20.0 (S6, audit section 04): when most failing futures paid every bill but ended below the
   // legacy target, the verdict says so instead of warning about running out of money.
   function verdictFor(rate, counts, goal) {
@@ -664,7 +674,8 @@
       var t0 = Date.now();
       while (i < total) {
         var r = window.simulatePath(real, i);
-        slim.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance });
+        slim.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance,
+          reserveDepleted: r.reserveDepleted, retireStartBalance: r.retireStartBalance });   // RC1 (F1)
         i++;
         if ((i & 15) === 0 && (Date.now() - t0) >= SLICE_MS) break;
       }
@@ -877,7 +888,8 @@
     var out = [], t0 = Date.now();
     for (var i = 0; i < real.numPaths; i++) {
       var r = window.simulatePath(real, i);
-      out.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance });
+      out.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance,
+          reserveDepleted: r.reserveDepleted, retireStartBalance: r.retireStartBalance });   // RC1 (F1)
       if ((i & 15) === 15 && Date.now() - t0 >= 40) {
         await tick(); if (tok.cancelled) throw CANCELLED; t0 = Date.now();
       }
