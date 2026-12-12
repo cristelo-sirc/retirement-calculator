@@ -8,7 +8,7 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 **Current Version:** 20.0 &mdash; LIVE since 2026-12-12 (main `6c6755a`, merge of PR #6; app files identical to RC3 `f094daf`)
 **Resume point (2026-12-12):** V20.0 released after three Codex review rounds on PR #5 (RC1 `578b80f` &rarr; RC2
 `530d959` &rarr; RC3 `f094daf`) and Cris's preview sign-off and direct "ship it". Live-verified (assets, 11 files
-byte-identical, desktop/phone/10k paths, Charts table). PR #5 (RC1) was never merged. Rollback = V19.22 (2e107be).
+byte-identical, desktop/phone/10k paths, Charts table). PR #5 (RC1) was not merged itself; GitHub auto-marked it merged because RC1 is in RC3's history. Rollback = V19.22 (2e107be).
 Still open: iPhone Safari 7-day storage test (F11); physical-phone check with enlarged text and keyboard.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
