@@ -660,7 +660,20 @@
         inflation: y.inflation || 1,          // cumulative (1+infl)^i for this row's cash flows
         stockAlloc: y.stockAlloc,
         contributions: (y.employeeContribution || 0) + (y.employerContribution || 0),
-        solvent: y.isSolvent !== false
+        solvent: y.isSolvent !== false,
+        // RC1 (F3e): the full year, so every row reconciles on screen.
+        //   cash:    wages + SS + pension/other + grossWithdrawals + windfallToBills + unpaid
+        //            = expenses + taxes + payrollTax + savedBack - windfallBanked     (retired years)
+        //   balance: startBalance + growth + contributions - grossWithdrawals + savedBack = endBalance
+        // payrollTax is its own column and is NOT inside taxes (counted once).
+        retired: !!y.retired,
+        grossWithdrawals: (y.totalWithdrawal || 0) + (y.rmd || 0),
+        windfallToBills: y.windfallToBills || 0,
+        payrollTax: y.payrollTax || 0,
+        unpaid: y.unfundedNeed || 0,
+        savedBack: (y.surplusBanked || 0) + (y.windfallBanked || 0),
+        windfallBanked: y.windfallBanked || 0,
+        growth: y.investmentReturn || 0
       };
     });
   }

@@ -2562,7 +2562,9 @@
                         surplusBanked: surplusCash, // V19.5 (F-SURPLUS): leftover guaranteed-income cash banked into taxable this year
                         guardrailMult: guardrailSpendingMultiplier, // V19.21: share of planned lifestyle spending after guardrail cuts/raises (1 = as planned)
                         retired: retirementStarted,       // RC1 (F1): retirement spending has started (either spouse)
-                        lifestylePlanned: retirementStarted ? baseLifestyle : 0  // RC1 (Stage 2): planned everyday spending this year, TODAY's dollars, after any scheduled reduction, before guardrails
+                        lifestylePlanned: retirementStarted ? baseLifestyle : 0, // RC1 (Stage 2): planned everyday spending this year, TODAY's dollars, after any scheduled reduction, before guardrails
+                        investmentReturn: startingTotalBalance * portfolioR,      // RC1 (F3e): market growth this year (display/reconciliation only)
+                        windfallBanked: (params.enableWindfall && currentYearAge === params.windfallAge) ? params.windfallAmount - windfallToBills : 0   // RC1 (F3e)
                     });
 
                     // Update previous year balance for guardrails

@@ -920,7 +920,7 @@ window.CoverSaveCompact = CoverSaveCompact;
 function CoverShortfallLink({ results }) {
   var f = results && results.firstShortfall;
   if (!f || !window._coverNav) return null;
-  var go = () => { window.__cvYearFocus = { view: f.view, age: f.age }; window._coverNav('charts'); };
+  var go = () => { window.__cvYearFocus = { view: f.view, age: f.age }; window._coverNav('chart'); };
   return (
     <button type="button" onClick={go} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '10px 0',
       minHeight: 44, fontFamily: cvStyles.body, fontSize: 14, fontWeight: 600, color: cvStyles.ink,
@@ -1618,7 +1618,7 @@ function CoverCharts(props) {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 32, marginTop: 48,
           paddingTop: 32, borderTop: `1px solid ${cvStyles.rule}` }}>
-          <CoverBigStat big={`${results.successRate}`} unit="/100" label="Plans that succeed" />
+          <CoverBigStat big={`${results.successRate}`} unit="/100" label="Chance of covering all expenses" />
           <CoverBigStat big={fmt(results.medianLegacy, { compact: true })} label={`Median legacy at ${params.endAge}`} />
           {/* RC1 (F2b): confirmed figure only; "Confirming..." holds the space until then */}
           <CoverBigStat big={!results.sustainableChecked ? (results.extrasError ? 'Not confirmed' : 'Confirming…') : (results.sustainableSpending != null ? fmt(results.sustainableSpending, { compact: true }) : 'None')}

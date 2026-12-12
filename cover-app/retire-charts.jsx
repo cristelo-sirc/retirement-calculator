@@ -275,18 +275,33 @@ function ScenarioCompareChart({ data, theme: th, labelWidth = 168, baseLabel }) 
 // Views come from results.yearTables (adapter): Average = one steady vol=0 run;
 // Rough/Strong = the actual simulated paths at the 10th/90th percentile rank of
 // final outcome. Every row reconciles — this doubles as an engine spot-check.
+// RC1 (F3e): every money movement has a column, each row reconciles (the "Adds up" column), unpaid
+// years are highlighted, and the Results link can open the table on the exact row it named
+// (window.__cvYearFocus = { view, age }), with a way back.
+function rcRowChecks(r) {
+  const bal = r.startBalance + r.growth + r.contributions - r.grossWithdrawals + r.savedBack - r.endBalance;
+  const cash = r.retired ? (r.wages + r.ss + r.pensionOther + r.grossWithdrawals + r.windfallToBills + r.unpaid
+    - r.expenses - r.taxes - r.payrollTax - (r.savedBack - (r.windfallBanked || 0))) : 0;
+  return { bal, cash, ok: (r.endBalance === 0 && r.startBalance + r.growth + r.contributions - r.grossWithdrawals + r.savedBack < 1) || (Math.abs(bal) <= 2 && Math.abs(cash) <= 2) };
+}
 function YearByYearTable({ results, theme: th }) {
-  const [open, setOpen] = React.useState(false);
-  const [view, setView] = React.useState('average');
+  const focus = React.useRef(window.__cvYearFocus || null);
+  const [open, setOpen] = React.useState(!!focus.current);
+  const [view, setView] = React.useState(focus.current ? focus.current.view : 'average');
   const [todays, setTodays] = React.useState(false);
+  const focusRow = React.useRef(null);
+  React.useEffect(() => {
+    if (focus.current && focusRow.current) focusRow.current.scrollIntoView({ block: 'center' });
+    window.__cvYearFocus = null;                     // consumed once
+  }, []);
   const yt = results.yearTables;
   if (!yt) return null;
   const params = results.params;
   const fmt$ = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString();
   const VIEWS = [
-    { id: 'average', label: 'Average markets', blurb: 'Markets earn their long-run average every year — the baseline.' },
-    { id: 'rough', label: 'Rough markets', blurb: 'A bad run of luck. Only 1 in 10 futures turns out worse than this.' },
-    { id: 'strong', label: 'Strong markets', blurb: 'A good run of luck. Only 1 in 10 futures turns out better.' }
+    { id: 'average', label: 'Average markets', blurb: 'Steady projection: markets earn their long-run average every year. It is a baseline, not one of the simulations behind your score.' },
+    { id: 'rough', label: 'Rough markets', blurb: 'One simulated future from the 5,000: a bad run of luck. Only 1 in 10 turns out worse.' },
+    { id: 'strong', label: 'Strong markets', blurb: 'One simulated future from the 5,000: a good run of luck. Only 1 in 10 turns out better.' }
   ];
   const v = yt[view] || yt.average;
   const rows = v.rows || [];
@@ -317,11 +332,19 @@ function YearByYearTable({ results, theme: th }) {
     { key: 'wages', label: 'Wages' },
     { key: 'ss', label: 'Social Security' },
     { key: 'pensionOther', label: 'Pension & other' },
-    { key: 'withdrawals', label: 'Portfolio withdrawals' },
+    { key: 'grossWithdrawals', label: 'Withdrawals' },
+    { key: 'windfallToBills', label: 'Windfall for bills' },
     { key: 'expenses', label: 'Expenses' },
-    { key: 'taxes', label: 'Taxes' },
-    { key: 'endBalance', label: 'End balance' }
+    { key: 'taxes', label: 'Income tax' },
+    { key: 'payrollTax', label: 'Payroll tax' },
+    { key: 'unpaid', label: 'Unpaid' },
+    { key: 'savedBack', label: 'Saved back' },
+    { key: 'contributions', label: 'Contributions' },
+    { key: 'growth', label: 'Market growth' },
+    { key: 'endBalance', label: 'End balance' },
+    { key: 'check', label: 'Adds up' }
   ];
+  const money = (val, f) => (Math.abs(val) > 0.5 ? fmt$(d(val, f)) : '—');
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} style={{
@@ -345,6 +368,11 @@ function YearByYearTable({ results, theme: th }) {
             <button key={String(o.id)} onClick={() => setTodays(o.id)} aria-pressed={todays === o.id} style={segBtn(todays === o.id)}>{o.label}</button>
           ))}
         </div>
+        {focus.current && window._coverNav && (
+          <button onClick={() => window._coverNav('cover')} style={{ background: 'transparent', border: 'none',
+            cursor: 'pointer', color: th.ink, fontFamily: th.body, fontSize: 13, fontWeight: 600, minHeight: 44,
+            textDecoration: 'underline', textUnderlineOffset: 3 }}>&larr; Back to results</button>
+        )}
         <button onClick={() => setOpen(false)} style={{ marginLeft: 'auto', background: 'transparent',
           border: 'none', cursor: 'pointer', color: th.ink70, fontFamily: th.body, fontSize: 12 }}>
           Hide table &uarr;
@@ -353,13 +381,13 @@ function YearByYearTable({ results, theme: th }) {
       <div style={{ fontSize: 13, color: th.ink70, fontFamily: th.body, margin: '0 0 14px', lineHeight: 1.5 }}>
         {VIEWS.find(o => o.id === view).blurb}
       </div>
-      {(v.everDepleted && v.firstDepletionAge != null) && (
+      {(v.firstShortfallAge != null) && (
         <div style={{ padding: '10px 14px', marginBottom: 14, border: `1px solid ${th.clay}`,
           background: th.claySoft, color: th.clay, fontFamily: th.body, fontSize: 13.5 }}>
-          {/* V19.9 (A2): trigger on the latching everDepleted, not the end-state depletionAge
-              (which V19.5 clears on recovery). If it recovered, say both facts. */}
-          In this storyline, the money runs out at age {v.firstDepletionAge}
-          {v.depletionAge == null ? ', then later recovers on new income.' : '.'}
+          {/* RC1 (F1, F3e): name the first UNPAID year and amount; a $0 balance alone is not a failure. */}
+          In this storyline, expenses first go unpaid at age {v.firstShortfallAge}: {fmt$(d(v.firstShortfallAmount, (rows.find(r => r.age === v.firstShortfallAge) || { inflation: 1 }).inflation))} short
+          {v.firstShortfallPayroll > 0.5 ? `, including ${fmt$(d(v.firstShortfallPayroll, (rows.find(r => r.age === v.firstShortfallAge) || { inflation: 1 }).inflation))} payroll tax` : ''}.
+          {' '}Unpaid years are shaded.
         </div>
       )}
       <div style={{ maxHeight: 430, overflowY: 'auto', border: `1px solid ${th.ink}`, background: th.paper }}>
@@ -373,30 +401,33 @@ function YearByYearTable({ results, theme: th }) {
           </thead>
           <tbody>
             {rows.map((r, i) => {
-              const broke = !r.solvent;
+              const short = r.unpaid > 0.5;
               const retireYear = r.age === params.retireAge;
-              const rowBg = broke ? th.claySoft : (i % 2 ? th.paperWarm : th.paper);
+              const focused = focus.current && focus.current.view === view && focus.current.age === r.age;
+              const rowBg = short ? th.claySoft : (i % 2 ? th.paperWarm : th.paper);
+              const chk = rcRowChecks(r);
               return (
-                <tr key={r.age} style={{ background: rowBg,
+                <tr key={r.age} ref={focused ? focusRow : null} style={{ background: rowBg,
+                  outline: focused ? `2px solid ${th.clay}` : 'none', outlineOffset: -2,
                   borderTop: retireYear ? `2px solid ${th.ink}` : `1px solid ${th.rule}` }}>
-                  <td style={{ ...tdStyle, textAlign: 'left', fontWeight: retireYear ? 700 : 400 }}>
+                  <td style={{ ...tdStyle, textAlign: 'left', fontWeight: retireYear || focused ? 700 : 400 }}>
                     {r.age}{retireYear ? ' · retire' : ''}
                   </td>
                   <td style={tdStyle}>{fmt$(d(r.startBalance, r.inflation))}</td>
-                  <td style={tdStyle}>{r.wages ? fmt$(d(r.wages, r.inflation)) : '—'}</td>
-                  <td style={tdStyle}>{r.ss ? fmt$(d(r.ss, r.inflation)) : '—'}</td>
-                  <td style={tdStyle}>{r.pensionOther ? fmt$(d(r.pensionOther, r.inflation)) : '—'}</td>
-                  {/* V19.9 (B4): a NEGATIVE net portfolio flow is a surplus year — guaranteed income
-                      exceeded needs and the leftover was saved BACK into the portfolio. Show it as an
-                      explicit deposit, not a confusing "-$143,925" under "withdrawals". */}
-                  <td style={tdStyle}>{
-                    r.withdrawals > 0.5 ? fmt$(d(r.withdrawals, r.inflation))
-                    : r.withdrawals < -0.5 ? <span style={{ color: th.sage }}>+{fmt$(d(-r.withdrawals, r.inflation))} saved</span>
-                    : '—'
-                  }</td>
-                  <td style={tdStyle}>{r.expenses ? fmt$(d(r.expenses, r.inflation)) : '—'}</td>
-                  <td style={tdStyle}>{r.taxes ? fmt$(d(r.taxes, r.inflation)) : '—'}</td>
+                  <td style={tdStyle}>{money(r.wages, r.inflation)}</td>
+                  <td style={tdStyle}>{money(r.ss, r.inflation)}</td>
+                  <td style={tdStyle}>{money(r.pensionOther, r.inflation)}</td>
+                  <td style={tdStyle}>{money(r.grossWithdrawals, r.inflation)}</td>
+                  <td style={tdStyle}>{money(r.windfallToBills, r.inflation)}</td>
+                  <td style={tdStyle}>{money(r.expenses, r.inflation)}</td>
+                  <td style={tdStyle}>{money(r.taxes, r.inflation)}</td>
+                  <td style={tdStyle}>{money(r.payrollTax, r.inflation)}</td>
+                  <td style={{ ...tdStyle, color: short ? th.clay : th.ink, fontWeight: short ? 700 : 400 }}>{money(r.unpaid, r.inflation)}</td>
+                  <td style={{ ...tdStyle, color: r.savedBack > 0.5 ? th.sage : th.ink }}>{r.savedBack > 0.5 ? '+' + fmt$(d(r.savedBack, r.inflation)) : '—'}</td>
+                  <td style={tdStyle}>{money(r.contributions, r.inflation)}</td>
+                  <td style={tdStyle}>{money(r.growth, r.inflation)}</td>
                   <td style={{ ...tdStyle, fontWeight: 600 }}>{fmt$(d(r.endBalance, endFactor(i)))}</td>
+                  <td style={{ ...tdStyle, textAlign: 'center', color: chk.ok ? th.sage : th.clay }} title={chk.ok ? 'Money in equals money out' : 'Does not reconcile'}>{chk.ok ? '✓' : '!'}</td>
                 </tr>
               );
             })}
@@ -406,9 +437,12 @@ function YearByYearTable({ results, theme: th }) {
       <div style={{ fontSize: 12, color: th.ink70, marginTop: 10, fontFamily: th.body, lineHeight: 1.6 }}>
         Each row covers the year that begins at that age; End balance is measured on the following
         birthday and matches the next row's Start balance. Wages are take-home pay after retirement
-        contributions. Expenses combine everyday spending, housing, and healthcare. Portfolio
-        withdrawals include required minimum distributions; in a year your guaranteed income covers
-        everything, the leftover is shown in green as saved back into the portfolio.
+        contributions; payroll tax is shown on its own and is not inside Income tax. Expenses combine
+        everyday spending, housing, and healthcare. Withdrawals include required minimum distributions.
+        Unpaid is the part of expenses and taxes no cash covered that year. Saved back is leftover income
+        or windfall deposited into savings. Every row adds up: money in equals money out, and Start balance
+        plus market growth, contributions and savings deposits, minus withdrawals, equals End balance.
+        Before retirement, take-home pay left after taxes covers living costs Compass doesn't model.
         {view === 'average' && (' The Average view usually finishes above the projection chart’s median line: '
           + 'a steady ride beats a bumpy one with the same average return when you’re withdrawing.')}
         {todays && ' Today’s dollars remove assumed inflation so amounts are comparable to your budget now.'}
