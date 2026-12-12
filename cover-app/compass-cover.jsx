@@ -749,7 +749,9 @@ function CoverSaveLoadCallout({ params, setParams, prompt, primary, compact }) {
           letterSpacing: '-0.01em' }}>{prompt}</div>
         {msg && <div style={{ fontSize: 11.5, color: msg.ok ? cvStyles.sage : cvStyles.clay, marginTop: 5, fontWeight: 600 }}>{msg.text}</div>}
       </div>
-      <div style={{ display: 'flex', gap: 10, flex: '0 0 auto', flexWrap: 'wrap' }}>
+      {/* V20.0 (S8, audit UI finding): the row may shrink to the card's width so the two buttons
+          wrap onto separate lines on narrow phones (was clipped at 320px). */}
+      <div style={{ display: 'flex', gap: 10, flex: '0 1 auto', minWidth: 0, maxWidth: '100%', flexWrap: 'wrap' }}>
         <button onClick={load} style={btn(loadPrimary)}>Load a saved plan ↑</button>
         <button onClick={save} style={btn(!loadPrimary)}>Save plan ↓</button>
       </div>

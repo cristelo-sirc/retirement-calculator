@@ -8,7 +8,15 @@ projection with a plain-English verdict.
 
 ## Current release
 
-**V19.9** is a deep-review accuracy and honesty batch. The app is organized into four screens:
+**V20.0** (2026-12-11) is an accuracy release from an independent audit of V19.22: a future now
+fails if any year's bills go unpaid; Social Security earnings test on job pay with credit back at 67,
+spousal top-ups added correctly, pension raises from the first payment; RMDs from last year's
+balance; over-65 deductions; payroll tax; the 10% penalty before 59&frac12; with a Rule of 55
+question; household-level guardrails; an honest Results screen (one alert at most, details
+collapsed, safe-to-spend confirmed across all futures); and safer plan-file loading. See
+`CHANGELOG.md` for the full list and disclosed simplifications.
+
+The notes below describe **V19.9** and earlier. The app is organized into four screens:
 **Input Data** (the questionnaire), **Results** (score, verdict, plan-at-a-glance, paycheck,
 outcomes), **Try Changes** (test moves before committing), and **Charts** (projection + year-by-year
 table). Highlights of this release:
