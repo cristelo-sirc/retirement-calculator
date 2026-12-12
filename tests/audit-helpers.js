@@ -63,7 +63,10 @@ function loadAdapter() {
       ' window.__successOf = successOf; window.__runPaths = runPaths;' +
       ' window.__tableRowsOf = tableRowsOf; window.__buildYearTables = buildYearTables;' +
       ' window.__computeMoves = computeMoves; window.__DEFAULTS = DEFAULTS;' +
-      ' window.__guardrailSummaryOf = guardrailSummaryOf; window.MockEngine = {');
+      ' window.__guardrailSummaryOf = guardrailSummaryOf; window.__normalizeParams = normalizeParams;' +
+      ' window.__successExactOf = successExactOf; window.__outcomeCountsOf = outcomeCountsOf;' +
+      ' window.__verdictForRate = verdictForRate;' +
+      ' window.MockEngine = {');
   // Give the adapter the real simulatePath so runPaths / compute work headlessly.
   const eng = loadFinancialEngine();
   const window = { simulatePath: eng.simulatePath };
@@ -85,6 +88,11 @@ function loadAdapter() {
     buildYearTables: window.__buildYearTables,
     computeMoves: window.__computeMoves,
     guardrailSummaryOf: window.__guardrailSummaryOf,
+    normalizeParams: window.__normalizeParams,
+    successExactOf: window.__successExactOf,
+    outcomeCountsOf: window.__outcomeCountsOf,
+    verdictForRate: window.__verdictForRate,
+    simulatePath: eng.simulatePath,
     DEFAULTS: window.__DEFAULTS
   };
 }
@@ -143,8 +151,9 @@ function checkConservation(result, params, tolerance = 1) {
     const y = log[i];
     const r = y.stockAlloc * params.stockReturn + (1 - y.stockAlloc) * params.bondReturn;
     const contrib = (y.employeeContribution || 0) + (y.employerContribution || 0);
+    // V20.0 (S1): the part of a windfall spent on that year's unpaid bills is never banked.
     const windfall = (params.enableWindfall && y.age === params.windfallAge)
-      ? params.windfallAmount : 0;
+      ? params.windfallAmount - (y.windfallToBills || 0) : 0;
     const expectedEnd = y.startingBalance * (1 + r) + contrib
       - (y.rmd || 0) - (y.totalWithdrawal || 0) + windfall + (y.surplusBanked || 0);
     if (y.isSolvent !== false) {

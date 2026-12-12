@@ -41,37 +41,231 @@ const cvKicker = { fontFamily: cvStyles.body, fontSize: 12, letterSpacing: '0.18
 // finishes at/above the legacy goal. When a goal is set, "never running out" alone would
 // mislead (the score can drop while the money never runs out), so the label discloses the
 // goal. At goal 0 the wording is unchanged, preserving the original copy.
+// RC1 (brief section 05): the headline is the chance of covering all expenses (Success Option A).
 function cvChanceLabel(params) {
   var g = (params && params.legacyGoal) || 0;
-  if (g > 0) return 'Chance of leaving ' + window.MockEngine.formatCurrency(g, { compact: true }) + ' or more';
-  return 'Chance of never running out';
+  if (g > 0) return 'Chance of covering all expenses and leaving ' + window.MockEngine.formatCurrency(g, { compact: true });
+  return 'Chance of covering all expenses';
 }
 window.cvChanceLabel = cvChanceLabel;
 
 // V19.6 (2c): the clarifier that rides in the headline metric's info tooltip. After the
 // V19.6 scoring fix the headline literally counts only paths that never hit $0, so we
 // explain that a mid-retirement dollar-zero event is a failure even if the plan recovers.
-var CV_CHANCE_TOOLTIP = 'A future counts as a failure if your balance ever hits $0, even if it later recovers.';
+// RC1 (F1): a simulation fails only when some year's expenses go unpaid.
+var CV_CHANCE_TOOLTIP = 'Out of 100 simulated futures, how many pay every year\u2019s expenses in full. A year with unpaid expenses counts as a failure even if savings recover later. Reaching $0 while income still pays every bill is not a failure. Rounded down.';
 window.CV_CHANCE_TOOLTIP = CV_CHANCE_TOOLTIP;
 
 // V19.6 (2d): plain-English "danger age" line from results.depletionSummary. Returns null
 // when too few futures deplete to be worth surfacing, so it self-hides on healthy plans.
+// RC1 (brief section 05): the ONE specific sentence under the verdict, always shown. Says how
+// often expenses were covered, names the first unpaid year in the steady projection when there
+// is one, and says plainly when retirement starts with no savings behind it.
 function cvDangerLine(results) {
-  var d = results && results.depletionSummary;
-  if (!d || !d.firstDepletionMedianAge || d.everDepletedShare < 10) return null;
-  return 'In the harder futures, the money first runs low around age ' + d.firstDepletionMedianAge + '.';
+  var c = results && results.outcomeCounts;
+  if (!c || !c.n) return null;
+  var ME = window.MockEngine, unpaid = c.n - c.funded, s;
+  if (unpaid === 0) {
+    s = (c.startedAtZero === c.n)
+      ? 'Your guaranteed income covered all expenses in every simulation. You start retirement with no savings to fall back on.'
+      : 'Every simulation covered all expenses.';
+  } else if (unpaid * 100 < c.n) {
+    s = 'Your plan covered expenses in nearly every simulation.';
+  } else if (unpaid === c.n) {
+    s = 'Some expenses go unpaid in every simulation.';
+  } else if (c.funded * 2 >= c.n) {
+    s = 'Your plan covered all expenses in ' + ME.shareText(c.funded, c.n) + ' of simulations.';
+  } else {
+    s = 'Some expenses go unpaid in ' + ME.shareText(unpaid, c.n) + ' of simulations.';
+  }
+  var f = results.firstShortfall;
+  if (unpaid > 0 && f) s += ' In the average-markets projection, ' + ME.formatCurrency(f.amount) + ' is short at age ' + f.age + '.';
+  return s;
 }
 window.cvDangerLine = cvDangerLine;
 
 // V19.21: the score can't show how much belt-tightening guardrails assumed, so say it.
 // Shared by desktop and mobile. results.guardrailSummary is null when guardrails are off.
-function cvGuardrailLine(results) {
+// RC1 (Cris, 2026-12-11): meaningful automatic cuts are named on the first view -- when they happen
+// in at least 10% of simulations. Below that they appear in the details only. Exact figures
+// (84.6%, median years, typical cut) are one tap away in What's behind this score?.
+var CV_CUT_MENTION_RATE = 10;
+function cvCutsMeaningful(results) {
   var g = results && results.guardrailSummary;
-  if (!g || !g.cutShare || g.typicalLow == null) return null;
-  return 'With guardrails on, Compass trims your other spending in ' + g.cutShare + '% of futures. ' +
-    'In a typical one, it bottoms out at ' + g.typicalLow + '% of plan.';
+  return !!(g && g.cutCount && g.cutRate >= CV_CUT_MENTION_RATE);
 }
+function cvGuardrailLine(results) {
+  if (!cvCutsMeaningful(results)) return null;
+  return 'Automatic adjustments reduced spending in about ' + Math.round(results.guardrailSummary.cutRate) + '% of simulations.';
+}
+window.cvCutsMeaningful = cvCutsMeaningful;
 window.cvGuardrailLine = cvGuardrailLine;
+
+// V20.0 (S6): ONE alert under the score, chosen by priority so warnings never stack up. Material
+// early-Roth uncertainty comes first (it sits beside the headline, per Cris), then a material Rule of
+// 55 "not sure". Everything else lives in the collapsed details. sensitivity is null until the
+// background checks finish (extrasAsync); then the alert appears.
+function cvSensText(x) {
+  var fmt = window.MockEngine.formatCurrency;
+  var scorePart = x.delta !== 0 ? 'the score would be ' + x.alt + (x.verdictChanges ? ' (' + x.altVerdictWord + ')' : '') : 'the score would stay ' + x.alt;
+  var safePart = '';
+  if (x.reasons && x.reasons.indexOf('safe') >= 0) {
+    safePart = x.safeAlt == null ? ' and no spending level would pass the 90% test'
+      : ' and safe to spend would be ' + fmt(x.safeAlt) + ' a year instead of ' + (x.safeBase == null ? 'none' : fmt(x.safeBase));
+  }
+  if (x.kind === 'roth') return { kicker: 'Depends on Roth money before 59\u00bd',
+    body: 'In ' + x.pathShare + ' of simulations this plan uses Roth savings before 59\u00bd. The score assumes that money is what you put in, which comes out tax- and penalty-free. If it\u2019s growth or a recent conversion, taxes and a 10% penalty could apply: ' + scorePart + safePart + '.' };
+  return { kicker: 'Worth checking: the Rule of 55',
+    body: 'You said you\u2019re not sure your employer plan allows penalty-free withdrawals after you leave. The score assumes it doesn\u2019t. If it does, ' + scorePart + safePart + '. Ask your plan administrator whether you can take withdrawals after leaving at 55 or later, and how often.' };
+}
+// RC1 (F2c): ONE alert under the score -- the highest-priority material item (the adapter sorts
+// results.sensitivity: verdict change, score change, safe-to-spend change, Rule of 55 before Roth).
+// Every other material item is counted on the closed details control and listed inside.
+function cvMaterialSens(results) { return ((results && results.sensitivity) || []).filter(function (x) { return x.material; }); }
+function cvScoreAlert(results) {
+  var top = cvMaterialSens(results)[0];
+  return top ? cvSensText(top) : null;
+}
+window.cvMaterialSens = cvMaterialSens;
+window.cvScoreAlert = cvScoreAlert;
+function CoverScoreAlert({ results, compact }) {
+  var n = cvScoreAlert(results);
+  if (!n) return null;
+  return (
+    <div role="note" style={{ borderLeft: `3px solid ${cvStyles.clay}`, background: cvStyles.paperWarm,
+      padding: compact ? '12px 14px' : '14px 18px', textAlign: 'left', margin: compact ? '0 0 14px' : '20px auto 0',
+      maxWidth: compact ? 'none' : 520 }}>
+      <div style={{ fontFamily: cvStyles.body, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase',
+        color: cvStyles.clay, fontWeight: 600, marginBottom: 5 }}>{n.kicker}</div>
+      <div style={{ fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink }}>{n.body}</div>
+    </div>
+  );
+}
+window.CoverScoreAlert = CoverScoreAlert;
+
+// V20.0 (S6): "What's behind this score" -- collapsed by default. The separate counts the audit
+// asked for, both safe-to-spend figures, early-withdrawal costs and any sensitivity that did NOT
+// make the alert. Plain lines; shared by desktop and mobile.
+function cvScoreDetails(results) {
+  if (!results || !results.outcomeCounts) return [];
+  var ME = window.MockEngine, c = results.outcomeCounts, n = c.n, fmt = ME.formatCurrency;
+  var p = results.params || {}, goal = results.goal || 0, g = results.guardrailSummary;
+  var of = function (k) { return k.toLocaleString() + ' of ' + n.toLocaleString(); };
+  var pct2 = function (k) { var v = k * 100 / n; return (Math.round(v * 100) / 100) + '%'; };
+  var confirming = !results.sustainableChecked;
+  var limit = function (v) { return confirming ? 'Confirming\u2026' : (v == null ? 'None reaches it' : fmt(v)); };
+  var groups = [];
+  var sec = { title: 'Financial security', rows: [] };
+  sec.rows.push({ label: 'Covered all expenses', value: of(c.funded) + ' simulations (' + pct2(c.funded) + ')' });
+  if (goal > 0) sec.rows.push({ label: 'Also left at least ' + fmt(goal, { compact: true }), value: of(c.success) + ' (' + pct2(c.success) + ')' });
+  if (results.firstShortfall) {
+    var f = results.firstShortfall;
+    sec.rows.push({ label: 'First unpaid year (average markets)', value: 'Age ' + f.age + ': ' + fmt(f.amount) + (f.payroll > 0.5 ? ', including ' + fmt(f.payroll) + ' payroll tax' : '') });
+  }
+  if (c.startedAtZero === n) sec.rows.push({ label: 'Savings when retirement starts', value: '$0 \u2014 no reserve to draw on' });
+  else if (c.startedAtZero > 0) sec.rows.push({ label: 'Started retirement with $0 saved', value: ME.shareText(c.startedAtZero, n) + ' of simulations' });
+  sec.rows.push({ label: 'Used up savings after retirement began', value: c.depleted ? ME.shareText(c.depleted, n) + ' of simulations' : 'No simulation' });
+  var ea = results.earlyAccess;
+  if (ea && ea.penaltyPaths > 0) sec.rows.push({ label: '10% early-withdrawal penalty (included)', value: ME.shareText(ea.penaltyPaths, n) + ' of simulations' + (ea.medianPenalty > 0 ? ', about ' + fmt(ea.medianPenalty, { compact: true }) + ' in a typical one' : '') });
+  if (!p.enableGuardrails) sec.rows.push({ label: 'Highest spending passing the 90% test', value: limit(results.sustainableSpending) });
+  if (c.startedAtZero === n && c.funded === n) sec.note = 'Leftover guaranteed income is saved each year, so a reserve builds over time.';
+  groups.push(sec);
+  if (p.enableGuardrails && g) {
+    var flex = { title: 'Spending flexibility', rows: [] };
+    var na = results.noAdjust;
+    flex.rows.push({ label: 'Automatic cuts happened in', value: g.cutCount ? of(g.cutCount) + ' (' + (Math.round(g.cutRate * 10) / 10) + '%)' : 'No simulation' });
+    if (g.cutCount) {
+      flex.rows.push({ label: 'Time below plan, when cut', value: 'Median ' + g.typicalCutYears + (g.typicalCutYears === 1 ? ' year' : ' years') + ' (not always in a row)' });
+      if (g.medianCutPct != null) flex.rows.push({ label: 'Typical cut in a cut year', value: g.medianCutPct + '% of planned everyday spending (about ' + fmt(g.medianCutDollars) + ' a year in today\u2019s dollars)' });
+    }
+    flex.rows.push({ label: 'Your ' + fmt(p.spending) + ' budget with no adjustments', value: na ? 'Covered in ' + of(na.funded) + ' (' + pct2(na.funded) + ')' : (results.sustainableChecked ? 'Not available' : 'Calculating\u2026') });
+    flex.rows.push({ label: 'Highest spending passing the 90% test', value: confirming ? 'Confirming\u2026' : limit(results.sustainableSpending) + ' with adjustments \u00b7 ' + limit(results.sustainableSpendingNoCuts) + ' without' });
+    if (p.enableSpendingReduction && p.spendingReductionPercent > 0) flex.note = 'Your planned ' + Math.round(p.spendingReductionPercent) + '% reduction at ' + p.spendingReductionAge + ' happens in every simulation and is not counted as a cut. ';
+    flex.note = (flex.note || '') + 'The gap between the two limits is not the size of a typical cut.';
+    groups.push(flex);
+  }
+  var sens = results.sensitivity;
+  var change = { title: 'What could change your result', rows: [] };
+  if (sens == null && ((ea && ea.rothEarlyPaths > 0) || (ME.rule55Relevant && (ME.rule55Relevant(p, 'user') && p.rule55 === 'unsure' || ME.rule55Relevant(p, 'spouse') && p.spouseRule55 === 'unsure')))) {
+    change.rows.push({ label: 'Checking how much your answers matter', value: 'Calculating\u2026' });
+  }
+  var material = (sens || []).filter(function (x) { return x.material; });
+  (sens || []).forEach(function (x) {
+    if (x === material[0]) return;                       // already the alert above
+    var t = cvSensText(x);
+    if (x.material) change.rows.push({ label: t.kicker, value: t.body, warn: true });
+    else change.rows.push({ label: x.kind === 'roth' ? 'Roth money before 59\u00bd' : 'Rule of 55',
+      value: 'Barely changes your result (score ' + x.base + ' vs ' + x.alt + (x.safeChangePct != null && x.safeAlt != null ? '; safe to spend ' + (x.safeChangePct >= 0 ? '+' : '') + x.safeChangePct + '%' : '') + ').' });
+  });
+  if (change.rows.length) { change.note = 'Each check changes one thing at a time.'; groups.push(change); }
+  return groups;
+}
+window.cvScoreDetails = cvScoreDetails;
+function CoverScoreDetails({ results, compact }) {
+  var groups = cvScoreDetails(results);
+  if (!groups.length) return null;
+  var more = Math.max(0, cvMaterialSens(results).length - 1);
+  var body = { fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.5, color: cvStyles.ink };
+  return (
+    <details style={{ textAlign: 'left', margin: compact ? '4px 0 14px' : '18px auto 0', maxWidth: compact ? 'none' : 520,
+      borderTop: `1px solid ${cvStyles.rule}` }}>
+      <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+        minHeight: 44, fontFamily: cvStyles.body, fontSize: 11.5, letterSpacing: '0.14em', textTransform: 'uppercase',
+        color: cvStyles.ink, fontWeight: 600 }}>
+        <span><span className="cv-chev" aria-hidden="true"></span> What’s behind this score?</span>
+        {more > 0 && <span style={{ color: cvStyles.clay, letterSpacing: '0.04em', textTransform: 'none', fontSize: 12.5 }}>{more} more warning{more > 1 ? 's' : ''}</span>}
+      </summary>
+      {groups.map((gr) => (
+        <div key={gr.title} style={{ borderTop: `1px solid ${cvStyles.rule}`, padding: '12px 0 6px' }}>
+          <div style={{ fontFamily: cvStyles.body, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', fontWeight: 600, marginBottom: 6 }}>{gr.title}</div>
+          {gr.rows.map((r, i) => (
+            <div key={i} style={{ ...body, display: 'flex', justifyContent: 'space-between', gap: 14, padding: '5px 0',
+              flexDirection: r.warn ? 'column' : 'row' }}>
+              <span style={{ color: r.warn ? cvStyles.clay : cvStyles.ink70, fontWeight: r.warn ? 600 : 400, flex: '1 1 50%' }}>{r.label}</span>
+              <span style={{ textAlign: r.warn ? 'left' : 'right', flex: '1 1 50%', fontWeight: r.warn ? 400 : 500 }}>{r.value}</span>
+            </div>
+          ))}
+          {gr.note && <div style={{ fontSize: 12.5, color: cvStyles.ink70, lineHeight: 1.5, marginTop: 4 }}>{gr.note}</div>}
+        </div>
+      ))}
+    </details>
+  );
+}
+window.CoverScoreDetails = CoverScoreDetails;
+
+// V20.0 (S6): merges the background checks (extrasAsync) into a results object once they finish.
+// Until then the fast results show, with safe-to-spend labeled an estimate.
+// RC1 (F3f): background results are TAGGED with the results object they were computed for and merged
+// only when that tag matches the results on screen. The first render after any input change shows
+// no old figure (the merge is decided during render, not in a later effect), and a late answer for
+// an earlier plan is ignored. A failed check retries once, then shows extrasError.
+function cvMergeExtras(results, state) {
+  if (!results) return results;
+  if (!state || state.forResults !== results) return results;               // stale or none: never merged
+  if (state.error) return Object.assign({}, results, { extrasError: true });
+  return state.data ? Object.assign({}, results, state.data) : results;
+}
+window.cvMergeExtras = cvMergeExtras;
+function useResultsExtras(params, results) {
+  const [state, setState] = React.useState(null);
+  React.useEffect(() => {
+    if (!results || !window.MockEngine.extrasAsync) return undefined;
+    let cancel = null, live = true, tries = 0;
+    const start = () => {
+      tries++;
+      cancel = window.MockEngine.extrasAsync(params, results, (ex) => {
+        if (!live) return;                                                  // late answer: ignore
+        if (ex) setState({ forResults: results, data: ex });
+        else if (tries < 2) start();
+        else setState({ forResults: results, error: true });
+      }, { progressive: true });                                            // RC1: confirmed figures first
+    };
+    start();
+    return () => { live = false; if (cancel) cancel(); };
+  }, [results]);
+  return React.useMemo(() => cvMergeExtras(results, state), [results, state]);
+}
+window.useResultsExtras = useResultsExtras;
 
 // V19.20 (F1): the persistent Cover note for a retirement age the APP moved because the
 // person's age reached it. Shared by desktop and mobile (same discipline as cvDangerLine).
@@ -196,9 +390,11 @@ function cvGlanceFacts(params, results) {
       sub: 'claim age' },
     { label: 'Everyday spending', value: fmt(p.spending, { compact: true }) + '/yr',
       sub: 'excl. housing & healthcare' },
-    { label: 'Safe to spend',
-      value: (r.sustainableSpending != null ? '~' + fmt(r.sustainableSpending, { compact: true }) + '/yr' : 'None'),
-      sub: (r.sustainableSpending != null ? 'estimate for ~90% success' : 'no level reaches ~90% here') },
+    // RC1 (F2b; Cris, 2026-12-11): only the CONFIRMED amount is ever shown. Until the full-count
+    // check finishes the entry reads "Confirming\u2026" with no number, so an estimate (or an old
+    // plan's figure) can never be read as the real one. With adjustments on, the amount without
+    // them follows in smaller type.
+    cvSafeFact(p, r),
     { label: 'Legacy goal',
       value: (p.legacyGoal || 0) > 0 ? fmt(p.legacyGoal, { compact: true }) : 'None set',
       sub: (p.legacyGoal || 0) > 0 ? 'target left at the end (future $)' : 'no target set' },
@@ -231,6 +427,16 @@ function cvGlanceFacts(params, results) {
   return facts;
 }
 window.cvGlanceFacts = cvGlanceFacts;
+function cvSafeFact(p, r) {
+  var fmt = window.MockEngine.formatCurrency;
+  var plain = 'most you can spend each year and still cover every expense in at least 9 of 10 simulations';
+  if (r.extrasError) return { label: 'Safe to spend', value: 'Not confirmed', sub: 'the check didn\u2019t finish \u00b7 change any input or reload to try again' };
+  if (!r.sustainableChecked) return { label: 'Safe to spend', value: 'Confirming\u2026', sub: plain };
+  var v = r.sustainableSpending != null ? fmt(r.sustainableSpending, { compact: true }) + '/yr' : 'None';
+  var alt = p.enableGuardrails ? (r.sustainableSpendingNoCuts != null ? fmt(r.sustainableSpendingNoCuts, { compact: true }) + '/yr' : 'none') + ' without automatic adjustments \u00b7 ' : '';
+  return { label: 'Safe to spend', value: v, sub: alt + (r.sustainableSpending == null ? 'no spending level passes the 90% test' : plain) };
+}
+window.cvSafeFact = cvSafeFact;
 
 // V19.19: the "what's likely moved since" rows on the Welcome screen. Bucket 1 only —
 // figures somebody else authored and restates, which drift whether or not the app is opened.
@@ -289,7 +495,8 @@ function cvOutcomes(results) {
   var fmt = window.MockEngine.formatCurrency;
   var d = r.depletionSummary || {};
   var endAge = r.params ? r.params.endAge : null;
-  var everShare = Math.round(d.everDepletedShare || 0);
+  var everShare = d.everDepletedShare || 0;
+  var everText = window.MockEngine.shareText(d.failedCount != null ? d.failedCount : Math.round(everShare), d.n || 100);   // V20.0 (S6)
   // V19.9 (A2): base the longevity claim on the median path's LATCHING depletion facts, not on
   // runwayYears derived from the end-state depletionAge (which V19.5 clears on recovery). Reserve
   // "lasts the full plan" for a median path that never hit $0; if it depleted then recovered, say
@@ -300,18 +507,27 @@ function cvOutcomes(results) {
     longevityLine = 'In the middle outcome, the money lasts the full plan' +
       (endAge != null ? ' (through age ' + endAge + ')' : '') + '.';
   } else if (md.recovered && md.firstDepletionAge != null) {
-    longevityLine = 'In the middle outcome, the money runs out around age ' + md.firstDepletionAge +
-      ', then later recovers on new income (a windfall or leftover guaranteed income).';
+    longevityLine = 'In the middle outcome, expenses first go unpaid around age ' + md.firstDepletionAge +
+      ', then savings later recover on new income (a windfall or leftover guaranteed income).';
   } else if (md.firstDepletionAge != null) {
-    longevityLine = 'In the middle outcome, the money runs out around age ' + md.firstDepletionAge + '.';
+    longevityLine = 'In the middle outcome, expenses first go unpaid around age ' + md.firstDepletionAge + '.';
   } else {
     longevityLine = 'In the middle outcome, the money lasts the full plan' +
       (endAge != null ? ' (through age ' + endAge + ')' : '') + '.';
   }
   var riskLine;
-  if (everShare <= 0) riskLine = 'No simulated future ever ran the balance down to $0.';
-  else riskLine = everShare + '% of futures ran the balance to $0 at some point' +
-    (d.firstDepletionMedianAge && everShare >= 10 ? ' — first around age ' + d.firstDepletionMedianAge : '') + '.';
+  // RC1 (F1): "unpaid" only when a shortfall exists; reserves reported apart from funding.
+  var oc = r.outcomeCounts || {};
+  if (!(d.failedCount > 0)) {
+    riskLine = 'No simulation came up short on expenses.';
+    if (oc.n && oc.startedAtZero === oc.n) riskLine = 'Savings start at $0; leftover guaranteed income is saved each year, so balances build over time. ' + riskLine;
+    else if (oc.depleted > 0) riskLine += ' Savings ran down to $0 in ' + window.MockEngine.shareText(oc.depleted, oc.n) + ' of simulations while income still covered the bills.';
+  } else {
+    riskLine = 'Expenses went unpaid in ' + everText + ' of simulations' +
+      (d.firstDepletionMedianAge && everShare >= 10 ? ', first around age ' + d.firstDepletionMedianAge : '') + '.';
+  }
+  var g = r.guardrailSummary;
+  if (g && g.cutCount) riskLine += ' Automatic adjustments cut everyday spending in ' + window.MockEngine.shareText(g.cutCount, oc.n || r.numPaths || 1) + ' of simulations' + (g.typicalCutYears ? ', for a median ' + g.typicalCutYears + (g.typicalCutYears === 1 ? ' year' : ' years') + ' among those' : '') + '.';
   return {
     cards: [
       { key: 'rough', label: 'Rough markets', tag: 'Bottom 10%',
@@ -455,7 +671,8 @@ window.CompassIO = {
     try { stored = localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '19.22', savedAt: st.savedAt, exportedAt: st.exportedAt,
+      schema: this.SCHEMA, version: '20.0',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      savedAt: st.savedAt, exportedAt: st.exportedAt,
       params: params || {}
     }, null, 2);
   },
@@ -486,12 +703,16 @@ window.CompassIO = {
     var keys = Object.keys(DEF), hit = 0;
     for (var i = 0; i < keys.length; i++) if (raw[keys[i]] !== undefined) hit++;
     if (hit === 0) return { ok: false, error: 'No recognizable plan settings in that file.' };
+    // V20.0 (S7): an incomplete file is refused; one with gaps or adjusted values is previewed first.
+    var check = window.PlanRefresh.checkPlanFile(raw, DEF);
+    if (!check.ok) return { ok: false, error: check.error };
     // Validate + clamp through the engine's normalizer (V18.10+) so an out-of-range or
     // wrong-typed file can never reach the simulation; missing fields fall back to DEFAULTS.
     var norm = ME.normalizeParams ? ME.normalizeParams(raw)
       : { params: Object.assign({}, DEF, raw), changed: false };
     var res = { ok: true, params: norm.params };
     if (norm.changed) res.note = 'Plan loaded. Some values were out of range and were adjusted to safe limits.';
+    if (check.missing.length || norm.changed) res.preview = { missing: check.missing, adjusted: norm.notes || [] };
     // V19.19: hand the file's own savedAt to the app shell so loading a 2025 plan does NOT
     // reset the staleness clock to today. The numbers in that file are as old as the file;
     // the Welcome screen should still say so. Set here rather than threaded through props
@@ -501,10 +722,16 @@ window.CompassIO = {
     // next unrelated edit to consume.
     // V19.20 (F8): only a file that also carries exportedAt (V19.20+) has a real edit date in
     // savedAt; anything else hands over UNKNOWN_STAMP, which clears the clock to "we don't know".
-    this._pendingSavedAt = window.PlanRefresh.fileEditStamp(obj);
-    // V19.20 (F1, F6): tells the app shell's setParams boundary that the next write is a
-    // DIFFERENT plan, so the old plan's retirement-age record and wizard position are dropped.
-    this._justLoaded = true;
+    // V20.0 (S7): these hand-offs now happen only when the load is actually COMMITTED (after the
+    // preview's "Load it", or straight away when no preview is needed) -- a cancelled load must
+    // leave the current plan and its records exactly as they were.
+    var self = this;
+    res.commit = function () {
+      self._pendingSavedAt = window.PlanRefresh.fileEditStamp(obj);
+      // V19.20 (F1, F6): tells the app shell's setParams boundary that the next write is a
+      // DIFFERENT plan, so the old plan's retirement-age record and wizard position are dropped.
+      self._justLoaded = true;
+    };
     return res;
   },
   pickPlanFile: function (onResult) {
@@ -516,7 +743,20 @@ window.CompassIO = {
         var f = e.target.files && e.target.files[0];
         if (!f) { onResult({ ok: false, error: 'No file selected.' }); return; }
         var reader = new FileReader();
-        reader.onload = function () { onResult(self.parsePlan(String(reader.result))); };
+        reader.onload = function () {
+          var res = self.parsePlan(String(reader.result));
+          if (!res.ok) { onResult(res); return; }
+          // V20.0 (S7): gaps or adjusted values -> show what will change and ask first.
+          if (res.preview && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('compass-load-preview', { detail: {
+              preview: res.preview,
+              confirm: function () { res.commit(); onResult(res); },
+              cancel: function () { onResult({ ok: false, cancelled: true, error: 'Load cancelled. Your current plan is unchanged.' }); }
+            } }));
+            return;
+          }
+          res.commit(); onResult(res);
+        };
         reader.onerror = function () { onResult({ ok: false, error: 'Could not read that file.' }); };
         reader.readAsText(f);
       };
@@ -524,6 +764,61 @@ window.CompassIO = {
     } catch (e) { onResult({ ok: false, error: 'Could not open the file picker.' }); }
   }
 };
+
+// V20.0 (S7): the load preview, mounted once at the app root. Lists what a file leaves out (filled
+// with Compass's sample values) and what was adjusted, and asks before anything is replaced.
+var CV_PLAN_LABELS = { hasPartner: 'whether you have a partner', spouseAge: 'partner’s age', spouseRetireAge: 'partner’s retirement age',
+  endAge: 'plan end age', userPreTax: 'your pre-tax savings', userRoth: 'your Roth savings', spousePreTax: 'partner’s pre-tax savings',
+  spouseRoth: 'partner’s Roth savings', taxable: 'taxable savings', salary: 'your salary', spouseSalary: 'partner’s salary',
+  savingsRate: 'your savings rate', spouseSavingsRate: 'partner’s savings rate', ssBenefit: 'your Social Security',
+  spouseSS: 'partner’s Social Security', ssClaimAge: 'your Social Security age', spouseClaimAge: 'partner’s Social Security age',
+  pension: 'your pension', spousePension: 'partner’s pension', healthcare: 'health costs before 65', healthcare65: 'health costs after 65',
+  inflation: 'inflation', stockReturn: 'stock returns', bondReturn: 'bond returns', mortgagePayment: 'mortgage payment', propertyTax: 'property tax' };
+function cvLoadPreviewText(preview) {
+  var miss = (preview.missing || []).map(function (k) { return CV_PLAN_LABELS[k] || null; }).filter(Boolean);
+  var otherMissing = (preview.missing || []).length - miss.length;
+  var lines = [];
+  if ((preview.missing || []).length) {
+    lines.push('This file leaves out ' + (miss.length ? miss.slice(0, 8).join(', ') : 'some settings') +
+      (miss.length > 8 || otherMissing > 0 ? ' and ' + (Math.max(0, miss.length - 8) + otherMissing) + ' other settings' : '') +
+      '. Compass would fill those with its sample values, which are not yours.');
+  }
+  if ((preview.adjusted || []).length) lines.push('Some values were outside Compass’s limits and would be adjusted.');
+  lines.push('Loading replaces the plan in this browser. Save your current plan to a file first if you want to keep it.');
+  return lines;
+}
+window.cvLoadPreviewText = cvLoadPreviewText;
+function PlanLoadPreview() {
+  const [req, setReq] = React.useState(null);
+  React.useEffect(() => {
+    const on = (e) => setReq(e.detail);
+    window.addEventListener('compass-load-preview', on);
+    return () => window.removeEventListener('compass-load-preview', on);
+  }, []);
+  if (!req) return null;
+  const close = (fn) => { setReq(null); fn(); };
+  const btn = (primary) => ({ padding: '12px 18px', cursor: 'pointer', fontFamily: cvStyles.body, fontSize: 12,
+    letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600, border: `1px solid ${cvStyles.ink}`,
+    background: primary ? cvStyles.ink : 'transparent', color: primary ? cvStyles.paper : cvStyles.ink });
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Check this file before loading" style={{ position: 'fixed', inset: 0, zIndex: 1000,
+      background: 'rgba(26,24,21,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ background: cvStyles.paper, maxWidth: 460, width: '100%', padding: '22px 22px 18px', boxSizing: 'border-box',
+        borderLeft: `3px solid ${cvStyles.clay}` }}>
+        <div style={{ fontFamily: cvStyles.body, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase',
+          color: cvStyles.clay, fontWeight: 600, marginBottom: 8 }}>Check this file before loading</div>
+        {cvLoadPreviewText(req.preview).map((t, i) => (
+          <p key={i} style={{ fontFamily: cvStyles.body, fontSize: 14, lineHeight: 1.55, color: cvStyles.ink, margin: '0 0 10px' }}>{t}</p>
+        ))}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
+          <button onClick={() => close(req.cancel)} style={btn(true)}>Keep my current plan</button>
+          <button onClick={() => close(req.confirm)} style={btn(false)}>Load it anyway</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+window.PlanLoadPreview = PlanLoadPreview;
 
 // Small shared Save/Load control row used on the cover + questionnaire.
 function CoverSaveLoad({ params, setParams, align }) {
@@ -573,7 +868,9 @@ function CoverSaveLoadCallout({ params, setParams, prompt, primary, compact }) {
           letterSpacing: '-0.01em' }}>{prompt}</div>
         {msg && <div style={{ fontSize: 11.5, color: msg.ok ? cvStyles.sage : cvStyles.clay, marginTop: 5, fontWeight: 600 }}>{msg.text}</div>}
       </div>
-      <div style={{ display: 'flex', gap: 10, flex: '0 0 auto', flexWrap: 'wrap' }}>
+      {/* V20.0 (S8, audit UI finding): the row may shrink to the card's width so the two buttons
+          wrap onto separate lines on narrow phones (was clipped at 320px). */}
+      <div style={{ display: 'flex', gap: 10, flex: '0 1 auto', minWidth: 0, maxWidth: '100%', flexWrap: 'wrap' }}>
         <button onClick={load} style={btn(loadPrimary)}>Load a saved plan ↑</button>
         <button onClick={save} style={btn(!loadPrimary)}>Save plan ↓</button>
       </div>
@@ -582,13 +879,64 @@ function CoverSaveLoadCallout({ params, setParams, prompt, primary, compact }) {
 }
 window.CoverSaveLoadCallout = CoverSaveLoadCallout;
 
+// RC1 (brief section 05): compact Save / Load for the Results masthead, replacing the large saved-plan
+// box that interrupted reading. Same actions and feedback; a status line says whether the plan on
+// screen differs from the last file saved or loaded in this browser session.
+var CV_FILE_KEY = 'compassLastFileJSON';   // sessionStorage: the params last saved to / loaded from a file
+function cvFileStatus(params) {
+  var last = null;
+  try { last = sessionStorage.getItem(CV_FILE_KEY); } catch (e) {}
+  if (last == null) return { text: 'Auto-saved in this browser', warn: false };
+  return last === JSON.stringify(params) ? { text: 'Saved to a file', warn: false } : { text: 'Changes not saved to a file', warn: true };
+}
+window.cvFileStatus = cvFileStatus;
+function CoverSaveCompact({ params, setParams, compact }) {
+  const [msg, setMsg] = React.useState(null);
+  const remember = (pp) => { try { sessionStorage.setItem(CV_FILE_KEY, JSON.stringify(pp)); } catch (e) {} };
+  const save = () => { const r = window.CompassIO.savePlan(params); if (r.ok) remember(params); setMsg({ text: r.ok ? 'Saved to your downloads.' : (r.error || 'Could not save.'), ok: r.ok }); };
+  const load = () => { setMsg(null); window.CompassIO.pickPlanFile(r => {
+    if (r && r.ok) { const norm = window.MockEngine.normalizeParams(r.params).params; remember(norm); setParams(r.params); setMsg({ text: r.note || 'Plan loaded.', ok: true }); }
+    else setMsg({ text: (r && r.error) || 'Could not load that file.', ok: false });
+  }); };
+  const st = cvFileStatus(params);
+  const btn = (filled) => ({ minHeight: 44, padding: compact ? '0 12px' : '0 16px', cursor: 'pointer',
+    border: `1px solid ${cvStyles.ink}`, background: filled ? cvStyles.ink : 'transparent', color: filled ? cvStyles.paper : cvStyles.ink,
+    fontFamily: cvStyles.body, fontSize: 11.5, letterSpacing: '0.12em', textTransform: 'uppercase', fontWeight: 600, whiteSpace: 'nowrap' });
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: compact ? 'space-between' : 'flex-end' }}>
+      <span role="status" style={{ fontFamily: cvStyles.body, fontSize: 12.5, color: msg ? (msg.ok ? cvStyles.sage : cvStyles.clay) : (st.warn ? cvStyles.clay : cvStyles.ink70),
+        fontWeight: (msg || st.warn) ? 600 : 400, flex: compact ? '1 1 140px' : '0 1 auto' }}>{msg ? msg.text : st.text}</span>
+      <span style={{ display: 'flex', gap: 8 }}>
+        <button type="button" onClick={load} style={btn(false)}>Load ↑</button>
+        <button type="button" onClick={save} style={btn(true)}>Save ↓</button>
+      </span>
+    </div>
+  );
+}
+window.CoverSaveCompact = CoverSaveCompact;
+
+// RC1 (F3e): desktop link from the unpaid-year sentence to that exact row of the year table. Shown
+// only when the sentence's figure comes from the table's own steady projection (results.firstShortfall).
+function CoverShortfallLink({ results }) {
+  var f = results && results.firstShortfall;
+  if (!f || !window._coverNav) return null;
+  var go = () => { window.__cvYearFocus = { view: f.view, age: f.age }; window._coverNav('chart'); };
+  return (
+    <button type="button" onClick={go} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '10px 0',
+      minHeight: 44, fontFamily: cvStyles.body, fontSize: 14, fontWeight: 600, color: cvStyles.ink,
+      textDecoration: 'underline', textUnderlineOffset: 3 }}>See age {f.age} in the year-by-year table →</button>
+  );
+}
+window.CoverShortfallLink = CoverShortfallLink;
+
 function CoverDesktop(props) {
   props = props || {}; const [localParams, setLocalParams] = React.useState(window.MockEngine.DEFAULTS); const params = props.params || localParams; const setParams = props.setParams || setLocalParams;
-  const results = React.useMemo(() => window.MockEngine.compute(params), [params]);
+  const baseResults = React.useMemo(() => window.MockEngine.compute(params), [params]);
+  const results = useResultsExtras(params, baseResults);   // V20.0 (S6)
   // V19.3: exact move deltas at the FULL path count, from the single computeMoves
   // source the Try Changes bars also read — the cards and the bars can never disagree.
   // The headline successRate is passed in so the base run isn't repeated.
-  const moves = React.useMemo(() => window.MockEngine.computeMoves(params, results.successRate), [params, results]);
+  const moves = React.useMemo(() => window.MockEngine.computeMoves(params, baseResults.successRate), [params, baseResults]);
   // V19.13 (Release 2a): >=1-point rule, replacing the old >=0 filter — see cvQualifyingMoves.
   const moveCards = window.cvQualifyingMoves(moves.moves).slice(0, 3);
   const fmt = window.MockEngine.formatCurrency;
@@ -616,23 +964,20 @@ function CoverDesktop(props) {
         padding: '34px 64px 0', borderBottom: `1px solid ${cvStyles.ink}` }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
           <div style={{ fontFamily: cvStyles.display, fontSize: 34, lineHeight: 1 }}>Compass</div>
-          <div style={{ ...cvKicker }}>The Retirement Issue · May 2026 · No. 5</div>
+          {/* RC1: compact Save / Load replaces the issue line and the large saved-plan box */}
+          <CoverSaveCompact params={params} setParams={setParams} />
         </div>
         <CoverNav active="cover" />
       </div>
       {/* ===== COVER ===== */}
       <section style={{ minHeight: 780, padding: '0 64px 40px', boxSizing: 'border-box',
         display: 'flex', flexDirection: 'column', position: 'relative' }}>
-        <div style={{ marginTop: 16 }}>
-          <CoverSaveLoadCallout params={params} setParams={setParams}
-            prompt="Have a saved plan? Load it — or save this one to a file." primary="save" compact />
-        </div>
 
         <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '0.85fr 1.15fr',
           alignItems: 'center', gap: 40 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 34 }}>
             <CoverLine kicker={dirty ? 'The Verdict' : 'Sample Verdict'}
-              title={`${dirty ? 'Your plan' : 'This sample plan'} is ${results.verdictWord.toLowerCase()}.`}
+              title={`${dirty ? 'Your plan' : 'This sample plan'} is ${results.verdictWord.toLowerCase()}${cvCutsMeaningful(results) ? ', with spending cuts' : ''}.`}
               body={dirty ? results.verdictBlurb : 'These are example numbers, not yours yet. Enter your data and these results fill in with your real plan.'}
               accent={vc} big />
             <CoverGlance params={params} results={results} />
@@ -690,8 +1035,11 @@ function CoverDesktop(props) {
                 {cvGuardrailLine(results)}
               </div>
             )}
+            <CoverShortfallLink results={results} />
+            <CoverScoreAlert results={results} />
             <CoverRetireNote warnings={props.retireWarnings} />
             <CoverConflictNote params={params} />
+            <CoverScoreDetails results={results} />
           </div>
         </div>
 
@@ -795,7 +1143,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V19.22</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.0</div>
         </div>
       </section>
     </div>
@@ -1209,7 +1557,8 @@ function CoverAdjust(props) {
 // ============================================================================
 function CoverCharts(props) {
   props = props || {}; const [localParams] = React.useState(window.MockEngine.DEFAULTS); const params = props.params || localParams;
-  const results = React.useMemo(() => window.MockEngine.compute(params), [params]);
+  const baseResults = React.useMemo(() => window.MockEngine.compute(params), [params]);
+  const results = useResultsExtras(params, baseResults);   // V20.0 (S6)
   const fmt = window.MockEngine.formatCurrency;
   const theme = cvTheme(cvVerdictColor(results.verdict));
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
@@ -1269,9 +1618,11 @@ function CoverCharts(props) {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 32, marginTop: 48,
           paddingTop: 32, borderTop: `1px solid ${cvStyles.rule}` }}>
-          <CoverBigStat big={`${results.successRate}`} unit="/100" label="Plans that succeed" />
+          <CoverBigStat big={`${results.successRate}`} unit="/100" label="Chance of covering all expenses" />
           <CoverBigStat big={fmt(results.medianLegacy, { compact: true })} label={`Median legacy at ${params.endAge}`} />
-          <CoverBigStat big={results.sustainableSpending != null ? '~' + fmt(results.sustainableSpending, { compact: true }) : 'None'} label="Safe to spend / yr (est.)" />
+          {/* RC1 (F2b): confirmed figure only; "Confirming..." holds the space until then */}
+          <CoverBigStat big={!results.sustainableChecked ? (results.extrasError ? 'Not confirmed' : 'Confirming…') : (results.sustainableSpending != null ? fmt(results.sustainableSpending, { compact: true }) : 'None')}
+            label={params.enableGuardrails ? 'Safe to spend / yr (with automatic adjustments)' : 'Safe to spend / yr'} />
           <CoverBigStat big={`${results.runwayYears}`} unit="yrs" label="Runway in retirement" />
         </div>
 
@@ -1415,7 +1766,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V19.22</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.0</div>
       </div>
     );
   }
@@ -1511,7 +1862,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V19.22</span>
+        <span style={{ ...cvKicker }}>V20.0</span>
       </div>
     </div>
   );

@@ -236,6 +236,10 @@
       : moves.moves.filter(l => l.delta >= 1).sort((a, b) => b.delta - a.delta).slice(0, 3);
     return (
       <div style={{ padding: '22px 20px 28px' }}>
+        {/* RC1: compact Save / Load at the top replaces the large saved-plan box */}
+        <div style={{ marginBottom: 18 }}>
+          <window.CoverSaveCompact params={params} setParams={setParams} compact />
+        </div>
         <div style={{ textAlign: 'center', paddingBottom: 22, marginBottom: 22,
           borderBottom: `1px solid ${cm.rule}` }}>
           {!dirty && (
@@ -265,8 +269,10 @@
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
               {window.cvGuardrailLine(results)}</p>
           )}
+          {window.CoverScoreAlert && <window.CoverScoreAlert results={results} compact />}
           {window.CoverRetireNote && <window.CoverRetireNote warnings={retireWarnings} compact />}
           {window.CoverConflictNote && <window.CoverConflictNote params={params} compact />}
+          {window.CoverScoreDetails && <window.CoverScoreDetails results={results} compact />}
           <p style={{ fontSize: 14, lineHeight: 1.55, color: cm.ink70, margin: '0 auto', maxWidth: 300,
             textWrap: 'pretty' }}>{dirty ? results.verdictBlurb : 'These are example numbers, not yours yet. Enter your data and this fills in with your real plan.'}</p>
           {!dirty && (
@@ -277,10 +283,6 @@
           )}
         </div>
 
-        <div style={{ marginBottom: 26 }}>
-          <window.CoverSaveLoadCallout params={params} setParams={setParams}
-            prompt="Save this plan to a file, or load another." primary="save" compact />
-        </div>
 
         <MGlance params={params} results={results} />
 
@@ -490,10 +492,21 @@
               {partner && <MStep field="spousePreTax" label="Partner's pre-tax" value={params.spousePreTax} step={10000} min={0} max={5000000} onChange={v => update('spousePreTax', v)} format={money} />}
               {partner && <MStep field="spouseRoth" label="Partner's Roth" value={params.spouseRoth} step={10000} min={0} max={3000000} onChange={v => update('spouseRoth', v)} format={money} />}
             </MSub>
+            {/* V20.0 (S4): Rule of 55, shown only to someone retiring at 54-59 with pre-tax savings. */}
+            {((window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user')) || (window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse'))) && (
+              <MSub title="Before 59&frac12;">
+                {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user') && <MSelect field="rule55" label={partner ? 'Your employer plan, penalty-free after you leave?' : 'Employer plan, penalty-free after you leave?'} value={params.rule55} onChange={v => update('rule55', v)}
+                  options={[{ v: 'all', label: 'Yes, all my pre-tax savings is in that plan' }, { v: 'part', label: 'Yes, part of it' }, { v: 'no', label: 'No' }, { v: 'unsure', label: 'I\u2019m not sure' }]} />}
+                {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user') && params.rule55 === 'part' && <MStep field="rule55Amount" label="Amount in that plan" value={params.rule55Amount} step={10000} min={0} max={Math.max(0, params.userPreTax)} onChange={v => update('rule55Amount', v)} format={money} />}
+                {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse') && <MSelect field="rule55" label="Partner's employer plan, penalty-free after leaving?" value={params.spouseRule55} onChange={v => update('spouseRule55', v)}
+                  options={[{ v: 'all', label: 'Yes, all my pre-tax savings is in that plan' }, { v: 'part', label: 'Yes, part of it' }, { v: 'no', label: 'No' }, { v: 'unsure', label: 'I\u2019m not sure' }]} />}
+                {window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse') && params.spouseRule55 === 'part' && <MStep field="rule55Amount" label="Amount in partner's plan" value={params.spouseRule55Amount} step={10000} min={0} max={Math.max(0, params.spousePreTax)} onChange={v => update('spouseRule55Amount', v)} format={money} />}
+              </MSub>
+            )}
             <MSub title="One-time windfall">
               <MToggle field="windfall" label="One-time windfall" value={params.enableWindfall} onChange={v => update('enableWindfall', v)} />
               {params.enableWindfall && <MStep field="windfallAmount" label="Amount" value={params.windfallAmount} step={10000} min={0} max={5000000} onChange={v => update('windfallAmount', v)} format={money} />}
-              {params.enableWindfall && <MStep field="windfallAge" label="At age" value={params.windfallAge} min={params.currentAge} max={params.endAge} onChange={v => update('windfallAge', v)} note={noteFor('windfallAge')} />}
+              {params.enableWindfall && <MStep field="windfallAge" label="At age" value={params.windfallAge} min={params.currentAge} max={params.endAge - 1} onChange={v => update('windfallAge', v)} note={noteFor('windfallAge')} />}
             </MSub>
           </React.Fragment>)}
 
@@ -501,6 +514,7 @@
           {chapter === 2 && (<React.Fragment>
             <MSub title="You">
               <MStep field="salary" label={partner ? 'Your salary' : 'Salary'} value={params.salary} step={5000} min={0} max={1000000} onChange={v => update('salary', v)} format={money} />
+              {params.salary > 0 && <MToggle field="jobNoSS" label="This job doesn't pay into Social Security" value={params.jobNoSS} onChange={v => update('jobNoSS', v)} />}
               <MStep field="salaryGrowth" label={partner ? 'Your expected annual pay increase' : 'Expected annual pay increase'} value={params.salaryGrowth} step={0.1} min={0} max={10} onChange={v => update('salaryGrowth', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
               <MStep field="savingsRate" label="Your contribution rate" value={params.savingsRate} min={0} max={60} onChange={v => update('savingsRate', v)} suffix="%" />
               {params.currentAge >= 50 && <MStep field="priorYearWages" label="Your prior-year W-2 wages" value={params.priorYearWages} step={5000} min={0} max={1000000} onChange={v => update('priorYearWages', v)} format={money} />}
@@ -513,6 +527,7 @@
             {partner && (
               <MSub title="Your partner">
                 <MStep field="spouseSalary" label="Partner's salary" value={params.spouseSalary} step={5000} min={0} max={1000000} onChange={v => update('spouseSalary', v)} format={money} />
+                {params.spouseSalary > 0 && <MToggle field="jobNoSS" label="Partner's job doesn't pay into Social Security" value={params.spouseJobNoSS} onChange={v => update('spouseJobNoSS', v)} />}
                 <MStep field="spouseSalaryGrowth" label="Partner's expected annual pay increase" value={params.spouseSalaryGrowth} step={0.1} min={0} max={10} onChange={v => update('spouseSalaryGrowth', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
                 <MStep field="spouseSavingsRate" label="Partner's contribution rate" value={params.spouseSavingsRate} min={0} max={60} onChange={v => update('spouseSavingsRate', v)} suffix="%" />
                 {params.spouseAge >= 50 && <MStep field="spousePriorYearWages" label="Partner's prior-year W-2 wages" value={params.spousePriorYearWages} step={5000} min={0} max={1000000} onChange={v => update('spousePriorYearWages', v)} format={money} />}
@@ -532,7 +547,8 @@
             </MSub>
             <MSub title="Healthcare">
               <MStep field="healthcare" label="Healthcare / yr to 65" value={params.healthcare} step={1000} min={0} max={60000} onChange={v => update('healthcare', v)} format={money} />
-              <MStep field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money} />
+              <MStep field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money}
+                note={params.healthcare65 === 0 ? '$0 means no health costs after 65. Even the standard Medicare Part B premium alone is about $2,435 a person a year (2026).' : params.healthcare65 === 2435 ? 'This is the 2026 standard Medicare Part B premium alone. It leaves out drug coverage, supplements, dental and out-of-pocket costs.' : undefined} />
               <MStep field="healthcareInflation" label="Healthcare inflation" value={params.healthcareInflation} step={0.5} min={0} max={12} onChange={v => update('healthcareInflation', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
             </MSub>
             <MSub title="Later-life changes">
@@ -570,6 +586,8 @@
             <MSub title="Part-time / other income">
               <MToggle field="partTime" label={partner ? 'Your part-time / other income' : 'Part-time / other income'} value={params.enablePartTime} onChange={v => update('enablePartTime', v)} />
               {params.enablePartTime && <MStep field="partTimeIncome" label="Your amount / yr" value={params.partTimeIncome} step={1000} min={0} max={200000} onChange={v => update('partTimeIncome', v)} format={v => '$' + v.toLocaleString()} />}
+              {params.enablePartTime && params.partTimeIncome > 0 && <MSelect field="partTimeType" label="What kind of income?" value={params.partTimeType} onChange={v => update('partTimeType', v)}
+                options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
               {params.enablePartTime && <MStep field="partTimeStartAge" label="From your age" value={params.partTimeStartAge} min={params.currentAge} max={params.endAge} onChange={v => update('partTimeStartAge', v)} />}
               {params.enablePartTime && <MStep field="partTimeEndAge" label="To your age" value={params.partTimeEndAge} min={params.partTimeStartAge} max={params.endAge} onChange={v => update('partTimeEndAge', v)} note={noteFor('partTimeEndAge')} />}
             </MSub>
@@ -577,6 +595,8 @@
               <MSub title="Partner's part-time income">
                 <MToggle field="partTime" label="Partner's part-time income" value={params.spouseEnablePartTime} onChange={v => update('spouseEnablePartTime', v)} />
                 {params.spouseEnablePartTime && <MStep field="partTimeIncome" label="Partner's amount / yr" value={params.spousePartTimeIncome} step={1000} min={0} max={200000} onChange={v => update('spousePartTimeIncome', v)} format={v => '$' + v.toLocaleString()} />}
+                {params.spouseEnablePartTime && params.spousePartTimeIncome > 0 && <MSelect field="partTimeType" label="What kind of income?" value={params.spousePartTimeType} onChange={v => update('spousePartTimeType', v)}
+                  options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
                 {params.spouseEnablePartTime && <MStep field="partTimeStartAge" label="From partner's age" value={params.spousePartTimeStartAge} min={params.spouseAge} max={params.endAge} onChange={v => update('spousePartTimeStartAge', v)} />}
                 {params.spouseEnablePartTime && <MStep field="partTimeEndAge" label="To partner's age" value={params.spousePartTimeEndAge} min={params.spousePartTimeStartAge} max={params.endAge} onChange={v => update('spousePartTimeEndAge', v)} note={noteFor('spousePartTimeEndAge')} />}
               </MSub>
@@ -724,7 +744,8 @@
     const [localParams, setLocalParams] = React.useState(ME.DEFAULTS); const params = props.params || localParams; const setParams = props.setParams || setLocalParams;
     // V19.15: results are computed only for the Results screen — the wizard never shows
     // a score (that's the point of the redesign), so entry keystrokes skip the simulation.
-    const results = React.useMemo(() => (tab === 'cover' ? ME.compute(params) : null), [tab, params]);
+    const baseResults = React.useMemo(() => (tab === 'cover' ? ME.compute(params) : null), [tab, params]);
+    const results = window.useResultsExtras(params, baseResults);   // V20.0 (S6): background checks fill in
     const update = (k, v) => setParams(p => ({ ...p, [k]: v }));
     const vc = results ? (results.verdict === 'green' ? cm.sage : results.verdict === 'yellow' ? cm.amber
       : results.verdict === 'orange' ? cm.rust : cm.clay) : cm.ink;

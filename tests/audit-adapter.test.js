@@ -20,6 +20,12 @@ const ENGINE_PARAM_NAMES = new Set([
   // V19.10: two part-time channels, one per partner (partTimeOwner retired)
   'enablePartTime', 'partTimeIncome', 'partTimeStartAge', 'partTimeEndAge',
   'spouseEnablePartTime', 'spousePartTimeIncome', 'spousePartTimeStartAge', 'spousePartTimeEndAge',
+  // V20.0 (S2): what each channel is ('work' | 'other'). Absent in the legacy DOM app = 'work'.
+  'partTimeType', 'spousePartTimeType',
+  // V20.0 (S3): Social Security coverage of each job (absent = covered).
+  'userSSCovered', 'spouseSSCovered',
+  // V20.0 (S4): Rule of 55 (on only when answered yes and applicable).
+  'userRule55On', 'userRule55Balance', 'spouseRule55On', 'spouseRule55Balance',
   'enableWindfall', 'windfallAmount', 'windfallAge',
   'userPreTaxBalance', 'userRothBalance', 'spousePreTaxBalance', 'spouseRothBalance',
   'taxableBalance', 'currentSalary', 'userSavingsRate', 'userEmployerContributionRate',
@@ -107,17 +113,18 @@ test('2d. successOf: grades on everDepleted (never went broke), goal >= boundary
   // still score as success. These results carry both flags to prove the rule now reads
   // everDepleted: the fourth path is broke-then-recovered (everDepleted true, solvent true,
   // positive final balance) and must NOT count.
+  // RC1 (F1): failures are now unpaid-bill paths (`everShortfall`); a $0 balance alone passes.
   const results = [
     { everDepleted: false, solvent: true, finalBalance: 100 },
     { everDepleted: false, solvent: true, finalBalance: 99.99 },
-    { everDepleted: true, solvent: false, finalBalance: 0 },
-    { everDepleted: true, solvent: true, finalBalance: 1000 }   // recovered, but went broke => fail
+    { everDepleted: true, everShortfall: true, solvent: false, finalBalance: 0 },
+    { everDepleted: true, everShortfall: true, solvent: true, finalBalance: 1000 }   // recovered, but bills went unpaid => fail
   ];
   assert.equal(successOf(results, 100), 25, 'only the never-broke path that ends >= goal counts');
   assert.equal(successOf(results, 0), 50, 'goal 0 counts every path that never went broke');
   assert.equal(successOf(results), 50, 'missing goal defaults to 0');
   assert.equal(successOf([{ everDepleted: false, finalBalance: 1 }, { everDepleted: false, finalBalance: 1 },
-    { everDepleted: true, finalBalance: 0 }], 0), 67, 'percentage is rounded to an integer');
+    { everDepleted: true, everShortfall: true, finalBalance: 0 }], 0), 66, 'RC1 (F3g): 66.67% rounds DOWN to 66');
 });
 
 test('2d. percentile stories pick floor(n×0.10/0.90) of the sorted-results array', () => {
@@ -240,6 +247,10 @@ test('V19.7: compute() exposes rough/strong legacy matching yearTables, correctl
 });
 
 // V19.7: adding the outcomes fields must not move the score. DEFAULTS stays 64/100.
+// V20.0 EXPECTATION CHANGE (documented): 64 -> 50. Measured cause: the sample's post-65 health cost
+// changed from $0 to the 2026 Part B premium ($2,435/person, Cris-approved). V19.22 with that same
+// input scores 51; the remaining point is the V20 accuracy fixes (payroll tax in the staggered years,
+// etc.). The gate still pins the sample exactly.
 test('V19.7: DEFAULTS score unchanged (regression gate)', () => {
-  assert.equal(engine.compute(engine.DEFAULTS).successRate, 64);
+  assert.equal(engine.compute(engine.DEFAULTS).successRate, 50);
 });

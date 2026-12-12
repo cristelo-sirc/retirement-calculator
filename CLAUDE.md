@@ -5,12 +5,11 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 19.22
-**Resume point (2026-11-10):** V19.22 (F9 linked-settings notes) shipped and live-verified desktop
-(1680px) + 375px emulation in the built-in browser, console clean, 10,000-path screens open. NEXT: none
-queued &mdash; pick from BACKLOG. Cris phone-checked the V19.21 guardrail line and V19.22 note on his
-iPhone (OK, 2026-11-10). Still open: iPhone Safari 7-day storage test (F11) &mdash; raised 2026-11-10,
-needs 8 days away from the site; ask Cris for the result before relying on stored-plan persistence.
+**Current Version:** 20.0 RC1 (branch `v20.0-rc1`, built on reviewed V20.0 bd342235; NOT merged or deployed)
+**Resume point (2026-12-11):** RC1 built in 5 stages from the RC1 consolidated brief (second independent
+review of V20.0). Plan + mockups approved by Cris 2026-12-11. Awaiting independent review of the RC1
+preview and Cris's explicit release approval; further fixes go in RC2. Rollback = V19.22 (2e107be) or V20.0
+(bd342235). Still open: iPhone Safari 7-day storage test (F11); physical-phone check of RC1.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
 **Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`)
@@ -230,6 +229,43 @@ Deriving values instead of using actual simulation data causes mismatches.
 
 ---
 
+### V20.0 engine contract (audit 2026-12-11)
+- **RC1: Failure = unpaid obligation ONLY** (Cris "Success Option A"). `unfundedNeed` per year (spending +
+  tax minus wages, income, RMD, withdrawals, net of payroll tax), latched as `everShortfall`/
+  `firstShortfallAge`/`Amount`. A $0 balance alone is NOT a failure (`everDepleted` is now display-only).
+  A windfall pays that year's unfunded need first (`windfallToBills`). Adapter `failedOf()` is the ONLY
+  scoring test. Reserves: engine `retireStartBalance`, `reserveDepleted`; counts `startedAtZero`, `depleted`.
+- **RC1 scoring display:** `successOf` = floor(solved*100/n) (integer math); verdicts, the 90% test and
+  sensitivity read `successExact`. Never round a rate before comparing it to a threshold.
+- **RC1 safe-to-spend:** only CONFIRMED figures reach the screen (`sustainableChecked`); `confirmedLimit`
+  = confirm (step down) + climb (verify $1,000 more fails). Sensitivity material = 3+ pts OR verdict change
+  OR `safeChangeOf` >= 5% (integer test). `sortSensitivity` sets alert priority.
+- **RC1 background results** are tagged to their results object (`cvMergeExtras`); never merge in an effect.
+- **RC1 year rows reconcile:** start + `investmentReturn` + contributions - (rmd + totalWithdrawal) +
+  surplusBanked + `windfallBanked` = end; retired-year cash identity includes payrollTax and unfundedNeed.
+  Tested over all fixtures (`tests/rc1-cashflow.test.js`).
+- **RC1 tests are portable:** fixtures under tests/fixtures (only JSON exceptions in .gitignore), pinned
+  V19.22 under tests/reference/v19.22 (SHA256SUMS), golden outputs need a logged reason to change.
+- **SS:** earnings test uses each person's gross salary + `partTimeType: 'work'` income; withheld whole
+  months credited back from FRA (ARF, `creditMonths`). Spousal = own (reduced) + PIA-based excess reduced
+  at the spousal start age (later of own claim and worker filing). `determineSpousalBenefitRecipient`
+  now returns `excessPIA`, `spousalStartAge`.
+- **Pension COLA** compounds from max(start age, today), not year 0.
+- **RMD** = prior Dec 31 balance (captured before the year's return) / divisor.
+- **Tax:** age deductions reduce the ordinary income handed to ordinary + cap-gains routines only
+  (not NIIT/IRMAA/taxable-SS/state). Senior deduction ends after 2028.
+- **Payroll tax** (`payrollTax` log field) is a cash use, not a tax-bill item; `wages` stays net of
+  contributions only. `userSSCovered`/`spouseSSCovered` (UI `jobNoSS`).
+- **Early access:** `userElig`/`spouseElig` track Rule-of-55 money inside pre-tax; tiers: penalty-free
+  pre-tax (oldest first), then penalized (10% x earlyShare: 1 under 59, 0.5 at 59, 0 at 60+), then Roth.
+  Penalty is inside `taxBill` (`earlyPenalty`). `_rothEarlyWorstCase` is internal (sensitivity only).
+- **Guardrails** gate on `retirementStarted` and read `startingTotalBalance`; win-back compares start
+  balances. Guardrails-off output was byte-identical across S4->S5.
+- **Adapter:** `successOf` never returns 0/100 unless exact; `extrasAsync` (background, sliced) confirms
+  safe-to-spend at full count vs the unrounded 90%, adds the no-cuts figure, runs sensitivity
+  (material = 3+ pts OR verdict change). compute() stays fast and returns `sustainableChecked:false`.
+- **Speed:** a 5,000-path run is ~1.7s vs ~1.4s in V19.22 (measured, Node); accepted for accuracy.
+
 ## Adapter &amp; App Architecture Gotchas
 
 - **`normalizeParams` runs at the single `setParams` boundary**, so displayed == persisted ==
@@ -433,7 +469,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 - **The untouched-DEFAULTS regression gate is 64/100**, asserted in `audit-adapter.test.js`.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 199 checks.
+  decide a migration before updating the pin. Suite: 321 checks (RC1).
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.
