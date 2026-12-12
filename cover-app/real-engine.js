@@ -336,25 +336,47 @@
   // (by at least half a percent, so the line never says "bottoms out at 100%");
   // typicalLow = the median, over those trimmed paths, of each one's lowest spending level (% of
   // plan). Reads the engine's logged guardrailMult. null when guardrails are off.
+  // RC1 (Stage 2, brief section 04) adds, over the SAME paths:
+  //   cutRate          -- exact % of all simulations with at least one year cut below that year's plan
+  //   typicalCutYears  -- median TOTAL years below plan among affected simulations (need not be consecutive)
+  //   medianCutPct     -- size of a cut (Cris's measure): for each affected simulation, the median cut
+  //                       across its cut years as a share of that year's planned everyday spending; then
+  //                       the median across affected simulations. A share of 1 - multiplier, so
+  //                       inflation cannot distort it.
+  //   medianCutDollars -- the same, in today's dollars (planned everyday spending in today's dollars x cut).
+  // Planned = after any scheduled reduction (the slow-go plan), so a scheduled reduction is never
+  // counted as a cut. Years with $0 planned everyday spending can't be cut and are skipped.
+  // Medians: lower middle value (same convention as typicalLow).
+  function medianLow(arr) { arr.sort(function (a, b) { return a - b; }); return arr.length ? arr[Math.floor((arr.length - 1) / 2)] : null; }
   function guardrailSummaryOf(results, m) {
     if (!m || !m.enableGuardrails || !results.length) return null;
-    var lows = [], years = [];
+    var lows = [], years = [], pathPct = [], pathDollars = [];
     for (var i = 0; i < results.length; i++) {
-      var log = results[i].log || [], low = 1, cutYears = 0;
+      var log = results[i].log || [], low = 1, cutYears = 0, pcts = [], dollars = [];
       for (var j = 0; j < log.length; j++) {
         var g = log[j].guardrailMult;
-        if (typeof g === 'number' && g < low) low = g;
-        if (typeof g === 'number' && Math.round(g * 100) < 100) cutYears++;   // V20.0 (S6): years spent below plan
+        if (typeof g !== 'number') continue;
+        if (g < low) low = g;
+        if (Math.round(g * 100) < 100) {                    // V20.0 (S6): years spent below plan
+          cutYears++;
+          var planned = log[j].lifestylePlanned;
+          if (typeof planned === 'number' && planned > 0) { pcts.push(1 - g); dollars.push(planned * (1 - g)); }
+        }
       }
-      if (Math.round(low * 100) < 100) { lows.push(low); years.push(cutYears); }   // a trim that would display as 100% isn't reported
+      if (Math.round(low * 100) < 100) {                    // a trim that would display as 100% isn't reported
+        lows.push(low); years.push(cutYears);
+        if (pcts.length) { pathPct.push(medianLow(pcts)); pathDollars.push(medianLow(dollars)); }
+      }
     }
-    lows.sort(function (a, b) { return a - b; });
-    years.sort(function (a, b) { return a - b; });
+    var mp = medianLow(pathPct), md = medianLow(pathDollars);
     return {
       cutShare: Math.round((lows.length / results.length) * 100),
       cutCount: lows.length,
-      typicalLow: lows.length ? Math.round(lows[Math.floor((lows.length - 1) / 2)] * 100) : null,
-      typicalCutYears: years.length ? years[Math.floor((years.length - 1) / 2)] : null   // V20.0 (S6)
+      cutRate: 100 * lows.length / results.length,          // RC1: exact
+      typicalLow: lows.length ? Math.round(medianLow(lows) * 100) : null,
+      typicalCutYears: medianLow(years),                    // V20.0 (S6)
+      medianCutPct: mp == null ? null : Math.round(mp * 1000) / 10,          // RC1: one decimal
+      medianCutDollars: md == null ? null : Math.round(md / 100) * 100       // RC1: nearest $100, today's dollars
     };
   }
 
@@ -942,6 +964,14 @@
       out.sustainableSpending = await confirm(real, base.sustainableSpending);
       out.sustainableSpendingNoCuts = m.enableGuardrails
         ? await searchAsync(Object.assign({}, real, { enableGuardrails: false })) : null;
+      // RC1 (Stage 2): the entered budget with automatic adjustments OFF, on the SAME market paths
+      // (paths are seeded by index, so path i sees identical returns in both runs). Everything else,
+      // including scheduled reductions, is held fixed. Never touches the saved plan.
+      if (m.enableGuardrails) {
+        var noAdj = await runPathsAsync(Object.assign({}, real, { enableGuardrails: false }), tok);
+        var cNo = outcomeCountsOf(noAdj, goal);
+        out.noAdjust = { n: cNo.n, funded: cNo.funded, success: cNo.success };
+      } else out.noAdjust = null;
       var vBase = verdictForRate(base.successRate);
       function sens(kind, altRate, extra) {
         var vAlt = verdictForRate(altRate);

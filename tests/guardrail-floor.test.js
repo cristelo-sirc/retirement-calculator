@@ -202,9 +202,9 @@ test('G17. guardrailSummary never reports a trim that would display as 100%', ()
   // Hand-built logs: a 0.996 low would round to "100%", so it isn't a reported trim.
   const logs = (lows) => lows.map(l => ({ log: [{ guardrailMult: 1 }, { guardrailMult: l }] }));
   assert.deepEqual({ ...A.guardrailSummaryOf(logs([0.996, 0.90]), { enableGuardrails: true }) },
-    { cutShare: 50, cutCount: 1, typicalLow: 90, typicalCutYears: 1 });   // V20.0 (S6): + cutCount, typicalCutYears (additive)
+    { cutShare: 50, cutCount: 1, cutRate: 50, typicalLow: 90, typicalCutYears: 1, medianCutPct: null, medianCutDollars: null });   // V20.0 (S6): + cutCount, typicalCutYears; RC1 Stage 2: + cutRate, medianCutPct/Dollars (additive; null here because these hand-built logs carry no planned spending)
   assert.deepEqual({ ...A.guardrailSummaryOf(logs([0.80, 0.90, 0.75]), { enableGuardrails: true }) },
-    { cutShare: 100, cutCount: 3, typicalLow: 80, typicalCutYears: 1 });
+    { cutShare: 100, cutCount: 3, cutRate: 100, typicalLow: 80, typicalCutYears: 1, medianCutPct: null, medianCutDollars: null });
   assert.equal(A.guardrailSummaryOf(logs([0.8]), { enableGuardrails: false }), null);
 });
 

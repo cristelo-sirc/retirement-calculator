@@ -2561,7 +2561,8 @@
                         windfallToBills: windfallToBills, // V20.0 (S1): part of this year's windfall spent on unpaid bills (not banked)
                         surplusBanked: surplusCash, // V19.5 (F-SURPLUS): leftover guaranteed-income cash banked into taxable this year
                         guardrailMult: guardrailSpendingMultiplier, // V19.21: share of planned lifestyle spending after guardrail cuts/raises (1 = as planned)
-                        retired: retirementStarted        // RC1 (F1): retirement spending has started (either spouse)
+                        retired: retirementStarted,       // RC1 (F1): retirement spending has started (either spouse)
+                        lifestylePlanned: retirementStarted ? baseLifestyle : 0  // RC1 (Stage 2): planned everyday spending this year, TODAY's dollars, after any scheduled reduction, before guardrails
                     });
 
                     // Update previous year balance for guardrails
