@@ -6,10 +6,11 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 &mdash; only its DOM init is bypassed.
 
 **Current Version:** 20.0 RC3 (branch `claude/ecstatic-knuth-p7trm7`, built on RC2 530d959; NOT merged or deployed)
-**Resume point (2026-12-12):** RC2 implements the plan Codex and Cris agreed on PR #5 (RC1-01 to RC1-13,
-rounds 1&ndash;2). Next: Codex round 3 reviews the pinned RC2 candidate; release still needs Cris's "ship it".
-Rollback = V19.22 (2e107be), V20.0 (bd342235) or RC1 (578b80f). Still open: iPhone Safari 7-day storage
-test (F11); physical-phone check of RC1/RC2.
+**Resume point (2026-12-12):** RC2 (530d959) implemented the plan Codex and Cris agreed on PR #5 (RC1-01 to
+RC1-13). Codex round 3 left three residuals (RC1-04 cap wording, RC1-07 $0-row check, RC1-08 "savings build");
+RC3 (f094daf) closes them. Release still needs Cris's "ship it". Rollback = V19.22 (2e107be), V20.0
+(bd342235), RC1 (578b80f) or RC2 (530d959). Still open: iPhone Safari 7-day storage test (F11);
+physical-phone check of RC1&ndash;RC3.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
 **Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`)
