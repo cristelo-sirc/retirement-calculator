@@ -553,7 +553,8 @@ window.CompassIO = {
     try { stored = localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '19.22', savedAt: st.savedAt, exportedAt: st.exportedAt,
+      schema: this.SCHEMA, version: '20.0',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      savedAt: st.savedAt, exportedAt: st.exportedAt,
       params: params || {}
     }, null, 2);
   },
@@ -976,7 +977,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V19.22</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.0</div>
         </div>
       </section>
     </div>
@@ -1597,7 +1598,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V19.22</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.0</div>
       </div>
     );
   }
@@ -1693,7 +1694,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V19.22</span>
+        <span style={{ ...cvKicker }}>V20.0</span>
       </div>
     </div>
   );

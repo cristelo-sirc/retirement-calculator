@@ -59,3 +59,16 @@ test('V20 S7: rollback -- a V20 plan opens in V19.22, which ignores exactly the 
   for (const k of Object.keys(back.params)) assert.deepEqual(back.params[k], v20plan[k], k);
   assert.ok(Number.isFinite(v1922.engine.compute({ ...back.params, numPaths: 500 }).successRate));
 });
+
+test('V20 S8: saved plan files carry the same version as the app title (no stale hard-coded label)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const title = html.match(/<title>[^<]*V(\d+\.\d+)/)[1];
+  const cover = fs.readFileSync(path.join(__dirname, '..', 'cover-app', 'compass-cover.jsx'), 'utf8');
+  const fileVer = cover.match(/schema: this\.SCHEMA, version: '([^']+)'/)[1];
+  assert.equal(fileVer, title);
+  // Every visible version label in the screens matches too (V19.22 shipped three stale ones).
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'cover-app')).filter(x => x.endsWith('.jsx'))) {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'cover-app', f), 'utf8');
+    for (const m of src.matchAll(/>V(\d+\.\d+)</g)) assert.equal(m[1], title, `${f} shows V${m[1]}`);
+  }
+});
