@@ -1,0 +1,739 @@
+// real-engine.js — V19.21 adapter
+// Drop-in replacement for mock-engine.js: exposes the SAME window.MockEngine API
+// the mockup screens read, but compute() runs the app's REAL Monte Carlo
+// (window.simulatePath from engine.js) and reshapes the output into the §12 shape.
+//
+// engine.js is injected AFTER DOMContentLoaded so its two DOM-init listeners never
+// fire (they would error against the mockup DOM). Its math functions are global and
+// pure, so simulatePath / calculateSustainableSpending are callable directly.
+
+(function () {
+  // ---- Load the real engine's math (no DOM init) -------------------------------
+  window._engineReady = new Promise(function (resolve) {
+    document.addEventListener('DOMContentLoaded', function () {
+      var s = document.createElement('script');
+      s.src = 'engine.js?v=19.22';
+      // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
+      // fires 'load'. Ready means the math actually arrived, not merely that a file did.
+      s.onload = function () {
+        var ok = typeof window.simulatePath === 'function';
+        if (!ok) console.error('real-engine: engine.js loaded but simulatePath is missing');
+        resolve(ok);
+      };
+      s.onerror = function () { console.error('real-engine: failed to load engine.js'); resolve(false); };
+      document.head.appendChild(s);
+    });
+  });
+
+  // ---- Defaults (mock param shape) ---------------------------------------------
+  // Conventions: $ amounts are ANNUAL except mortgagePayment + monthlyRent (MONTHLY,
+  // engine multiplies these by 12). Percentages are WHOLE NUMBERS (e.g. 12 = 12%);
+  // the adapter divides them by 100. Every value below mirrors the verified engine
+  // default so an untouched questionnaire reproduces the legacy baseline exactly.
+  var DEFAULTS = {
+    hasPartner: true,
+    currentAge: 55, retireAge: 65, endAge: 92, spouseAge: 53, spouseRetireAge: 65,
+
+    userPreTax: 520000, userRoth: 120000, spousePreTax: 180000, spouseRoth: 40000, taxable: 90000,
+
+    salary: 145000, priorYearWages: 145000, savingsRate: 12, employerContributionRate: 0,
+    savingsDest: 'pretax', employerContributionDest: 'pretax',
+    spouseSalary: 78000, spousePriorYearWages: 78000, spouseSavingsRate: 6, spouseEmployerContributionRate: 0,
+    spouseSavingsDest: 'pretax', spouseEmployerContributionDest: 'pretax',
+    // V19.18: per-person expected annual pay increase (whole-number %). Salaries used to
+    // compound at the plan's inflation rate; DEFAULTS inflation is 2.5, so 2.5 here keeps
+    // an untouched plan's math byte-identical (regression gate 64 holds by construction).
+    salaryGrowth: 2.5, spouseSalaryGrowth: 2.5,
+
+    spending: 115000, inflation: 2.5, legacyGoal: 0,
+    healthcare: 8000, healthcare65: 0, healthcareInflation: 5.0,            // healthcare = pre-65, annual/person
+    enableSpendingReduction: false, spendingReductionAge: 75, spendingReductionPercent: 20,
+
+    ssBenefit: 33600, ssClaimAge: 67, spouseSS: 22800, spouseClaimAge: 67,  // annual
+    enableSpousalBenefit: false,
+
+    pension: 0, pensionStartAge: 65, enablePensionCOLA: false,              // annual
+    spousePension: 0, spousePensionStartAge: 65, enableSpousePensionCOLA: false,
+
+    enablePartTime: false, partTimeIncome: 0, partTimeStartAge: 65, partTimeEndAge: 70,  // annual — YOUR part-time channel
+    // V19.10: second, independent part-time channel for the partner (supersedes V19.9's
+    // partTimeOwner selector — old plans with partTimeOwner:'spouse' are migrated in normalizeParams).
+    spouseEnablePartTime: false, spousePartTimeIncome: 0, spousePartTimeStartAge: 65, spousePartTimeEndAge: 70,  // annual
+
+    enableWindfall: false, windfallAmount: 0, windfallAge: 70,
+    enableRothConversion: false, rothConversionAmount: 0, rothConversionStartAge: 65, rothConversionEndAge: 72,
+
+    housingType: 'own', mortgagePayment: 0, mortgageLastAge: 70, propertyTax: 0, monthlyRent: 0,  // mortgage/rent MONTHLY, propertyTax annual
+
+    stockAllocation: 60, enableGlidePath: true, glidePathEndStock: 40,
+    stockReturn: 7.0, bondReturn: 3.5, stockVol: 17, bondVol: 6.0,
+
+    enableGuardrails: false, guardrailCeiling: 6.0, guardrailFloor: 4.0, guardrailAdjustment: 10,
+    guardrailMinSpending: 75,  // V19.21: % of planned spending guardrail cuts may never go below
+
+    bracketGrowth: 2.5, enableTCJASunset: false, stateTaxRate: 0, taxableGainRatio: 60,
+
+    numPaths: 5000            // Monte Carlo paths — SINGLE SOURCE for every screen's odds (user-editable in Advanced)
+  };
+
+  // ---- Validation / normalization (V18.10, extended V18.11) -------------------
+  // Defends every entry point (loaded files, localStorage, live params) against bad
+  // types, out-of-range values, contradictory ages, and a runaway path count that
+  // could freeze the browser. Coerces each known field by its DEFAULT's type, clamps
+  // numerics (RANGES where an upper bound matters), validates string enums, and fixes
+  // age ordering. Unknown keys are dropped. Idempotent: in-range params pass through
+  // unchanged, so an untouched DEFAULTS plan reproduces the prior baseline exactly.
+  var RANGES = {
+    currentAge: [18, 100], retireAge: [19, 101], endAge: [20, 110],
+    spouseAge: [0, 100], spouseRetireAge: [0, 101],
+    ssClaimAge: [62, 70], spouseClaimAge: [62, 70],
+    pensionStartAge: [40, 100], spousePensionStartAge: [40, 100],
+    partTimeStartAge: [40, 100], partTimeEndAge: [40, 110],
+    spousePartTimeStartAge: [40, 100], spousePartTimeEndAge: [40, 110],
+    windfallAge: [0, 110], rothConversionStartAge: [0, 110], rothConversionEndAge: [0, 110],
+    spendingReductionAge: [0, 110], mortgageLastAge: [0, 110],
+    inflation: [0, 20], healthcareInflation: [0, 30],
+    savingsRate: [0, 100], employerContributionRate: [0, 100],
+    spouseSavingsRate: [0, 100], spouseEmployerContributionRate: [0, 100],
+    priorYearWages: [0, 1000000], spousePriorYearWages: [0, 1000000],
+    salaryGrowth: [0, 10], spouseSalaryGrowth: [0, 10],
+    stockAllocation: [0, 100], glidePathEndStock: [0, 100],
+    stockReturn: [0, 30], bondReturn: [0, 30], stockVol: [0, 60], bondVol: [0, 40],
+    bracketGrowth: [0, 20], stateTaxRate: [0, 60], taxableGainRatio: [0, 100],
+    guardrailCeiling: [0, 30], guardrailFloor: [0, 30], guardrailAdjustment: [0, 100],
+    guardrailMinSpending: [50, 100],
+    spendingReductionPercent: [0, 100], numPaths: [500, 10000]
+  };
+  var ENUMS = {
+    savingsDest: ['pretax', 'roth', 'split'], spouseSavingsDest: ['pretax', 'roth', 'split'],
+    employerContributionDest: ['pretax', 'roth'], spouseEmployerContributionDest: ['pretax', 'roth'],
+    housingType: ['own', 'rent']
+  };
+  function normalizeParams(raw) {
+    raw = (raw && typeof raw === 'object') ? raw : {};
+    // V19.10 migration: plans saved under V19.9's single-channel model with
+    // partTimeOwner:'spouse' meant "this income is the PARTNER's job". Move those
+    // values onto the new partner channel (unless the plan already uses it) so the
+    // household keeps the identical income stream and earnings-test attribution.
+    // (Trigger: owner says spouse AND the new spouse channel isn't actively in use. partTimeOwner
+    // only exists in V19.9-era plans, which predate the spouse channel, so a truthy
+    // spouseEnablePartTime alongside it can only mean the migration already ran.)
+    if (raw.partTimeOwner === 'spouse' && !raw.spouseEnablePartTime) {
+      raw = Object.assign({}, raw, {
+        spouseEnablePartTime: raw.enablePartTime, spousePartTimeIncome: raw.partTimeIncome,
+        spousePartTimeStartAge: raw.partTimeStartAge, spousePartTimeEndAge: raw.partTimeEndAge,
+        enablePartTime: false, partTimeIncome: 0
+      });
+    }
+    var out = {}, notes = [];
+    Object.keys(DEFAULTS).forEach(function (k) {
+      var dv = DEFAULTS[k], v = raw[k];
+      if (v === undefined) { out[k] = dv; return; }
+      if (typeof dv === 'number') {
+        var n = Number(v);
+        if (!isFinite(n)) { out[k] = dv; notes.push(k); return; }
+        if (n < 0) { n = 0; notes.push(k); }
+        var r = RANGES[k];
+        if (r) {
+          if (n < r[0]) { n = r[0]; notes.push(k); }
+          else if (n > r[1]) { n = r[1]; notes.push(k); }
+        }
+        out[k] = n;
+      } else if (typeof dv === 'boolean') {
+        out[k] = (v === true || v === 'true' || v === 1 || v === '1');
+      } else if (typeof dv === 'string') {
+        var allowed = ENUMS[k];
+        if (allowed && allowed.indexOf(v) === -1) { out[k] = dv; notes.push(k); }
+        else out[k] = String(v);
+      } else { out[k] = dv; }
+    });
+    // Cross-field rules: ages must strictly increase.
+    if (out.retireAge <= out.currentAge) { out.retireAge = Math.min(101, out.currentAge + 1); notes.push('retireAge'); }
+    if (out.endAge <= out.retireAge) { out.endAge = Math.min(110, out.retireAge + 1); notes.push('endAge'); }
+    if (out.hasPartner) {
+      if (out.spouseAge < 18) { out.spouseAge = 18; notes.push('spouseAge'); }
+      if (out.spouseRetireAge <= out.spouseAge) { out.spouseRetireAge = Math.min(101, out.spouseAge + 1); notes.push('spouseRetireAge'); }
+    }
+    // Older plans predate explicit prior-year wages. Preserve their former behavior
+    // by starting these new visible fields from each saved current salary.
+    if (raw.priorYearWages === undefined) out.priorYearWages = out.salary;
+    if (raw.spousePriorYearWages === undefined) out.spousePriorYearWages = out.spouseSalary;
+    // V19.18 migration: pay increases used to be welded to inflation. Plans saved before
+    // these fields exist (checked on RAW — merged plans arrive with the key filled) are
+    // seeded from the plan's own saved inflation rate so their results are unchanged.
+    // Min(…,10) mirrors RANGES; only a saved inflation above 10% (unrealistic) is clamped
+    // — a disclosed edge, approved 2026-07-17. Idempotent: once seeded, the key exists.
+    if (raw.salaryGrowth === undefined) out.salaryGrowth = Math.min(out.inflation, 10);
+    if (raw.spouseSalaryGrowth === undefined) out.spouseSalaryGrowth = Math.min(out.inflation, 10);
+    out.numPaths = Math.round(out.numPaths);   // hard path-count ceiling lives in RANGES above
+    return { params: out, changed: notes.length > 0, notes: notes };
+  }
+
+  // ---- Map mockup params -> real engine params (collectInputs() shape) ----------
+  // Real engine stores rates/allocations as FRACTIONS and income as ANNUAL dollars.
+  function mapToReal(m, numPaths) {
+    var partner = !!m.hasPartner;
+    var inflFrac = (m.inflation || 0) / 100;
+    return {
+      numPaths: numPaths,
+      currentAge: m.currentAge, retireAge: m.retireAge, endAge: m.endAge,
+      spouseAge: partner ? m.spouseAge : 0,
+      spouseRetireAge: partner ? m.spouseRetireAge : 0,
+
+      userSS: m.ssBenefit || 0, userClaimAge: m.ssClaimAge || 67,
+      spouseSS: partner ? (m.spouseSS || 0) : 0, spouseClaimAge: m.spouseClaimAge || 67,
+      enableSpousalBenefit: partner ? !!m.enableSpousalBenefit : false,
+
+      // Part-time / other steady income — V19.10: one channel PER PARTNER. Each gates on its
+      // earner's age and the SS earnings test hits only that person's benefit.
+      enablePartTime: !!m.enablePartTime,
+      partTimeIncome: m.enablePartTime ? (m.partTimeIncome || 0) : 0,
+      partTimeStartAge: m.partTimeStartAge || m.retireAge,
+      partTimeEndAge: m.partTimeEndAge || m.endAge,
+      spouseEnablePartTime: partner ? !!m.spouseEnablePartTime : false,
+      spousePartTimeIncome: (partner && m.spouseEnablePartTime) ? (m.spousePartTimeIncome || 0) : 0,
+      spousePartTimeStartAge: m.spousePartTimeStartAge || m.spouseRetireAge || m.retireAge,
+      spousePartTimeEndAge: m.spousePartTimeEndAge || m.endAge,
+
+      enableWindfall: !!m.enableWindfall,
+      windfallAmount: m.enableWindfall ? (m.windfallAmount || 0) : 0,
+      windfallAge: m.windfallAge || 0,
+
+      userPreTaxBalance: m.userPreTax || 0, userRothBalance: m.userRoth || 0,
+      spousePreTaxBalance: partner ? (m.spousePreTax || 0) : 0,
+      spouseRothBalance: partner ? (m.spouseRoth || 0) : 0,
+      taxableBalance: m.taxable || 0,
+
+      currentSalary: m.salary || 0, userSavingsRate: (m.savingsRate || 0) / 100,
+      userSalaryGrowth: (m.salaryGrowth || 0) / 100,                        // V19.18: fraction, per person
+      spouseSalaryGrowth: partner ? (m.spouseSalaryGrowth || 0) / 100 : 0,  // V19.18
+      userEmployerContributionRate: (m.employerContributionRate || 0) / 100,
+      userPriorYearWages: m.priorYearWages || 0,
+      userSavingsDest: m.savingsDest || 'pretax',
+      userEmployerContributionDest: m.employerContributionDest || 'pretax',
+      spouseCurrentSalary: partner ? (m.spouseSalary || 0) : 0,
+      spouseSavingsRate: partner ? (m.spouseSavingsRate || 0) / 100 : 0,
+      spouseEmployerContributionRate: partner ? (m.spouseEmployerContributionRate || 0) / 100 : 0,
+      spousePriorYearWages: partner ? (m.spousePriorYearWages || 0) : 0,
+      spouseSavingsDest: partner ? (m.spouseSavingsDest || 'pretax') : 'pretax',
+      spouseEmployerContributionDest: partner ? (m.spouseEmployerContributionDest || 'pretax') : 'pretax',
+
+      pension: m.pension || 0, pensionAge: m.pensionStartAge || 65,
+      enablePensionCOLA: !!m.enablePensionCOLA,
+      spousePension: partner ? (m.spousePension || 0) : 0,
+      spousePensionAge: partner ? (m.spousePensionStartAge || 65) : 65,
+      enableSpousePensionCOLA: partner ? !!m.enableSpousePensionCOLA : false,
+
+      enableRothConversion: !!m.enableRothConversion,
+      rothConversionAmount: m.enableRothConversion ? (m.rothConversionAmount || 0) : 0,
+      rothConversionStartAge: m.rothConversionStartAge || 0,
+      rothConversionEndAge: m.rothConversionEndAge || 0,
+
+      lifestyleSpending: m.spending || 0, lifestyleInflation: inflFrac,
+      enableSpendingReduction: !!m.enableSpendingReduction,
+      spendingReductionAge: m.spendingReductionAge || 0,
+      spendingReductionPercent: (m.spendingReductionPercent || 0) / 100,
+
+      enableGuardrails: !!m.enableGuardrails,
+      guardrailCeiling: (m.guardrailCeiling != null ? m.guardrailCeiling : 6) / 100,
+      guardrailFloor: (m.guardrailFloor != null ? m.guardrailFloor : 4) / 100,
+      guardrailAdjustment: (m.guardrailAdjustment != null ? m.guardrailAdjustment : 10) / 100,
+      guardrailMinSpending: (m.guardrailMinSpending != null ? m.guardrailMinSpending : 75) / 100,
+
+      housingType: m.housingType || 'own',
+      mortgagePrincipal: (m.housingType === 'own') ? (m.mortgagePayment || 0) : 0,  // engine ×12 (monthly payment)
+      mortgageLastAge: m.mortgageLastAge || 0,
+      propertyTax: (m.housingType === 'own') ? (m.propertyTax || 0) : 0,            // annual
+      monthlyRent: (m.housingType === 'rent') ? (m.monthlyRent || 0) : 0,           // engine ×12
+
+      healthcarePre65: m.healthcare || 0, healthcare65: m.healthcare65 || 0,
+      healthcareInflation: (m.healthcareInflation != null ? m.healthcareInflation : 5) / 100,
+
+      stockAllocation: (m.stockAllocation || 0) / 100,
+      enableGlidePath: !!m.enableGlidePath,
+      endingStockAllocation: (m.glidePathEndStock || 0) / 100,
+      stockReturn: (m.stockReturn || 0) / 100, stockVol: (m.stockVol || 0) / 100,
+      bondReturn: (m.bondReturn || 0) / 100,
+      bondVol: (m.bondVol != null ? m.bondVol : 6) / 100,
+      bracketGrowth: (m.bracketGrowth != null ? m.bracketGrowth : 2.5) / 100,
+      enableTCJASunset: !!m.enableTCJASunset,
+      stateTaxRate: (m.stateTaxRate || 0) / 100,
+      taxableGainRatio: (m.taxableGainRatio != null ? m.taxableGainRatio : 60) / 100
+    };
+  }
+
+  // Fixed seed base => the SAME plan produces the SAME set of paths on every screen
+  // (Results, Charts, Try Changes, Input Data, mobile). Reuses
+  // engine.js's existing deterministic solver RNG via solverPathIndex; engine.js
+  // itself is UNCHANGED. Without this each screen re-rolled Math.random(), so the
+  // identical plan showed slightly different odds (V18.5 cross-screen-drift fix).
+  var SEED_BASE = 0x5f3759df;
+  function runPaths(real) {
+    real._solverDeterministic = true;
+    real._solverSeedBase = SEED_BASE;
+    var results = [];
+    for (var i = 0; i < real.numPaths; i++) results.push(window.simulatePath(real, i));
+    return results;
+  }
+
+  // V19.21: the score alone can't show how much belt-tightening guardrails assumed, so this
+  // reports it. cutShare = % of ALL paths whose lifestyle spending was ever trimmed below plan
+  // (by at least half a percent, so the line never says "bottoms out at 100%");
+  // typicalLow = the median, over those trimmed paths, of each one's lowest spending level (% of
+  // plan). Reads the engine's logged guardrailMult. null when guardrails are off.
+  function guardrailSummaryOf(results, m) {
+    if (!m || !m.enableGuardrails || !results.length) return null;
+    var lows = [];
+    for (var i = 0; i < results.length; i++) {
+      var log = results[i].log || [], low = 1;
+      for (var j = 0; j < log.length; j++) {
+        var g = log[j].guardrailMult;
+        if (typeof g === 'number' && g < low) low = g;
+      }
+      if (Math.round(low * 100) < 100) lows.push(low);   // a trim that would display as 100% isn't reported
+    }
+    lows.sort(function (a, b) { return a - b; });
+    return {
+      cutShare: Math.round((lows.length / results.length) * 100),
+      typicalLow: lows.length ? Math.round(lows[Math.floor((lows.length - 1) / 2)] * 100) : null
+    };
+  }
+
+  // A path "succeeds" if it NEVER went broke AND finishes with at least the legacy goal
+  // left over. The goal is a FLAT future-dollar amount (no inflation growth).
+  //
+  // V19.6 (honest scoring): we grade on `everDepleted` (the latching "ever hit $0" flag),
+  // NOT the end-state `solvent` flag. After V19.5's F-DEPLETED-WINDFALL fix, `solvent` is
+  // re-evaluated every year and CLEARS when new money (a windfall or banked surplus) revives
+  // a broke balance -- so a path that spent a decade at $0 mid-retirement and later recovered
+  // was scored `solvent = true` and counted as a success. That is "chance of FINISHING with
+  // money," not "chance of NEVER running out," which is what the headline claims. Grading on
+  // `everDepleted` makes the headline literally true: a single dollar-zero event is a plan
+  // failure regardless of later recovery (the standard Monte Carlo retirement definition).
+  // The V19.5 recovery DISPLAY (charts/tables still show the windfall landing) is untouched.
+  // Legacy safety: at goal 0, a path that never depleted always ends >= 0, so goal 0 remains
+  // a pure "never went broke" test -- and a plan that never goes broke scores identically to
+  // before (everDepleted false == solvent true when there was never a dip).
+  function successOf(results, goal) {
+    goal = goal || 0;
+    var solved = 0;
+    for (var i = 0; i < results.length; i++) {
+      if (!results[i].everDepleted && results[i].finalBalance >= goal) solved++;
+    }
+    return Math.round((solved / results.length) * 100);
+  }
+
+  // V19.6 (2d): plain-English "danger age" summary derived from the sorted results.
+  // everDepletedShare = share of paths that ever hit $0 (== 100 - successRate at goal 0,
+  // but computed directly so it's robust to a nonzero legacy goal). firstDepletionMedianAge
+  // = the median age-of-first-depletion AMONG the paths that deplete -- i.e. "in the harder
+  // futures, the money first runs low around age X." Null when nothing depletes.
+  function depletionSummaryOf(results) {
+    var ages = [];
+    for (var i = 0; i < results.length; i++) {
+      if (results[i].everDepleted && results[i].firstDepletionAge != null) {
+        ages.push(results[i].firstDepletionAge);
+      }
+    }
+    var share = Math.round((ages.length / results.length) * 100);
+    var medianAge = null;
+    if (ages.length) {
+      ages.sort(function (a, b) { return a - b; });
+      medianAge = ages[Math.floor(ages.length / 2)];
+    }
+    return { everDepletedShare: share, firstDepletionMedianAge: medianAge };
+  }
+
+  // V19.3: exact move deltas at the FULL path count (Cris: accuracy over speed).
+  // Replaces both the old proportional buildLevers (cover cards) and the old
+  // quickSuccess-based ScenarioCompareChart (Income & Odds bars) with ONE computation,
+  // so a move can never show two different point values on two screens. Called only by
+  // the screens that display moves (Results cards, Try Changes bars, mobile Results) —
+  // Input Data and Charts don't show moves, so their recomputes no longer pay for them.
+  // baseRate: pass the already-computed headline successRate; the deterministic solver
+  // RNG makes a re-run identical, so reusing it saves one full run. includeCombined
+  // adds the "all three together" run (only the Try Changes bars show it).
+  function computeMoves(params, baseRate, opts) {
+    opts = opts || {};
+    if (!window.simulatePath) return { base: baseRate || 0, moves: [], combined: null };
+    var m = normalizeParams(params).params;
+    var real = mapToReal(m, m.numPaths || 5000);
+    var goal = m.legacyGoal || 0;
+    var base = (baseRate != null) ? baseRate : successOf(runPaths(real), goal);
+    var moves = [];
+    // V19.9 (A3): accumulate ONLY the patches we actually show, so "all together" can never
+    // include a change no card lists (previously it always moved BOTH claim ages to 70 even
+    // when the SS card was hidden or applied to only one partner).
+    var combinedPatch = {};
+
+    // Delay retirement — capped at the Try Changes dial max (80). Measure and label at the
+    // SAME capped age the lever applies, and hide entirely when no delay is possible
+    // (previously it advertised "retire at 82" on an already-80 plan the UI could not move).
+    var RETIRE_CAP = 80;
+    var delayedRet = Math.min(RETIRE_CAP, m.retireAge + 2);
+    if (delayedRet > m.retireAge) {
+      var r1 = successOf(runPaths(Object.assign({}, real, { retireAge: delayedRet })), goal);
+      var delayYrs = delayedRet - m.retireAge;
+      moves.push({ id: 'delay', title: 'Delay retirement ' + delayYrs + (delayYrs === 1 ? ' year' : ' years'),
+        detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge,
+        note: 'at ' + delayedRet, rate: r1, delta: r1 - base });
+      combinedPatch.retireAge = delayedRet;
+    }
+
+    // Cut spending 10% (always available)
+    var newSpend = Math.round(real.lifestyleSpending * 0.9 / 1000) * 1000;
+    var r2 = successOf(runPaths(Object.assign({}, real, { lifestyleSpending: newSpend })), goal);
+    moves.push({ id: 'spend', title: 'Cut spending 10%',
+      detail: '$' + Math.round(newSpend / 1000) + 'k/yr instead of $' + Math.round(real.lifestyleSpending / 1000) + 'k',
+      note: '$' + Math.round(newSpend / 1000) + 'k/yr', rate: r2, delta: r2 - base });
+    combinedPatch.lifestyleSpending = newSpend;
+
+    // Wait until 70 for SS — eligible if EITHER existing partner claims before 70. The scored
+    // patch moves ONLY the partner(s) actually below 70, and the card wording names them, so
+    // tapping the card stages exactly what was scored and "all together" matches the cards.
+    var userEarly = m.ssClaimAge < 70;
+    var spouseEarly = m.hasPartner && m.spouseClaimAge < 70;
+    if (userEarly || spouseEarly) {
+      var ssPatch = {};
+      if (userEarly) ssPatch.userClaimAge = 70;
+      if (spouseEarly) ssPatch.spouseClaimAge = 70;
+      var r3 = successOf(runPaths(Object.assign({}, real, ssPatch)), goal);
+      var ssDetail;
+      if (userEarly && spouseEarly) ssDetail = 'Claim at 70 instead of ' + m.ssClaimAge + '/' + m.spouseClaimAge + ' (both of you)';
+      else if (userEarly) ssDetail = 'You claim at 70 instead of ' + m.ssClaimAge;
+      else ssDetail = 'Spouse claims at 70 instead of ' + m.spouseClaimAge;
+      moves.push({ id: 'ss', title: 'Wait until 70 for Social Security',
+        detail: ssDetail, note: 'delayed', rate: r3, delta: r3 - base });
+      Object.assign(combinedPatch, ssPatch);
+    }
+
+    var combined = null;
+    if (opts.includeCombined) {
+      var rc = successOf(runPaths(Object.assign({}, real, combinedPatch)), goal);
+      combined = { rate: rc, delta: rc - base };
+    }
+    return { base: base, moves: moves, combined: combined };
+  }
+
+  // V19.8: four tiers, replacing the old flat 90/70 split. The old 70-89 "Tight" band
+  // covered both an 89 (arguably fine) and a 70 (1-in-3 chance of running dry) under one
+  // word, which read as more reassuring than a 70 deserves. Now: 90+ On Track, 80-89
+  // Tight, 65-79 Shaky (new), under 65 At Risk. Wording/thresholds only — successOf()'s
+  // definition of a "successful" path (V19.6, everDepleted-based) is unchanged.
+  function verdictFor(rate) {
+    if (rate >= 90) return { verdict: 'green', verdictWord: 'On Track',
+      verdictBlurb: 'Your plan has strong odds. You can likely retire as planned without changes.' };
+    if (rate >= 80) return { verdict: 'yellow', verdictWord: 'Tight',
+      verdictBlurb: 'Your plan works in most futures, but a run of bad markets could squeeze you.' };
+    if (rate >= 65) return { verdict: 'orange', verdictWord: 'Shaky',
+      verdictBlurb: 'More than 1 in 5 futures run out of money at some point. Worth strengthening before you count on this.' };
+    return { verdict: 'red', verdictWord: 'At Risk',
+      verdictBlurb: 'Your plan runs out of money in too many futures. Changes are needed.' };
+  }
+
+  function initialPortfolioBalance(m) {
+    return (m.userPreTax || 0) + (m.userRoth || 0)
+      + (m.hasPartner ? (m.spousePreTax || 0) + (m.spouseRoth || 0) : 0)
+      + (m.taxable || 0);
+  }
+
+  function buildBalancePath(log, m) {
+    return [{ age: m.currentAge, balance: initialPortfolioBalance(m) }].concat(
+      log.map(function (y) { return { age: y.balanceAge, balance: y.totalBal }; })
+    );
+  }
+
+  // ---- V19.2: year-by-year table — three "storyline" views over the same plan ----
+  // Average markets: ONE extra run through the untouched engine with stock/bond
+  // volatility set to zero. The engine's random draws are multiplied by the vol
+  // (stockR = stockReturn + stockVol*z), so vol=0 makes them inert and every year
+  // earns exactly the long-run average — fully deterministic, engine.js unchanged.
+  // Rough/Strong markets: ACTUAL simulated paths taken at the 10th / 90th percentile
+  // rank of final outcome (the results array compute() already sorts that way for the
+  // median) — coherent single stories whose rows reconcile, NOT per-year percentile
+  // collages. Deterministic solver RNG => the same plan shows the same rows every time.
+  // Rows carry contributions + stockAlloc (not displayed) so the reconciliation
+  // identity is checkable from the exposed rows alone:
+  //   end = start*(1 + stockAlloc*stockReturn + (1-stockAlloc)*bondReturn)
+  //         + contributions - withdrawals + windfall(that age)     [while solvent]
+  function tableRowsOf(log) {
+    return log.map(function (y) {
+      return {
+        age: y.age, balanceAge: y.balanceAge,
+        startBalance: y.startingBalance,
+        wages: y.wages || 0,
+        ss: y.ssIncome || 0,
+        pensionOther: (y.pensionIncome || 0) + (y.partTimeIncome || 0),
+        // NOTE (verified V19.2): the engine's logged totalWithdrawal is DISCRETIONARY
+        // only — RMDs are withdrawn first and logged separately in `rmd` (same reason
+        // the paycheck sums rmd + wd*). Total portfolio outflow is the sum of both.
+        // V19.5 (F-SURPLUS fix): net out surplusBanked -- money the engine deposited
+        // BACK into taxable this year (leftover guaranteed income) never actually left
+        // the portfolio to fund spending, so it shouldn't count as a withdrawal here.
+        withdrawals: (y.totalWithdrawal || 0) + (y.rmd || 0) - (y.surplusBanked || 0),
+        expenses: y.spending || 0,
+        taxes: y.taxBill || 0,
+        endBalance: y.totalBal,
+        inflation: y.inflation || 1,          // cumulative (1+infl)^i for this row's cash flows
+        stockAlloc: y.stockAlloc,
+        contributions: (y.employeeContribution || 0) + (y.employerContribution || 0),
+        solvent: y.isSolvent !== false
+      };
+    });
+  }
+  function tableViewOf(result) {
+    // V19.9 (A2): carry the latching everDepleted / firstDepletionAge so the table banner can
+    // state "ran out at age X" even when a later recovery cleared depletionAge (V19.5 semantics).
+    return { rows: tableRowsOf(result.log), depletionAge: result.depletionAge,
+      everDepleted: !!result.everDepleted, firstDepletionAge: result.firstDepletionAge,
+      solvent: !!result.solvent, finalBalance: result.finalBalance };
+  }
+  function buildYearTables(real, sortedResults) {
+    var steadyReal = Object.assign({}, real, { stockVol: 0, bondVol: 0, numPaths: 1 });
+    var steady = window.simulatePath(steadyReal, 0);
+    var n = sortedResults.length;
+    return {
+      average: tableViewOf(steady),
+      rough: tableViewOf(sortedResults[Math.floor(n * 0.10)]),
+      strong: tableViewOf(sortedResults[Math.floor(n * 0.90)])
+    };
+  }
+
+  // V19.19: score ONLY, computed in slices so the page stays usable while it runs.
+  //
+  // Why this exists: compute() is synchronous and measured at ~7s at 5,000 paths (~2.4s of
+  // scoring plus ~4.4s of safe-to-spend bisection). Calling it to put a number on the Welcome
+  // screen would freeze the main thread for those seconds — the buttons would be painted but
+  // dead, which is worse than showing no score at all. This runs the same paths in ~40ms
+  // slices, yielding to the browser between them.
+  //
+  // Determinism is preserved BY CONSTRUCTION, not by luck: every path is seeded from
+  // SEED_BASE plus its own index, so a path's result cannot depend on when it was run or on
+  // what ran alongside it. The scoring predicate is successOf() itself, not a copy of it, so
+  // the two can never drift. Asserted against compute() in tests/score-async.test.js.
+  //
+  // Returns a cancel function; call it if the caller unmounts mid-run.
+  function scoreAsync(params, onDone) {
+    var m = normalizeParams(params).params;
+    if (!window.simulatePath) { setTimeout(function () { onDone(null); }, 0); return function () {}; }
+    var real = mapToReal(m, m.numPaths || 5000);
+    real._solverDeterministic = true;
+    real._solverSeedBase = SEED_BASE;
+    var goal = m.legacyGoal || 0;
+    var total = real.numPaths, i = 0, cancelled = false;
+    // Only the two fields successOf reads are kept, so a 10,000-path run doesn't hold
+    // 10,000 full year-by-year logs alive just to count them.
+    var slim = [];
+    var SLICE_MS = 40;
+    function step() {
+      if (cancelled) return;
+      var t0 = Date.now();
+      while (i < total) {
+        var r = window.simulatePath(real, i);
+        slim.push({ everDepleted: r.everDepleted, finalBalance: r.finalBalance });
+        i++;
+        if ((i & 15) === 0 && (Date.now() - t0) >= SLICE_MS) break;
+      }
+      if (i < total) { setTimeout(step, 0); return; }
+      var rate = successOf(slim, goal);
+      var v = verdictFor(rate);
+      onDone({ params: m, successRate: rate, numPaths: total, verdict: v.verdict,
+        verdictWord: v.verdictWord, verdictBlurb: v.verdictBlurb });
+    }
+    setTimeout(step, 0);
+    return function () { cancelled = true; };
+  }
+
+  function compute(params) {
+    var m = normalizeParams(params).params;   // validate + clamp every entry point (incl. numPaths)
+    if (!window.simulatePath) {            // engine not loaded yet — safe placeholder
+      return { params: m, successRate: 0, numPaths: m.numPaths || 5000, verdict: 'yellow', verdictWord: '…', verdictBlurb: 'Calculating…',
+        medianLegacy: 0, roughLegacy: 0, strongLegacy: 0, sustainableSpending: 0, runwayYears: 0,
+        paycheck: { total: 0, ss: 0, pension: 0, portfolio: 0 },
+        path: [], incomeByYear: [], allocByYear: [], paths: [], totalSavings: 0, yearTables: null,
+        depletionSummary: { everDepletedShare: 0, firstDepletionMedianAge: null },
+        medianDepletion: { everDepleted: false, firstDepletionAge: null, recovered: false, endAge: m.endAge } };
+    }
+    var real = mapToReal(m, m.numPaths || 5000);
+    var goal = m.legacyGoal || 0;            // flat future-dollar target the plan must end at/above
+    var results = runPaths(real);
+
+    // Sort by final balance, then depletion age (matches initiateSimulation)
+    results.sort(function (a, b) {
+      if (a.finalBalance !== b.finalBalance) return a.finalBalance - b.finalBalance;
+      var ad = a.depletionAge === null ? Infinity : a.depletionAge;
+      var bd = b.depletionAge === null ? Infinity : b.depletionAge;
+      return ad - bd;
+    });
+    var n = results.length;
+    var p50 = results[Math.floor(n * 0.50)];
+    var medianLog = p50.log;
+    var successRate = successOf(results, goal);
+    var depletionSummary = depletionSummaryOf(results);  // V19.6 (2d): danger-age insight
+    var guardrailSummary = guardrailSummaryOf(results, m); // V19.21: how deep guardrail cuts went
+
+    // Paycheck (monthly) from the median path. V18.11 (item 7): feature the HOUSEHOLD'S fully-retired
+    // year (both partners have stopped working) so the breakdown matches the "once you both stop working"
+    // copy, and include wages + taxes so the source bars reconcile to spending + taxes exactly.
+    var userRetIdx = Math.max(0, m.retireAge - m.currentAge);
+    var spouseRetIdx = m.hasPartner ? Math.max(0, (m.spouseRetireAge || 0) - (m.spouseAge || 0)) : 0;
+    var retIdxRaw = Math.max(userRetIdx, spouseRetIdx);
+    // V19.9 (B4): if the later partner's retirement falls BEYOND the plan horizon, there is no
+    // fully-retired year to feature — the capped row still contains wages. Flag that so the UI
+    // says the fully-retired paycheck is unavailable instead of labeling a still-working year
+    // "once fully retired".
+    var fullyRetired = retIdxRaw <= (medianLog.length - 1);
+    var retIdx = Math.min(retIdxRaw, medianLog.length - 1);
+    var ry = medianLog[retIdx] || {};
+    // V19.9 (B4): present the paycheck as GROSS sources vs EXPLICIT uses (the V19.5 fix had netted
+    // banked surplus INTO the portfolio segment, which went negative in surplus years and broke the
+    // bar — positive segments then summed past 100%). Gross portfolio outflow = RMD + discretionary
+    // withdrawals; leftover guaranteed income is a separate "saved back to portfolio" USE. By the
+    // V19.9 (B1) household-cash identity, gross sources == spending + taxes + saved exactly.
+    var grossPortfolio = (ry.rmd || 0) + (ry.wdTaxable || 0) + (ry.wdPreTax || 0) + (ry.wdRoth || 0);
+    var surplusSaved = (ry.surplusBanked || 0);
+    var srcTotal = (ry.ssIncome || 0) + (ry.pensionIncome || 0) + (ry.partTimeIncome || 0) + (ry.wages || 0) + grossPortfolio;
+    var taxesMo = (ry.taxBill || 0) / 12;
+    var spendingMo = (ry.spending || 0) / 12;
+    var paycheck = {
+      total: srcTotal / 12,                        // gross monthly sources = spending + taxes + saved
+      ss: (ry.ssIncome || 0) / 12,
+      pension: ((ry.pensionIncome || 0) + (ry.partTimeIncome || 0)) / 12,
+      wages: (ry.wages || 0) / 12,
+      portfolio: grossPortfolio / 12,
+      taxes: taxesMo,
+      spending: spendingMo,
+      saved: surplusSaved / 12,                    // leftover guaranteed income saved back (a USE)
+      fullyRetired: fullyRetired,
+      atAge: (ry.age != null ? ry.age : m.retireAge)
+    };
+
+    // Median legacy + runway
+    var medianLegacy = Math.max(0, p50.finalBalance);
+    // V19.7: rough/strong end balances for the "How It Could Play Out" outcomes strip.
+    // Same percentile indices (P10/P90) and same sorted results array that buildYearTables
+    // uses for its rough/strong table views, so the strip headline figures equal the
+    // rough/strong final rows of the year-by-year table exactly. Purely additive — no
+    // effect on successRate or any existing field.
+    var roughLegacy = Math.max(0, results[Math.floor(n * 0.10)].finalBalance);
+    var strongLegacy = Math.max(0, results[Math.floor(n * 0.90)].finalBalance);
+    // V19.9 (A2, recovery-semantics): the runway and "lasts the full plan" claims must use the
+    // LATCHING everDepleted / firstDepletionAge facts, not the end-state depletionAge — which
+    // V19.5 clears when a windfall or banked surplus revives a broke balance. A median path that
+    // hit $0 at 61 and recovered by 65 has depletionAge === null; reading that alone reported a
+    // full-plan runway for a plan that plainly ran out. Base the runway on the FIRST time the
+    // median path ran dry, and carry a recovered flag so displays can state both facts.
+    var mFirstDep = (p50.everDepleted && p50.firstDepletionAge != null) ? p50.firstDepletionAge : null;
+    var mRunwayEndAge = (mFirstDep != null) ? mFirstDep
+      : (p50.depletionAge !== null ? p50.depletionAge : m.endAge);
+    var runwayYears = mRunwayEndAge - m.retireAge;
+    var medianDepletion = {
+      everDepleted: !!p50.everDepleted,
+      firstDepletionAge: mFirstDep,
+      recovered: !!(p50.everDepleted && p50.depletionAge === null),
+      endAge: m.endAge
+    };
+
+    // Sustainable spending (V19.9, B2): the highest everyday-spending level whose success stays
+    // at/above the target. Success decreases monotonically in spending, so this is a clean
+    // bisection — but the old version had three honesty bugs the audit caught:
+    //   (1) it ASSUMED $20k was a feasible floor and never checked, so a plan that scores 0/100
+    //       even at $20k still displayed "$20,000 safe";
+    //   (2) it capped the ceiling at max($80k, 2×spending) and never expanded it, understating
+    //       plans that stay safe well above that;
+    //   (3) it reported the figure with no honesty about precision.
+    // Fix: bracket adaptively (walk the floor DOWN toward $0 when even $20k fails; expand the
+    // ceiling UP while it still passes) and bisect — all at the FAST sample so live recompute
+    // stays ~1s (per Cris's V19.9 decision: a fast, clearly-labeled ESTIMATE rather than a slow
+    // full-count verification that tripled recompute time). If no level — down to $0 — reaches
+    // the target, report unavailable (null) rather than a false floor. The figure is labeled an
+    // estimate in the UI (a "~" prefix and "estimate" wording) so it's never read as exact.
+    var SUSTAIN_TARGET = 90;
+    var full = real.numPaths || 5000;
+    var bp = Math.max(50, Math.round(full * 250 / 1500));      // fast bracketing/bisection sample
+    var SPEND_CAP = 2000000;                                   // sane upper bound for the ceiling walk
+    function sAt(spend) {
+      return successOf(runPaths(Object.assign({}, real, { lifestyleSpending: spend, numPaths: bp })), goal);
+    }
+    var lo = 20000, hi = Math.max(80000, Math.round(real.lifestyleSpending * 2));
+    var bracketOk = true;
+    if (sAt(lo) < SUSTAIN_TARGET) {
+      // Even $20k/yr misses the target — walk the floor down toward $0.
+      var downs = [10000, 5000, 2000, 0];
+      var placed = false;
+      for (var di = 0; di < downs.length; di++) {
+        if (sAt(downs[di]) >= SUSTAIN_TARGET) { hi = (di === 0 ? lo : downs[di - 1]); lo = downs[di]; placed = true; break; }
+      }
+      if (!placed) bracketOk = false;   // nothing down to $0 reaches the target
+    } else {
+      // The floor passes — expand the ceiling up while it also still passes.
+      while (sAt(hi) >= SUSTAIN_TARGET && hi < SPEND_CAP) { lo = hi; hi = Math.min(SPEND_CAP, hi * 2); }
+    }
+    var sustainableSpending = null;      // null => no level meets the target ("unavailable")
+    if (bracketOk) {
+      for (var k = 0; k < 9; k++) {
+        var mid = (lo + hi) / 2;
+        if (sAt(mid) >= SUSTAIN_TARGET) lo = mid; else hi = mid;
+      }
+      sustainableSpending = Math.floor(lo / 1000) * 1000;   // round down so the estimate leans safe
+    }
+
+    // Per-year series from the median path
+    var path = buildBalancePath(medianLog, m);
+    var incomeByYear = medianLog.filter(function (y) { return y.age >= m.retireAge; }).map(function (y) {
+      return { age: y.age, ss: y.ssIncome || 0, pension: y.pensionIncome || 0, other: y.partTimeIncome || 0,
+        wages: y.wages || 0,
+        // V19.5 (F-SURPLUS fix): net out banked surplus -- see the paycheck note above.
+        portfolio: (y.rmd || 0) + (y.wdTaxable || 0) + (y.wdPreTax || 0) + (y.wdRoth || 0) - (y.surplusBanked || 0),
+        need: y.spending || 0 };
+    });
+    var allocByYear = medianLog.map(function (y) {
+      var stock = Math.round((y.stockAlloc != null ? y.stockAlloc : real.stockAllocation) * 100);
+      return { age: y.age, stock: stock, bond: 100 - stock };
+    });
+    if (allocByYear.length) {
+      var endStock = m.enableGlidePath ? Math.round(m.glidePathEndStock) : allocByYear[allocByYear.length - 1].stock;
+      allocByYear.push({ age: m.endAge, stock: endStock, bond: 100 - endStock });
+    }
+    var paths = results.map(function (r) { return { path: buildBalancePath(r.log, m) }; });
+
+    // V19.2: year-by-year table views (one extra 1-path steady run + two already-simulated paths)
+    var yearTables = buildYearTables(real, results);
+
+    var totalSavings = initialPortfolioBalance(m);
+
+    var v = verdictFor(successRate);
+    return Object.assign({
+      params: m, successRate: successRate, numPaths: real.numPaths,
+      sustainableSpending: sustainableSpending, runwayYears: runwayYears, medianLegacy: medianLegacy,
+      roughLegacy: roughLegacy, strongLegacy: strongLegacy,
+      paycheck: paycheck,
+      path: path, incomeByYear: incomeByYear, allocByYear: allocByYear, paths: paths, totalSavings: totalSavings,
+      yearTables: yearTables, depletionSummary: depletionSummary, medianDepletion: medianDepletion,
+      guardrailSummary: guardrailSummary
+    }, v);
+  }
+
+  // ---- formatting helpers (same as mock-engine) --------------------------------
+  function formatCurrency(num, opts) {
+    opts = opts || {};
+    if (num == null || isNaN(num)) return '—';
+    var abs = Math.abs(num);
+    if (opts.compact && abs >= 1000000) return '$' + (num / 1000000).toFixed(abs >= 10000000 ? 1 : 2) + 'M';
+    if (opts.compact && abs >= 1000) return '$' + Math.round(num / 1000) + 'k';
+    return '$' + Math.round(num).toLocaleString();
+  }
+  function formatPct(num) { return (num == null || isNaN(num)) ? '—' : Math.round(num) + '%'; }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function ssFactor(claimAge) {
+    var fra = 67;
+    if (claimAge >= fra) return 1 + (claimAge - fra) * 0.08;
+    return Math.max(0.6, 1 - (fra - claimAge) * 0.06);
+  }
+
+  window.MockEngine = {
+    DEFAULTS: DEFAULTS, compute: compute, scoreAsync: scoreAsync, computeMoves: computeMoves,
+    normalizeParams: normalizeParams,
+    formatCurrency: formatCurrency, formatPct: formatPct, clone: clone, ssFactor: ssFactor
+  };
+})();

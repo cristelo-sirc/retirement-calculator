@@ -11,6 +11,11 @@
 //      firstDepletionAge records the original age.
 //   4. compute()'s headline equals the everDepleted-based count on that same scenario, and
 //      is strictly LOWER than the old solvent-based count would be (the whole point).
+// RC1 (F1, Cris "Success Option A", 2026-12-11): a path now fails only when a year's bills go
+// unpaid (`everShortfall`). A $0 balance alone is not a failure. Synthetic results below carry
+// `everShortfall` for failures (changed expectation, not loosened: the broke-then-recovered
+// ENGINE path still fails, because its years at $0 left bills unpaid). Point 4 now compares the
+// shortfall rule with the old solvent rule.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -62,7 +67,11 @@ const { engine, mapToReal, successOf, depletionSummaryOf, simulatePath } = loadE
 test('successOf: broke-then-recovered path (positive final balance) scores as a FAILURE', () => {
   // A path that ends with money but hit $0 along the way must NOT count. This is the
   // exact case V19.5 recovery created and V19.6 fixes.
-  assert.equal(successOf([{ everDepleted: true, solvent: true, finalBalance: 500000 }], 0), 0);
+  assert.equal(successOf([{ everDepleted: true, everShortfall: true, solvent: true, finalBalance: 500000 }], 0), 0);
+});
+
+test('RC1 F1: a $0 balance with every bill paid is NOT a failure (pension covers everything)', () => {
+  assert.equal(successOf([{ everDepleted: true, everShortfall: false, solvent: true, finalBalance: 0 }], 0), 100);
 });
 
 test('successOf: never-dipped path scores as a SUCCESS', () => {
@@ -77,9 +86,9 @@ test('successOf: legacy goal still binds — never-broke but under goal fails', 
 test('successOf: mixed set counts only the never-depleted, goal-meeting paths', () => {
   const results = [
     { everDepleted: false, finalBalance: 400000 }, // success
-    { everDepleted: true, finalBalance: 400000 },  // broke-then-recovered => fail
+    { everDepleted: true, everShortfall: true, finalBalance: 400000 },  // unpaid bills, later recovered => fail
     { everDepleted: false, finalBalance: 0 },       // never broke, $0 end, goal 0 => success
-    { everDepleted: true, finalBalance: 0 }          // fail
+    { everDepleted: true, everShortfall: true, finalBalance: 0 }          // fail
   ];
   assert.equal(successOf(results, 0), 50);
 });
@@ -104,6 +113,7 @@ test('engine: everDepleted LATCHES through a windfall recovery; firstDepletionAg
   const real = brokeThenRecoverReal();
   const res = simulatePath(real, 0);
   assert.equal(res.everDepleted, true, 'path went broke, so everDepleted must be true');
+  assert.equal(res.everShortfall, true, 'RC1: its years at $0 left bills unpaid');
   assert.equal(res.firstDepletionAge != null, true, 'firstDepletionAge should be recorded');
   // The windfall at 72 revives it, so at the finish it is solvent again and depletionAge cleared...
   assert.equal(res.solvent, true, 'windfall should leave it solvent at the end');
@@ -117,9 +127,9 @@ test('engine: everDepleted LATCHES through a windfall recovery; firstDepletionAg
 test('depletionSummaryOf: reports the share depleted and a median first-depletion age', () => {
   const results = [
     { everDepleted: false, firstDepletionAge: null },
-    { everDepleted: true, firstDepletionAge: 62 },
-    { everDepleted: true, firstDepletionAge: 66 },
-    { everDepleted: true, firstDepletionAge: 70 }
+    { everShortfall: true, firstShortfallAge: 62 },
+    { everShortfall: true, firstShortfallAge: 66 },
+    { everShortfall: true, firstShortfallAge: 70 }
   ];
   const d = depletionSummaryOf(results);
   assert.equal(d.everDepletedShare, 75);
@@ -152,10 +162,10 @@ test('compute(): headline equals the everDepleted-based count and is lower than 
   const results = [];
   for (let i = 0; i < real.numPaths; i++) results.push(simulatePath(real, i));
   const goal = m.legacyGoal || 0;
-  const newCount = Math.round(results.filter(r => !r.everDepleted && r.finalBalance >= goal).length / results.length * 100);
+  const newCount = Math.round(results.filter(r => !r.everShortfall && r.finalBalance >= goal).length / results.length * 100);   // RC1 F1 rule
   const oldCount = Math.round(results.filter(r => r.solvent && r.finalBalance >= goal).length / results.length * 100);
 
-  assert.equal(out.successRate, newCount, 'compute() headline uses the everDepleted rule');
+  assert.equal(out.successRate, newCount, 'compute() headline uses the unpaid-bills rule');
   assert.equal(oldCount >= newCount, true, 'the old solvent rule can only be equal or more optimistic');
   assert.equal(newCount < oldCount, true, 'this scenario has broke-then-recovered paths, so honest score is strictly lower');
 });

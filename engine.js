@@ -2,6 +2,29 @@
             const MODEL_BASE_YEAR = 2026;
             const STD_DEDUCTION_SINGLE = 16100;
             const STD_DEDUCTION_MFJ = 32200;
+            // V20.0 (S3, audit finding 31): age-based deductions (2026). The additional standard
+            // deduction is per person 65+ and inflation-indexed (grown with bracketMult like the SD).
+            // The temporary senior deduction (OBBBA) is $6,000 per person 65+ for tax years 2025-2028,
+            // reduced by 6% of MAGI over $75k single / $150k joint, computed separately for each
+            // qualifying spouse; its dollar amounts are fixed by statute (not indexed).
+            const ADDL_SD_65_SINGLE = 2050;
+            const ADDL_SD_65_MFJ = 1650;
+            const SENIOR_DEDUCTION = 6000;
+            const SENIOR_DEDUCTION_LAST_YEAR = 2028;
+            const SENIOR_PHASEOUT_SINGLE = 75000;
+            const SENIOR_PHASEOUT_MFJ = 150000;
+            const SENIOR_PHASEOUT_RATE = 0.06;
+            // V20.0 (S3, audit payroll finding): employee payroll taxes on wages. Social Security
+            // 6.2% up to the 2026 wage base (assumed to grow with inflation; the real base grows
+            // with national wages), Medicare 1.45% on all wages, and the 0.9% Additional Medicare
+            // Tax on household wages above $200k single / $250k joint (statutory, not indexed).
+            const SS_WAGE_BASE = 184500;
+            const EARLY_WITHDRAWAL_PENALTY = 0.10;   // V20.0 (S4): IRC 72(t) additional tax before 59 1/2
+            const SS_PAYROLL_RATE = 0.062;
+            const MEDICARE_PAYROLL_RATE = 0.0145;
+            const ADDL_MEDICARE_RATE = 0.009;
+            const ADDL_MEDICARE_SINGLE = 200000;
+            const ADDL_MEDICARE_MFJ = 250000;
 
             // Pre-TCJA Standard Deductions (for 2026+ if sunset enabled)
             const STD_DEDUCTION_SINGLE_PRE_TCJA = 7850;  // Approx 2017 adjusted
@@ -1292,7 +1315,7 @@
                 return table[age] !== undefined ? table[age] : 2.0; // 120+ per the IRS table
             }
 
-            function calculateSSBenefit(baseFRA, claimAge, currentAge, FRA, annualCOLA, earnings, limit, inflationMult = 1) {
+            function calculateSSBenefit(baseFRA, claimAge, currentAge, FRA, annualCOLA, earnings, limit, inflationMult = 1, creditMonths = 0) {
                 if (baseFRA <= 0) return 0;
                 if (currentAge < claimAge) return 0;
 
@@ -1304,7 +1327,11 @@
                     // BUG-002 fix: SSA tiered early claiming reduction
                     // First 36 months early: 5/9 of 1% per month (6.67%/yr)
                     // Beyond 36 months: 5/12 of 1% per month (5%/yr)
-                    const monthsEarly = Math.abs(yearsDiff) * 12;
+                    // V20.0 (S2): from FRA on, SSA's adjustment of the reduction factor (ARF) removes
+                    // every month whose benefit was fully withheld under the earnings test, as if the
+                    // person had claimed that much later. creditMonths defaults to 0 (unchanged math).
+                    let monthsEarly = Math.abs(yearsDiff) * 12;
+                    if (currentAge >= FRA && creditMonths > 0) monthsEarly = Math.max(0, monthsEarly - creditMonths);
                     if (monthsEarly <= 36) {
                         factor -= monthsEarly * (5 / 900); // 5/9 of 1% = 5/900
                     } else {
@@ -1398,18 +1425,22 @@
                 const userSpousalBenefit = calculateSpousalBenefit(spousePIA, userClaimAge, 67);
                 const spouseSpousalBenefit = calculateSpousalBenefit(userPIA, spouseClaimAge, 67);
 
-                // Check if spouse would benefit from spousal benefit based on user's record
-                // Compare properly adjusted amounts: spousal benefit vs own benefit (both at spouse's claiming age)
-                if (spouseSpousalBenefit > spouseOwnBenefit) {
-                    return { recipient: 'spouse', higherPIA: userPIA, lowerClaimAge: spouseClaimAge };
+                // V20.0 (S2, audit finding 28): SSA pays a dually entitled spouse their own (reduced)
+                // retirement benefit PLUS the spousal EXCESS -- half the worker's PIA minus the
+                // recipient's own PIA -- reduced separately for the months the spousal benefit starts
+                // before FRA (POMS RS 00615.010: "RIB plus excess paid"). Eligibility is therefore
+                // PIA-based. The spousal benefit can't start before BOTH have filed, so its start age
+                // (in the recipient's years) is the later of their own claim and the worker's filing.
+                // userOwnBenefit/spouseSpousalBenefit etc. above are kept for reference only.
+                const ageOffset = spouseCurrentAge - currentYearAge;   // spouse's age minus user's age
+                if (userPIA * 0.5 > spousePIA) {
+                    return { recipient: 'spouse', higherPIA: userPIA, lowerClaimAge: spouseClaimAge,
+                        excessPIA: userPIA * 0.5 - spousePIA, spousalStartAge: Math.max(spouseClaimAge, userClaimAge + ageOffset) };
                 }
-
-                // Check if user would benefit from spousal benefit based on spouse's record
-                // Compare properly adjusted amounts: spousal benefit vs own benefit (both at user's claiming age)
-                if (userSpousalBenefit > userOwnBenefit) {
-                    return { recipient: 'user', higherPIA: spousePIA, lowerClaimAge: userClaimAge };
+                if (spousePIA * 0.5 > userPIA) {
+                    return { recipient: 'user', higherPIA: spousePIA, lowerClaimAge: userClaimAge,
+                        excessPIA: spousePIA * 0.5 - userPIA, spousalStartAge: Math.max(userClaimAge, spouseClaimAge - ageOffset) };
                 }
-
                 // Neither qualifies
                 return { recipient: 'none', higherPIA: 0, lowerClaimAge: 0 };
             }
@@ -1827,12 +1858,48 @@
                 // pre-V19.6 consumer; purely additive.
                 let everDepleted = false;
                 let firstDepletionAge = null;
+                // V20.0 (S1, audit 2026-12-11 finding 1): a year whose bills the household could NOT pay.
+                // Withdrawals stop when the accounts run dry, but a same-year deposit (an employee/employer
+                // contribution or a windfall) used to keep the closing balance above $1, so the year was
+                // never counted as a failure. `everShortfall` latches the first year spending + tax exceeded
+                // the cash actually available (wages, income, RMDs, withdrawals, and any windfall applied to
+                // the bills) by more than $1. Scoring treats it exactly like hitting $0.
+                let everShortfall = false;
+                let firstShortfallAge = null;
+                let firstShortfallAmount = 0;
+                // RC1 (F1): reserves are reported apart from funding. `retireStartBalance` is the savings
+                // balance at the start of the first year retirement spending begins; `reserveDepleted`
+                // latches the first retired year a balance the household HAD (positive at retirement
+                // start, or rebuilt later) closes under $1. Starting retirement at $0 is not a depletion.
+                // Neither field affects any calculation; scoring reads `everShortfall` alone.
+                let retireStartBalance = null;
+                let reserveHad = false;
+                let reserveDepleted = false;
+                let firstReserveDepletedAge = null;
                 let pathLog = [];
                 let totalTaxPaid = 0;
+                // V20.0 (S4, audit finding 32): early access to pre-tax money. Before 59 1/2, pre-tax
+                // withdrawals owe a 10% additional tax unless an exception applies. Compass models one
+                // exception, the Rule of 55: money in the plan of the employer a person leaves in or
+                // after the calendar year they turn 55 can be drawn penalty-free once they have left.
+                // userElig/spouseElig track that employer-plan money separately inside each person's
+                // pre-tax balance (it grows with the portfolio, takes that person's pre-tax
+                // contributions while they work there, and is drawn first). IRAs and earlier employers'
+                // plans never qualify. The adapter sends userRule55On/Balance only when the person said
+                // yes and retires at 54-59 (54 = turning 55 later that calendar year, per their answer).
+                let userElig = params.userRule55On ? Math.max(0, Math.min(params.userRule55Balance || 0, userPreTax)) : 0;
+                let spouseElig = params.spouseRule55On ? Math.max(0, Math.min(params.spouseRule55Balance || 0, spousePreTax)) : 0;
+                // Share of a year's early withdrawals that fall before 59 1/2 (annual model: the year a
+                // person is 59 is split half and half). Penalty = 10% x that share.
+                const earlyShare = (age) => age >= 60 ? 0 : (age >= 59 ? 0.5 : 1);
+                let rothEarlyTotal = 0;          // Roth drawn by someone under 59 1/2 (may be taxed + penalized)
+                let earlyPenaltyTotal = 0;
+                let userSSCreditMonths = 0, spouseSSCreditMonths = 0;   // V20.0 (S2): earnings-test months credited back at FRA
                 let magiHistory = [];  // V18.11 (item 4): per-year MAGI, feeds the 2-year IRMAA lookback
 
                 // Guardrail tracking variables
                 let previousYearBalance = userPreTax + userRoth + spousePreTax + spouseRoth + taxable;
+                let previousStartBalance = previousYearBalance;   // V20.0 (S5)
                 let guardrailSpendingMultiplier = 1.0;  // Cumulative adjustment from guardrails
                 let guardrailTriggersThisPath = 0;
                 // V19.21: the gauge's tax estimate is last year's tax bill grown by inflation, used only when
@@ -1878,7 +1945,14 @@
                     }
                     const portfolioR = (currentStockAllocation * stockR) + ((1 - currentStockAllocation) * bondR);
 
+                    // V20.0 (S3, audit finding 30): the IRS RMD uses the PRIOR December 31 balance,
+                    // i.e. the balance before this year's return. Captured here, before growth.
+                    const userPreTax_priorYearEnd = userPreTax;
+                    const spousePreTax_priorYearEnd = spousePreTax;
+
                     // Apply return to start-of-year balances
+                    userElig *= (1 + portfolioR);        // V20.0 (S4)
+                    spouseElig *= (1 + portfolioR);
                     userPreTax *= (1 + portfolioR);
                     userRoth *= (1 + portfolioR);
                     spousePreTax *= (1 + portfolioR);
@@ -1887,6 +1961,8 @@
 
                     const userPreTax_startOfYear = userPreTax;
                     const spousePreTax_startOfYear = spousePreTax;
+                    const userElig_startOfYear = Math.min(userElig, userPreTax);       // V20.0 (S4)
+                    const spouseElig_startOfYear = Math.min(spouseElig, spousePreTax);
                     const taxable_startOfYear = taxable;
                     const userRoth_startOfYear = userRoth;
                     const spouseRoth_startOfYear = spouseRoth;
@@ -1962,8 +2038,15 @@
 
                     // 3. Guaranteed Income & RMDs
                     let otherIncome = 0;
-                    const userPensionMult = params.enablePensionCOLA ? inflation : 1;
-                    const spousePensionMult = params.enableSpousePensionCOLA ? inflation : 1;
+                    // V20.0 (S2, audit finding 29): the pension input is the estimated benefit AT ITS
+                    // START (the help text asks for the statement's benefit at retirement), so a COLA
+                    // compounds from the first payment year, not from today. A pension already being
+                    // paid (start age at or before today) grows from today. Pre-V20 it compounded from
+                    // year 0, overstating a deferred COLA pension (e.g. +34% after 10 years at 3%).
+                    const userPensionMult = params.enablePensionCOLA
+                        ? Math.pow(1 + params.lifestyleInflation, Math.max(0, currentYearAge - Math.max(params.pensionAge, params.currentAge))) : 1;
+                    const spousePensionMult = (params.enableSpousePensionCOLA && params.spouseAge > 0)
+                        ? Math.pow(1 + params.lifestyleInflation, Math.max(0, spouseCurrentAge - Math.max(params.spousePensionAge, params.spouseAge))) : 1;
                     if (currentYearAge >= params.pensionAge) otherIncome += params.pension * userPensionMult;
                     if (spouseCurrentAge >= params.spousePensionAge && params.spouseAge > 0) otherIncome += params.spousePension * spousePensionMult;
                     // V19.10: TWO independent part-time channels, one per partner (supersedes the
@@ -1977,46 +2060,83 @@
                     if (params.spouseAge > 0 && params.spouseEnablePartTime && spouseCurrentAge >= params.spousePartTimeStartAge && spouseCurrentAge <= params.spousePartTimeEndAge) spousePtEarnings = params.spousePartTimeIncome * inflation;
                     const ptIncome = userPtEarnings + spousePtEarnings;
 
-                    // Calculate individual SS benefits
-                    let userSSBenefit = calculateSSBenefit(params.userSS, params.userClaimAge, currentYearAge, FRA, SS_COLA, userPtEarnings, SS_EARNINGS_LIMIT * inflation, inflation);
+                    // V20.0 (S3): employee payroll tax. Gross wages (pre-tax 401k contributions do NOT
+                    // reduce payroll-tax wages) plus "work"-type other income. A job marked as not
+                    // covered by Social Security (many Texas school districts) pays Medicare only;
+                    // other work is assumed covered. Work-type other income is taxed at the employee
+                    // rate (disclosed: self-employment pays roughly double).
+                    const ssWageBaseNominal = SS_WAGE_BASE * inflation;
+                    const userWorkPt = (params.partTimeType || 'work') === 'work' ? userPtEarnings : 0;
+                    const spouseWorkPt = (params.spousePartTimeType || 'work') === 'work' ? spousePtEarnings : 0;
+                    const addlMedicareThreshold = filingStatus === 'MFJ' ? ADDL_MEDICARE_MFJ : ADDL_MEDICARE_SINGLE;
+                    let payrollTax = 0, ptPayrollTax = 0;
+                    if (userSalary > 0 || spouseSalary > 0 || userWorkPt > 0 || spouseWorkPt > 0) {
+                        const uCov = params.userSSCovered !== false ? userSalary : 0;
+                        const sCov = params.spouseSSCovered !== false ? spouseSalary : 0;
+                        const wagesOnly = userSalary + spouseSalary;
+                        const allWork = wagesOnly + userWorkPt + spouseWorkPt;
+                        const taxWagesOnly = SS_PAYROLL_RATE * (Math.min(uCov, ssWageBaseNominal) + Math.min(sCov, ssWageBaseNominal))
+                            + MEDICARE_PAYROLL_RATE * wagesOnly + ADDL_MEDICARE_RATE * Math.max(0, wagesOnly - addlMedicareThreshold);
+                        payrollTax = SS_PAYROLL_RATE * (Math.min(uCov + userWorkPt, ssWageBaseNominal) + Math.min(sCov + spouseWorkPt, ssWageBaseNominal))
+                            + MEDICARE_PAYROLL_RATE * allWork + ADDL_MEDICARE_RATE * Math.max(0, allWork - addlMedicareThreshold);
+                        ptPayrollTax = payrollTax - taxWagesOnly;   // share caused by other-income work
+                    }
+
+                    // V20.0 (S2, audit findings 26-28): Social Security per person.
+                    //  (a) own benefit (with earnings-test credit months restored from FRA on),
+                    //  (b) plus the spousal EXCESS for a lower earner, reduced separately,
+                    //  (c) then the earnings test on that person's OWN work earnings: gross wages from
+                    //      their job plus "work"-type other income. Pension/annuity/rental-type other
+                    //      income is NOT earnings (pre-V20 it was tested and job wages were not).
+                    //  (d) months fully withheld are credited back at FRA (SSA's ARF).
+                    // Disclosed simplifications: a worker's excess earnings do not reduce the benefit
+                    // their spouse draws on the worker's record, and ARF credit applies to the own
+                    // benefit only (not the spousal excess).
+                    const ssLimitNominal = SS_EARNINGS_LIMIT * inflation;
+                    const userTestEarnings = userSalary + ((params.partTimeType || 'work') === 'work' ? userPtEarnings : 0);
+                    const spouseTestEarnings = spouseSalary + ((params.spousePartTimeType || 'work') === 'work' ? spousePtEarnings : 0);
+                    let userSSBenefit = calculateSSBenefit(params.userSS, params.userClaimAge, currentYearAge, FRA, SS_COLA, 0, Infinity, inflation, userSSCreditMonths);
                     let spouseSSBenefit = 0;
                     if (params.spouseAge > 0) {
-                        spouseSSBenefit = calculateSSBenefit(params.spouseSS, params.spouseClaimAge, spouseCurrentAge, FRA, SS_COLA, spousePtEarnings, SS_EARNINGS_LIMIT * inflation, inflation);
+                        spouseSSBenefit = calculateSSBenefit(params.spouseSS, params.spouseClaimAge, spouseCurrentAge, FRA, SS_COLA, 0, Infinity, inflation, spouseSSCreditMonths);
                     }
 
-                    // Apply spousal benefit if enabled
                     if (params.enableSpousalBenefit && params.spouseAge > 0) {
                         const spousalInfo = determineSpousalBenefitRecipient(
-                            params.userSS,
-                            params.spouseSS,
-                            params.userClaimAge,
-                            params.spouseClaimAge,
-                            currentYearAge,
-                            spouseCurrentAge
+                            params.userSS, params.spouseSS, params.userClaimAge, params.spouseClaimAge,
+                            currentYearAge, spouseCurrentAge
                         );
-
-                        if (spousalInfo.recipient === 'spouse') {
-                            // Spouse gets spousal benefit based on user's record
-                            // COLA handled externally via * inflation (BUG-001 fix)
-                            const spousalAmount = calculateSpousalBenefit(spousalInfo.higherPIA, spousalInfo.lowerClaimAge, FRA);
-                            spouseSSBenefit = Math.max(spouseSSBenefit, spousalAmount);
-                        } else if (spousalInfo.recipient === 'user') {
-                            // User gets spousal benefit based on spouse's record
-                            // COLA handled externally via * inflation (BUG-001 fix)
-                            const spousalAmount = calculateSpousalBenefit(spousalInfo.higherPIA, spousalInfo.lowerClaimAge, FRA);
-                            userSSBenefit = Math.max(userSSBenefit, spousalAmount);
+                        if (spousalInfo.recipient !== 'none') {
+                            const recipientAge = spousalInfo.recipient === 'spouse' ? spouseCurrentAge : currentYearAge;
+                            if (recipientAge >= spousalInfo.spousalStartAge) {
+                                // calculateSpousalBenefit(2, age, FRA) = the spousal reduction factor at that
+                                // start age (no delayed credits); apply it to the excess. COLA external (BUG-001).
+                                const factor = calculateSpousalBenefit(2, spousalInfo.spousalStartAge, FRA);
+                                const excess = spousalInfo.excessPIA * factor;
+                                if (spousalInfo.recipient === 'spouse') spouseSSBenefit += excess; else userSSBenefit += excess;
+                            }
                         }
                     }
+
+                    // earnings test, today's dollars
+                    const userWithheld = (userSSBenefit <= 0 || currentYearAge >= FRA || userTestEarnings <= ssLimitNominal) ? 0
+                        : Math.min(userSSBenefit, (userTestEarnings - ssLimitNominal) / 2 / inflation);
+                    const spouseWithheld = (params.spouseAge <= 0 || spouseSSBenefit <= 0 || spouseCurrentAge >= FRA || spouseTestEarnings <= ssLimitNominal) ? 0
+                        : Math.min(spouseSSBenefit, (spouseTestEarnings - ssLimitNominal) / 2 / inflation);
+                    if (userWithheld > 0) userSSCreditMonths += Math.min(12, Math.floor(userWithheld / (userSSBenefit / 12) + 1e-9));
+                    if (spouseWithheld > 0) spouseSSCreditMonths += Math.min(12, Math.floor(spouseWithheld / (spouseSSBenefit / 12) + 1e-9));
+                    userSSBenefit -= userWithheld;
+                    spouseSSBenefit -= spouseWithheld;
 
                     let ssIncome = (userSSBenefit + spouseSSBenefit) * inflation;
 
 
                     let userRmd = 0, spouseRmd = 0;
                     const userDistPeriod = getDistributionPeriod(currentYearAge);
-                    if (userDistPeriod > 0 && userPreTax > 0) { userRmd = userPreTax_startOfYear / userDistPeriod; }
+                    if (userDistPeriod > 0 && userPreTax > 0) { userRmd = Math.min(userPreTax_startOfYear, userPreTax_priorYearEnd / userDistPeriod); }   // V20.0 (S3)
                     if (params.spouseAge > 0) {
                         const spouseDistPeriod = getDistributionPeriod(spouseCurrentAge);
-                        if (spouseDistPeriod > 0 && spousePreTax > 0) { spouseRmd = spousePreTax_startOfYear / spouseDistPeriod; }
+                        if (spouseDistPeriod > 0 && spousePreTax > 0) { spouseRmd = Math.min(spousePreTax_startOfYear, spousePreTax_priorYearEnd / spouseDistPeriod); }   // V20.0 (S3)
                     }
                     const totalRmd = userRmd + spouseRmd;
 
@@ -2041,6 +2161,8 @@
                         housing += params.propertyTax * Math.pow(1 + params.lifestyleInflation, i);
                     } else if (retirementStarted) { housing += (params.monthlyRent * 12) * inflation; }
 
+                    // V20.0 (S3): people 65+ by year-end, for the age-based deductions.
+                    const age65Count = (currentYearAge >= 65 ? 1 : 0) + (params.spouseAge > 0 && spouseCurrentAge >= 65 ? 1 : 0);
                     let medicareCount = 0;
                     if (currentYearAge >= 65) medicareCount++;
                     if (spouseCurrentAge >= 65) medicareCount++;
@@ -2063,10 +2185,16 @@
                     if (params.enableSpendingReduction && currentYearAge >= params.spendingReductionAge) baseLifestyle *= (1 - params.spendingReductionPercent);
 
                     // Apply Guardrails (Guyton-Klinger style)
-                    const currentTotalBalance = userPreTax_startOfYear + spousePreTax_startOfYear + taxable_startOfYear + userRoth_startOfYear + spouseRoth_startOfYear;
+                    // V20.0 (S5, audit section 03): the gauge is set from the balance at the START of the
+                    // year (last year's ending balance) -- this year's market return isn't known when the
+                    // year's spending is decided. Pre-V20 it used the balance after this year's return.
+                    const currentTotalBalance = startingTotalBalance;
                     // V19.21: this year's tax situation, for the gauge's tax-estimate rule (see guardrailPrevTax).
                     const guardrailTaxState = (userWorking ? 1 : 0) + (spouseWorking ? 2 : 0) + (rothConversion > 0 ? 4 : 0);
-                    if (params.enableGuardrails && currentYearAge >= params.retireAge && currentTotalBalance > 0 && i > 0) {
+                    // V20.0 (S5, audit cases 12/13): guardrails start when the HOUSEHOLD's retirement spending
+                    // starts (either partner retired), the same trigger spending uses. Pre-V20 they waited for
+                    // the primary person, so listing the earlier retiree as "partner" changed the score.
+                    if (params.enableGuardrails && retirementStarted && currentTotalBalance > 0 && i > 0) {
                         // V19.21: the gauge measures what the PORTFOLIO must pay this year: spending +
                         // housing + healthcare + estimated taxes, minus wages, pensions, part-time pay and
                         // Social Security, as a share of the portfolio. Before V19.21 it divided the lifestyle
@@ -2079,7 +2207,7 @@
                         const guardrailIrmaaEstimate = (medicareCount > 0 && i >= 2 && magiHistory[i - 2] != null)
                             ? calculateIRMAA(magiHistory[i - 2], filingStatus, bracketMult) * medicareCount
                             : (guardrailTaxUsable ? guardrailPrevIrmaa * (1 + params.lifestyleInflation) : 0);
-                        const guardrailIncome = userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome;
+                        const guardrailIncome = userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome - payrollTax;   // V20.0 (S3): net of payroll tax
                         const guardrailPortfolioNeed = Math.max(0, baseLifestyle * inflation * guardrailSpendingMultiplier + housing + health + guardrailTaxEstimate + guardrailIrmaaEstimate - guardrailIncome);
                         const projectedWithdrawalRate = guardrailPortfolioNeed / currentTotalBalance;
 
@@ -2096,13 +2224,13 @@
                         // V19.21: raises only win back earlier trims; spending never rises above plan. Uncapped,
                         // the corrected gauge (near 0% when income covers the budget) raised spending ~2x, and the
                         // down-year reset below then dropped it 25%+ in one year in about half of futures.
-                        else if (projectedWithdrawalRate < params.guardrailFloor && currentTotalBalance > previousYearBalance && guardrailSpendingMultiplier < 1) {
+                        else if (projectedWithdrawalRate < params.guardrailFloor && currentTotalBalance > previousStartBalance && guardrailSpendingMultiplier < 1) {
                             guardrailSpendingMultiplier = Math.min(1, guardrailSpendingMultiplier * (1 + params.guardrailAdjustment));
                             guardrailTriggersThisPath++;
                         }
                         // Capital preservation: never increase beyond original if portfolio dropped
                         // (inert since V19.21's raise cap keeps the multiplier at or below 1; kept as a guard)
-                        if (currentTotalBalance < previousYearBalance && guardrailSpendingMultiplier > 1.0) {
+                        if (currentTotalBalance < previousStartBalance && guardrailSpendingMultiplier > 1.0) {
                             guardrailSpendingMultiplier = Math.min(guardrailSpendingMultiplier, 1.0);
                         }
                     }
@@ -2120,6 +2248,7 @@
                     let finalTaxableGains = 0;
                     let irmaa = 0;
                     let totalNeed = baseSpending; // FIX: Initialize totalNeed before the loop
+                    let earlyPenalty_converged = 0, rothEarly_converged = 0;   // V20.0 (S4)
 
                     // V19.9 (B1): the loop used to hard-stop after 5 passes even when the tax bill
                     // and required withdrawal had NOT converged, committing withdrawals that were
@@ -2140,7 +2269,7 @@
                         let temp_spouseRoth = spouseRoth_startOfYear;
 
                         // 5a. Calculate available non-portfolio/non-tax-burdened cash
-                        const availableCash = userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome + totalRmd;
+                        const availableCash = userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome + totalRmd - payrollTax;   // V20.0 (S3): net of payroll tax
 
                         // V19.5 (F-IRMAA-SKIP fix): snapshot the totalNeed this pass's withdrawals
                         // are actually based on, so convergence can confirm it hasn't since moved.
@@ -2151,6 +2280,7 @@
 
                         let withdrawals_this_pass = { taxable: 0, userPreTax: 0, spousePreTax: 0, userRoth: 0, spouseRoth: 0 };
                         let taxableGains_this_pass = 0;
+                        let earlyPenalty_this_pass = 0;   // V20.0 (S4): 10% additional tax on early pre-tax (and worst-case Roth) withdrawals
 
                         if (gap > 0) {
                             // Waterfall Order: Taxable -> Pre-Tax (User/Spouse, oldest first) -> Roth
@@ -2162,13 +2292,31 @@
                             }
 
                             // 2. Pre-Tax (Order by age to manage RMDs/tax more logically)
+                            // V20.0 (S4): two tiers. First pre-tax money that can come out with NO 10%
+                            // additional tax (anyone 59 1/2+, or Rule-of-55 employer-plan money of a person
+                            // who has left that job), oldest first; then penalized pre-tax money, oldest
+                            // first. With nobody under 59 1/2 this is exactly the pre-V20 order.
                             const userIsOlder = currentYearAge >= spouseCurrentAge;
-                            if (userIsOlder) {
-                                if (gap > 0 && temp_userPreTax > 0) { const pull = Math.min(temp_userPreTax, gap); temp_userPreTax -= pull; gap -= pull; withdrawals_this_pass.userPreTax = pull; }
-                                if (gap > 0 && temp_spousePreTax > 0) { const pull = Math.min(temp_spousePreTax, gap); temp_spousePreTax -= pull; gap -= pull; withdrawals_this_pass.spousePreTax = pull; }
-                            } else {
-                                if (gap > 0 && temp_spousePreTax > 0) { const pull = Math.min(temp_spousePreTax, gap); temp_spousePreTax -= pull; gap -= pull; withdrawals_this_pass.spousePreTax = pull; }
-                                if (gap > 0 && temp_userPreTax > 0) { const pull = Math.min(temp_userPreTax, gap); temp_userPreTax -= pull; gap -= pull; withdrawals_this_pass.userPreTax = pull; }
+                            const userFree = earlyShare(currentYearAge) === 0 ? temp_userPreTax
+                                : ((params.userRule55On && currentYearAge >= params.retireAge) ? Math.min(temp_userPreTax, userElig_startOfYear) : 0);
+                            const spouseFree = (params.spouseAge > 0 && earlyShare(spouseCurrentAge) === 0) ? temp_spousePreTax
+                                : ((params.spouseRule55On && params.spouseAge > 0 && spouseCurrentAge >= params.spouseRetireAge) ? Math.min(temp_spousePreTax, spouseElig_startOfYear) : 0);
+                            // (inlined for speed: this runs several times per simulated year)
+                            const firstUser = userIsOlder;
+                            for (let tier = 0; tier < 2; tier++) {
+                                for (let k = 0; k < 2; k++) {
+                                    if (gap <= 0) break;
+                                    const isUser = (k === 0) === firstUser;
+                                    let cap = isUser ? (tier === 0 ? userFree : temp_userPreTax) : (tier === 0 ? spouseFree : temp_spousePreTax);
+                                    if (isUser && tier === 0) cap = Math.min(cap, temp_userPreTax);
+                                    if (!isUser && tier === 0) cap = Math.min(cap, temp_spousePreTax);
+                                    if (cap <= 0) continue;
+                                    const pull = Math.min(cap, gap);
+                                    if (isUser) { temp_userPreTax -= pull; withdrawals_this_pass.userPreTax += pull; }
+                                    else { temp_spousePreTax -= pull; withdrawals_this_pass.spousePreTax += pull; }
+                                    gap -= pull;
+                                    if (tier === 1) earlyPenalty_this_pass += EARLY_WITHDRAWAL_PENALTY * earlyShare(isUser ? currentYearAge : spouseCurrentAge) * pull;
+                                }
                             }
 
                             // 3. Roth (No tax effect, used for convergence stability)
@@ -2177,6 +2325,15 @@
                         }
 
                         totalWithdrawal = withdrawals_this_pass.taxable + withdrawals_this_pass.userPreTax + withdrawals_this_pass.spousePreTax + withdrawals_this_pass.userRoth + withdrawals_this_pass.spouseRoth;
+
+                        // V20.0 (S4): Roth drawn by someone under 59 1/2. Compass keeps no Roth contribution
+                        // history; the headline assumes these are contributions (tax- and penalty-free). The
+                        // internal _rothEarlyWorstCase run treats them as earnings instead (ordinary income
+                        // + 10%), which the Results flag uses to show how much that assumption matters.
+                        const rothEarly_this_pass = withdrawals_this_pass.userRoth * earlyShare(currentYearAge)
+                            + (params.spouseAge > 0 ? withdrawals_this_pass.spouseRoth * earlyShare(spouseCurrentAge) : 0);
+                        const rothEarlyTaxable_this_pass = params._rothEarlyWorstCase ? rothEarly_this_pass : 0;
+                        earlyPenalty_this_pass += EARLY_WITHDRAWAL_PENALTY * rothEarlyTaxable_this_pass;
 
                         // V19.5 (F-ROTHCONV-PHANTOM fix): tax only the conversion that can
                         // actually execute this pass. `rothConversion` (computed earlier) is the
@@ -2200,7 +2357,7 @@
                         const ordIncomeFromSalary = userNetSalary + spouseNetSalary;
                         const ordIncomeFromContributions = userRothContrib + spouseRothContrib; // Roth contributions are taxed income
 
-                        let currentOrdIncome = ordIncomeFromSalary + ordIncomeFromContributions + otherIncome + ptIncome + totalRmd + executedConversion + ordIncomeFromWithdrawals;
+                        let currentOrdIncome = ordIncomeFromSalary + ordIncomeFromContributions + otherIncome + ptIncome + totalRmd + executedConversion + ordIncomeFromWithdrawals + rothEarlyTaxable_this_pass;
 
                         // 5c. SS Tax calculation (SS taxability depends on other income + capital gains per IRS)
                         const taxableSS = calculateTaxableSS(ssIncome, currentOrdIncome + taxableGains_this_pass, filingStatus);
@@ -2231,12 +2388,26 @@
                         const currentCalendarYear = MODEL_BASE_YEAR + i;
                         const useTCJASunset = params.enableTCJASunset && currentCalendarYear >= 2026;
 
-                        const federalOrdinaryTax = calculateFederalOrdinaryTax(currentOrdIncome, filingStatus, bracketMult, bracketMult, useTCJASunset);
-                        const capGainsTax = calculateCapGainsTax(taxableGains_this_pass, currentOrdIncome, filingStatus, bracketMult, bracketMult);
+                        // V20.0 (S3): age-based deductions act exactly like extra standard deduction, so the
+                        // ordinary income handed to the ordinary and capital-gains routines is reduced by
+                        // them (gains still stack on top, and any leftover deduction offsets gains, F-CG-SD).
+                        // NIIT, IRMAA, taxable-SS and state tax keep using undeducted income.
+                        let ageDeduction = 0;
+                        if (age65Count > 0) {
+                            ageDeduction += age65Count * (filingStatus === 'MFJ' ? ADDL_SD_65_MFJ : ADDL_SD_65_SINGLE) * bracketMult;
+                            if (currentCalendarYear <= SENIOR_DEDUCTION_LAST_YEAR) {
+                                const magi = currentOrdIncome + taxableGains_this_pass;
+                                const over = Math.max(0, magi - (filingStatus === 'MFJ' ? SENIOR_PHASEOUT_MFJ : SENIOR_PHASEOUT_SINGLE));
+                                ageDeduction += age65Count * Math.max(0, SENIOR_DEDUCTION - SENIOR_PHASEOUT_RATE * over);
+                            }
+                        }
+                        const ordinaryAfterAgeDeduction = currentOrdIncome - ageDeduction;
+                        const federalOrdinaryTax = calculateFederalOrdinaryTax(ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult, useTCJASunset);
+                        const capGainsTax = calculateCapGainsTax(taxableGains_this_pass, ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult);
                         const niitTax = calculateNIIT(currentOrdIncome, taxableGains_this_pass, filingStatus);
                         const stateTax = calculateStateTax(currentOrdIncome, taxableGains_this_pass, params.stateTaxRate, filingStatus, bracketMult);
 
-                        let newTax = federalOrdinaryTax + capGainsTax + niitTax + stateTax;
+                        let newTax = federalOrdinaryTax + capGainsTax + niitTax + stateTax + earlyPenalty_this_pass;   // V20.0 (S4): penalty is owed with the tax
 
                         // 5f. Check for Convergence / Finalize
                         // V19.5 (F-IRMAA-SKIP fix): converge only once BOTH the tax bill AND the
@@ -2246,6 +2417,8 @@
                         if ((Math.abs(newTax - iterationTax) < 1 && needStable) || iteration === MAX_TAX_PASSES - 1) { // Converged if diff < $1, else safety cap (V19.9: 100, was 5)
                             finalTax = newTax;
                             withdrawals_converged = withdrawals_this_pass;
+                            earlyPenalty_converged = earlyPenalty_this_pass;   // V20.0 (S4)
+                            rothEarly_converged = rothEarly_this_pass;
                             finalOrdIncome = currentOrdIncome;
                             finalTaxableGains = taxableGains_this_pass;
                             break;
@@ -2266,6 +2439,13 @@
                     spousePreTax = spousePreTax_startOfYear - spouseRmd - withdrawals_converged.spousePreTax + spousePreTaxContrib;
                     taxable = taxable_startOfYear - withdrawals_converged.taxable;
                     userRoth = userRoth_startOfYear - withdrawals_converged.userRoth + userRothContrib;
+                    // V20.0 (S4): employer-plan money is drawn first; it receives this person's pre-tax
+                    // contributions while they still work there. Clamped to the pre-tax balance again
+                    // after conversions below (conversions draw the other pre-tax money first).
+                    userElig = Math.max(0, userElig_startOfYear - withdrawals_converged.userPreTax) + (params.userRule55On ? userPreTaxContrib : 0);
+                    spouseElig = Math.max(0, spouseElig_startOfYear - withdrawals_converged.spousePreTax) + (params.spouseRule55On ? spousePreTaxContrib : 0);
+                    rothEarlyTotal += rothEarly_converged;
+                    earlyPenaltyTotal += earlyPenalty_converged;
                     spouseRoth = spouseRoth_startOfYear - withdrawals_converged.spouseRoth + spouseRothContrib;
 
                     // V19.5 (F-SURPLUS fix): guaranteed RETIREMENT income (SS + pension +
@@ -2280,7 +2460,7 @@
                     // take-home pay is assumed to fund real, unmodeled living expenses -- sweeping
                     // leftover salary into savings here would silently double-count it as both
                     // implicit living expenses AND portfolio growth.
-                    const finalAvailableCash = otherIncome + ptIncome + ssIncome + totalRmd;
+                    const finalAvailableCash = otherIncome + ptIncome + ssIncome + totalRmd - ptPayrollTax;   // V20.0 (S3)
                     const surplusCash = retirementStarted ? Math.max(0, finalAvailableCash + totalWithdrawal - totalNeed - finalTax) : 0;
                     taxable += surplusCash;
 
@@ -2292,10 +2472,30 @@
                         spousePreTax -= spouseConvert; spouseRoth += spouseConvert;
                     }
 
-                    // Apply Windfall
+                    // V20.0 (S1): bills left unpaid this year. availableCash in the tax loop is
+                    // net wages + pensions + part-time + SS + RMD; totalWithdrawal is the converged
+                    // discretionary draw. Only counted once retirement spending has started (while
+                    // everyone works, spending is not modeled and wages fund real life).
+                    let unfundedNeed = retirementStarted
+                        ? Math.max(0, totalNeed + finalTax - (userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome + totalRmd + totalWithdrawal - payrollTax))
+                        : 0;
+
+                    // Apply Windfall. V20.0 (S1): a windfall arriving in a year with unpaid bills pays
+                    // those bills first; only the remainder is banked. Previously the full amount was
+                    // banked AND the bills were treated as paid, counting the same dollars twice.
+                    let windfallToBills = 0;
                     if (params.enableWindfall && currentYearAge === params.windfallAge) {
-                        taxable += params.windfallAmount; // Amount is assumed to be in dollars at the age received
+                        windfallToBills = Math.min(params.windfallAmount, unfundedNeed);
+                        unfundedNeed -= windfallToBills;
+                        taxable += params.windfallAmount - windfallToBills; // Amount is assumed to be in dollars at the age received
                     }
+                    if (unfundedNeed < 1) unfundedNeed = 0;
+                    if (unfundedNeed > 0 && !everShortfall) {
+                        everShortfall = true; firstShortfallAge = currentYearAge; firstShortfallAmount = unfundedNeed;
+                    }
+
+                    userElig = Math.min(userElig, userPreTax);        // V20.0 (S4): never more than the pre-tax balance
+                    spouseElig = Math.min(spouseElig, spousePreTax);
 
                     // 7. Solvency Check & Log
                     totalTaxPaid += finalTax;
@@ -2312,6 +2512,11 @@
                     // the moment solvency is first lost); if new money (windfall or banked
                     // surplus) brings the balance back to $1+, the plan resumes and depletionAge
                     // clears -- there is no depletionAge for a plan that's solvent at the end.
+                    if (retirementStarted) {                  // RC1 (F1): reserve bookkeeping, display only
+                        if (retireStartBalance === null) { retireStartBalance = startingTotalBalance; reserveHad = startingTotalBalance >= 1; }
+                        if (totalBal >= 1) reserveHad = true;
+                        else if (reserveHad && !reserveDepleted) { reserveDepleted = true; firstReserveDepletedAge = balanceAge; }
+                    }
                     if (totalBal < 1) {
                         if (isSolvent) { depletionAge = balanceAge; }
                         if (!everDepleted) { everDepleted = true; firstDepletionAge = balanceAge; } // V19.6: latch, never clears
@@ -2348,17 +2553,30 @@
                         wdRoth: withdrawals_converged.userRoth + withdrawals_converged.spouseRoth,
                         inflation: inflation,
                         isSolvent: isSolvent,
+                        earlyPenalty: earlyPenalty_converged,   // V20.0 (S4): 10% additional tax on early withdrawals (inside taxBill)
+                        rothEarly: rothEarly_converged,         // V20.0 (S4): Roth drawn by someone under 59 1/2
+                        rule55Balance: userElig + spouseElig,   // V20.0 (S4): remaining Rule-of-55 employer-plan money
+                        payrollTax: payrollTax,           // V20.0 (S3): employee Social Security + Medicare tax on wages and work income
+                        unfundedNeed: unfundedNeed,       // V20.0 (S1): spending + tax this year that no cash covered
+                        windfallToBills: windfallToBills, // V20.0 (S1): part of this year's windfall spent on unpaid bills (not banked)
                         surplusBanked: surplusCash, // V19.5 (F-SURPLUS): leftover guaranteed-income cash banked into taxable this year
-                        guardrailMult: guardrailSpendingMultiplier // V19.21: share of planned lifestyle spending after guardrail cuts/raises (1 = as planned)
+                        guardrailMult: guardrailSpendingMultiplier, // V19.21: share of planned lifestyle spending after guardrail cuts/raises (1 = as planned)
+                        retired: retirementStarted,       // RC1 (F1): retirement spending has started (either spouse)
+                        lifestylePlanned: retirementStarted ? baseLifestyle : 0, // RC1 (Stage 2): planned everyday spending this year, TODAY's dollars, after any scheduled reduction, before guardrails
+                        investmentReturn: startingTotalBalance * portfolioR,      // RC1 (F3e): market growth this year (display/reconciliation only)
+                        windfallBanked: (params.enableWindfall && currentYearAge === params.windfallAge) ? params.windfallAmount - windfallToBills : 0   // RC1 (F3e)
                     });
 
                     // Update previous year balance for guardrails
+                    // V20.0 (S5): "did the portfolio grow?" now compares this year's starting balance
+                    // with last year's starting balance (both known when spending is set).
+                    previousStartBalance = startingTotalBalance;
                     previousYearBalance = totalBal;
                     guardrailPrevTax = finalTax;              // V19.21: feeds next year's gauge tax estimate
                     guardrailPrevIrmaa = irmaa;
                     guardrailPrevTaxState = guardrailTaxState;
                 }
-                return { log: pathLog, finalBalance: userPreTax + spousePreTax + userRoth + spouseRoth + taxable, totalTax: totalTaxPaid, solvent: isSolvent, depletionAge: depletionAge, everDepleted: everDepleted, firstDepletionAge: firstDepletionAge, guardrailTriggers: guardrailTriggersThisPath };
+                return { log: pathLog, finalBalance: userPreTax + spousePreTax + userRoth + spouseRoth + taxable, totalTax: totalTaxPaid, solvent: isSolvent, depletionAge: depletionAge, everDepleted: everDepleted, firstDepletionAge: firstDepletionAge, everShortfall: everShortfall, firstShortfallAge: firstShortfallAge, firstShortfallAmount: firstShortfallAmount, retireStartBalance: retireStartBalance, reserveDepleted: reserveDepleted, firstReserveDepletedAge: firstReserveDepletedAge, rothEarlyTotal: rothEarlyTotal, earlyPenaltyTotal: earlyPenaltyTotal, guardrailTriggers: guardrailTriggersThisPath };
             }
 
             function generateKeyObservations(params, stats) {

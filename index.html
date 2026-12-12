@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Compass &middot; The Retirement Issue &middot; V19.22</title>
+  <title>Compass &middot; The Retirement Issue &middot; V20.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
     html, body, #root { height: 100%; margin: 0; }
+    details > summary { list-style: none; } details > summary::-webkit-details-marker { display: none; }
+    details > summary .cv-chev::before { content: '\25B8'; } details[open] > summary .cv-chev::before { content: '\25BE'; }
     body { background: #f6f2ea; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-thumb { background: rgba(26,24,21,0.2); border-radius: 5px; }
@@ -40,22 +42,22 @@
   </script>
 
   <!-- Real engine adapter: defines window.MockEngine and loads engine.js (math) after DOMContentLoaded -->
-  <script src="cover-app/real-engine.js?v=19.22"></script>
+  <script src="cover-app/real-engine.js?v=20.0"></script>
 </head>
 <body>
   <div id="root"></div>
 
   <!-- The mockup design components (the exact handoff UI) -->
-  <script src="cover-app/numeric-entry.js?v=19.22"></script>
+  <script src="cover-app/numeric-entry.js?v=20.0"></script>
   <!-- V19.19: pure staleness/field-write-back helpers (window.PlanRefresh). Plain JS, not
        Babel, so the node test suite can require() the same file the browser runs. -->
-  <script src="cover-app/plan-refresh.js?v=19.22"></script>
-  <script type="text/babel" src="cover-app/retire-ui.jsx?v=19.22"></script>
-  <script type="text/babel" src="cover-app/retire-charts.jsx?v=19.22"></script>
-  <script type="text/babel" src="cover-app/compass-cover.jsx?v=19.22"></script>
-  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=19.22"></script>
-  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=19.22"></script>
-  <script type="text/babel" src="cover-app/cover-update.jsx?v=19.22"></script>
+  <script src="cover-app/plan-refresh.js?v=20.0"></script>
+  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.0"></script>
+  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.0"></script>
+  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.0"></script>
+  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.0"></script>
+  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.0"></script>
+  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.0"></script>
 
   <!-- App shell: one shared params state across all screens; nav switches screens -->
   <script type="text/babel">
@@ -87,6 +89,17 @@
       // retirement age still showed 65) while the engine silently used a corrected 66.
       const [adjustNote, setAdjustNote] = useState(null);
       const [params, setParamsRaw] = useState(() => {
+        // V20.0 (S7): before V20 re-saves the stored plan (it adds the new settings), keep a one-time
+        // untouched copy of what was stored. Older versions ignore this key; it is the restore point
+        // for a rollback. Never overwritten once written.
+        try {
+          var prior = localStorage.getItem(SAVE_KEY);
+          if (prior && localStorage.getItem('compassParamsPreV20') === null) {
+            localStorage.setItem('compassParamsPreV20', prior);
+            var priorStamp = localStorage.getItem(STAMP_KEY);
+            if (priorStamp !== null) localStorage.setItem('compassParamsSavedAtPreV20', priorStamp);
+          }
+        } catch (e) {}
         try { var s = localStorage.getItem(SAVE_KEY); if (s) return window.MockEngine.normalizeParams(JSON.parse(s)).params; } catch (e) {}
         return window.MockEngine.normalizeParams(window.MockEngine.DEFAULTS).params;
       });
@@ -288,7 +301,7 @@
     window._engineReady.then((engineLoaded) => {
       if (!engineLoaded) { root.render(<EngineLoadError />); return; }
       rootEl.dataset.appRendered = 'true'; // tells the plain-JS vendor-failure fallback to stand down
-      root.render(<AppErrorBoundary><App /></AppErrorBoundary>);
+      root.render(<AppErrorBoundary><App />{window.PlanLoadPreview && <window.PlanLoadPreview />}</AppErrorBoundary>);   // V20.0 (S7): load preview overlay
     });
   </script>
 </body>

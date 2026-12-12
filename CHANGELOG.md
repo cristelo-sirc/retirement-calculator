@@ -1,5 +1,122 @@
 # Change log
 
+## 20.0.0-rc3 &mdash; 2026-12-12 (release candidate, not deployed)
+
+Narrow correction of the three findings Codex left open in its round 3 review of RC2 (PR #5). Built on RC2 530d959, which stays as a checkpoint. Display layer only: no change to `engine.js`, the adapter, scores, verdicts or any safe-to-spend figure.
+
+- **Limits at the $2,000,000 ceiling (RC1-04).** When one or both spending limits stop at the ceiling and the difference can&rsquo;t be proven to be 5% or more, the &ldquo;What could change your result&rdquo; rows now say the effect is unknown and that the check stops at $2,000,000. They no longer say &ldquo;barely changes&rdquo;. This covers all three checks (Roth at the recommended budget, Roth, Rule of 55) and both directions. When either figure is capped, the Glance safe-to-spend note no longer calls it &ldquo;the most you can spend&rdquo;.
+- **No &ldquo;savings build&rdquo; claim (RC1-08).** A $0-start plan that ended with savings was told that &ldquo;leftover income is saved each year, so savings build over time&rdquo;, even when a windfall was being drawn down. That sentence is removed from both Results details and the Charts outcome line. The starting $0 row and the coverage facts remain.
+- **&ldquo;Adds up&rdquo; check (RC1-07).** A row ending at $0 no longer gets a one-sided pass: a row that drew $4,000 more than it had now fails. Across all 35 fixtures, every real $0 row reconciles to within $0.00000001, so the plain $2 tolerance applies to every row. The F3e reconciliation test is now two-sided for $0 rows as well.
+
+**Tests:** 5 new checks in `tests/rc3-corrections.test.js`, each built from Codex&rsquo;s reproduction. One RC1 test tightened (`rc1-cashflow`). 338/338 pass and the 32 golden pins are unchanged.
+
+## 20.0.0-rc2 — 2026-12-12 (release candidate, not deployed)
+
+Corrections from Codex&rsquo;s independent RC1 review (PR #5, rounds 1&ndash;2, findings RC1-01 to RC1-13). Built on RC1 578b80f; production stays on 19.22 until release approval. No change to `engine.js` or to the scoring rule.
+
+**Figures you can trust**
+- Safe to spend shows the exact confirmed amount everywhere ($1,137,000/yr, not $1.14M, which failed the 90% test). The search now tests its $2,000,000 ceiling itself; a figure at the ceiling reads &ldquo;at least $2,000,000&rdquo;, and no percentage change is ever worked out from two &ldquo;at least&rdquo; figures. (RC1-04, Cris decision)
+- When the entered budget uses no Roth money before 59&frac12; but the recommended one does, Results says so and shows the effect at the recommended amount, with the two budgets named apart. (RC1-01)
+- The 3-point &ldquo;what if&rdquo; trigger and its priority use the exact difference: 96.8% &rarr; 99.4% is 2.6 points and no longer counts as 3. (RC1-13, Cris decision)
+- A background check that fails ends in &ldquo;Not available&rdquo;, not an endless &ldquo;Confirming&hellip;&rdquo;; figures confirmed before the failure stay. (RC1-10)
+
+**Wording**
+- Automatic cuts are described as happening (&ldquo;reduced spending in 85% of simulations&rdquo;), not as something the plan &ldquo;relies on&rdquo;; details show the same markets with and without adjustments side by side. (RC1-02)
+- With a legacy goal, Charts, the score tooltip and the safe-to-spend explanation all name the combined result. (RC1-05)
+- A plan that starts with no savings gets factual statements only: no credit to guaranteed income and no &ldquo;reserve builds&rdquo; unless the results show it. (RC1-08)
+- Every year spent below plan counts, however small the cut, and $0-planned years never do. Case 05&rsquo;s median goes from 15 to 16 years. (RC1-06, Cris decision)
+- In Today&rsquo;s dollars the &ldquo;Adds up&rdquo; column says it checks future dollars and explains the inflation gap; a $0 ending balance no longer skips the cash check. (RC1-07, Cris decision)
+- Charts and Try Changes show V20.0; the market-view notes use the real simulation count. (RC1-11)
+
+**Saved plans and early access**
+- An explicit $0 post-65 health cost on a current plan is kept; only an untouched V19.22 sample (which never had the V20 settings) is upgraded. (RC1-03)
+- Employer pre-tax contributions count when deciding whether to ask the Rule of 55 question, for both partners. It still only asks. (RC1-09)
+
+**Public repo**
+- `.gitignore` lists each approved fixture by exact path; any other JSON in the fixture folders (e.g. a family plan) stays ignored, and a test checks it. (RC1-12)
+
+**Tests**
+- 12 new checks in `tests/rc2-corrections.test.js`; five RC1 expectations updated with reasons. The 32 pinned plans are unchanged under the new year-below-plan definition.
+
+**Disclosed limits**
+- Background checks can take a little longer: plans whose entered budget uses no early Roth money now get one extra check at the recommended amount.
+- Release-candidate stamps and cache-busters stay at 20.0 (never deployed).
+
+## 20.0.0-rc1 — 2026-12-11 (release candidate, not deployed)
+
+Corrections from the second independent review of 20.0 (brief "Compass v20.0 RC1"). Built on the reviewed 20.0 commit bd342235; production stays on 19.22 until release approval.
+
+**What counts as success**
+- A simulation fails only when some year&rsquo;s expenses go unpaid. A $0 balance alone is not a failure: a pension that pays every bill with no savings behind it now scores 100 (was 0), and $100 of savings no longer flips the result. Savings reaching $0 is reported separately, split into &ldquo;started retirement with $0&rdquo; and &ldquo;used up savings it had&rdquo;. (F1)
+- The headline score rounds down, so 89.54% shows 89 and only a perfect run shows 100. Verdicts and the 90% safe-to-spend test use the exact rate. (F3g)
+
+**Figures you can trust**
+- Safe to spend shows only the confirmed amount; until the full check finishes it reads &ldquo;Confirming&hellip;&rdquo; with no number. The confirmed limit passes the 90% test and $1,000 more fails it. (F2b)
+- A Rule of 55 or Roth &ldquo;what if&rdquo; is flagged when it moves the confirmed safe-to-spend by 5% or more, as well as 3+ score points or a verdict change. (F2a)
+- When two warnings matter, the higher-priority one shows and the closed details say &ldquo;1 more warning&rdquo;; the other is listed inside. (F2c)
+- Old figures never flash after a plan change: background results are matched to the plan they were computed for. (F3f)
+- &ldquo;Retire as planned without changes&rdquo; no longer appears when the result relies on automatic spending cuts; planned reductions are named separately. (F3d)
+
+**Spending analysis**
+- With automatic adjustments on, Results compares the same market paths with and without them: how often cuts happen, the median years below plan, the typical cut (median across simulations of each one&rsquo;s median cut, in % and today&rsquo;s dollars), the budget&rsquo;s funded rate without adjustments, and both 90% limits. Cuts are mentioned on the first view when they happen in at least 10% of simulations.
+
+**Screens**
+- Results: &ldquo;Chance of covering all expenses&rdquo;, one specific sentence under the verdict, grouped details (Financial security, Spending flexibility, What could change your result), compact Save/Load in the masthead in place of the large saved-plan box.
+- Year table: withdrawals, windfall used for bills, payroll tax (its own column, counted once), unpaid, saved back, contributions and market growth; every row reconciles (&ldquo;Adds up&rdquo;); unpaid years shaded; the steady projection is labelled apart from simulated futures. On desktop, Results links to the first unpaid year&rsquo;s row and back.
+
+**Tests**
+- The 32 audit plans are tracked (tests/fixtures/audit-v19.22) with a manifest, file hashes and pinned results; any change needs a logged reason. A pinned copy of 19.22 replaces a machine-specific folder. Edge cases (Pension-Zero, Pension-Hundred, Both-alerts) are recreations from case 32. (F3a&ndash;c)
+
+**Disclosed limits**
+- Mobile has no year table (unchanged), so the first-unpaid-year link is desktop only; mobile shows the year and amount in the details.
+- Background checks take longer because each &ldquo;what if&rdquo; now confirms its own safe-to-spend. The confirmed figures arrive first; the &ldquo;what if&rdquo; alert follows when its check finishes. Measured in Node on the 2-core build machine, case 05: first figures 14s (V20.0: all checks 10s), all checks 24s; the browser on a desktop Mac is several times faster.
+- Typical cut sizes come in steps (10%, 19%, 25%) because guardrails cut 10% at a time with a 75% floor.
+
+## 20.0.0 — 2026-12-11
+
+An accuracy release built from an independent audit of 19.22. Many scores change, most of them down, because the old ones were too optimistic. Every change was checked against the auditor's 32 test plans, which are now permanent tests.
+
+**Bills must actually be paid**
+- A future now fails if any year's bills can't be paid, not only if savings hit $0. Before, a paycheck contribution or a windfall arriving the same year could keep the balance above $0 while bills went unpaid, and the plan still scored 100. The auditor's example (one spouse retired, tiny savings) went from 100 to 0.
+- A windfall that lands in a short year pays those bills first; only the rest is saved.
+
+**Social Security, pensions and taxes**
+- Job pay now counts toward Social Security's earnings limit if you claim before full retirement age, and withheld months are credited back at 67, as Social Security does. Pension, annuity and rental income no longer count as earnings: the other-income box asks which kind it is once you enter an amount.
+- When both spouses claim early, the lower earner gets their own reduced benefit plus a reduced spousal top-up, added together (the auditor's example: $49,800, was $49,200).
+- A pension with yearly raises now starts at the amount you enter and grows from its first payment, not from today.
+- Required withdrawals after 75 use last December 31's balance, as the IRS rule does.
+- The extra standard deduction at 65 and the $6,000 senior deduction (2025-2028 only, shrinking above $75k single / $150k joint) are now included.
+- Social Security and Medicare payroll tax now comes out of wages, up to the yearly wage cap, plus the extra 0.9% Medicare tax on high earners. A new optional switch under salary covers jobs that don't pay into Social Security (common for Texas school districts): Medicare only.
+
+**Retiring before 59 1/2**
+- Pre-tax withdrawals before 59 1/2 now include the 10% penalty unless an exception applies. Compass models the Rule of 55: if you retire at 54-59 with pre-tax savings, one question appears asking whether that money is in the plan of the employer you're leaving (all, part, no, or not sure). Compass tracks that money separately and uses it first. "Not sure" is treated cautiously (penalty applies), and Results shows how much the answer matters.
+- Before 59 1/2 the order is: taxable savings, penalty-free pre-tax, other pre-tax (with the penalty), then Roth. If the plan relies on Roth money before 59 1/2, Results flags it when that could matter.
+
+**Guardrails**
+- Spending cuts can now start when the household's retirement starts (whoever retires first), so the order of the names no longer changes the score (the auditor's couple: 22 vs 31, now 33 and 33). Cuts are decided from the balance at the start of the year.
+
+**Results**
+- The score never shows 100 when any future fails, or 0 when any succeeds; tiny shares read "under 1%" / "over 99%".
+- When guardrails cut spending, a line right under the score says how often, for how long and how deep.
+- One alert at most appears under the score, for uncertainty that really matters (it changes the score by 3+ points or changes the verdict). Everything else is under a collapsed "What's behind this score": bills paid, ran to $0, legacy goal met, both safe-to-spend figures, early-withdrawal penalties.
+- A missed inheritance goal is named as such instead of "runs out of money".
+- Safe to spend is now confirmed across all your simulated futures against the exact 90% target, a few seconds after the score appears. With guardrails on you see two figures: with guardrails, and with no automatic cuts.
+- The "delay retirement" suggestion is scored exactly as it would apply, and says if it also extends the plan.
+- A windfall set at or after the plan's last age is now flagged (it was never counted).
+
+**Your saved plan**
+- A file missing basic numbers (ages, spending or savings) is refused; one with gaps or adjusted values shows what would change and asks first. Cancelling leaves your plan untouched. (Before, a file with just a salary loaded as a $950,000 sample household.)
+- The first time 20.0 opens, it keeps an untouched copy of the plan stored in your browser, as a rollback point.
+- The sample plan's health cost after 65 is now $2,435 a person, the 2026 standard Medicare Part B premium alone (it was $0), and the input says so. The sample now scores 50 (was 64); with that same input, 19.22 scored 51.
+- On narrow phones the Save plan button no longer runs off the screen.
+
+**Known simplifications** (disclosed)
+- The Social Security wage cap is assumed to grow with inflation (it really grows with wages). Work-type other income pays employee payroll tax (self-employment pays roughly double). A worker's excess earnings don't reduce the spousal benefit drawn on their record. The Rule of 55's age-50 version for public-safety workers isn't modeled. The year someone is 59 counts as half before 59 1/2.
+- In years when one spouse still works and income tops the retirement budget, leftover wages aren't added to savings (unchanged from 19.x; conservative).
+- Simulations run about 20% slower because of the added tax and benefit math (about 1.7 vs 1.4 seconds per 5,000 futures on a laptop).
+
+Test suite grew from 199 to 245 checks. Seven existing tests changed expectations, each with a written reason: the windfall test (it locked in counting the same dollars twice), one guardrail timing test, the guardrail summary (new fields), the windfall-after-end rule, the sample-score gate (64 to 50), one guardrail calibration window, and the pinned sample settings.
+
 ## 19.22.0 — 2026-11-10
 
 - Compass now tells you when two linked settings contradict each other. Input Data only checked a box against its partner while you were editing that box, so changing the other one (raising "From your age" past "To your age", say), or opening an older plan, could leave a pair that quietly dropped income or moved a cut. Six cases are now flagged: your part-time income ending before it starts, the same for your partner, Roth conversions ending before they start, a windfall age you've already passed, a spending slow-down before you retire, and "Win back trims below" set at or above "Ceiling (cut above)".
