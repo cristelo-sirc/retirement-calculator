@@ -1,24 +1,28 @@
-            // --- Constants (2026 federal baselines) ---
-            const MODEL_BASE_YEAR = 2026;
-            const STD_DEDUCTION_SINGLE = 16100;
-            const STD_DEDUCTION_MFJ = 32200;
-            // V20.0 (S3, audit finding 31): age-based deductions (2026). The additional standard
+            // --- Constants (2027 federal baselines) ---
+            // V20.1 yearly refresh. Sources: IRS Rev. Proc. 2026-35 (tax tables), IRS Notice 2026-66
+            // (workplace plans), SSA notice in the Federal Register of 2026-10-26 (wage base, earnings
+            // limit, COLA), CMS 2027 Parts A & B fact sheet of 2026-11-17 (Medicare surcharges).
+            // Checklist for next year's refresh: CLAUDE.md, "Yearly figures refresh".
+            const MODEL_BASE_YEAR = 2027;
+            const STD_DEDUCTION_SINGLE = 16600;
+            const STD_DEDUCTION_MFJ = 33200;
+            // V20.0 (S3, audit finding 31): age-based deductions (2027). The additional standard
             // deduction is per person 65+ and inflation-indexed (grown with bracketMult like the SD).
             // The temporary senior deduction (OBBBA) is $6,000 per person 65+ for tax years 2025-2028,
             // reduced by 6% of MAGI over $75k single / $150k joint, computed separately for each
             // qualifying spouse; its dollar amounts are fixed by statute (not indexed).
-            const ADDL_SD_65_SINGLE = 2050;
-            const ADDL_SD_65_MFJ = 1650;
+            const ADDL_SD_65_SINGLE = 2100;
+            const ADDL_SD_65_MFJ = 1700;
             const SENIOR_DEDUCTION = 6000;
             const SENIOR_DEDUCTION_LAST_YEAR = 2028;
             const SENIOR_PHASEOUT_SINGLE = 75000;
             const SENIOR_PHASEOUT_MFJ = 150000;
             const SENIOR_PHASEOUT_RATE = 0.06;
             // V20.0 (S3, audit payroll finding): employee payroll taxes on wages. Social Security
-            // 6.2% up to the 2026 wage base (assumed to grow with inflation; the real base grows
+            // 6.2% up to the 2027 wage base (assumed to grow with inflation; the real base grows
             // with national wages), Medicare 1.45% on all wages, and the 0.9% Additional Medicare
             // Tax on household wages above $200k single / $250k joint (statutory, not indexed).
-            const SS_WAGE_BASE = 184500;
+            const SS_WAGE_BASE = 192300;
             const EARLY_WITHDRAWAL_PENALTY = 0.10;   // V20.0 (S4): IRC 72(t) additional tax before 59 1/2
             const SS_PAYROLL_RATE = 0.062;
             const MEDICARE_PAYROLL_RATE = 0.0145;
@@ -30,25 +34,25 @@
             const STD_DEDUCTION_SINGLE_PRE_TCJA = 7850;  // Approx 2017 adjusted
             const STD_DEDUCTION_MFJ_PRE_TCJA = 15700;    // Approx 2017 adjusted
 
-            // 2026 Brackets (Single)
+            // 2027 Brackets (Single)
             const BRACKETS_SINGLE = [
-                { cap: 12400, rate: 0.10 },
-                { cap: 50400, rate: 0.12 },
-                { cap: 105700, rate: 0.22 },
-                { cap: 201775, rate: 0.24 },
-                { cap: 256225, rate: 0.32 },
-                { cap: 640600, rate: 0.35 },
+                { cap: 12800, rate: 0.10 },
+                { cap: 52025, rate: 0.12 },
+                { cap: 109125, rate: 0.22 },
+                { cap: 208325, rate: 0.24 },
+                { cap: 264550, rate: 0.32 },
+                { cap: 661375, rate: 0.35 },
                 { cap: Infinity, rate: 0.37 }
             ];
 
-            // 2026 Brackets (MFJ)
+            // 2027 Brackets (MFJ)
             const BRACKETS_MFJ = [
-                { cap: 24800, rate: 0.10 },
-                { cap: 100800, rate: 0.12 },
-                { cap: 211400, rate: 0.22 },
-                { cap: 403550, rate: 0.24 },
-                { cap: 512450, rate: 0.32 },
-                { cap: 768700, rate: 0.35 },
+                { cap: 25600, rate: 0.10 },
+                { cap: 104050, rate: 0.12 },
+                { cap: 218250, rate: 0.22 },
+                { cap: 416650, rate: 0.24 },
+                { cap: 529100, rate: 0.32 },
+                { cap: 793650, rate: 0.35 },
                 { cap: Infinity, rate: 0.37 }
             ];
 
@@ -74,36 +78,36 @@
                 { cap: Infinity, rate: 0.396 }
             ];
 
-            // Capital Gains Thresholds (MFJ / Single) - 2026
-            const CAP_GAINS_0_MFJ = 98900;
-            const CAP_GAINS_15_MFJ = 613700;
-            const CAP_GAINS_0_SINGLE = 49450;
-            const CAP_GAINS_15_SINGLE = 545500;
+            // Capital Gains Thresholds (MFJ / Single) - 2027
+            const CAP_GAINS_0_MFJ = 102100;
+            const CAP_GAINS_15_MFJ = 633600;
+            const CAP_GAINS_0_SINGLE = 51050;
+            const CAP_GAINS_15_SINGLE = 563200;
 
             // NIIT Thresholds
             const NIIT_THRESHOLD_MFJ = 250000;
             const NIIT_THRESHOLD_SINGLE = 200000;
 
-            // Workplace retirement contribution limits - 2026
-            const LIMIT_401K = 24500;
-            const CATCHUP_401K = 8000;
-            const SUPER_CATCHUP_401K = 11250; // Ages 60-63
-            const TOTAL_PLAN_LIMIT = 72000;   // Employee + employer, excluding catch-up
-            const COMPENSATION_LIMIT = 360000;
-            const ROTH_CATCHUP_WAGE_THRESHOLD = 150000;
+            // Workplace retirement contribution limits - 2027
+            const LIMIT_401K = 25500;
+            const CATCHUP_401K = 8500;
+            const SUPER_CATCHUP_401K = 11750; // Ages 60-63
+            const TOTAL_PLAN_LIMIT = 75000;   // Employee + employer, excluding catch-up
+            const COMPENSATION_LIMIT = 375000;
+            const ROTH_CATCHUP_WAGE_THRESHOLD = 155000;
 
-            // SS Earnings Limit - 2026 (under full retirement age): $1 withheld per $2 over.
+            // SS Earnings Limit - 2027 (under full retirement age): $1 withheld per $2 over.
             // V19.9 (B5) disclosure: the engine ALWAYS applies this under-FRA limit until age 67 and
             // does NOT model the distinct rule for the single calendar year a person REACHES FRA
-            // ($65,160 in 2026, $1 per $3, counting only pre-FRA-month earnings). The annual model has
+            // ($67,920 in 2027, $1 per $3, counting only pre-FRA-month earnings). The annual model has
             // no birth month, so that one-year rule can't be applied exactly; this is disclosed in the
             // SS claim-age tooltip and the README rather than presented as exact. Only affects plans
             // that claim before 67 AND have part-time earnings, and only in that transition year.
-            const SS_EARNINGS_LIMIT = 24480;
+            const SS_EARNINGS_LIMIT = 25560;
 
-            // Published 2026 COLA. The long-range projection still grows benefits with
-            // the plan's inflation assumption so they remain in today's-dollar terms.
-            const SS_COLA = 0.028;
+            // Published 2027 COLA (label only; not used in the math). The long-range projection still
+            // grows benefits with the plan's inflation assumption so they remain in today's-dollar terms.
+            const SS_COLA = 0.036;
 
             let simulationResults = [];
             let medianPathData = [];
@@ -1565,15 +1569,17 @@
 
             function calculateIRMAA(magi, filingStatus, inflationMult) {
                 let thresholds, surcharges;
-                // 2026 Part B + Part D income-related monthly adjustment amounts.
+                // 2027 Part B + Part D income-related monthly adjustment amounts:
+                // 83.70+15.40, 209.40+39.70, 335.00+64.00, 460.60+88.30, 502.40+96.40. The top income
+                // line is fixed by law until 2028, so growing it from a 2027 base is on schedule.
                 // Base Medicare premiums belong in the user's post-65 healthcare input;
                 // this function adds only the income-related surcharge.
                 if (filingStatus === 'MFJ') {
-                    thresholds = [218000 * inflationMult, 274000 * inflationMult, 342000 * inflationMult, 410000 * inflationMult, 750000 * inflationMult];
-                    surcharges = [0, 95.70, 240.40, 385.00, 529.60, 578.00]; // V19.9 (corrects V19.5): CMS 2026 tier-4 is $529.60 (Part B 446.30 + Part D 83.30). V19.5 used 446.40/$529.70 in error — see CLAUDE.md V19.9 note.
+                    thresholds = [224000 * inflationMult, 282000 * inflationMult, 354000 * inflationMult, 424000 * inflationMult, 750000 * inflationMult];
+                    surcharges = [0, 99.10, 249.10, 399.00, 548.90, 598.80];
                 } else {
-                    thresholds = [109000 * inflationMult, 137000 * inflationMult, 171000 * inflationMult, 205000 * inflationMult, 500000 * inflationMult];
-                    surcharges = [0, 95.70, 240.40, 385.00, 529.60, 578.00]; // V19.9 (corrects V19.5): CMS 2026 tier-4 is $529.60 (Part B 446.30 + Part D 83.30). V19.5 used 446.40/$529.70 in error — see CLAUDE.md V19.9 note.
+                    thresholds = [112000 * inflationMult, 141000 * inflationMult, 177000 * inflationMult, 212000 * inflationMult, 500000 * inflationMult];
+                    surcharges = [0, 99.10, 249.10, 399.00, 548.90, 598.80];
                 }
                 let monthlyCharge = 0;
                 if (magi <= thresholds[0]) monthlyCharge = surcharges[0];
