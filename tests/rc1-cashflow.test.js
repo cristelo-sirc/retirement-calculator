@@ -34,13 +34,14 @@ test('F3e: every row of every table view reconciles (cash in = cash out; start -
   assert.ok(rowsChecked > 2500 && retiredRows > 2000, `${rowsChecked} rows, ${retiredRows} retired`);
 });
 
-test('F3e: case 01 steady projection shows $24,205 unpaid at 61, including $3,825 payroll tax once', () => {
+// V20.1: $24,105 (was $24,205). By hand: the 2027 joint deduction is $1,000 higher, so tax at 10% is $100 lower.
+test('F3e: case 01 steady projection shows $24,105 unpaid at 61, including $3,825 payroll tax once', () => {
   const out = ME.compute(load(path.join(DIR, 'audit-v19.22', '01-staggered.json')));
   const av = out.yearTables.average, row = av.rows.find(r => r.age === 61);
-  assert.equal(Math.round(row.unpaid), 24205);
+  assert.equal(Math.round(row.unpaid), 24105);
   assert.equal(Math.round(row.payrollTax), 3825);
   assert.equal(av.firstShortfallAge, 61);
-  assert.equal(Math.round(av.firstShortfallAmount), 24205, 'banner amount = the row it names');
+  assert.equal(Math.round(av.firstShortfallAmount), 24105, 'banner amount = the row it names');
   assert.equal(Math.round(av.firstShortfallPayroll), 3825);
   assert.equal(out.firstShortfall.amount, Math.round(row.unpaid), 'Results sentence = table row');
   // payroll counted once: it is NOT inside the income-tax column

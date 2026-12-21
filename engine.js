@@ -4,6 +4,8 @@
             // limit, COLA), CMS 2027 Parts A & B fact sheet of 2026-11-17 (Medicare surcharges).
             // Checklist for next year's refresh: CLAUDE.md, "Yearly figures refresh".
             const MODEL_BASE_YEAR = 2027;
+            // V20.1: a top-level const is not on window; the opening screen reads the figures' year here.
+            if (typeof window !== 'undefined') window.COMPASS_FIGURES_YEAR = MODEL_BASE_YEAR;
             const STD_DEDUCTION_SINGLE = 16600;
             const STD_DEDUCTION_MFJ = 33200;
             // V20.0 (S3, audit finding 31): age-based deductions (2027). The additional standard

@@ -1,4 +1,4 @@
-// cover-app/plan-refresh.js — V19.22 (V19.19 origin)
+// cover-app/plan-refresh.js — V20.1 (V19.19 origin)
 // The two stateful bits of the Welcome/update work, extracted as PURE functions so they
 // can be proven in node rather than reasoned about in a browser.
 //
@@ -82,6 +82,35 @@
     else if (months < 24) phrase = months + ' month' + (months === 1 ? '' : 's') + ' ago';
     else phrase = Math.floor(months / 12) + ' years ago';
     return { known: true, months: months, phrase: phrase, stale: months >= STALE_MONTHS };
+  }
+
+  // ---- V20.1: the yearly update reminder ------------------------------------------
+
+  // The opening screen asks for a yearly update from January 1 until it is done for that year. "Done"
+  // is a year kept in its own browser key (compassYearlyDone), never in the plan or a saved file, and
+  // is NOT the edit stamp above: any single edit moves that stamp, so it can't prove a real refresh.
+  // Years are the DEVICE'S LOCAL years. In UTC, December 31 evening in Texas is already January 1.
+  //
+  // Reads the stored value. Anything that isn't a year or the 0 marker means "no note yet" (null).
+  function readYearlyNote(text) {
+    if (typeof text !== 'string' || !/^(0|\d{4})$/.test(text)) return null;
+    return Number(text);
+  }
+  // The note for a plan that has none: an existing plan the first time V20.1 runs, or a file just
+  // loaded (a different plan). It is the year those numbers were last edited; 0 when nobody knows, so
+  // it is due. In December nothing new falls due -- the reminder starts January 1 -- so it reads as done.
+  function yearlyNoteFor(editedISO, now) {
+    if (now.getMonth() === 11) return now.getFullYear();
+    return validISO(editedISO) ? new Date(editedISO).getFullYear() : 0;
+  }
+  function yearlyReminder(now, doneYear) {
+    var year = now.getFullYear();
+    return { year: year, due: !(typeof doneYear === 'number' && doneYear >= year) };
+  }
+  // Has the calendar passed the year of the tax, Social Security and Medicare figures in engine.js?
+  // An unknown figures year says nothing rather than guessing.
+  function figuresBehind(now, figuresYear) {
+    return typeof figuresYear === 'number' && isFinite(figuresYear) && now.getFullYear() > figuresYear;
   }
 
   // ---- Field write-back ---------------------------------------------------------
@@ -383,6 +412,10 @@
   var api = {
     decideStamp: decideStamp,
     describeStaleness: describeStaleness,
+    readYearlyNote: readYearlyNote,          // V20.1
+    yearlyNoteFor: yearlyNoteFor,
+    yearlyReminder: yearlyReminder,
+    figuresBehind: figuresBehind,
     parseEntry: parseEntry,
     applyFieldEdits: applyFieldEdits,
     stepsFor: stepsFor,

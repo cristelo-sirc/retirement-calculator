@@ -26,10 +26,18 @@ test('RC1 F3c: the seed is pinned', () => {
 });
 
 test('RC1 F3c: every changed expectation carries a reason', () => {
+  // V20.1: a value can change more than once, so follow each one's history. Every entry must start
+  // where the last one ended, and the newest must match the pinned value.
+  const latest = {};
   for (const c of GOLD.changes) {
     assert.ok(c.date && c.plan && c.field && c.reason && c.reason.length > 20, JSON.stringify(c));
     assert.ok(GOLD.plans[c.plan], `change names unknown plan ${c.plan}`);
-    assert.deepEqual(GOLD.plans[c.plan][c.field], c.to, `${c.plan}.${c.field} does not match its logged change`);
+    const key = `${c.plan}.${c.field}`;
+    if (latest[key]) assert.deepEqual(c.from, latest[key].to, `${key}: the change log skips a step`);
+    latest[key] = c;
+  }
+  for (const [key, c] of Object.entries(latest)) {
+    assert.deepEqual(GOLD.plans[c.plan][c.field], c.to, `${key} does not match its newest logged change`);
   }
 });
 

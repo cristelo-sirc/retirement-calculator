@@ -1,4 +1,4 @@
-// cover-app/cover-update.jsx — V19.20 (V19.19 origin)
+// cover-app/cover-update.jsx — V20.1 (V19.19 origin)
 // The update flow: the short walk through the numbers that go stale on their own while a
 // plan sits unopened. Bucket 1 only (see WELCOME-UPDATE-PLAN-2026-08-10.md) — figures
 // somebody else authored and restates: ages, balances, pay, Social Security, pension.
@@ -138,7 +138,7 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
 // ---------------------------------------------------------------------------
 // The flow.
 // ---------------------------------------------------------------------------
-function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, onCancel }) {
+function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, onCancel, onYearDone }) {
   const PR = window.PlanRefresh;
   const ME = window.MockEngine;
   const fmt = ME.formatCurrency;
@@ -219,7 +219,10 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
     cancelRun.current = ME.scoreAsync(nextParams, (r) => setAfterScore(r));
   };
 
+  // V20.1: every box has been seen and the last question answered, so this year's update is done --
+  // whichever answer, since "Yes" goes on to review the rest in Input Data. Leaving early is not.
   const answerLife = (changed) => {
+    if (onYearDone) onYearDone();
     if (changed) { onOpenInputs(); return; }
     runAfter(params);
   };
@@ -327,6 +330,12 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
           A new job or pension, a move, a mortgage paid off, a change in your health or what you
           expect healthcare to cost, a change of mind about when you retire &mdash; or a change in
           who&rsquo;s in the plan.
+        </p>
+        {/* V20.1: the boxes above never ask about costs, and a budget typed last year reads as this
+            year's dollars. A mortgage payment is the one housing cost the engine never inflates. */}
+        <p style={{ fontSize: isMobile ? 13.5 : 15, lineHeight: 1.65, color: cvu.ink70, margin: '0 0 22px' }}>
+          Prices have moved too. Your budget, housing and health costs are in today&rsquo;s dollars, so
+          raise any you set last year. A fixed mortgage payment stays the same.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 430 }}>
           <button style={{ ...btn(false), textAlign: 'left' }} onClick={() => answerLife(true)}>

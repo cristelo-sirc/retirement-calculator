@@ -248,10 +248,12 @@ test('2c. FIXED F-PT-EARNTEST-ATTRIB: earnings test hits the earning partner onl
     stockReturn: 0, bondReturn: 0, taxableGainRatio: 0,
   };
   const household = (extra) => simulatePath(auditParams({ ...base, ...extra }), 0).log[0].ssIncome;
+  // V20.1: $41,080 (was $40,000). The 2027 exempt amount is $1,080 higher, so this keeps the amount
+  // over the limit at $15,520: $7,760 withheld, more than the spouse's $7,000 benefit, as before.
   const userOwned = household({
-    enablePartTime: true, partTimeIncome: 40000, partTimeStartAge: 63, partTimeEndAge: 66 });
+    enablePartTime: true, partTimeIncome: 41080, partTimeStartAge: 63, partTimeEndAge: 66 });
   const spouseOwned = household({
-    spouseEnablePartTime: true, spousePartTimeIncome: 40000,
+    spouseEnablePartTime: true, spousePartTimeIncome: 41080,
     spousePartTimeStartAge: 63, spousePartTimeEndAge: 66 });
   // Attribution MATTERS: the two households differ (they were identical while the bug forced
   // every reduction onto the user).
@@ -272,7 +274,7 @@ test('2c. V19.10 two channels: both jobs pay in, each earnings test is independe
     stockReturn: 0, bondReturn: 0, taxableGainRatio: 0,
   };
   const run = (extra) => simulatePath(auditParams({ ...base, ...extra }), 0).log[0];
-  // Both amounts sit ABOVE the SS earnings-test exempt amount ($24,480 in the engine's 2026
+  // Both amounts sit ABOVE the SS earnings-test exempt amount ($25,560 in the engine's 2027
   // baseline) so each job produces a nonzero reduction of its earner's early-claimed benefit.
   const userJob = { enablePartTime: true, partTimeIncome: 30000, partTimeStartAge: 63, partTimeEndAge: 66 };
   const spouseJob = { spouseEnablePartTime: true, spousePartTimeIncome: 40000,

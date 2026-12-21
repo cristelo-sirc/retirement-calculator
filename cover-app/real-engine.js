@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.0';
+      s.src = 'engine.js?v=20.1';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -30,6 +30,9 @@
   // engine multiplies these by 12). Percentages are WHOLE NUMBERS (e.g. 12 = 12%);
   // the adapter divides them by 100. Every value below mirrors the verified engine
   // default so an untouched questionnaire reproduces the legacy baseline exactly.
+  // V20.1: the standard Medicare Part B premium (CMS, 2027), the ONE place the sample plan and the
+  // after-65 health note read it from. Must be for the same year as engine.js (tested).
+  var PART_B = { year: 2027, monthly: 209.40, annual: 2513 };   // 209.40 x 12 = 2,512.80
   var DEFAULTS = {
     hasPartner: true,
     currentAge: 55, retireAge: 65, endAge: 92, spouseAge: 53, spouseRetireAge: 65,
@@ -46,10 +49,10 @@
     salaryGrowth: 2.5, spouseSalaryGrowth: 2.5,
 
     spending: 115000, inflation: 2.5, legacyGoal: 0,
-    // V20.0 (S7, audit section 03): the sample's post-65 health cost is the 2026 standard Medicare
-    // Part B premium ALONE ($202.90 x 12 = $2,434.80 -> $2,435 per person), labeled as such in the
-    // inputs. It was $0, which the score accepted silently.
-    healthcare: 8000, healthcare65: 2435, healthcareInflation: 5.0,         // healthcare = pre-65, annual/person
+    // V20.0 (S7, audit section 03): the sample's post-65 health cost is the standard Medicare
+    // Part B premium ALONE, per person (PART_B above; V20.1: 2027, was $2,435 for 2026), labeled as
+    // such in the inputs. It was $0, which the score accepted silently.
+    healthcare: 8000, healthcare65: PART_B.annual, healthcareInflation: 5.0,         // healthcare = pre-65, annual/person
     enableSpendingReduction: false, spendingReductionAge: 75, spendingReductionPercent: 20,
 
     ssBenefit: 33600, ssClaimAge: 67, spouseSS: 22800, spouseClaimAge: 67,  // annual
@@ -141,6 +144,20 @@
     }
     return true;
   }
+  // V20.1: changing the sample's Part B premium would relabel every stored sample as a personal plan.
+  // An older sample nobody edited -- EVERY current setting present and equal to DEFAULTS except that
+  // one figure, which holds an earlier sample's premium -- moves to this year's. A plan missing any
+  // setting is not one (V19.22 with a typed $2,435 lacks the V20 keys), so it keeps the user's value.
+  // Yearly refresh: add the outgoing premium to this list.
+  var EARLIER_SAMPLE_PART_B = [2435];   // 2026
+  function isUntouchedEarlierSample(raw) {
+    if (EARLIER_SAMPLE_PART_B.indexOf(raw.healthcare65) === -1) return false;
+    var keys = Object.keys(DEFAULTS);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i] !== 'healthcare65' && raw[keys[i]] !== DEFAULTS[keys[i]]) return false;
+    }
+    return true;
+  }
   function normalizeParams(raw) {
     raw = (raw && typeof raw === 'object') ? raw : {};
     // V19.10 migration: plans saved under V19.9's single-channel model with
@@ -183,6 +200,7 @@
     // the old $0 post-65 health cost) is upgraded to the new sample, so it is still recognized as the
     // sample rather than relabeled as a personal plan. Checked on RAW (migration rule). Idempotent.
     if (raw.healthcare65 === 0 && isLegacySampleV1922(raw)) { out.healthcare65 = DEFAULTS.healthcare65; }
+    if (isUntouchedEarlierSample(raw)) { out.healthcare65 = DEFAULTS.healthcare65; }   // V20.1, also on RAW
     // Cross-field rules: ages must strictly increase.
     if (out.retireAge <= out.currentAge) { out.retireAge = Math.min(101, out.currentAge + 1); notes.push('retireAge'); }
     if (out.endAge <= out.retireAge) { out.endAge = Math.min(110, out.retireAge + 1); notes.push('endAge'); }
@@ -1195,6 +1213,7 @@
     shareText: shareText,   // V20.0 (S6)
     safeChangeOf: safeChangeOf, sortSensitivity: sortSensitivity,   // RC1 (F2a, F2c)
     isCapped: isCapped, SPEND_CAP: SPEND_CAP, isCutYear: isCutYear,   // RC2 (RC1-04, RC1-06)
-    scoreMovedExact: scoreMovedExact                                  // RC2 (RC1-13)
+    scoreMovedExact: scoreMovedExact,                                 // RC2 (RC1-13)
+    PART_B: PART_B                                                    // V20.1
   };
 })();

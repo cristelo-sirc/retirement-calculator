@@ -114,39 +114,40 @@ test('employee and employer contributions have separate paycheck and portfolio e
   assertClose(year.ordIncome, 90000, 'only employee pre-tax contribution reduces taxable wages');
 });
 
-test('2026 workplace limits separate employee, catch-up, employer, and compensation caps', () => {
+// V20.1: IRS Notice 2026-66 (2027). Employer room = 75,000 - 25,500 = 49,500.
+test('2027 workplace limits separate employee, catch-up, employer, and compensation caps', () => {
   const under50 = calculateWorkplaceContributions(400000, 40, 1, 1, 'pretax', 'pretax', 1, 400000);
-  assertClose(under50.employeeTotal, 24500, 'under-50 employee limit');
-  assertClose(under50.employerTotal, 47500, 'employer room under overall limit');
-  assertClose(under50.employeeTotal + under50.employerTotal, 72000, 'overall annual additions limit');
+  assertClose(under50.employeeTotal, 25500, 'under-50 employee limit');
+  assertClose(under50.employerTotal, 49500, 'employer room under overall limit');
+  assertClose(under50.employeeTotal + under50.employerTotal, 75000, 'overall annual additions limit');
 
   const age55 = calculateWorkplaceContributions(100000, 55, 1, 1, 'pretax', 'pretax', 1, 100000);
-  assertClose(age55.employeeTotal, 32500, 'age-50 catch-up limit');
-  assertClose(age55.employerTotal, 47500, 'catch-up excluded from employer plan room');
-  assertClose(age55.employeeTotal + age55.employerTotal, 80000, 'overall limit plus catch-up');
+  assertClose(age55.employeeTotal, 34000, 'age-50 catch-up limit');
+  assertClose(age55.employerTotal, 49500, 'catch-up excluded from employer plan room');
+  assertClose(age55.employeeTotal + age55.employerTotal, 83500, 'overall limit plus catch-up');
 
   const age61 = calculateWorkplaceContributions(100000, 61, 1, 1, 'pretax', 'pretax', 1, 100000);
-  assertClose(age61.employeeTotal, 35750, 'age-60-to-63 higher catch-up limit');
-  assertClose(age61.employeeTotal + age61.employerTotal, 83250, 'overall limit plus higher catch-up');
+  assertClose(age61.employeeTotal, 37250, 'age-60-to-63 higher catch-up limit');
+  assertClose(age61.employeeTotal + age61.employerTotal, 86750, 'overall limit plus higher catch-up');
 
   const highSalary = calculateWorkplaceContributions(1000000, 40, 0, 0.10, 'pretax', 'pretax', 1, 1000000);
-  assertClose(highSalary.employerTotal, 36000, 'employer rate uses capped eligible compensation');
+  assertClose(highSalary.employerTotal, 37500, 'employer rate uses capped eligible compensation');
 });
 
-test('2026 high-earner catch-up is directed to Roth', () => {
+test('2027 high-earner catch-up is directed to Roth', () => {
   const contribution = calculateWorkplaceContributions(200000, 55, 1, 0, 'pretax', 'pretax', 1, 200000);
-  assertClose(contribution.employeePreTax, 24500, 'regular deferral remains pre-tax');
-  assertClose(contribution.employeeRoth, 8000, 'catch-up is Roth');
-  assertClose(contribution.forcedRothCatchup, 8000, 'forced Roth portion');
+  assertClose(contribution.employeePreTax, 25500, 'regular deferral remains pre-tax');
+  assertClose(contribution.employeeRoth, 8500, 'catch-up is Roth');
+  assertClose(contribution.forcedRothCatchup, 8500, 'forced Roth portion');
 });
 
 test('explicit prior-year wages control Roth catch-up treatment', () => {
   const below = calculateWorkplaceContributions(200000, 55, 1, 0, 'pretax', 'pretax', 1, 100000);
   const above = calculateWorkplaceContributions(200000, 55, 1, 0, 'pretax', 'pretax', 1, 200000);
-  assertClose(below.employeePreTax, 32500, 'below-threshold prior wages keep catch-up pre-tax');
+  assertClose(below.employeePreTax, 34000, 'below-threshold prior wages keep catch-up pre-tax');
   assertClose(below.employeeRoth, 0, 'below-threshold Roth catch-up');
-  assertClose(above.employeePreTax, 24500, 'above-threshold regular pre-tax deferral');
-  assertClose(above.employeeRoth, 8000, 'above-threshold catch-up forced to Roth');
+  assertClose(above.employeePreTax, 25500, 'above-threshold regular pre-tax deferral');
+  assertClose(above.employeeRoth, 8500, 'above-threshold catch-up forced to Roth');
 });
 
 test('Roth employer contributions grow Roth and are taxable without reducing take-home', () => {
@@ -164,25 +165,25 @@ test('Roth employer contributions grow Roth and are taxable without reducing tak
   assert.equal(result.log[1].wdPreTax, 0);
 });
 
-test('2026 tax, capital-gains, Medicare, and Social Security baselines are exact', () => {
-  assertClose(calculateFederalOrdinaryTax(16100, 'Single', 1, 1), 0, 'single standard deduction');
-  assertClose(calculateFederalOrdinaryTax(28500, 'Single', 1, 1), 1240, 'single first bracket');
-  assertClose(calculateFederalOrdinaryTax(32200, 'MFJ', 1, 1), 0, 'joint standard deduction');
-  assertClose(calculateFederalOrdinaryTax(57000, 'MFJ', 1, 1), 2480, 'joint first bracket');
+test('2027 tax, capital-gains, Medicare, and Social Security baselines are exact', () => {
+  assertClose(calculateFederalOrdinaryTax(16600, 'Single', 1, 1), 0, 'single standard deduction');
+  assertClose(calculateFederalOrdinaryTax(29400, 'Single', 1, 1), 1280, 'single first bracket');
+  assertClose(calculateFederalOrdinaryTax(33200, 'MFJ', 1, 1), 0, 'joint standard deduction');
+  assertClose(calculateFederalOrdinaryTax(58800, 'MFJ', 1, 1), 2560, 'joint first bracket');
 
-  assertClose(calculateCapGainsTax(98900, 0, 'MFJ', 1, 1), 0, 'joint zero-rate capital gains ceiling');
+  assertClose(calculateCapGainsTax(102100, 0, 'MFJ', 1, 1), 0, 'joint zero-rate capital gains ceiling');
   // V19.5 (F-SURPLUS/F-CG-SD fix, 2026-07-04): the unused standard deduction now
-  // shelters gains too (taxable income 99000-32200=66800, still under the 98900
+  // shelters gains too (taxable income 102200-33200=69000, still under the 102100
   // zero-rate cap), so this stays $0 -- see audit-statutory.test.js for the case that
   // tests the true 0%-ceiling boundary with the SD already spoken for by ordinary income.
-  assertClose(calculateCapGainsTax(99000, 0, 'MFJ', 1, 1), 0, 'unused SD now shelters these gains too');
+  assertClose(calculateCapGainsTax(102200, 0, 'MFJ', 1, 1), 0, 'unused SD now shelters these gains too');
 
-  assertClose(calculateIRMAA(218000, 'MFJ', 1), 0, 'IRMAA joint base tier');
-  assertClose(calculateIRMAA(218001, 'MFJ', 1), 95.70 * 12, 'IRMAA first joint surcharge');
-  assertClose(calculateIRMAA(500000, 'Single', 1), 578 * 12, 'IRMAA top single boundary');
+  assertClose(calculateIRMAA(224000, 'MFJ', 1), 0, 'IRMAA joint base tier');
+  assertClose(calculateIRMAA(224001, 'MFJ', 1), 99.10 * 12, 'IRMAA first joint surcharge');
+  assertClose(calculateIRMAA(500000, 'Single', 1), 598.80 * 12, 'IRMAA top single boundary');
 
-  const ssAtLimit = calculateSSBenefit(10000, 62, 62, 67, 0.028, 24480, 24480);
-  const ssOverLimit = calculateSSBenefit(10000, 62, 62, 67, 0.028, 24482, 24480);
+  const ssAtLimit = calculateSSBenefit(10000, 62, 62, 67, 0.036, 25560, 25560);
+  const ssOverLimit = calculateSSBenefit(10000, 62, 62, 67, 0.036, 25562, 25560);
   assertClose(ssAtLimit, 7000, 'Social Security earnings limit');
   assertClose(ssOverLimit, 6999, 'Social Security withholding above limit');
 });

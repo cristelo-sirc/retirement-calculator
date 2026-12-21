@@ -45,7 +45,8 @@ test('audit 26: wages from a job count toward the earnings test (all of a $21k b
 
 test('audit 27: an annuity in the other-income box is NOT earnings-tested; work pay still is', () => {
   const work = steady('27').log.find(y => y.age === 63);
-  assert.ok(Math.abs(work.ssIncome - 8240) <= 1, 'work pay: $21,000 - $12,760 withheld');
+  // V20.1 (2027 limit $25,560): $50,000 of work pay withholds (50,000 - 25,560) / 2 = $12,220.
+  assert.ok(Math.abs(work.ssIncome - 8780) <= 1, 'work pay: $21,000 - $12,220 withheld');
   const { real } = run('27', { partTimeType: 'other', numPaths: 500 });
   const other = A.simulatePath(Object.assign({}, real, { stockVol: 0, bondVol: 0 }), 0).log.find(y => y.age === 63);
   assert.ok(Math.abs(other.ssIncome - 21000) <= 1, 'annuity: full $21,000');
@@ -68,9 +69,11 @@ test('audit 30: RMD at 75 is the prior-year pre-tax balance / 24.6 (~$79,966), n
   assert.ok(Math.abs(y75.rmd - 79966) <= 2, `got ${y75.rmd}`);
 });
 
-test('audit 31: 65-year-old filer gets the age deductions ($4,054, not $5,020)', () => {
+// V20.1 (2027): $60,000 less 16,600 + 2,100 + 6,000 = 35,300 taxable -> $3,980; without the age
+// deductions it would be 1,280 + 12% x 30,600 = $4,952.
+test('audit 31: 65-year-old filer gets the age deductions ($3,980, not $4,952)', () => {
   const y = steady('31').log[0];
-  assert.ok(Math.abs(y.taxBill - 4054) <= 1, `got ${y.taxBill}`);
+  assert.ok(Math.abs(y.taxBill - 3980) <= 1, `got ${y.taxBill}`);
 });
 
 test('audit 32: retiring at 55 -- 10% applies unless the Rule of 55 answer is yes', () => {
@@ -79,7 +82,8 @@ test('audit 32: retiring at 55 -- 10% applies unless the Rule of 55 answer is ye
   const { real } = run('32', { rule55: 'all', numPaths: 500 });
   const yes = A.simulatePath(Object.assign({}, real, { stockVol: 0, bondVol: 0 }), 0).log.find(y => y.age === 55);
   assert.equal(yes.earlyPenalty, 0);
-  assert.ok(Math.abs(yes.totalWithdrawal - 91242) <= 2, `got ${yes.totalWithdrawal}`);
+  // V20.1 (2027): by hand, W = 80,000 + 5,987 + 22% x (W - 16,600 - 52,025) -> $90,884 (was $91,242).
+  assert.ok(Math.abs(yes.totalWithdrawal - 90884) <= 2, `got ${yes.totalWithdrawal}`);
 });
 
 test('audit 12/13: swapping who retires first no longer changes the score with guardrails on', () => {

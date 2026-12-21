@@ -1,5 +1,33 @@
 # Change log
 
+## 20.1.0 &mdash; 2026-12-21
+
+The yearly figures refresh: every tax, 401(k), Social Security and Medicare figure is now the official 2027 one. No formula changed.
+
+**2027 figures** (checked against IRS Rev. Proc. 2026-35 and Notice 2026-66, the Social Security Administration&rsquo;s October 26 notice, and Medicare&rsquo;s November 17 fact sheet)
+- Federal tax: standard deduction $16,600 single, $33,200 joint; extra deduction at 65 $2,100 single, $1,700 each joint; new bracket and capital-gains lines.
+- Work plans: employee limit $25,500, catch-up $8,500 ($11,750 at 60&ndash;63), overall limit $75,000, pay limit $375,000, Roth catch-up wage line $155,000.
+- Social Security: taxable pay cap $192,300, earnings limit before 67 $25,560.
+- Medicare: income lines from $112,000 single and $224,000 joint; surcharges $99.10 to $598.80 a month.
+- Plans now start in 2027, so the extra senior deduction (which ends after 2028) covers two plan years, not three.
+- Effect on the 35 test plans: scores stay the same or rise by 1 point, no verdict changes, and safe-to-spend rises by $1,000 in five plans.
+
+**Yearly reminder**
+- From January 1, the opening screen says &ldquo;It&rsquo;s 2027. Time for your yearly update.&rdquo; until you finish &ldquo;Update my numbers&rdquo; or tap &ldquo;Already done this year&rdquo;. Opening the plan, or editing one box, doesn&rsquo;t count as done.
+- It is kept in this browser only, never in your plan or a saved file, and it never changes a score.
+- If the calendar passes the year of Compass&rsquo;s own figures, the opening screen says scores may be slightly off until it&rsquo;s updated.
+
+**Wording**
+- Social Security help now warns that a statement assumes you keep working at your current pay until 67.
+- The end of &ldquo;Update my numbers&rdquo; reminds you to raise costs you set last year. A fixed mortgage payment stays the same.
+- An after-65 health cost below the Medicare Part B premium ($2,513 a person a year) now gets a note. Before, only $0 did.
+
+**Sample plan and saved plans**
+- The sample&rsquo;s after-65 health cost moves from $2,435 to $2,513. A stored sample nobody edited moves with it and is still recognized as the sample. Plans you made keep the amount you entered.
+- V20.0 can open V20.1 plans.
+
+**Tests:** 14 new checks, and 55 that were tied to 2026 figures now use 2027 values, with every changed result logged. With the 2026 figures put back, this release passes all 338 of V20.0&rsquo;s original checks and gives identical results on all 35 test plans.
+
 ## 20.0.0 &mdash; 2026-12-12 (released)
 
 RC3 `f094daf` published unchanged as V20.0 (`main` `6c6755a`, PR #6). See the RC1&ndash;RC3 entries below for the full change list.

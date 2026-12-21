@@ -506,6 +506,20 @@ function cvSafeFact(p, r) {
 }
 window.cvSafeFact = cvSafeFact;
 
+// V20.1: the note under "Healthcare / yr from 65". One builder for both layouts (they held two typed
+// copies). The premium and its year come from the adapter's PART_B, so the note, the sample plan and
+// the engine's figures year can't drift apart (tested). A cost below the premium alone is flagged too;
+// before V20.1 only exactly $0 was. A note only: nothing here changes the plan.
+function cvHealth65Note(value) {
+  var b = window.MockEngine.PART_B;
+  var premium = '$' + b.annual.toLocaleString('en-US');
+  if (value === 0) return '$0 means no health costs after 65. Even the standard Medicare Part B premium alone is about ' + premium + ' a person a year (' + b.year + ').';
+  if (value > 0 && value < b.annual) return 'This is less than the standard Medicare Part B premium alone, about ' + premium + ' a person a year (' + b.year + ').';
+  if (value === b.annual) return 'This is the ' + b.year + ' standard Medicare Part B premium alone. It leaves out drug coverage, supplements, dental and out-of-pocket costs.';
+  return undefined;
+}
+window.cvHealth65Note = cvHealth65Note;
+
 // V19.19: the "what's likely moved since" rows on the Welcome screen. Bucket 1 only —
 // figures somebody else authored and restates, which drift whether or not the app is opened.
 // Deliberately mirrors PlanRefresh.stepsFor's conditions so the list you are shown and the
@@ -741,7 +755,7 @@ window.CompassIO = {
     try { stored = localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.0',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.1',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       params: params || {}
     }, null, 2);
@@ -1213,7 +1227,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.0</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.1</div>
         </div>
       </section>
     </div>
@@ -1425,7 +1439,7 @@ function CoverChrome({ active, children, bg, tag, rightExtra, fill }) {
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 16 }}>
           <div style={{ fontFamily: cvStyles.display, fontSize: 30, lineHeight: 1 }}>Compass</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <div style={{ ...cvKicker }}>The Retirement Issue · May 2026 · No. 5</div>
+            <div style={{ ...cvKicker }}>The Retirement Issue · January 2027 · No. 6</div>
             {rightExtra}
           </div>
         </div>
@@ -1510,7 +1524,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.0">
+    <CoverChrome active="rework" tag="V20.1">
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -1634,7 +1648,7 @@ function CoverCharts(props) {
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   return (
-    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.0">
+    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.1">
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
         {!dirty && (
@@ -1735,7 +1749,7 @@ function CoverBigStat({ big, unit, label }) {
 // WELCOME — launch screen shown on every load (Continue / Start new / Load).
 // Responsive: same component renders at desktop and 375px.
 // ============================================================================
-function CoverWelcome({ params, savedAt, hasSession, score, onScore,
+function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone, onYearlyDone,
                         onContinue, onUpdate, onStartNew, onLoaded }) {
   const PR = window.PlanRefresh;
   const ME = window.MockEngine;
@@ -1768,6 +1782,10 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore,
 
   const age = PR.describeStaleness(savedAt, new Date().toISOString());
   const rows = window.cvStaleRows(params);
+  // V20.1: the yearly reminder (from January 1 until done) and the falls-behind notice. Rules and
+  // reasons live in plan-refresh.js; this screen only words them.
+  const yearly = PR.yearlyReminder(new Date(), yearlyDone);
+  const behind = PR.figuresBehind(new Date(), window.COMPASS_FIGURES_YEAR);
 
   const btn = (primary) => ({
     width: '100%', padding: isMobile ? '14px 16px' : '15px 20px', textAlign: 'left', cursor: 'pointer',
@@ -1796,11 +1814,19 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore,
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
           gap: 16, borderBottom: `1px solid ${cvStyles.ink}`, paddingBottom: 14 }}>
           {/* V19.9 (A6): keep the wordmark from butting into the issue label at ~390px, and stop
-              "No. 5" wrapping — the gap plus a shrink-to-fit, nowrap issue label fixes both. */}
+              the issue number wrapping — the gap plus a shrink-to-fit, nowrap issue label fixes both. */}
           <div style={{ fontFamily: cvStyles.display, fontSize: 'clamp(28px,7vw,34px)', lineHeight: 1, flex: '0 0 auto' }}>Compass</div>
           <div style={{ ...cvKicker, fontSize: 'clamp(9px,2.4vw,12px)', letterSpacing: '0.12em',
-            textAlign: 'right', whiteSpace: 'nowrap', flex: '0 1 auto' }}>The Retirement Issue &middot; No. 5</div>
+            textAlign: 'right', whiteSpace: 'nowrap', flex: '0 1 auto' }}>The Retirement Issue &middot; No. 6</div>
         </div>
+        {behind && (
+          <div role="note" style={{ marginTop: 18, padding: isMobile ? '12px 14px' : '13px 18px',
+            background: cvStyles.amberSoft, borderLeft: `3px solid ${cvStyles.amber}`,
+            fontSize: isMobile ? 13 : 14, lineHeight: 1.55 }}>
+            Compass still uses {window.COMPASS_FIGURES_YEAR} tax, Social Security and Medicare figures, so
+            scores may be slightly off until it&rsquo;s updated.
+          </div>
+        )}
         {children}
       </div>
     </div>
@@ -1837,7 +1863,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.0</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.1</div>
       </div>
     );
   }
@@ -1845,10 +1871,15 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore,
   // ---- Returning: recap first, score when it lands. -----------------------------------
   // Three copy states, driven by what we actually know. A plan stored before V19.19 has no
   // stamp and cannot be given one retroactively, so that case says so rather than guessing.
-  const headline = age.known
+  // V20.1: while this year's update is still to do, that message comes first.
+  const headline = yearly.due
+    ? 'It\u2019s ' + yearly.year + '. Time for your yearly update.'
+    : age.known
     ? (age.stale ? 'It’s been ' + age.phrase.replace(' ago', '') + '.' : 'Welcome back.')
     : 'Welcome back.';
-  const standfirst = !age.known
+  const standfirst = yearly.due
+    ? 'Balances, pay, benefits and prices have all moved since last year. A few minutes puts your plan right.'
+    : !age.known
     ? 'We don’t know when you last updated this. Worth a look at your numbers before you lean on the score.'
     : age.stale
       ? 'Your plan still says what it said ' + age.phrase + '. These numbers move on their own — a couple of minutes puts them right.'
@@ -1874,6 +1905,10 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore,
         letterSpacing: '-0.01em', margin: isMobile ? '16px 0 10px' : '22px 0 14px' }}>{headline}</h1>
       <p style={{ fontSize: isMobile ? 14 : 15, lineHeight: 1.65, color: cvStyles.ink70,
         maxWidth: 440, margin: 0 }}>{standfirst}</p>
+      {/* V20.1: for someone who updated by hand in Input Data. Opening the plan does not count. */}
+      {yearly.due && (
+        <button onClick={onYearlyDone} style={{ ...cvWelcomeLink, marginTop: 12 }}>Already done this year</button>
+      )}
 
       <div style={{ marginTop: isMobile ? 22 : 32, display: 'grid',
         gridTemplateColumns: '1fr 1fr 1fr', gap: isMobile ? 12 : 26, maxWidth: 470 }}>
@@ -1933,7 +1968,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.0</span>
+        <span style={{ ...cvKicker }}>V20.1</span>
       </div>
     </div>
   );

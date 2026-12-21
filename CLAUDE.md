@@ -5,14 +5,19 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.0 &mdash; LIVE since 2026-12-12 (main `6c6755a`, merge of PR #6; app files identical to RC3 `f094daf`)
-**Resume point (2026-12-12):** V20.0 released after three Codex review rounds on PR #5 (RC1 `578b80f` &rarr; RC2
-`530d959` &rarr; RC3 `f094daf`) and Cris's preview sign-off and direct "ship it". Live-verified (assets, 11 files
-byte-identical, desktop/phone/10k paths, Charts table). PR #5 (RC1) was not merged itself; GitHub auto-marked it merged because RC1 is in RC3's history. Rollback = V19.22 (2e107be).
-Still open: iPhone Safari 7-day storage test (F11); physical-phone check with enlarged text and keyboard.
+**Current Version:** 20.1 &mdash; released 2026-12-21 through PR @@PR@@
+**Resume point (2026-12-21):** V20.1 is the yearly figures refresh: 2027 statutory figures (no formula changes), the
+yearly update reminder, and three wording additions. Cris approved the plan and said "Build it, test it, ship it" on
+2026-12-21. Rollback = V20.0 (main `6c6755a`).
+**Still due: early January 2027**, recheck the official pages for any late law change to 2027 figures (see "Yearly
+figures refresh"). V20.1 shipped before January 1, and the plan's separate Codex lookup was not done; an independent
+Claude reviewer did it instead.
+Closed by Cris 2026-12-21: iPhone Safari 7-day storage test (plan was kept) and the physical-phone check (looks good).
+Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR #5 shows as merged only because RC1 is
+in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -20,8 +25,9 @@ V19.9&ndash;V19.18 detailed releases (Part III, archived 2026-08-06). Every stan
 releases produced has been promoted into this file &mdash; read the archive only when you need
 forensics on a specific release. `BACKLOG.md` and audit reports are local working records, not published.
 
-Seven releases intentionally changed `engine.js` math: **V18.11**, **V19.5**, **V19.6**, **V19.9**,
-**V19.10**, **V19.18**, **V19.21**. Everything else is display-layer.
+Eight releases intentionally changed `engine.js` math: **V18.11**, **V19.5**, **V19.6**, **V19.9**,
+**V19.10**, **V19.18**, **V19.21**, **V20.0**. **V20.1** changed only its yearly figures. Everything else is
+display-layer.
 
 ---
 
@@ -276,6 +282,46 @@ Deriving values instead of using actual simulation data causes mismatches.
   (material = 3+ pts OR verdict change). compute() stays fast and returns `sustainableChecked:false`.
 - **Speed:** a 5,000-path run is ~1.7s vs ~1.4s in V19.22 (measured, Node); accepted for accuracy.
 
+### Yearly figures refresh (V20.1; repeat every fall)
+
+**When.** SSA publishes in October, the IRS and CMS (Medicare) in November. Ship before January 1 so the reminder and
+the figures arrive together, then recheck for a late law change in early January.
+
+**What to change, all to the same new year:**
+1. `engine.js` top block: `MODEL_BASE_YEAR`, deductions, brackets, capital-gains lines, plan limits, SS wage base and
+   earnings limit; and the two threshold and surcharge tables in `calculateIRMAA` (surcharge = Part B + Part D adder).
+2. `real-engine.js`: `PART_B` (year, monthly, annual). **Add the outgoing annual premium to `EARLIER_SAMPLE_PART_B`**,
+   or every stored sample plan turns into a "personal" plan.
+3. Typed years: three help entries in `retire-ui.jsx` (static text, checked by a test), and three masthead labels.
+   The after-65 note, the opening-screen reminder and the falls-behind notice read the year themselves.
+4. Leave alone unless the law changes: NIIT, Additional Medicare Tax, taxable-SS lines, senior deduction (ends after
+   2028), RMD table. The top IRMAA line is fixed by law until 2028, then starts rising.
+
+**How to prove it.**
+- **Swap-back gate:** put the old figures back into the finished build (engine, `PART_B`). The PREVIOUS release's own
+  test files must all pass, and the full `compute()` output must match it exactly on all 35 fixtures. Then only
+  figures moved.
+- Type expected values from the official documents, never from `engine.js`. `audit-statutory.test.js` also rebuilds
+  the IRS base-tax column and the CMS surcharges, which catches a mistyped cap or rate.
+- Pinned results change only with a logged reason in `tests/golden/audit-v19.22.golden.js`. The log is a chain: each
+  entry starts where the last one ended.
+- A test plan sitting on a threshold can flip for a good reason (V20.1: G3 went from 6.007% to 5.999% of a 6% trigger).
+  Work it out by hand before touching the test.
+
+**Known limit:** typing exactly the outgoing premium ($2,435) as the only change to the untouched sample moves it to
+the new one. The box shows the change; personal plans are never touched.
+
+### Yearly update reminder (V20.1)
+
+- Rules live in `plan-refresh.js` (`yearlyReminder`, `yearlyNoteFor`, `readYearlyNote`, `figuresBehind`), wording in
+  `CoverWelcome`. Always the device's LOCAL year: December 31 evening in Texas is already January 1 in UTC.
+- "Done" is a year in its own key, `compassYearlyDone`, never in the plan or a file. The edit stamp can't be used: any
+  single edit moves it. The note is written once, at first launch or file load, from the plan's last-edit year (in
+  December, the current year), so later edits can't mark the year as done.
+- Done means: finishing "Update my numbers" with either last answer, "Already done this year", or a new plan. Opening the
+  plan does not count (people tap it just to get in), and neither does leaving the update early.
+- `engine.js` sets `window.COMPASS_FIGURES_YEAR` because a top-level `const` is not on `window`.
+
 ## Adapter &amp; App Architecture Gotchas
 
 - **`normalizeParams` runs at the single `setParams` boundary**, so displayed == persisted ==
@@ -459,7 +505,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 - **`CompassIO._justLoaded`** is set on every successful `parsePlan` and consumed at the `setParams`
   boundary: a loaded file is a DIFFERENT plan, so it drops the retirement-age record and the wizard
   position (`compassChapter` / `compassChaptersVisited` in sessionStorage).
-- Live testing must back up and restore `compassRetireAgeMoved` alongside the other two keys.
+- Live testing must back up and restore `compassRetireAgeMoved` and `compassYearlyDone` alongside the other two keys.
 
 ### Error states (V19.20)
 
@@ -476,10 +522,10 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 - **Grade flows against executable invariants, not documentation.** When explaining a computed value,
   compare against the computed value itself, not the raw inputs feeding it.
 - **The untouched-DEFAULTS regression gate is 50/100** (V20.0; was 64 &mdash; the change is documented at
-  `tests/audit-adapter.test.js` line 250), asserted in that file.
+  `tests/audit-adapter.test.js` above the check), asserted in that file. V20.1's 2027 figures left it at 50.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 338 checks (RC3).
+  decide a migration before updating the pin. Suite: 352 checks (V20.1).
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

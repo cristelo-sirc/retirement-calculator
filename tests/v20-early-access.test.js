@@ -21,7 +21,9 @@ test('V20 S4: without an exception, pre-tax money before 59 1/2 owes 10% (half i
 test('V20 S4: Rule of 55 (all in the employer plan, left at 55) removes the penalty', () => {
   const r = E.simulatePath(auditParams({ ...base, userRule55On: true, userRule55Balance: 2000000 }), 0);
   assert.ok(r.log.every(y => y.earlyPenalty === 0));
-  close(r.log[0].totalWithdrawal + r.log[0].rmd, 91242, 'audit case 32 draw', 5);
+  // V20.1 (2027), by hand: draw W covers $80,000 plus its own tax. Taxable = W - 16,600, in the 22%
+  // bracket: tax = 5,987 + 22% x (W - 16,600 - 52,025), so W = 70,889.50 / 0.78 = $90,884.
+  close(r.log[0].totalWithdrawal + r.log[0].rmd, 90884, 'audit case 32 draw', 5);
 });
 
 test('V20 S4: part in the employer plan -> that part first (penalty-free), the rest penalized', () => {
