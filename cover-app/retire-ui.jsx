@@ -121,6 +121,14 @@ const FIELD_INFO = {
 
 // Small "i" affordance that reveals a field's deeper explanation on hover,
 // focus, or tap. Theme-aware; popover floats below-right and never blocks input.
+// V20.1: how far to slide the popover left so all of it stays on the screen (0 or negative). It used
+// to open rightward from the icon no matter what, so on a 375px phone 61 of 83 were cut off where
+// nobody could scroll to them.
+const INFO_TIP_WIDTH = 232;
+function infoTipShift(iconLeft, screenWidth) {
+  const room = screenWidth - 10 - INFO_TIP_WIDTH - iconLeft;   // 10px clear of the right edge
+  return room >= 0 ? 0 : Math.max(room, 10 - iconLeft);        // and never past the left edge
+}
 function InfoTip({ field, label, text, theme }) {
   const t = theme || {};
   const ink = t.ink || '#1a1815';
@@ -130,9 +138,18 @@ function InfoTip({ field, label, text, theme }) {
   const body = t.body || 'Inter, system-ui, sans-serif';
   const detail = text || (field && FIELD_INFO[field] && FIELD_INFO[field].detail) || '';
   const [open, setOpen] = React.useState(false);
+  // Measured from the icon each time the popover opens, before the browser paints it.
+  const wrapRef = React.useRef(null);
+  const [shift, setShift] = React.useState(0);
+  React.useLayoutEffect(() => {
+    if (open && wrapRef.current) {
+      setShift(infoTipShift(wrapRef.current.getBoundingClientRect().left, document.documentElement.clientWidth));
+    }
+  }, [open]);
   if (!detail) return null;
   return (
     <span
+      ref={wrapRef}
       style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
@@ -154,14 +171,15 @@ function InfoTip({ field, label, text, theme }) {
         <span
           role="tooltip"
           style={{
-            position: 'absolute', top: 'calc(100% + 7px)', left: 0,
-            width: 232, background: paper, color: ink, border: `1px solid ${ink}`,
+            position: 'absolute', top: 'calc(100% + 7px)', left: shift,
+            width: INFO_TIP_WIDTH, background: paper, color: ink, border: `1px solid ${ink}`,
             padding: '11px 13px', fontFamily: body, fontSize: 12, lineHeight: 1.5, fontWeight: 400,
             letterSpacing: 0, textTransform: 'none', zIndex: 50,
             boxShadow: '0 6px 22px rgba(0,0,0,0.16)', textAlign: 'left',
           }}
         >
-          <span style={{ position: 'absolute', bottom: '100%', left: 8,
+          {/* The pointer stays under the icon when the popover slides. */}
+          <span style={{ position: 'absolute', bottom: '100%', left: Math.min(8 - shift, INFO_TIP_WIDTH - 22),
             width: 0, height: 0, borderLeft: '6px solid transparent', borderRight: '6px solid transparent',
             borderBottom: `6px solid ${ink}` }} />
           {detail}
@@ -304,4 +322,4 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
   );
 }
 
-Object.assign(window, { FIELD_INFO, InfoTip, DiffChip, NumericStepper });
+Object.assign(window, { FIELD_INFO, InfoTip, infoTipShift, DiffChip, NumericStepper });

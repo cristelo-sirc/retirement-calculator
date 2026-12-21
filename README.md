@@ -83,7 +83,7 @@ Additional disclosed limitations:
 
 ## Verification
 
-The automated checks (352 tests) cover timeline boundaries, contribution growth and limits, tax and
+The automated checks (353 tests) cover timeline boundaries, contribution growth and limits, tax and
 Medicare baselines, Social Security, housing, healthcare, saved-plan compatibility, exact numerical
 entry, and complete input/help coverage. V19.9 adds permanent invariants for the household-cash
 identity (every retired year is funded), the sustainable-spending solver, shared parameter

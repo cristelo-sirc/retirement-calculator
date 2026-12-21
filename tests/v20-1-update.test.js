@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const { loadAdapter, loadFinancialEngine } = require('./audit-helpers.js');
 const { loadBuilders } = require('./ui-builders-helper.js');
 const PR = require('../cover-app/plan-refresh.js');
@@ -161,6 +162,23 @@ test('V20.1: the falls-behind notice shows only when the calendar passes the fig
   assert.equal(PR.figuresBehind(at('2027-12-31T23:59:00-06:00'), engineYear), false);
   assert.equal(PR.figuresBehind(at('2028-01-01T00:00:00-06:00'), engineYear), true);
   for (const bad of [undefined, null, NaN, '2020']) assert.equal(PR.figuresBehind(at('2030-01-01T09:00:00-06:00'), bad), false, 'unknown year says nothing');
+});
+
+// ---------------------------------------------------------------- help bubbles
+
+test('V20.1: a help bubble always fits the screen, wherever its icon sits', () => {
+  const Babel = require('../vendor/babel.min.js');
+  const ctx = { window: {}, React: {}, console };
+  vm.createContext(ctx);
+  vm.runInContext(Babel.transform(read('cover-app', 'retire-ui.jsx'), { presets: ['react'] }).code, ctx);
+  const shift = ctx.window.infoTipShift, WIDE = 232;
+  for (const screen of [320, 360, 375, 390, 430, 768, 1024, 1680]) {
+    for (let icon = 0; icon <= screen - 15; icon++) {
+      const s = shift(icon, screen), left = icon + s;
+      assert.ok(s <= 0 && left >= 0 && left + WIDE <= screen - 10, `icon at ${icon} on a ${screen}px screen: ${left}..${left + WIDE}`);
+      if (icon + WIDE <= screen - 10) assert.equal(s, 0, 'a bubble that already fits does not move');
+    }
+  }
 });
 
 // The browser checks cover the screens themselves; these keep the connections from being dropped.

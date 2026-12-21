@@ -340,6 +340,9 @@ the new one. The box shows the change; personal plans are never touched.
 - **Percentages: the UI-level `params` object holds whole numbers** (inflation 2.5); the `/100`
   conversion is the adapter's job in `mapToReal`. Reading `results.params` for display shows 0.025%.
 - **Responsive breakpoint is 769px**, app-wide, one switch point.
+- **Anything that opens from an icon must be checked at 375px** (V20.1). `InfoTip` always opened rightward, and phones clip
+  what runs past the edge with no way to scroll to it; `infoTipShift` now slides it left. The page itself never got wider,
+  so a "no sideways scroll" check can't catch this. Open the thing and measure it.
 
 ---
 
@@ -525,7 +528,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   `tests/audit-adapter.test.js` above the check), asserted in that file. V20.1's 2027 figures left it at 50.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 352 checks (V20.1).
+  decide a migration before updating the pin. Suite: 353 checks (V20.1).
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

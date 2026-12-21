@@ -22,11 +22,14 @@ The yearly figures refresh: every tax, 401(k), Social Security and Medicare figu
 - The end of &ldquo;Update my numbers&rdquo; reminds you to raise costs you set last year. A fixed mortgage payment stays the same.
 - An after-65 health cost below the Medicare Part B premium ($2,513 a person a year) now gets a note. Before, only $0 did.
 
+**Fixed: help bubbles cut off on phones**
+- Tapping an &ldquo;i&rdquo; opened the bubble rightward from the icon even when there was no room. On a 375-pixel phone 61 of the 83 bubbles lost their right side, including the Social Security one above. They now slide left to fit, at every screen size.
+
 **Sample plan and saved plans**
 - The sample&rsquo;s after-65 health cost moves from $2,435 to $2,513. A stored sample nobody edited moves with it and is still recognized as the sample. Plans you made keep the amount you entered.
 - V20.0 can open V20.1 plans.
 
-**Tests:** 14 new checks, and 55 that were tied to 2026 figures now use 2027 values, with every changed result logged. With the 2026 figures put back, this release passes all 338 of V20.0&rsquo;s original checks and gives identical results on all 35 test plans.
+**Tests:** 15 new checks, and 55 that were tied to 2026 figures now use 2027 values, with every changed result logged. With the 2026 figures put back, this release passes all 338 of V20.0&rsquo;s original checks and gives identical results on all 35 test plans.
 
 ## 20.0.0 &mdash; 2026-12-12 (released)
 
