@@ -76,6 +76,17 @@
     // V20.1: the last year the yearly update was done in this browser. Fourth key, same reasoning:
     // never inside the plan or a saved file, so V20.0 opens V20.1 plans and simply ignores this.
     const YEARLY_KEY = 'compassYearlyDone';
+    // V20.1: which year's sample figures this browser's stored plan was last moved to (see
+    // PlanRefresh.readStoredPlan). Written only after the moved plan itself is saved.
+    const SAMPLE_KEY = 'compassSampleYear';
+    // V20.1: read the stored plan. If the one-time sample step can't run (a browser can hold one old file
+    // for a moment during a release), open the plan the plain way V20.0 did. Without this the app fell
+    // back to the sample and then saved the sample over the user's plan.
+    const readStored = () => {
+      const text = localStorage.getItem(SAVE_KEY);
+      try { return window.PlanRefresh.readStoredPlan(text, localStorage.getItem(SAMPLE_KEY), window.MockEngine); }
+      catch (e) { return text ? window.MockEngine.normalizeParams(JSON.parse(text)).params : null; }
+    };
     // V19.20 (F6): the wizard's chapter position belongs to ONE plan. Cleared whenever a
     // different plan arrives (Start over, or any file load).
     const clearWizardPosition = () => {
@@ -91,6 +102,9 @@
       // Previously the form kept a raw, self-contradictory value (e.g. current age 65 while
       // retirement age still showed 65) while the engine silently used a corrected 66.
       const [adjustNote, setAdjustNote] = useState(null);
+      // V20.1: true when something is stored but couldn't be opened. It is then left alone (see the first
+      // write below) instead of being replaced by the sample.
+      const unreadable = React.useRef(false);
       const [params, setParamsRaw] = useState(() => {
         // V20.0 (S7): before V20 re-saves the stored plan (it adds the new settings), keep a one-time
         // untouched copy of what was stored. Older versions ignore this key; it is the restore point
@@ -103,7 +117,7 @@
             if (priorStamp !== null) localStorage.setItem('compassParamsSavedAtPreV20', priorStamp);
           }
         } catch (e) {}
-        try { var s = localStorage.getItem(SAVE_KEY); if (s) return window.MockEngine.normalizeParams(JSON.parse(s)).params; } catch (e) {}
+        try { var stored = readStored(); if (stored) return stored; } catch (e) { unreadable.current = true; }
         return window.MockEngine.normalizeParams(window.MockEngine.DEFAULTS).params;
       });
       // V19.20 (F1): see RETIRE_MOVE_KEY. Held in a ref so the setParams boundary can read and
@@ -139,9 +153,8 @@
       const [started, setStarted] = useState(false);
       const [hasSession] = useState(() => {
         try {
-          var s = localStorage.getItem(SAVE_KEY);
-          if (!s) return false;
-          var saved = window.MockEngine.normalizeParams(JSON.parse(s)).params;
+          var saved = readStored();
+          if (!saved) return false;
           return JSON.stringify(saved) !== JSON.stringify(window.MockEngine.DEFAULTS);
         } catch (e) { return false; }
       });
@@ -155,10 +168,11 @@
       const [yearlyDone, setYearlyDone] = useState(() => {
         try {
           const PR = window.PlanRefresh;
-          const note = PR.readYearlyNote(localStorage.getItem(YEARLY_KEY));
+          const note = PR.readYearlyNote(localStorage.getItem(YEARLY_KEY), new Date());
           if (note !== null) return note;
           const first = PR.yearlyNoteFor(localStorage.getItem(STAMP_KEY), new Date());
-          localStorage.setItem(YEARLY_KEY, String(first));
+          // Storage can be full: the year just worked out still stands for this visit.
+          try { localStorage.setItem(YEARLY_KEY, String(first)); } catch (e) {}
           return first;
         } catch (e) { return null; }
       });
@@ -192,7 +206,10 @@
       const firstPersist = React.useRef(true);
       useEffect(() => {
         try {
+          if (firstPersist.current && unreadable.current) { firstPersist.current = false; return; }   // V20.1
           localStorage.setItem(SAVE_KEY, JSON.stringify(params));
+          // V20.1: its own try, so full storage can't stop the edit date below from being saved.
+          if (firstPersist.current) { try { localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.PART_B.year)); } catch (e) {} }
           // A just-loaded file carries its own savedAt (set by CompassIO.parsePlan). It is
           // consumed once here so the clock reflects when those numbers were current, not
           // when the file was opened. Ordinary edits fall through to now; the mount write

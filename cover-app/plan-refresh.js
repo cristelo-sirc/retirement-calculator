@@ -84,6 +84,20 @@
     return { known: true, months: months, phrase: phrase, stale: months >= STALE_MONTHS };
   }
 
+  // ---- V20.1: reading the stored plan ---------------------------------------------
+
+  // The plan this browser stored, normalized; null when there is none. An untouched older sample moves
+  // to this year's Part B premium, but only the first time a browser opens it with this year's figures.
+  // `movedYear` is the year already applied here (compassSampleYear). Once it matches, last year's
+  // amount in that box is something a person typed, and it stays. Throws on unreadable text, as
+  // JSON.parse always did here; the app shell falls back to the sample.
+  function readStoredPlan(text, movedYear, ME) {
+    if (!text) return null;
+    var raw = JSON.parse(text);
+    if (movedYear !== String(ME.PART_B.year)) raw = ME.upgradeEarlierSample(raw);
+    return ME.normalizeParams(raw).params;
+  }
+
   // ---- V20.1: the yearly update reminder ------------------------------------------
 
   // The opening screen asks for a yearly update from January 1 until it is done for that year. "Done"
@@ -91,17 +105,22 @@
   // is NOT the edit stamp above: any single edit moves that stamp, so it can't prove a real refresh.
   // Years are the DEVICE'S LOCAL years. In UTC, December 31 evening in Texas is already January 1.
   //
-  // Reads the stored value. Anything that isn't a year or the 0 marker means "no note yet" (null).
-  function readYearlyNote(text) {
+  // Reads the stored value. Anything that isn't a year or the 0 marker means "no note yet" (null). So does
+  // a year later than this one: it was written while the clock was ahead (previewing the reminder, say),
+  // and trusting it would switch the reminder off when that January really comes.
+  function readYearlyNote(text, now) {
     if (typeof text !== 'string' || !/^(0|\d{4})$/.test(text)) return null;
-    return Number(text);
+    return Number(text) > now.getFullYear() ? null : Number(text);
   }
   // The note for a plan that has none: an existing plan the first time V20.1 runs, or a file just
-  // loaded (a different plan). It is the year those numbers were last edited; 0 when nobody knows, so
-  // it is due. In December nothing new falls due -- the reminder starts January 1 -- so it reads as done.
+  // loaded (a different plan). It is the year those numbers were last edited; 0 when nobody knows (or the
+  // date is in the future, which can't be right), so it is due. In December nothing new falls due -- the
+  // reminder starts January 1 -- so it reads as done. Never a year beyond this one.
   function yearlyNoteFor(editedISO, now) {
-    if (now.getMonth() === 11) return now.getFullYear();
-    return validISO(editedISO) ? new Date(editedISO).getFullYear() : 0;
+    var year = now.getFullYear();
+    if (now.getMonth() === 11) return year;
+    var edited = validISO(editedISO) ? new Date(editedISO).getFullYear() : 0;
+    return edited > year ? 0 : edited;
   }
   function yearlyReminder(now, doneYear) {
     var year = now.getFullYear();
@@ -412,7 +431,8 @@
   var api = {
     decideStamp: decideStamp,
     describeStaleness: describeStaleness,
-    readYearlyNote: readYearlyNote,          // V20.1
+    readStoredPlan: readStoredPlan,          // V20.1
+    readYearlyNote: readYearlyNote,
     yearlyNoteFor: yearlyNoteFor,
     yearlyReminder: yearlyReminder,
     figuresBehind: figuresBehind,

@@ -10,7 +10,7 @@ The yearly figures refresh: every tax, 401(k), Social Security and Medicare figu
 - Social Security: taxable pay cap $192,300, earnings limit before 67 $25,560.
 - Medicare: income lines from $112,000 single and $224,000 joint; surcharges $99.10 to $598.80 a month.
 - Plans now start in 2027, so the extra senior deduction (which ends after 2028) covers two plan years, not three.
-- Effect on the 35 test plans: scores stay the same or rise by 1 point, no verdict changes, and safe-to-spend rises by $1,000 in five plans.
+- Effect on the 35 test plans: scores stay the same or rise by 1 point, no verdict changes, and safe-to-spend rises by $1,000 in five plans. Most of that gain is timing: these plans meet 2027 tax lines with costs still typed in last year&rsquo;s dollars, and it mostly goes away once every amount is brought up to date.
 
 **Yearly reminder**
 - From January 1, the opening screen says &ldquo;It&rsquo;s 2027. Time for your yearly update.&rdquo; until you finish &ldquo;Update my numbers&rdquo; or tap &ldquo;Already done this year&rdquo;. Opening the plan, or editing one box, doesn&rsquo;t count as done.
@@ -18,18 +18,21 @@ The yearly figures refresh: every tax, 401(k), Social Security and Medicare figu
 - If the calendar passes the year of Compass&rsquo;s own figures, the opening screen says scores may be slightly off until it&rsquo;s updated.
 
 **Wording**
-- Social Security help now warns that a statement assumes you keep working at your current pay until 67.
-- The end of &ldquo;Update my numbers&rdquo; reminds you to raise costs you set last year. A fixed mortgage payment stays the same.
+- Social Security now says which figure to enter (the monthly amount at 67, times 12) and warns that a statement assumes you keep working at your current pay until 67. It is in the help text, in the Guaranteed income chapter, which used to call the statement &ldquo;exact&rdquo;, and in &ldquo;Update my numbers&rdquo;.
+- The end of &ldquo;Update my numbers&rdquo; reminds you to raise costs you set last year, and says to choose Yes to do it. A fixed mortgage payment stays the same.
 - An after-65 health cost below the Medicare Part B premium ($2,513 a person a year) now gets a note. Before, only $0 did.
 
 **Fixed: help bubbles cut off on phones**
 - Tapping an &ldquo;i&rdquo; opened the bubble rightward from the icon even when there was no room. On a 375-pixel phone 61 of the 83 bubbles lost their right side, including the Social Security one above. They now slide left to fit, at every screen size.
 
 **Sample plan and saved plans**
-- The sample&rsquo;s after-65 health cost moves from $2,435 to $2,513. A stored sample nobody edited moves with it and is still recognized as the sample. Plans you made keep the amount you entered.
+- The sample&rsquo;s after-65 health cost moves from $2,435 to $2,513. A stored sample nobody edited moves with it, once, and is still recognized as the sample. Plans you made keep the amount you entered, and a plan file opens exactly as it was saved.
+- A stored plan that can&rsquo;t be opened is now left alone. Before, the app fell back to the sample and saved it over the plan.
 - V20.0 can open V20.1 plans.
 
-**Tests:** 15 new checks, and 55 that were tied to 2026 figures now use 2027 values, with every changed result logged. With the 2026 figures put back, this release passes all 338 of V20.0&rsquo;s original checks and gives identical results on all 35 test plans.
+**Independent review:** a separate Claude reviewer looked up every 2027 figure itself (no mismatches) and reported nine findings. Eight are fixed or disclosed here; the ninth, bringing the &ldquo;higher future tax rates&rdquo; table up from 2018 dollars, is disclosed in the README and stays on the list.
+
+**Tests:** 18 new checks, and 55 that were tied to 2026 figures now use 2027 values, with every changed result logged. With the 2026 figures put back, this release passes all 338 of V20.0&rsquo;s original checks and gives identical results on all 35 test plans.
 
 ## 20.0.0 &mdash; 2026-12-12 (released)
 

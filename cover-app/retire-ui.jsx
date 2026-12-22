@@ -52,10 +52,10 @@ const FIELD_INFO = {
 
   ssBenefit: {
     help: 'From your statement, in today’s dollars.',
-    detail: 'Your estimated yearly benefit at full retirement age (67) — take the monthly figure on your Social Security statement at ssa.gov and multiply by 12. Claiming earlier reduces it; waiting until 70 increases it about 8% per year. Your statement assumes you keep working at your current pay until 67. If you plan to stop earlier, your real benefit will be lower, so use an estimate based on the age you plan to stop.',
+    detail: 'Your estimated yearly benefit at full retirement age (67) — take the monthly figure on your Social Security statement at ssa.gov and multiply by 12. Claiming earlier reduces it; waiting until 70 increases it about 8% per year. Your statement assumes you keep working at your current pay until 67. If you plan to stop earlier, your real benefit will usually be lower, so use an estimate based on the age you plan to stop.',
   },
   ssClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. You can claim from 62 to 70; waiting past 67 increases the annual benefit. Note: if you claim before full retirement age (67) AND have part-time earnings, the plan applies the standard under-67 earnings test ($1 withheld per $2 over the annual limit). It does NOT model the more generous special rule for the single year you REACH 67, so benefits in that one transition year may be modeled slightly low.' },
-  spouseSS: { help: 'From your partner’s statement.', detail: 'Your partner’s estimated yearly Social Security at their full retirement age. Couples can stagger claim ages to balance income and survivor benefits. Their statement assumes they keep working at their current pay until 67. If they plan to stop earlier, their real benefit will be lower, so use an estimate based on the age they plan to stop.' },
+  spouseSS: { help: 'From your partner’s statement.', detail: 'Your partner’s estimated yearly Social Security at their full retirement age. Couples can stagger claim ages to balance income and survivor benefits. Their statement assumes they keep working at their current pay until 67. If they plan to stop earlier, their real benefit will usually be lower, so use an estimate based on the age they plan to stop.' },
   spouseClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. Set it independently from yours; delaying the higher earner can improve the survivor benefit.' },
   enableSpousalBenefit: { help: 'Can top up the lower earner’s check.', detail: 'When on, the lower earner can receive up to half of the higher earner’s full benefit if that exceeds their own. Worth enabling when one partner earned much more than the other.' },
 
@@ -138,13 +138,18 @@ function InfoTip({ field, label, text, theme }) {
   const body = t.body || 'Inter, system-ui, sans-serif';
   const detail = text || (field && FIELD_INFO[field] && FIELD_INFO[field].detail) || '';
   const [open, setOpen] = React.useState(false);
-  // Measured from the icon each time the popover opens, before the browser paints it.
+  // Measured from the icon when the popover opens, before the browser paints it, and again if the
+  // screen changes size while it is open (turning a phone).
   const wrapRef = React.useRef(null);
   const [shift, setShift] = React.useState(0);
   React.useLayoutEffect(() => {
-    if (open && wrapRef.current) {
-      setShift(infoTipShift(wrapRef.current.getBoundingClientRect().left, document.documentElement.clientWidth));
-    }
+    if (!open) return undefined;
+    const place = () => {
+      if (wrapRef.current) setShift(infoTipShift(wrapRef.current.getBoundingClientRect().left, document.documentElement.clientWidth));
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
   }, [open]);
   if (!detail) return null;
   return (

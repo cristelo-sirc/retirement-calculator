@@ -156,7 +156,7 @@ const CV_CHAPTERS = [
     why: 'Spending is the single most powerful number in the plan: a $10,000 change here moves your result more than almost any market assumption. Healthcare is asked separately because it changes shape at 65, when Medicare takes over.' },
   { title: 'Guaranteed income',
     blurb: 'Money that shows up whether markets cooperate or not.',
-    why: 'Social Security is inflation-protected income for life, and each year you wait past 62 permanently raises the check — about 8% a year. Your statement at ssa.gov has the exact figure.' },
+    why: 'Social Security is inflation-protected income for life, and each year you wait past 62 permanently raises the check — about 8% a year. Your statement at ssa.gov is the place to start; it assumes you work until 67.' },
   { title: 'Your home',
     blurb: 'Where you’ll live in retirement, and what it costs.',
     why: 'A mortgage is a big cost with an end date; rent is a smaller cost that never ends and rises with inflation. The plan treats them differently, so this one answer reshapes your whole spending curve.' },

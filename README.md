@@ -78,12 +78,16 @@ Additional disclosed limitations:
   the single year a person reaches full retirement age (that rule needs a birth month the annual
   model does not track). Only affects people who claim before 67 while still earning.
 - **Medicare's income-based surcharges stay at their 2027 dollar amounts** in later years; the income
-  lines that trigger them do rise. Growing the amounts too changed no score in any test plan.
+  lines that trigger them do rise. A household that pays them for many years reads slightly better than
+  it should. Growing the amounts too changed no test plan's score, but few futures in those plans pay
+  one (6% at most).
+- **"Assume higher future tax rates" uses the pre-2017 brackets in 2018 dollars**, so that stress test
+  (off by default) overstates the tax.
 - The flat state-tax rate does not honor state-specific Social Security or pension exemptions.
 
 ## Verification
 
-The automated checks (353 tests) cover timeline boundaries, contribution growth and limits, tax and
+The automated checks (356 tests) cover timeline boundaries, contribution growth and limits, tax and
 Medicare baselines, Social Security, housing, healthcare, saved-plan compatibility, exact numerical
 entry, and complete input/help coverage. V19.9 adds permanent invariants for the household-cash
 identity (every retired year is funded), the sustainable-spending solver, shared parameter

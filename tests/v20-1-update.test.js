@@ -42,8 +42,15 @@ test('V20.1: every part of the app is on the same figures year', () => {
 test('V20.1: Social Security help says statements assume work until 67, for both people', () => {
   const help = read('cover-app', 'retire-ui.jsx');
   const entry = (key) => { const i = help.indexOf('\n  ' + key + ':'); assert.ok(i > 0, key); return help.slice(i, help.indexOf('\n  ', help.indexOf('detail:', i))); };
-  assert.match(entry('ssBenefit'), /Your statement assumes you keep working at your current pay until 67\. If you plan to stop earlier, your real benefit will be lower/);
-  assert.match(entry('spouseSS'), /Their statement assumes they keep working at their current pay until 67\. If they plan to stop earlier, their real benefit will be lower/);
+  // "usually": benefits use the best 35 years, so someone who already has 35 good ones may lose little.
+  assert.match(entry('ssBenefit'), /Your statement assumes you keep working at your current pay until 67\. If you plan to stop earlier, your real benefit will usually be lower/);
+  assert.match(entry('spouseSS'), /Their statement assumes they keep working at their current pay until 67\. If they plan to stop earlier, their real benefit will usually be lower/);
+  // The yearly update asks for this number, so it says so there too, and which number it wants: the engine
+  // applies claiming early or late itself, so the statement's age-62 or age-70 amount would count it twice.
+  const flow = read('cover-app', 'cover-update.jsx');
+  assert.match(flow, /Use the monthly amount at 67, times 12\. It assumes you work until then; if you plan to stop earlier, use an estimate based on that age\./);
+  assert.match(flow, /label: 'Your benefit at 67, per year'/); assert.match(flow, /label: 'Your spouse’s benefit at 67, per year'/);
+  assert.doesNotMatch(read('cover-app', 'cover-inputs.jsx'), /has the exact figure/, 'nothing on screen says the statement is exact');
 });
 
 test('V20.1: the after-65 health note: $0, below the premium, the premium alone, above it', () => {
@@ -66,16 +73,35 @@ test('V20.1: the after-65 health note: $0, below the premium, the premium alone,
 // today's DEFAULTS, so a wrong default can't hide a wrong migration.
 const SAMPLE_V20_0 = {"hasPartner":true,"currentAge":55,"retireAge":65,"endAge":92,"spouseAge":53,"spouseRetireAge":65,"userPreTax":520000,"userRoth":120000,"spousePreTax":180000,"spouseRoth":40000,"taxable":90000,"salary":145000,"priorYearWages":145000,"savingsRate":12,"employerContributionRate":0,"savingsDest":"pretax","employerContributionDest":"pretax","spouseSalary":78000,"spousePriorYearWages":78000,"spouseSavingsRate":6,"spouseEmployerContributionRate":0,"spouseSavingsDest":"pretax","spouseEmployerContributionDest":"pretax","salaryGrowth":2.5,"spouseSalaryGrowth":2.5,"spending":115000,"inflation":2.5,"legacyGoal":0,"healthcare":8000,"healthcare65":2435,"healthcareInflation":5,"enableSpendingReduction":false,"spendingReductionAge":75,"spendingReductionPercent":20,"ssBenefit":33600,"ssClaimAge":67,"spouseSS":22800,"spouseClaimAge":67,"enableSpousalBenefit":false,"pension":0,"pensionStartAge":65,"enablePensionCOLA":false,"spousePension":0,"spousePensionStartAge":65,"enableSpousePensionCOLA":false,"enablePartTime":false,"partTimeIncome":0,"partTimeStartAge":65,"partTimeEndAge":70,"spouseEnablePartTime":false,"spousePartTimeIncome":0,"spousePartTimeStartAge":65,"spousePartTimeEndAge":70,"partTimeType":"work","spousePartTimeType":"work","jobNoSS":false,"spouseJobNoSS":false,"rule55":"unsure","rule55Amount":0,"spouseRule55":"unsure","spouseRule55Amount":0,"enableWindfall":false,"windfallAmount":0,"windfallAge":70,"enableRothConversion":false,"rothConversionAmount":0,"rothConversionStartAge":65,"rothConversionEndAge":72,"housingType":"own","mortgagePayment":0,"mortgageLastAge":70,"propertyTax":0,"monthlyRent":0,"stockAllocation":60,"enableGlidePath":true,"glidePathEndStock":40,"stockReturn":7,"bondReturn":3.5,"stockVol":17,"bondVol":6,"enableGuardrails":false,"guardrailCeiling":6,"guardrailFloor":4,"guardrailAdjustment":10,"guardrailMinSpending":75,"bracketGrowth":2.5,"enableTCJASunset":false,"stateTaxRate":0,"taxableGainRatio":60,"numPaths":5000};
 
-test('V20.1: an untouched V20.0 sample moves to the new premium and is still the sample', () => {
-  const out = A.normalizeParams(SAMPLE_V20_0);
-  assert.equal(out.params.healthcare65, 2513);
-  assert.equal(JSON.stringify(out.params), JSON.stringify(D), 'exactly DEFAULTS, so not relabeled as a personal plan');
-  assert.deepEqual(plain(out.notes), [], 'nothing reported as adjusted');
-  assert.equal(JSON.stringify(A.normalizeParams(out.params).params), JSON.stringify(D), 'running it again changes nothing');
-  // Same through a saved file.
-  const file = JSON.stringify({ schema: 'compass-retirement-plan', version: '20.0', savedAt: null, exportedAt: '2026-12-15T18:00:00.000Z', params: SAMPLE_V20_0 });
-  const back = W.CompassIO.parsePlan(file);
-  assert.equal(back.ok, true); assert.equal(back.params.healthcare65, 2513); assert.equal(back.preview, undefined);
+// What a browser does when it opens a stored plan: `moved` is the sample year already applied there.
+const open = (raw, moved) => PR.readStoredPlan(raw === null ? null : JSON.stringify(raw), moved, ME);
+const YEAR = String(ME.PART_B.year);
+
+test('V20.1: an untouched V20.0 sample moves to the new premium, once, and is still the sample', () => {
+  assert.equal(JSON.stringify(open(SAMPLE_V20_0, null)), JSON.stringify(D), 'exactly DEFAULTS, so not relabeled as a personal plan');
+  assert.equal(JSON.stringify(open(SAMPLE_V20_0, '2026')), JSON.stringify(D), 'also from an earlier year\'s sample');
+  assert.equal(JSON.stringify(open(D, YEAR)), JSON.stringify(D), 'the next launch changes nothing');
+  assert.equal(open(null, null), null, 'nothing stored');
+  assert.throws(() => PR.readStoredPlan('{not json', null, ME), 'the app shell catches this and starts from the sample');
+});
+
+test('V20.1: last year\'s premium typed into the sample is the user\'s number and stays', () => {
+  // The review of 09d993e found the move running on every change: the box jumped to $2,513.
+  assert.equal(A.normalizeParams(SAMPLE_V20_0).params.healthcare65, 2435, 'typed in Input Data');
+  assert.equal(open(SAMPLE_V20_0, YEAR).healthcare65, 2435, 'and still there at the next launch');
+  const file = (version) => JSON.stringify({ schema: 'compass-retirement-plan', version, savedAt: null, exportedAt: '2027-01-15T18:00:00.000Z', params: SAMPLE_V20_0 });
+  for (const v of ['20.0', '20.1']) assert.equal(W.CompassIO.parsePlan(file(v)).params.healthcare65, 2435, 'a file opens exactly as it was saved');
+});
+
+test('V20.1: normalizing twice always gives the same plan (the app does it on every calculation)', () => {
+  const dir = path.join(ROOT, 'tests', 'fixtures');
+  const plans = ['audit-v19.22', 'edge-cases'].flatMap(d => fs.readdirSync(path.join(dir, d)).filter(f => f.endsWith('.json')).map(f => d + '/' + f));
+  assert.equal(plans.length, 35);
+  const raws = plans.map(f => [f, JSON.parse(read('tests', 'fixtures', ...f.split('/'))).params]).concat([['V20.0 sample', SAMPLE_V20_0], ['sample', plain(D)]]);
+  for (const [name, raw] of raws) {
+    const once = A.normalizeParams(raw).params;
+    assert.equal(JSON.stringify(A.normalizeParams(once).params), JSON.stringify(once), name);
+  }
 });
 
 test('V20.1: any personal plan keeps the cost its owner entered', () => {
@@ -84,18 +110,21 @@ test('V20.1: any personal plan keeps the cost its owner entered', () => {
     if (k === 'healthcare65') continue;
     const v = D[k];
     const raw = Object.assign({}, SAMPLE_V20_0, { [k]: typeof v === 'boolean' ? !v : typeof v === 'number' ? v + 1 : 'roth' });
-    assert.equal(A.normalizeParams(raw).params.healthcare65, 2435, `personal plan differing in ${k}`);
+    assert.equal(open(raw, null).healthcare65, 2435, `personal plan differing in ${k}`);
   }
   // A V19.22 plan with the sample's numbers and a typed 2435 lacks the V20 settings: also kept.
   const typed = JSON.parse(read('tests', 'fixtures', 'audit-v19.22', '18-health-2435.json')).params;
-  assert.equal(typed.rule55, undefined); assert.equal(A.normalizeParams(typed).params.healthcare65, 2435);
+  assert.equal(typed.rule55, undefined);
+  const first = open(typed, null);
+  assert.equal(first.healthcare65, 2435); assert.equal(open(first, YEAR).healthcare65, 2435, 'and at the next launch');
+  assert.equal(ME.compute(Object.assign({}, first)).outcomeCounts.success, 2528, 'the app scores it as entered (matches the pinned result)');
   // Other amounts on an otherwise untouched sample are the user's.
   for (const v of [0, 2400, 2434, 2436, 6000]) {
-    assert.equal(A.normalizeParams(Object.assign({}, SAMPLE_V20_0, { healthcare65: v })).params.healthcare65, v);
+    assert.equal(open(Object.assign({}, SAMPLE_V20_0, { healthcare65: v }), null).healthcare65, v);
   }
   // The older V19.22 sample ($0) still upgrades, now to the 2027 premium.
   const v1922 = JSON.parse(read('tests', 'fixtures', 'audit-v19.22', '16-default.json')).params;
-  assert.equal(A.normalizeParams(v1922).params.healthcare65, 2513);
+  assert.equal(open(v1922, null).healthcare65, 2513);
 });
 
 // ---------------------------------------------------------------- the yearly reminder
@@ -121,8 +150,20 @@ test('V20.1: once done it stays hidden all year and returns the next January', (
 test('V20.1: no note, or one that can\'t be read, counts as due', () => {
   const now = at('2027-02-01T09:00:00-06:00');
   for (const bad of [null, undefined, 0, NaN, '2027', {}]) assert.equal(PR.yearlyReminder(now, bad).due, true, String(bad));
-  assert.equal(PR.readYearlyNote('2027'), 2027); assert.equal(PR.readYearlyNote('0'), 0);
-  for (const bad of [null, undefined, '', 'abc', '20270', '2027 ', '-1', '{}', 2027]) assert.equal(PR.readYearlyNote(bad), null, String(bad));
+  assert.equal(PR.readYearlyNote('2027', now), 2027); assert.equal(PR.readYearlyNote('2026', now), 2026); assert.equal(PR.readYearlyNote('0', now), 0);
+  for (const bad of [null, undefined, '', 'abc', '20270', '2027 ', '-1', '{}', 2027]) assert.equal(PR.readYearlyNote(bad, now), null, String(bad));
+});
+
+test('V20.1: a clock that was ever ahead can\'t switch the reminder off', () => {
+  // Preview the reminder by moving the clock to January, tap "Already done", then put the clock back.
+  const dec = at('2026-12-22T09:00:00-06:00');
+  assert.equal(PR.readYearlyNote('2027', dec), null, 'a later year than today can\'t be right, so it is no note');
+  const note = PR.yearlyNoteFor('2026-11-16T18:00:00.000Z', dec);
+  assert.equal(PR.yearlyReminder(at('2027-01-01T08:00:00-06:00'), note).due, true, 'the real January 1 still asks');
+  // The same for a plan or file whose edit date is in the future.
+  const jan = at('2027-01-20T09:00:00-06:00');
+  assert.equal(PR.yearlyNoteFor('2029-05-01T12:00:00.000Z', jan), 0);
+  assert.equal(PR.yearlyNoteFor('2029-05-01T12:00:00.000Z', dec), 2026, 'never stores a year beyond this one');
 });
 
 test('V20.1: the first note comes from the plan\'s last edit', () => {
@@ -185,6 +226,11 @@ test('V20.1: a help bubble always fits the screen, wherever its icon sits', () =
 test('V20.1: the app shell connects the reminder, and opening the plan does not count as done', () => {
   const shell = read('index.html');
   assert.match(shell, /const YEARLY_KEY = 'compassYearlyDone';/);
+  // Full storage: the year just worked out is used even when it can't be saved.
+  assert.match(shell, /try \{ localStorage\.setItem\(YEARLY_KEY, String\(first\)\); \} catch \(e\) \{\}\s*return first;/);
+  // The sample moves once: both first reads use the marker, and it is written only after the moved plan is saved.
+  assert.equal(shell.split('= readStored();').length - 1, 2);
+  assert.ok(shell.indexOf('localStorage.setItem(SAVE_KEY, JSON.stringify(params));') < shell.indexOf('localStorage.setItem(SAMPLE_KEY,'));
   assert.match(shell, /yearlyDone=\{yearlyDone\} onYearlyDone=\{markYearDone\}/, 'opening screen');
   assert.match(shell, /onYearDone=\{markYearDone\}/, 'end of the update walk-through');
   assert.match(shell, /const beginNew = \(\) => \{[\s\S]*?markYearDone\(\);[\s\S]*?\n      \};/, 'a new plan');
@@ -192,6 +238,10 @@ test('V20.1: the app shell connects the reminder, and opening the plan does not 
   const flow = read('cover-app', 'cover-update.jsx');
   assert.equal(flow.split('onYearDone()').length - 1, 1, 'called in exactly one place');
   assert.match(flow, /const answerLife = \(changed\) => \{\s*if \(onYearDone\) onYearDone\(\);/);
+  // A stored plan that can't be opened is never replaced by the sample: the read falls back to the plain
+  // V20.0 way, and if even that fails the first write is skipped.
+  assert.match(shell, /catch \(e\) \{ return text \? window\.MockEngine\.normalizeParams\(JSON\.parse\(text\)\)\.params : null; \}/);
+  assert.match(shell, /if \(firstPersist\.current && unreadable\.current\) \{ firstPersist\.current = false; return; \}[^\n]*\n\s*localStorage\.setItem\(SAVE_KEY/);
   // Never inside the plan or a saved file.
   assert.ok(!Object.keys(D).some(k => /year/i.test(k) && /done/i.test(k)));
   assert.doesNotMatch(W.CompassIO.buildPlanJSON(D), /yearly/i);

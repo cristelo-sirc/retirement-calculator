@@ -43,8 +43,8 @@ const CVU_FIELDS = {
   taxable:       { label: 'Taxable — brokerage, savings', kind: 'money' },
   salary:        { label: 'Your salary', kind: 'money' },
   spouseSalary:  { label: 'Your spouse’s salary', kind: 'money' },
-  ssBenefit:     { label: 'Your benefit, per year', kind: 'money' },
-  spouseSS:      { label: 'Your spouse’s benefit, per year', kind: 'money' },
+  ssBenefit:     { label: 'Your benefit at 67, per year', kind: 'money' },
+  spouseSS:      { label: 'Your spouse’s benefit at 67, per year', kind: 'money' },
   pension:       { label: 'Your pension, per year', kind: 'money' },
   spousePension: { label: 'Your spouse’s pension, per year', kind: 'money' },
 };
@@ -73,7 +73,10 @@ const CVU_STEPS = {
   },
   socialSecurity: {
     kicker: 'Social Security', head: 'What does SSA estimate now?',
-    body: 'Social Security restates your estimate every year as more earnings post to your record.',
+    // V20.1: which figure, and what it assumes. The engine applies claiming early or late itself, so the
+    // statement's age-62 or age-70 amount here would count that twice; and someone retiring early who had
+    // entered a corrected figure must not be invited to swap it for the statement's higher one.
+    body: 'Social Security restates this every year. Use the monthly amount at 67, times 12. It assumes you work until then; if you plan to stop earlier, use an estimate based on that age.',
     source: 'ssa.gov',
   },
   pension: {
@@ -335,7 +338,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
             year's dollars. A mortgage payment is the one housing cost the engine never inflates. */}
         <p style={{ fontSize: isMobile ? 13.5 : 15, lineHeight: 1.65, color: cvu.ink70, margin: '0 0 22px' }}>
           Prices have moved too. Your budget, housing and health costs are in today&rsquo;s dollars, so
-          raise any you set last year. A fixed mortgage payment stays the same.
+          choose Yes and raise any you set last year. A fixed mortgage payment stays the same.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 430 }}>
           <button style={{ ...btn(false), textAlign: 'left' }} onClick={() => answerLife(true)}>

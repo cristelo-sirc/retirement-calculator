@@ -148,6 +148,8 @@
   // An older sample nobody edited -- EVERY current setting present and equal to DEFAULTS except that
   // one figure, which holds an earlier sample's premium -- moves to this year's. A plan missing any
   // setting is not one (V19.22 with a typed $2,435 lacks the V20 keys), so it keeps the user's value.
+  // Called ONCE per browser and year, by PlanRefresh.readStoredPlan. Never from normalizeParams: that
+  // runs on every edit and again on every calculation, where the same amount can only have been typed.
   // Yearly refresh: add the outgoing premium to this list.
   var EARLIER_SAMPLE_PART_B = [2435];   // 2026
   function isUntouchedEarlierSample(raw) {
@@ -157,6 +159,10 @@
       if (keys[i] !== 'healthcare65' && raw[keys[i]] !== DEFAULTS[keys[i]]) return false;
     }
     return true;
+  }
+  function upgradeEarlierSample(raw) {
+    if (!raw || typeof raw !== 'object' || !isUntouchedEarlierSample(raw)) return raw;
+    return Object.assign({}, raw, { healthcare65: DEFAULTS.healthcare65 });
   }
   function normalizeParams(raw) {
     raw = (raw && typeof raw === 'object') ? raw : {};
@@ -200,7 +206,6 @@
     // the old $0 post-65 health cost) is upgraded to the new sample, so it is still recognized as the
     // sample rather than relabeled as a personal plan. Checked on RAW (migration rule). Idempotent.
     if (raw.healthcare65 === 0 && isLegacySampleV1922(raw)) { out.healthcare65 = DEFAULTS.healthcare65; }
-    if (isUntouchedEarlierSample(raw)) { out.healthcare65 = DEFAULTS.healthcare65; }   // V20.1, also on RAW
     // Cross-field rules: ages must strictly increase.
     if (out.retireAge <= out.currentAge) { out.retireAge = Math.min(101, out.currentAge + 1); notes.push('retireAge'); }
     if (out.endAge <= out.retireAge) { out.endAge = Math.min(110, out.retireAge + 1); notes.push('endAge'); }
@@ -1214,6 +1219,6 @@
     safeChangeOf: safeChangeOf, sortSensitivity: sortSensitivity,   // RC1 (F2a, F2c)
     isCapped: isCapped, SPEND_CAP: SPEND_CAP, isCutYear: isCutYear,   // RC2 (RC1-04, RC1-06)
     scoreMovedExact: scoreMovedExact,                                 // RC2 (RC1-13)
-    PART_B: PART_B                                                    // V20.1
+    PART_B: PART_B, upgradeEarlierSample: upgradeEarlierSample        // V20.1
   };
 })();
