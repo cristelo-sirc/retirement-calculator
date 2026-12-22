@@ -2029,7 +2029,7 @@ either pass. Cris's real `localStorage['compassParams']` backed up before testin
 byte-identical (exact string match, 1716 chars).
 
 **Push-auth lesson (new):** GitHub rejected the first push with `GH007: push would publish a
-private email address` &mdash; commits authored as `cristelo@hotmail.com` trip the account's email
+private email address` &mdash; commits authored as personal email trip the account's email
 privacy protection. Fix: author releases as `cristelo-sirc <cristelo-sirc@users.noreply.github.com>`
 (what every prior release used). Same PR-workflow note as V19.12&ndash;V19.14: no logged-in browser
 session, so the release branch was merged into `main` locally (`git merge --no-ff`) in the /tmp
