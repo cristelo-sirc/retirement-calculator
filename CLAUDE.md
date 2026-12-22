@@ -40,15 +40,17 @@ non-negotiable, audit after every change. Those are not restated here. When work
 first is set by Development Workflow step 1 below (Cris, 2026-12-09).
 What's specific to THIS project:
 
-- **Claude does all testing; Cris does not test.** After every change: deploy, then live browser
+- **Claude does all the testing it can. Ask Cris only for what needs his own phone.** After every change: deploy, then live browser
   testing against the GitHub Pages URL via Chrome MCP. Interact with real UI elements, verify visual
   output, test at desktop (1680px) and mobile (375px). Not complete until live testing passes.
+- **Automated tests:** run the tests for what you changed while you work, and the full suite
+  (`node --test tests/*.test.js`) once before you report. Don't re-run passing tests. For engine math,
+  scoring or saved plans, check as much as you need.
 - **Zero-Trust Logic Protocol.** Role is Compliance Engineer / Legacy Maintainer, not Product
-  Architect. Goal is logic preservation, not feature optimization. The Monte Carlo engine's v9.9
-  baseline is mathematically verified &mdash; preserve it.
+  Architect. Goal is logic preservation, not feature optimization. The current engine (V20.1, checked
+  by the test suite) is the baseline. Preserve it, and change its math only with Cris's approval.
 - **Version references show the number only** (e.g. "V18.1"), no descriptive names or subtitles.
 - **Use HTML entities** (`&mdash;` `&rarr;` `&middot;`) not Unicode, in app copy and docs, to prevent mojibake.
-- **Alert at 75% context capacity** before compaction is needed.
 
 ### Model &amp; Subagent Policy (standing rule, updated 2026-07-24)
 
@@ -217,8 +219,8 @@ combined. No spending is drawn during accumulation. Fixed mortgage is not inflat
 - **`guardrailMult` is logged per year**; the adapter's `guardrailSummary` (`cutShare`, `typicalLow`)
   feeds `cvGuardrailLine` on both layouts. `null` when guardrails are off.
 - Unchanged by design: cuts persist until won back; a win-back needs rate &lt; the win-back threshold AND
-  a grown balance; the block gates on the USER's retire age. The floor is relative to the plan AFTER
-  any slow-go reduction.
+  a grown balance; the block starts when the household's retirement spending starts (either partner;
+  V20.0). The floor is relative to the plan AFTER any slow-go reduction.
 - **Guardrails-off output must stay byte-identical** across any guardrail change &mdash; that was the
   V19.21 release gate (old vs new `compute()` JSON, 15 variants, 5,000 paths).
 
@@ -348,9 +350,11 @@ Don't present them as the plan getting better.
   Before a release that touches reading or saving, open a stored plan with each file swapped for the previous version.
 - **The app re-saves a migrated plan on first load**, so a stored plan grows after a migration
   release. Expected, not a bug.
-- **Scoring reads the latching `everDepleted` flag, not end-state `depletionAge`.** A plan that went
-  broke and recovered has a cleared `depletionAge` but must still score as a failure. Display logic
-  (runway, longevity, banners) must read `everDepleted` / `firstDepletionAge`.
+- **Scoring reads `everShortfall`, only through the adapter's `failedOf()`.** A year with an unpaid
+  bill is a failure even if the balance later recovers. A $0 balance alone is not (V20.0). The engine's
+  own `everDepleted` only records that savings hit $0 and is for display. In the adapter's
+  `medianDepletion` and year-table results, the field named `everDepleted` is already set from
+  `failedOf()`, so banners read that one, never the end-state `depletionAge`.
 - **Shared builders exist so desktop and mobile cannot drift**: `cvGlanceFacts` (glance rows),
   `CV_CHAPTERS` + `CV_PRIVACY_NOTE` (wizard copy), `cvQualifyingMoves` (which moves are shown),
   `computeMoves` (move deltas). Add to the shared builder, never to one layout.
@@ -409,11 +413,12 @@ These are known, deliberate limits currently live in the app. Don't "fix" them s
 
 ### Git and deploy
 
-- **In the Cowork desktop app, this project folder is FUSE-mounted: `unlink`/`rename` are blocked.** A failed `git commit` here
+- **If deleting files in the project folder fails with "Operation not permitted", the folder is mounted
+  in a way that blocks `unlink`/`rename`.** A failed `git commit` there
   can leave a permanent `.git/index.lock`. Do all git WRITES (`add`/`commit`/`merge`/`push`) in a
   disposable clone under `/tmp`, syncing edited files over with `cp`. Read/Write/Edit and read-only
-  git in this folder are fine. Delete CAN be enabled per-session via Cowork's permission prompt, but
-  the /tmp-clone pattern remains standard.
+  git in the folder are fine. An app may offer to allow deletion for the session, but the /tmp-clone
+  pattern remains standard there.
 - **`/tmp` persists across sessions with a different owner** &mdash; use a fresh clone directory name
   each session.
 - **Push auth:** fresh /tmp clones have no credentials; the token lives in the gitignored
@@ -424,22 +429,22 @@ These are known, deliberate limits currently live in the app. Don't "fix" them s
   (the empty `credential.helper=` stops any other helper from saving it). `scripts/deploy.sh`, the
   emergency fallback, still puts the token in its clone URL.
 - **Author commits as `cristelo-sirc <cristelo-sirc@users.noreply.github.com>`.** Authoring as
-  `cristelo@hotmail.com` trips GitHub's email privacy protection and the push is rejected with
+  a personal email address trips GitHub's email privacy protection and the push is rejected with
   `GH007` (V19.15).
 - **The deploy token lacks `workflow` scope, by design.** Any change under `.github/workflows/` needs
   Cris's web-UI commit (Add file &rarr; Create new file) &mdash; a normal content push will be
   refused. Do not broaden the token's scope to work around this.
 - **Releasing to `main`:** only after Cris's "ship it" for the exact tested change (Development
-  Workflow step 3). Where GitHub access allows, open a pull request and merge it. In the Cowork
-  sandbox, where GitHub's API is blocked, merge the release branch into `main` locally with
+  Workflow step 3). Where GitHub access allows, open a pull request and merge it. Where
+  GitHub's API is blocked, merge the release branch into `main` locally with
   `git merge --no-ff` in the /tmp clone and push. The approval is the same either way.
 - **If a Pages deploy fails, check WHICH pipeline produced it first.** `"pages build and deployment"`
   = the legacy branch-build pipeline, which should no longer exist. `"Deploy to GitHub Pages"` = ours
   (`.github/workflows/deploy.yml`, with a required `test` job and 3 deploy attempts at 20s/30s
   backoff). If ours failed, the retry already ran and still lost &mdash; show Cris directly rather
   than silently re-pushing.
-- **In the Cowork sandbox, `api.github.com` and `*.github.io` are blocked by the proxy.** Deployed-site checks must
-  run in the browser (Chrome MCP); Actions/Pages status is readable via a browser-context
+- **If `api.github.com` or `*.github.io` is blocked by the environment's proxy,** deployed-site checks
+  must run in the browser (Chrome MCP); Actions/Pages status is readable via a browser-context
   `fetch('https://api.github.com/...')` (public repo, CORS-allowed).
 
 ### Versioning
