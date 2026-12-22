@@ -156,7 +156,7 @@ const CV_CHAPTERS = [
     why: 'Spending is the single most powerful number in the plan: a $10,000 change here moves your result more than almost any market assumption. Healthcare is asked separately because it changes shape at 65, when Medicare takes over.' },
   { title: 'Guaranteed income',
     blurb: 'Money that shows up whether markets cooperate or not.',
-    why: 'Social Security is inflation-protected income for life, and each year you wait past 62 permanently raises the check — about 8% a year. Your statement at ssa.gov has the exact figure.' },
+    why: 'Social Security is inflation-protected income for life, and each year you wait past 62 permanently raises the check — about 8% a year. Your statement at ssa.gov is the place to start; it assumes you work until 67.' },
   { title: 'Your home',
     blurb: 'Where you’ll live in retirement, and what it costs.',
     why: 'A mortgage is a big cost with an end date; rent is a smaller cost that never ends and rises with inflation. The plan treats them differently, so this one answer reshapes your whole spending curve.' },
@@ -279,7 +279,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
           </div>
           {/* On-screen version stamp (lives here since fill-mode chrome has no footer tag). */}
           <div style={{ marginTop: 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
-            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.0</div>
+            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.1</div>
         </div>
 
         {/* Chapter content + pinned footer */}
@@ -414,7 +414,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               <CSub title="Healthcare">
                 <CField field="healthcare" label="Healthcare / yr to 65" value={params.healthcare} step={1000} min={0} max={60000} onChange={v => update('healthcare', v)} format={money} theme={theme} />
                 <CField field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money} theme={theme}
-                  note={params.healthcare65 === 0 ? '$0 means no health costs after 65. Even the standard Medicare Part B premium alone is about $2,435 a person a year (2026).' : params.healthcare65 === 2435 ? 'This is the 2026 standard Medicare Part B premium alone. It leaves out drug coverage, supplements, dental and out-of-pocket costs.' : undefined} />
+                  note={window.cvHealth65Note(params.healthcare65)} />
                 <CField field="healthcareInflation" label="Healthcare inflation" value={params.healthcareInflation} step={0.5} min={0} max={12} onChange={v => update('healthcareInflation', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" theme={theme} />
               </CSub>
               <CSub title="Later-life changes">

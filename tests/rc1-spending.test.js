@@ -12,17 +12,18 @@ const edge = (n) => A.normalizeParams(JSON.parse(fs.readFileSync(path.join(DIR, 
 const extras = (p, base) => new Promise(res => ME.extrasAsync(p, base, res));
 const seeded = (real) => Object.assign({}, real, { _solverDeterministic: true, _solverSeedBase: 0x5f3759df });
 
+// V20.1: 2027 figures (was cuts in 4,230 = 84.6%; no-adjustment run 4,734). Figures only; see the change log in tests/golden.
 test('Stage 2: case 05 "both unsure" reproduces the review and fills the unknowns', async () => {
   const m = audit('05'), base = ME.compute(m), ex = await extras(m, base);
   const c = base.outcomeCounts, g = base.guardrailSummary;
   assert.equal(c.n - c.funded, 6, '6 of 5,000 fail with adjustments');
-  assert.equal(g.cutCount, 4230); assert.equal(g.cutRate, 84.6);
+  assert.equal(g.cutCount, 4209); assert.equal(g.cutRate, 84.18);
   // RC2 (RC1-06, Cris 2026-12-12): every year below plan counts, so the median is 16 (was 15 under
   // whole-percent rounding; 2,746 of 5,000 paths changed their count -- confirmed by Codex Round 2).
   assert.equal(g.typicalCutYears, 16, 'median 16 years below plan among affected');
   assert.equal(ex.sustainableSpending, 132000); assert.equal(ex.sustainableSpendingNoCuts, 103000);
   assert.equal(ex.noAdjust.n, 5000);
-  assert.equal(ex.noAdjust.funded, 4734, 'entered $100,000 budget, no adjustments: 4,734 of 5,000 funded');
+  assert.equal(ex.noAdjust.funded, 4737, 'entered $100,000 budget, no adjustments: 4,737 of 5,000 funded');
   assert.equal(g.medianCutPct, 19); assert.equal(g.medianCutDollars, 19000);
 });
 

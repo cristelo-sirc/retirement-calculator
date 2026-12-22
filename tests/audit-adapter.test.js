@@ -251,6 +251,7 @@ test('V19.7: compute() exposes rough/strong legacy matching yearTables, correctl
 // changed from $0 to the 2026 Part B premium ($2,435/person, Cris-approved). V19.22 with that same
 // input scores 51; the remaining point is the V20 accuracy fixes (payroll tax in the staggered years,
 // etc.). The gate still pins the sample exactly.
+// V20.1: still 50 with 2027 figures and the 2027 premium ($2,513): 2,508 of 5,000, was 2,517.
 test('V19.7: DEFAULTS score unchanged (regression gate)', () => {
   assert.equal(engine.compute(engine.DEFAULTS).successRate, 50);
 });

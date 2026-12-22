@@ -36,19 +36,20 @@ test('F3g: verdict and the 90% test use the exact rate at every boundary', () =>
   assert.equal(A.successExactOf(many(4500, 5000), 0), 90, '4,500 qualifies exactly');
 });
 
-test('F3g: case 11 (4,477 of 5,000) shows 89, 89.54% in details, and a verdict below On Track', () => {
+// V20.1: 2027 figures (was 4,477 of 5,000 = 89.54%). Figures only; see the change log in tests/golden.
+test('F3g: case 11 (4,483 of 5,000) shows 89, 89.66% in details, and a verdict below On Track', () => {
   const r = ME.compute(audit('11'));
-  assert.equal(r.outcomeCounts.success, 4477);
+  assert.equal(r.outcomeCounts.success, 4483);
   assert.equal(r.successRate, 89);
-  assert.equal(r.successExact, 89.54);
+  assert.equal(r.successExact, 89.66);
   assert.equal(r.verdictWord, 'Tight');
-  assert.match(detailText(r), /4,477 of 5,000 simulations \(89\.54%\)/);
+  assert.match(detailText(r), /4,483 of 5,000 simulations \(89\.66%\)/);
 });
 
 test('F3g: scoreAsync (Welcome) agrees with compute on case 11', async () => {
   const m = audit('11');
   const s = await new Promise(res => ME.scoreAsync(m, res));
-  assert.equal(s.successRate, 89); assert.equal(s.verdictWord, 'Tight'); assert.equal(s.successExact, 89.54);
+  assert.equal(s.successRate, 89); assert.equal(s.verdictWord, 'Tight'); assert.equal(s.successExact, 89.66);
 });
 
 // ---- F2a ----
@@ -71,20 +72,21 @@ test('F2a: zero cases never divide by zero; two zeros need no alert', () => {
 });
 
 // ---- F2a/F2b on case 32 ----
+// V20.1: 2027 figures (was $143,000 at 4,530; next step 4,495; Rule of 55 $161,000 at 4,528, next 4,497). Figures only; see the change log in tests/golden.
 test('F2b + F2a: case 32 confirmed limits, next step up fails, and the $18,000 swing is flagged', async () => {
   const m = audit('32'), base = ME.compute(m), ex = await extras(m, base);
-  assert.equal(ex.sustainableSpending, 143000);
+  assert.equal(ex.sustainableSpending, 144000);
   const real = A.mapToReal(m, 5000);
   const funded = (s, patch) => A.outcomeCountsOf(A.runPaths(Object.assign({}, real, { lifestyleSpending: s }, patch || {})), 0).funded;
-  assert.equal(funded(143000), 4530); assert.equal(funded(144000), 4495);
+  assert.equal(funded(144000), 4509); assert.equal(funded(145000), 4482);
   const r55 = ex.sensitivity.find(x => x.kind === 'rule55');
   assert.equal(r55.material, true); assert.deepEqual(plain(r55.reasons), ['safe']);
-  assert.equal(r55.safeBase, 143000, 'compares CONFIRMED figures'); assert.equal(r55.safeAlt, 161000);
+  assert.equal(r55.safeBase, 144000, 'compares CONFIRMED figures'); assert.equal(r55.safeAlt, 162000);
   const realYes = A.mapToReal(Object.assign({}, m, { rule55: 'all' }), 5000);
   const fundedYes = (s) => A.outcomeCountsOf(A.runPaths(Object.assign({}, realYes, { lifestyleSpending: s })), 0).funded;
-  assert.equal(fundedYes(161000), 4528); assert.equal(fundedYes(162000), 4497);
+  assert.equal(fundedYes(162000), 4509); assert.equal(fundedYes(163000), 4487);
   const t = W.cvScoreAlert(merged(base, ex));
-  assert.match(t.body, /\$161,000 a year instead of \$143,000/);
+  assert.match(t.body, /\$162,000 a year instead of \$144,000/);
 });
 
 test('F2b: before confirmation no safe-to-spend number is shown anywhere', () => {
@@ -100,7 +102,7 @@ test('F2b: before confirmation no safe-to-spend number is shown anywhere', () =>
 test('F2c: Both-alerts shows Roth once, signals one more, lists Rule of 55 in details', async () => {
   const m = edge('both-alerts'), base = ME.compute(m), ex = await extras(m, base), r = merged(base, ex);
   assert.equal(base.successRate, 84);
-  assert.deepEqual(plain(ex.sensitivity.map(x => [x.kind, x.alt, x.material])), [['roth', 63, true], ['rule55', 92, true]]);
+  assert.deepEqual(plain(ex.sensitivity.map(x => [x.kind, x.alt, x.material])), [['roth', 64, true], ['rule55', 92, true]]);   // V20.1: Roth was 63 with 2026 figures
   assert.match(W.cvScoreAlert(r).kicker, /Roth/);
   assert.equal(W.cvMaterialSens(r).length - 1, 1, 'one more warning on the closed control');
   const groups = W.cvScoreDetails(r), change = groups.find(g => g.title === 'What could change your result');
@@ -130,10 +132,11 @@ test('F3d: "without changes" never appears when automatic cuts happened (RC2: oc
   assert.doesNotMatch(c05.verdictBlurb, /without changes/);
   // RC2 (RC1-02): replaces /relies on automatic spending cuts in 85%/. 3,964 of the 4,230 cut paths are
   // funded either way, so the wording states what happened, not a dependence.
-  assert.match(c05.verdictBlurb, /Automatic adjustments reduced spending in 85% of simulations/);
+  // V20.1: 4,209 of 5,000 (84%) with 2027 figures; 4,230 (85%) with 2026.
+  assert.match(c05.verdictBlurb, /Automatic adjustments reduced spending in 84% of simulations/);
   assert.doesNotMatch(c05.verdictBlurb, /relies on|assumes automatic/);
   assert.match(c05.verdictBlurb, /planned 35% reduction at 75 is separate/);
-  assert.equal(W.cvGuardrailLine(c05), 'Automatic adjustments reduced spending in about 85% of simulations.');
+  assert.equal(W.cvGuardrailLine(c05), 'Automatic adjustments reduced spending in about 84% of simulations.');
   assert.equal(W.cvDangerLine(c05), 'Your plan covered expenses in nearly every simulation.');
 });
 
@@ -180,11 +183,12 @@ test('F1 copy: Pension-Zero says income covered everything and never mentions un
   assert.match(detailText(r), /Savings when retirement starts.*\$0/);
 });
 
-test('F3e copy: case 01 names $24,205 at 61 including $3,825 payroll tax', () => {
+// V20.1: $24,105 (was $24,205). By hand: the 2027 joint deduction is $1,000 higher, so tax at 10% is $100 lower.
+test('F3e copy: case 01 names $24,105 at 61 including $3,825 payroll tax', () => {
   const r = ME.compute(audit('01'));
-  assert.deepEqual(JSON.parse(JSON.stringify(r.firstShortfall)), { age: 61, amount: 24205, payroll: 3825, view: 'average' });
-  assert.match(W.cvDangerLine(r), /\$24,205 is short at age 61/);
-  assert.match(detailText(r), /Age 61: \$24,205, including \$3,825 payroll tax/);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.firstShortfall)), { age: 61, amount: 24105, payroll: 3825, view: 'average' });
+  assert.match(W.cvDangerLine(r), /\$24,105 is short at age 61/);
+  assert.match(detailText(r), /Age 61: \$24,105, including \$3,825 payroll tax/);
 });
 
 test('headline label: covering all expenses (and the legacy goal when set)', () => {

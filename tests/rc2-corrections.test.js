@@ -21,6 +21,7 @@ const plain = (o) => JSON.parse(JSON.stringify(o));
 const src = (f) => fs.readFileSync(path.join(ROOT, 'cover-app', f), 'utf8');
 
 // ---- RC1-01 ----
+// V20.1: 2027 figures (was 904 and 717 of 1,000). Figures only; see the change log in tests/golden.
 test('RC1-01: the recommended budget is checked for early Roth use even when the entered one has none', async () => {
   const m = Object.assign({}, edge('both-alerts'), { spending: 40000, userPreTax: 400000, pension: 60000, pensionStartAge: 55, rule55: 'no', numPaths: 1000 });
   const base = ME.compute(m);
@@ -30,13 +31,13 @@ test('RC1-01: the recommended budget is checked for early Roth use even when the
   const it = plain(ex.sensitivity).find(x => x.kind === 'rothAtSafe');
   assert.ok(it, 'a recommendation-only Roth check is reported');
   assert.equal(it.pathShare, 'over 99%');                      // 995 of 1,000
-  assert.equal(it.fundedAtSafe, 904); assert.equal(it.fundedAtSafeStressed, 717);
+  assert.equal(it.fundedAtSafe, 906); assert.equal(it.fundedAtSafeStressed, 725);
   assert.equal(it.safeAlt, 139000); assert.equal(it.material, true); assert.deepEqual(it.reasons, ['safe']);
   const r = merged(base, ex), alert = W.cvScoreAlert(r);
   assert.match(alert.kicker, /recommended budget/);
   assert.match(alert.body, /entered budget of \$40,000 doesn.t use Roth savings early/);
   assert.match(alert.body, /recommended \$149,000/);
-  assert.match(alert.body, /90\.4% of simulations instead of|71\.7% of simulations instead of 90\.4%/);
+  assert.match(alert.body, /90\.6% of simulations instead of|72\.5% of simulations instead of 90\.6%/);
   assert.match(alert.body, /would be \$139,000/);
 });
 
@@ -72,11 +73,12 @@ test('RC1-10: pending, failure after partial delivery, and stale retries end in 
 // ---- RC1-02 ----
 test('RC1-02: case 05 says cuts happened, with the same-markets comparison beside it', () => {
   const base = ME.compute(audit('05'));
-  assert.match(base.verdictBlurb, /Automatic adjustments reduced spending in 85% of simulations/);
+  // V20.1: 84% and 4,737 with 2027 figures (85% and 4,734 with 2026).
+  assert.match(base.verdictBlurb, /Automatic adjustments reduced spending in 84% of simulations/);
   assert.doesNotMatch(base.verdictBlurb, /relies on/);
   const r = merged(base, { sustainableChecked: true, sustainableSpending: 132000, sustainableSpendingNoCuts: 103000,
-    noAdjust: { n: 5000, funded: 4734, success: 4734 }, sensitivity: [] });
-  assert.match(detailText(r), /Covered in 4,994 of 5,000 \(99\.88%\) with adjustments · 4,734 \(94\.68%\) without/);
+    noAdjust: { n: 5000, funded: 4737, success: 4737 }, sensitivity: [] });
+  assert.match(detailText(r), /Covered in 4,994 of 5,000 \(99\.88%\) with adjustments · 4,737 \(94\.74%\) without/);
   assert.match(detailText(r), /planned 35% reduction at 75 happens in every simulation/);
 });
 

@@ -5,15 +5,21 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.0 RC3 (branch `claude/ecstatic-knuth-p7trm7`, built on RC2 530d959; NOT merged or deployed)
-**Resume point (2026-12-12):** RC2 (530d959) implemented the plan Codex and Cris agreed on PR #5 (RC1-01 to
-RC1-13). Codex round 3 left three residuals (RC1-04 cap wording, RC1-07 $0-row check, RC1-08 "savings build");
-RC3 (f094daf) closes them. Release still needs Cris's "ship it". Rollback = V19.22 (2e107be), V20.0
-(bd342235), RC1 (578b80f) or RC2 (530d959). Still open: iPhone Safari 7-day storage test (F11);
-physical-phone check of RC1&ndash;RC3.
+**Current Version:** 20.1 &mdash; released 2026-12-21 through PR #8
+**Resume point (2026-12-21):** V20.1 is the yearly figures refresh: 2027 statutory figures (no formula changes), the
+yearly update reminder, and three wording additions. Cris approved the plan and said "Build it, test it, ship it" on
+2026-12-21. Rollback = V20.0 (main `6c6755a`).
+**Still due: early January 2027**, recheck the official pages for any late law change to 2027 figures (see "Yearly
+figures refresh"). Checked 2026-12-21: H.R. 11373 (SECURE 2.0 corrections; passed December 16, awaiting signature)
+changes no Compass figure and confirms required withdrawals at 75 for people born in 1960 or later (73 if born in 1959).
+V20.1 shipped before January 1, and the plan's separate Codex lookup was not done; an independent Claude reviewer
+looked up every figure and reviewed the build instead (nine findings; see CHANGELOG).
+Closed by Cris 2026-12-21: iPhone Safari 7-day storage test (plan was kept) and the physical-phone check (looks good).
+Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR #5 shows as merged only because RC1 is
+in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -21,8 +27,9 @@ V19.9&ndash;V19.18 detailed releases (Part III, archived 2026-08-06). Every stan
 releases produced has been promoted into this file &mdash; read the archive only when you need
 forensics on a specific release. `BACKLOG.md` and audit reports are local working records, not published.
 
-Seven releases intentionally changed `engine.js` math: **V18.11**, **V19.5**, **V19.6**, **V19.9**,
-**V19.10**, **V19.18**, **V19.21**. Everything else is display-layer.
+Eight releases intentionally changed `engine.js` math: **V18.11**, **V19.5**, **V19.6**, **V19.9**,
+**V19.10**, **V19.18**, **V19.21**, **V20.0**. **V20.1** changed only its yearly figures. Everything else is
+display-layer.
 
 ---
 
@@ -277,6 +284,53 @@ Deriving values instead of using actual simulation data causes mismatches.
   (material = 3+ pts OR verdict change). compute() stays fast and returns `sustainableChecked:false`.
 - **Speed:** a 5,000-path run is ~1.7s vs ~1.4s in V19.22 (measured, Node); accepted for accuracy.
 
+### Yearly figures refresh (V20.1; repeat every fall)
+
+**When.** SSA publishes in October, the IRS and CMS (Medicare) in November. Ship before January 1 so the reminder and
+the figures arrive together, then recheck for a late law change in early January.
+
+**What to change, all to the same new year:**
+1. `engine.js` top block: `MODEL_BASE_YEAR`, deductions, brackets, capital-gains lines, plan limits, SS wage base and
+   earnings limit; and the two threshold and surcharge tables in `calculateIRMAA` (surcharge = Part B + Part D adder).
+2. `real-engine.js`: `PART_B` (year, monthly, annual). **Add the outgoing annual premium to `EARLIER_SAMPLE_PART_B`**,
+   or every stored sample plan turns into a "personal" plan. `PlanRefresh.readStoredPlan` then moves an untouched
+   sample once per browser (`compassSampleYear` holds the year already applied); nothing else to change there.
+3. Typed years: three help entries in `retire-ui.jsx` (static text, checked by a test), and three masthead labels.
+   The after-65 note, the opening-screen reminder and the falls-behind notice read the year themselves.
+4. Leave alone unless the law changes: NIIT, Additional Medicare Tax, taxable-SS lines, senior deduction (ends after
+   2028), RMD table. The top IRMAA line is fixed by law until 2028, then starts rising.
+5. Not refreshed by this list: the `*_PRE_TCJA` tables behind "Assume higher future tax rates" are 2018 dollars, so that
+   stress test overstates tax (README, BACKLOG).
+
+**How to prove it.**
+- **Swap-back gate:** put the old figures back into the finished build (engine, `PART_B`). The PREVIOUS release's own
+  test files must all pass, and the full `compute()` output must match it exactly on all 35 fixtures. Then only
+  figures moved.
+- Type expected values from the official documents, never from `engine.js`. `audit-statutory.test.js` also rebuilds
+  the IRS base-tax column and the CMS surcharges, which catches a mistyped cap or rate.
+- Pinned results change only with a logged reason in `tests/golden/audit-v19.22.golden.js`. The log is a chain: each
+  entry starts where the last one ended.
+- A test plan sitting on a threshold can flip for a good reason (V20.1: G3 went from 6.007% to 5.999% of a 6% trigger).
+  Work it out by hand before touching the test.
+
+**Reading the effect:** a plan's gain from new figures is mostly timing. New tax lines meet costs typed in last year's
+dollars, so 1-point gains tend to vanish once every amount is brought up to date (measured on fixtures 06, 12, 23, 27).
+Don't present them as the plan getting better.
+
+### Yearly update reminder (V20.1)
+
+- Rules live in `plan-refresh.js` (`yearlyReminder`, `yearlyNoteFor`, `readYearlyNote`, `figuresBehind`), wording in
+  `CoverWelcome`. Always the device's LOCAL year: December 31 evening in Texas is already January 1 in UTC.
+- "Done" is a year in its own key, `compassYearlyDone`, never in the plan or a file. The edit stamp can't be used: any
+  single edit moves it. The note is written once, at first launch or file load, from the plan's last-edit year (in
+  December, the current year), so later edits can't mark the year as done.
+- A stored year or an edit date later than this year is ignored: someone previewing the reminder with the clock moved
+  ahead would otherwise switch it off for the real January. If the note can't be saved (full storage), the year just
+  worked out still counts for that visit.
+- Done means: finishing "Update my numbers" with either last answer, "Already done this year", or a new plan. Opening the
+  plan does not count (people tap it just to get in), and neither does leaving the update early.
+- `engine.js` sets `window.COMPASS_FIGURES_YEAR` because a top-level `const` is not on `window`.
+
 ## Adapter &amp; App Architecture Gotchas
 
 - **`normalizeParams` runs at the single `setParams` boundary**, so displayed == persisted ==
@@ -284,6 +338,14 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Migration triggers must check the RAW object, not the merged one.** Plans merged over `DEFAULTS`
   arrive with new keys already present (as `false`, `0`, etc.), so `=== undefined` on the merged
   object never fires. Check `raw.<key>` instead. This bit V19.10 and was designed around in V19.18.
+- **A migration that can't tell "old" from "typed" does not belong in `normalizeParams`** (V20.1). It runs on every edit
+  and again inside every calculation, so the sample-plan move first shipped to review there overwrote a typed $2,435 and
+  gave a different answer the second time. Run it once, where the stored plan is first read, behind a marker. Test what
+  the app does: normalize twice.
+- **A failed read must never become a write** (V20.1). The first render falls back to the sample when the stored plan can't
+  be read, and the mount write then saved that sample over the plan. A release can hand a browser one old file among new
+  ones, and that was enough. `readStored` falls back to the plain read, and an unreadable plan skips the first write.
+  Before a release that touches reading or saving, open a stored plan with each file swapped for the previous version.
 - **The app re-saves a migrated plan on first load**, so a stored plan grows after a migration
   release. Expected, not a bug.
 - **Scoring reads the latching `everDepleted` flag, not end-state `depletionAge`.** A plan that went
@@ -295,6 +357,9 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Percentages: the UI-level `params` object holds whole numbers** (inflation 2.5); the `/100`
   conversion is the adapter's job in `mapToReal`. Reading `results.params` for display shows 0.025%.
 - **Responsive breakpoint is 769px**, app-wide, one switch point.
+- **Anything that opens from an icon must be checked at 375px** (V20.1). `InfoTip` always opened rightward, and phones clip
+  what runs past the edge with no way to scroll to it; `infoTipShift` now slides it left. The page itself never got wider,
+  so a "no sideways scroll" check can't catch this. Open the thing and measure it.
 
 ---
 
@@ -314,11 +379,10 @@ Deriving values instead of using actual simulation data causes mismatches.
 
 These are known, deliberate limits currently live in the app. Don't "fix" them silently.
 
-- **Safe-to-spend is a labeled estimate**, not a full-count-verified number &mdash; a fast bisection
-  at sample count. It's prefixed "~" and says "estimate" in the UI, and returns **null ("None")** when
-  no level reaches ~90%. (This bullet claimed the bisection keeps live recompute "~1s" until V19.19.
-  It does not &mdash; see the measured timings below. The sampling is still a real saving; the ~1s
-  figure was simply never true.)
+- **Safe-to-spend shows only CONFIRMED figures (V20.0).** The fast sample estimate is never displayed:
+  the screen says "Confirming&hellip;" until `extrasAsync` confirms the exact amount at the full path count,
+  and "None" when no level passes the 90% test. A figure at the $2,000,000 search cap reads "at least".
+  (Pre-V20 it was a "~" estimate; that bullet is retired.)
 - **The user's age does not advance on its own.** `currentAge` is a stored number, not a birth date,
   so a plan reopened two years later still plans from the age last entered. Deliberate: deriving age
   from a birth date would move the floor under six dependent fields (retirement age, windfall age,
@@ -327,7 +391,7 @@ These are known, deliberate limits currently live in the app. Don't "fix" them s
   depends on the user acting on the prompt rather than being guaranteed by the app.
 - **No "already retired" state (V19.20).** When a person's age reaches their retirement age, the
   retirement age is moved forward and the plan models more working years, so the score reads
-  optimistic. Disclosed in the update summary and by a persistent Cover note; not fixed (BACKLOG).
+  optimistic. Disclosed in the update summary and by a persistent Cover note; not fixed, and Cris decided (2026-12-12) not to build an "already retired" mode.
 - **The FRA-year SS earnings test is not modeled.** The engine always applies the under-FRA limit; the
   special rule for the year a person reaches FRA needs a birth month the annual model lacks. Disclosed
   in the SS claim-age tooltip, an `engine.js` comment, and the README.
@@ -453,7 +517,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 - `normalizeParams` forces `retireAge > currentAge`, so **the app has no "already retired" state**:
   `stepsFor`'s retired branch is unreachable from stored plans (pinned in `tests/state-fix.test.js`).
   A plan whose age passed its retirement age is modeled as still working. Accepted as a disclosed
-  accuracy risk (Cris, 2026-11-10); the real fix is engine work, in BACKLOG.
+  accuracy risk (Cris, 2026-11-10); Cris decided (2026-12-12) not to build an "already retired" mode; the disclosure stays.
 - `PlanRefresh.trackRetireMove` runs at the `setParams` boundary and keeps a record in
   `localStorage['compassRetireAgeMoved']`; the Cover shows `CoverRetireNote` (shared desktop/mobile
   builder `cvRetireMoveNote`) while the stored retirement age still equals the moved one. The user
@@ -461,7 +525,8 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 - **`CompassIO._justLoaded`** is set on every successful `parsePlan` and consumed at the `setParams`
   boundary: a loaded file is a DIFFERENT plan, so it drops the retirement-age record and the wizard
   position (`compassChapter` / `compassChaptersVisited` in sessionStorage).
-- Live testing must back up and restore `compassRetireAgeMoved` alongside the other two keys.
+- Live testing must back up and restore `compassRetireAgeMoved`, `compassYearlyDone` and `compassSampleYear` alongside the
+  other two keys.
 
 ### Error states (V19.20)
 
@@ -477,10 +542,11 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 
 - **Grade flows against executable invariants, not documentation.** When explaining a computed value,
   compare against the computed value itself, not the raw inputs feeding it.
-- **The untouched-DEFAULTS regression gate is 64/100**, asserted in `audit-adapter.test.js`.
+- **The untouched-DEFAULTS regression gate is 50/100** (V20.0; was 64 &mdash; the change is documented at
+  `tests/audit-adapter.test.js` above the check), asserted in that file. V20.1's 2027 figures left it at 50.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 338 checks (RC3).
+  decide a migration before updating the pin. Suite: 356 checks (V20.1).
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

@@ -1,6 +1,7 @@
 // tests/audit-statutory.test.js — ENGINE-AUDIT-PLAN.md Phase 2b (2026-07 audit)
-// P4: every expected value below is re-derived from PUBLISHED 2026 rules inside this
-// file (IRS Rev. Proc. 2025-32, SSA 2026 COLA fact sheet, CMS 2026 premium notice),
+// P4: every expected value below is re-derived from PUBLISHED 2027 rules inside this
+// file (IRS Rev. Proc. 2026-35, IRS Notice 2026-66, SSA Federal Register notice of
+// 2026-10-26, CMS 2027 fact sheet of 2026-11-17; V20.1, was 2026),
 // never from the engine's own constants. Where the engine diverges from the published
 // rule, the test is marked { todo } and tagged as an audit FINDING — it documents the
 // divergence without failing the suite until a fix is approved.
@@ -20,28 +21,29 @@ const {
 const close = (a, b, msg, tol = 0.01) =>
   assert.ok(Math.abs(a - b) < tol, `${msg}: expected ${b}, got ${a}`);
 
-// ---- Published 2026 oracles (independent of engine.js) --------------------------
+// ---- Published 2027 oracles (independent of engine.js) --------------------------
 const ORACLE = {
-  SD: { Single: 16100, MFJ: 32200 },
+  SD: { Single: 16600, MFJ: 33200 },
   BRACKETS: {
-    Single: [[12400, .10], [50400, .12], [105700, .22], [201775, .24], [256225, .32], [640600, .35], [Infinity, .37]],
-    MFJ: [[24800, .10], [100800, .12], [211400, .22], [403550, .24], [512450, .32], [768700, .35], [Infinity, .37]]
+    Single: [[12800, .10], [52025, .12], [109125, .22], [208325, .24], [264550, .32], [661375, .35], [Infinity, .37]],
+    MFJ: [[25600, .10], [104050, .12], [218250, .22], [416650, .24], [529100, .32], [793650, .35], [Infinity, .37]]
   },
-  CG0: { Single: 49450, MFJ: 98900 },
-  CG15: { Single: 545500, MFJ: 613700 },
+  CG0: { Single: 51050, MFJ: 102100 },
+  CG15: { Single: 563200, MFJ: 633600 },
   NIIT: { Single: 200000, MFJ: 250000 },
-  IRMAA_T: { Single: [109000, 137000, 171000, 205000, 500000], MFJ: [218000, 274000, 342000, 410000, 750000] },
-  // CMS 2026: Part B standard $202.90; tier premiums 1.4x/2.0x/2.6x/3.2x/3.4x
-  // => monthly B surcharges 81.20/202.90/324.60/446.30/487.00.
-  // Part D IRMAA adders: 14.50/37.50/60.40/83.30/91.00.
-  // (V19.9: tier-4 B is 446.30 -> combined 529.60; the V19.5 446.40/529.70 was an error.)
-  IRMAA_SURCHARGE: [95.70, 240.40, 385.00, 529.60, 578.00],
-  SS_EARNINGS_LIMIT: 24480,     // under-FRA annual exempt amount, $1 per $2 over
-  LIMIT_401K: 24500, CATCHUP: 8000, SUPER_CATCHUP: 11250,
-  TOTAL_PLAN: 72000, COMP_LIMIT: 360000, ROTH_CATCHUP_WAGES: 150000,
+  IRMAA_T: { Single: [112000, 141000, 177000, 212000, 500000], MFJ: [224000, 282000, 354000, 424000, 750000] },
+  // CMS 2027: Part B standard $209.40; monthly Part B surcharges and Part D adders per tier.
+  IRMAA_PART_B: [83.70, 209.40, 335.00, 460.60, 502.40],
+  IRMAA_PART_D: [15.40, 39.70, 64.00, 88.30, 96.40],
+  AGED_ACTUARIAL_RATE: 418.70,  // CMS Federal Register notice, 2026-11-19: half of total cost
+  SS_EARNINGS_LIMIT: 25560,     // under-FRA annual exempt amount, $1 per $2 over
+  LIMIT_401K: 25500, CATCHUP: 8500, SUPER_CATCHUP: 11750,
+  TOTAL_PLAN: 75000, COMP_LIMIT: 375000, ROTH_CATCHUP_WAGES: 155000,
   // IRS Uniform Lifetime Table (2022+), used for RMDs at the ages the plan names
   ULT: { 75: 24.6, 80: 20.2, 90: 12.2, 100: 6.4, 110: 3.5, 111: 3.4, 115: 2.9, 120: 2.0 }
 };
+
+ORACLE.IRMAA_SURCHARGE = ORACLE.IRMAA_PART_B.map((b, i) => Math.round((b + ORACLE.IRMAA_PART_D[i]) * 100) / 100);
 
 function oracleOrdinaryTax(income, status) {
   let taxable = Math.max(0, income - ORACLE.SD[status]);
@@ -54,15 +56,38 @@ function oracleOrdinaryTax(income, status) {
   return tax;
 }
 
-test('2b. federal ordinary tax matches an independently derived 2026 oracle (both statuses)', () => {
-  const incomes = [0, 10000, 16100, 16101, 28500, 32200, 57000, 75000, 120000, 150000,
-    236900, 250000, 300000, 435750, 544650, 656700, 800950, 1000000, 2500000];
+test('2b. federal ordinary tax matches an independently derived 2027 oracle (both statuses)', () => {
+  const incomes = [0, 10000, 16600, 16601, 29400, 33200, 58800, 75000, 120000, 150000,
+    251450, 260000, 300000, 449850, 562300, 677975, 826850, 1000000, 2500000];
   for (const status of ['Single', 'MFJ']) {
     for (const inc of incomes) {
       close(calculateFederalOrdinaryTax(inc, status, 1, 1), oracleOrdinaryTax(inc, status),
         `${status} ordinary tax at ${inc}`);
     }
   }
+});
+
+// V20.1: the IRS prints the tax owed at every bracket edge ("$2,560 plus 12% of the excess over...").
+// Reproducing that column checks the caps AND the rates against a second set of published numbers.
+test('2b. V20.1: the tax at every bracket edge equals the base-tax column in Rev. Proc. 2026-35', () => {
+  const BASE = {
+    MFJ: [[25600, 2560], [104050, 11974], [218250, 37098], [416650, 84714], [529100, 120698], [793650, 213290.50]],
+    Single: [[12800, 1280], [52025, 5987], [109125, 18549], [208325, 42357], [264550, 60349], [661375, 199237.75]]
+  };
+  for (const status of ['MFJ', 'Single']) {
+    for (const [edge, tax] of BASE[status]) {
+      close(calculateFederalOrdinaryTax(edge + ORACLE.SD[status], status, 1, 1), tax, `${status} at ${edge}`);
+    }
+  }
+});
+
+// V20.1: Part B surcharges are set by law as 35/50/65/80/85% of total cost, less the standard 25%.
+test('2b. V20.1: CMS surcharges reproduce from the published actuarial rate', () => {
+  const cents10 = (x) => Math.round(x * 10 + 1e-6) / 10;
+  [0.35, 0.50, 0.65, 0.80, 0.85].forEach((share, i) => {
+    close(cents10((share - 0.25) * 2 * ORACLE.AGED_ACTUARIAL_RATE), ORACLE.IRMAA_PART_B[i], `Part B tier ${i + 1}`);
+  });
+  assert.deepEqual(ORACLE.IRMAA_SURCHARGE, [99.10, 249.10, 399.00, 548.90, 598.80]);
 });
 
 test('2b. taxable Social Security worksheet: 0/50/85 tiers against hand-built cases', () => {
@@ -85,31 +110,31 @@ test('2b. taxable Social Security worksheet: 0/50/85 tiers against hand-built ca
   close(calculateTaxableSS(0, 100000, 'MFJ'), 0, 'no SS income');
 });
 
-test('2b. capital gains stacking against 2026 thresholds', () => {
-  // MFJ: ordinary 82200 (taxable 50000 after SD) leaves 48900 of 0% room; gains 60000
-  // -> 48900 at 0%, 11100 at 15% = 1665
-  close(calculateCapGainsTax(60000, 82200, 'MFJ', 1, 1), 1665, 'MFJ 0/15 split');
-  // Single: ordinary 216100 (taxable 200000), gains 400000: 0 room in 0%;
-  // 15% cap 545500-200000=345500 at 15% = 51825; 54500 at 20% = 10900 -> 62725
-  close(calculateCapGainsTax(400000, 216100, 'Single', 1, 1), 62725, 'Single 15/20 split');
-  close(calculateCapGainsTax(98900, 0, 'MFJ', 1, 1), 0, 'gains fill the whole 0% bracket');
+test('2b. capital gains stacking against 2027 thresholds', () => {
+  // MFJ: ordinary 83200 (taxable 50000 after SD) leaves 52100 of 0% room; gains 60000
+  // -> 52100 at 0%, 7900 at 15% = 1185
+  close(calculateCapGainsTax(60000, 83200, 'MFJ', 1, 1), 1185, 'MFJ 0/15 split');
+  // Single: ordinary 216600 (taxable 200000), gains 400000: 0 room in 0%;
+  // 15% cap 563200-200000=363200 at 15% = 54480; 36800 at 20% = 7360 -> 61840
+  close(calculateCapGainsTax(400000, 216600, 'Single', 1, 1), 61840, 'Single 15/20 split');
+  close(calculateCapGainsTax(102100, 0, 'MFJ', 1, 1), 0, 'gains fill the whole 0% bracket');
   // V19.5 (F-CG-SD fix): with $0 ordinary income, the unused SD now shelters gains too
-  // (taxable income 99000-32200=66800 < the 98900 zero-rate cap), so $99,000 of gains
+  // (taxable income 102200-33200=69000 < the 102100 zero-rate cap), so $102,200 of gains
   // is still fully $0 tax -- this is NOT the same case as "100 over the ceiling"
   // anymore. Use nonzero ordinary income (so the SD is already spoken for) to test the
-  // true 0%-ceiling boundary: ord 40000 (taxable 7800), room0 = 98900-7800 = 91100.
-  close(calculateCapGainsTax(99000, 0, 'MFJ', 1, 1), 0, 'unused SD now shelters these gains too (F-CG-SD fix)');
-  close(calculateCapGainsTax(91200, 40000, 'MFJ', 1, 1), 15, '100 over the 0% ceiling (with ordinary income already using the SD)');
+  // true 0%-ceiling boundary: ord 40000 (taxable 6800), room0 = 102100-6800 = 95300.
+  close(calculateCapGainsTax(102200, 0, 'MFJ', 1, 1), 0, 'unused SD now shelters these gains too (F-CG-SD fix)');
+  close(calculateCapGainsTax(95400, 40000, 'MFJ', 1, 1), 15, '100 over the 0% ceiling (with ordinary income already using the SD)');
 });
 
 // FINDING F-CG-SD -- FIXED (V19.5): unused standard deduction now shelters capital
-// gains. Real 2026 law: taxable income = ord + gains - SD, so with $0 ordinary income
-// the first $32,200 (MFJ) of gains is not taxable income at all; the 0% bracket then
-// covers the next $98,900.
+// gains. Real law: taxable income = ord + gains - SD, so with $0 ordinary income
+// the first $33,200 (MFJ, 2027) of gains is not taxable income at all; the 0% bracket then
+// covers the next $102,100.
 test('2b. FIXED F-CG-SD: leftover standard deduction offsets gains', () => {
-  // ord 0, gains 131,100 MFJ. Law: taxable 98,900 -> all inside 0% bracket -> $0.
-  // Engine: (131100-98900)*15% = 4830.
-  close(calculateCapGainsTax(131100, 0, 'MFJ', 1, 1), 0, 'gains sheltered by SD then 0% bracket');
+  // ord 0, gains 135,300 MFJ. Law: taxable 102,100 -> all inside 0% bracket -> $0.
+  // Pre-V19.5 engine: (135300-102100)*15% = 4980.
+  close(calculateCapGainsTax(135300, 0, 'MFJ', 1, 1), 0, 'gains sheltered by SD then 0% bracket');
 });
 
 test('2b. NIIT thresholds and lesser-of rule (both statuses)', () => {
@@ -121,16 +146,15 @@ test('2b. NIIT thresholds and lesser-of rule (both statuses)', () => {
 });
 
 test('2b. state tax approximation: flat rate on ord+gains minus federal SD', () => {
-  close(calculateStateTax(50000, 10000, 0.05, 'MFJ', 1), (50000 + 10000 - 32200) * 0.05, 'MFJ');
+  close(calculateStateTax(50000, 10000, 0.05, 'MFJ', 1), (50000 + 10000 - 33200) * 0.05, 'MFJ');
   close(calculateStateTax(10000, 0, 0.05, 'Single', 1), 0, 'below SD');
   close(calculateStateTax(100000, 0, 0, 'Single', 1), 0, 'zero rate');
 });
 
-test('2b. IRMAA: every 2026 tier boundary ±$1, both statuses', () => {
+test('2b. IRMAA: every 2027 tier boundary ±$1, both statuses', () => {
   for (const status of ['Single', 'MFJ']) {
     const T = ORACLE.IRMAA_T[status];
-    // Engine's published-2026 surcharges (tier 4 corrected to $529.60 in V19.9; V19.5's $529.70 was wrong)
-    const engineSurcharges = [95.70, 240.40, 385.00, 529.60, 578.00];
+    const engineSurcharges = ORACLE.IRMAA_SURCHARGE;   // Part B + Part D, typed from CMS above
     close(calculateIRMAA(T[0] - 1, status, 1), 0, `${status} below first threshold`);
     close(calculateIRMAA(T[0], status, 1), 0, `${status} at first threshold (<= is base)`);
     for (let t = 0; t < 4; t++) {
@@ -148,9 +172,10 @@ test('2b. IRMAA: every 2026 tier boundary ±$1, both statuses', () => {
 
 // FINDING F-IRMAA-T4 -- CORRECTED (V19.9): CMS 2026 tier-4 combined Part B + Part D
 // surcharge is 446.30 + 83.30 = $529.60/mo. V19.5 changed this to $529.70 citing Part B
-// 446.40, which was wrong per the official CMS 2026 fact sheet; V19.9 restores $529.60.
-test('2b. F-IRMAA-T4: tier-4 surcharge matches CMS 2026 exactly ($529.60)', () => {
-  close(calculateIRMAA(411000, 'MFJ', 1), ORACLE.IRMAA_SURCHARGE[3] * 12, 'MFJ tier 4 vs CMS');
+// 446.40, which was wrong per the official CMS 2026 fact sheet; V19.9 restored $529.60.
+// V20.1: CMS 2027 tier 4 is 460.60 + 88.30 = $548.90, above $424,000 joint.
+test('2b. F-IRMAA-T4: tier-4 surcharge matches CMS 2027 exactly ($548.90)', () => {
+  close(calculateIRMAA(425000, 'MFJ', 1), 548.90 * 12, 'MFJ tier 4 vs CMS');
 });
 
 test('2b. IRMAA inside simulatePath: 2-year MAGI lookback and per-person doubling', () => {
@@ -180,7 +205,7 @@ test('2b. IRMAA inside simulatePath: 2-year MAGI lookback and per-person doublin
     `age-70 spending should realign once conversions leave the lookback window (diff ${Math.round(spendDiff4)})`);
 
   // Per-person doubling: same plan but spouse only 63 -> one covered person until
-  // spouse turns 65 two years in. Spending 250k keeps MAGI above the 218k MFJ tier.
+  // spouse turns 65 two years in. Spending 250k keeps MAGI above the 224k MFJ tier.
   const gap = simulatePath(auditParams({
     ...base, lifestyleSpending: 250000, spouseAge: 63, spouseRetireAge: 63
   }), 0);
@@ -264,9 +289,9 @@ test('2b. spousal benefit: 50% cap, tiered early reduction, no delayed credits, 
 });
 
 test('2b. SS earnings test at simulation year 0 (no inflation distortion)', () => {
-  // claim 62 while earning 30,000 part-time; limit 24,480 -> reduction (5,520)/2 = 2,760
+  // claim 62 while earning 30,000 part-time; limit 25,560 -> reduction (4,440)/2 = 2,220
   close(calculateSSBenefit(10000, 62, 62, 67, 0.028, 30000, ORACLE.SS_EARNINGS_LIMIT),
-    10000 * 0.70 - 2760, 'benefit reduced $1 per $2 over the exempt amount');
+    10000 * 0.70 - 2220, 'benefit reduced $1 per $2 over the exempt amount');
   // at/after FRA no reduction
   close(calculateSSBenefit(10000, 67, 67, 67, 0.028, 500000, ORACLE.SS_EARNINGS_LIMIT),
     10000, 'earnings test ends at FRA');
@@ -288,11 +313,11 @@ test('2b. FIXED F-SS-EARNTEST-INFL: earnings-test reduction is inflated exactly 
     stockReturn: 0, bondReturn: 0, stockAllocation: 1, taxableGainRatio: 0
   });
   const run = simulatePath(p, 0);
-  // Correct nominal benefit in year i: (PIA*0.70)*infl - (40000*infl - 24480*infl)/2
-  //   = infl * (14000 - 7760) = infl * 6240.
+  // Correct nominal benefit in year i: (PIA*0.70)*infl - (40000*infl - 25560*infl)/2
+  //   = infl * (14000 - 7220) = infl * 6780.
   for (let i = 0; i < run.log.length; i++) {
     const infl = Math.pow(1.10, i);
-    const expected = infl * (20000 * 0.70 - (40000 - 24480) / 2);
+    const expected = infl * (20000 * 0.70 - (40000 - 25560) / 2);
     close(run.log[i].ssIncome, expected, `year ${i} SS after earnings test`, 1);
   }
 });
@@ -321,12 +346,12 @@ test('2b. FIXED F-RMD-110: divisor keeps falling beyond age 110', () => {
   close(getDistributionPeriod(120), ORACLE.ULT[120], 'ULT at 120');
 });
 
-test('2b. contribution limits: 2026 values, age steps, inflation growth, Roth catch-up gate', () => {
-  // age 64 reversion: super catch-up (60-63) reverts to the regular 8,000
+test('2b. contribution limits: 2027 values, age steps, inflation growth, Roth catch-up gate', () => {
+  // age 64 reversion: super catch-up (60-63) reverts to the regular 8,500
   const age63 = calculateWorkplaceContributions(400000, 63, 1, 0, 'pretax', 'pretax', 1, 100000);
   const age64 = calculateWorkplaceContributions(400000, 64, 1, 0, 'pretax', 'pretax', 1, 100000);
   close(age63.employeeTotal, ORACLE.LIMIT_401K + ORACLE.SUPER_CATCHUP, 'age 63 super catch-up');
-  close(age64.employeeTotal, ORACLE.LIMIT_401K + ORACLE.CATCHUP, 'age 64 reverts to 8,000');
+  close(age64.employeeTotal, ORACLE.LIMIT_401K + ORACLE.CATCHUP, 'age 64 reverts to 8,500');
   // 49 vs 50 boundary
   const age49 = calculateWorkplaceContributions(400000, 49, 1, 0, 'pretax', 'pretax', 1, 100000);
   const age50 = calculateWorkplaceContributions(400000, 50, 1, 0, 'pretax', 'pretax', 1, 100000);
@@ -337,17 +362,17 @@ test('2b. contribution limits: 2026 values, age steps, inflation growth, Roth ca
   close(inflated.employeeTotal, (ORACLE.LIMIT_401K + ORACLE.CATCHUP) * 1.5, 'employee limit × 1.5');
   close(inflated.employeeTotal + inflated.employerTotal,
     (ORACLE.TOTAL_PLAN + ORACLE.CATCHUP) * 1.5, 'annual additions × 1.5');
-  // compensation cap: employer % applies to at most 360,000 × mult
+  // compensation cap: employer % applies to at most 375,000 × mult
   const comp = calculateWorkplaceContributions(1000000, 40, 0, 0.10, 'pretax', 'pretax', 1, 1000000);
   close(comp.employerTotal, ORACLE.COMP_LIMIT * 0.10, 'employer rate on capped compensation');
-  // Roth catch-up gate rides prior-year wages ABOVE 150,000 × mult
-  const gateAt = calculateWorkplaceContributions(200000, 55, 1, 0, 'pretax', 'pretax', 1, 150000);
-  const gateOver = calculateWorkplaceContributions(200000, 55, 1, 0, 'pretax', 'pretax', 1, 150001);
-  close(gateAt.forcedRothCatchup, 0, 'at exactly 150,000: not forced');
+  // Roth catch-up gate rides prior-year wages ABOVE 155,000 × mult
+  const gateAt = calculateWorkplaceContributions(200000, 55, 1, 0, 'pretax', 'pretax', 1, 155000);
+  const gateOver = calculateWorkplaceContributions(200000, 55, 1, 0, 'pretax', 'pretax', 1, 155001);
+  close(gateAt.forcedRothCatchup, 0, 'at exactly 155,000: not forced');
   close(gateOver.forcedRothCatchup, ORACLE.CATCHUP, '$1 over: catch-up forced to Roth');
   // gate threshold also inflates
   const gateInfl = calculateWorkplaceContributions(400000, 55, 1, 0, 'pretax', 'pretax', 2, 250000);
-  close(gateInfl.forcedRothCatchup, 0, 'threshold doubles with inflation (250k < 300k)');
+  close(gateInfl.forcedRothCatchup, 0, 'threshold doubles with inflation (250k < 310k)');
 });
 
 test('2b. prior-year wages: explicit value first year, modeled salary thereafter (engine loop)', () => {
@@ -359,10 +384,10 @@ test('2b. prior-year wages: explicit value first year, modeled salary thereafter
     userSavingsDest: 'pretax', lifestyleInflation: 0,
     stockReturn: 0, bondReturn: 0, stockAllocation: 1
   }), 0);
-  // year 0: 40k desired -> 24.5k regular + 8k catch-up, all pre-tax (prior wages 100k)
-  close(run.log[0].employeeContribution, 32500, 'year-0 employee total at limit');
+  // year 0: 40k desired -> 25.5k regular + 8.5k catch-up, all pre-tax (prior wages 100k)
+  close(run.log[0].employeeContribution, 34000, 'year-0 employee total at limit');
   // Detect Roth routing via ordinary income: Roth contributions stay in ordIncome.
-  // year 0 ordIncome = salary - pretax 32.5k = 127.5k; year 1 = salary - 24.5k = 135.5k
-  close(run.log[0].ordIncome, 160000 - 32500, 'year 0: all deferrals pre-tax');
-  close(run.log[1].ordIncome, 160000 - 24500, 'year 1: catch-up forced to Roth (stays taxable)');
+  // year 0 ordIncome = salary - pretax 34k = 126k; year 1 = salary - 25.5k = 134.5k
+  close(run.log[0].ordIncome, 160000 - 34000, 'year 0: all deferrals pre-tax');
+  close(run.log[1].ordIncome, 160000 - 25500, 'year 1: catch-up forced to Roth (stays taxable)');
 });

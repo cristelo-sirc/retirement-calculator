@@ -32,11 +32,11 @@ const FIELD_INFO = {
   salaryGrowth: { help: 'Average yearly raise until you retire. 0% means unchanged dollar pay.', detail: 'Your salary compounds at this rate every year until your retirement age — it is separate from inflation, so changing one does not change the other. Raises grow your contributions, wages, and taxes; they do not change the Social Security benefit you entered, which is its own input.' },
   spouseSalaryGrowth: { help: 'Average yearly raise until your partner retires. 0% means unchanged dollar pay.', detail: 'Your partner’s salary compounds at this rate every year until their retirement age, independent of both inflation and your own raise. It grows their contributions, wages, and taxes; it does not change the Social Security benefit you entered for them.' },
   savingsRate: { help: 'The share of salary you save each year.', detail: 'This comes out of your pay. Pre-tax contributions lower current taxable income; Roth contributions do not.' },
-  priorYearWages: { help: 'Used for catch-up contribution rules at 50+.', detail: 'If you are 50 or older, enter Social Security wages from W-2 Box 3 for the employer sponsoring this plan. The 2026 Roth catch-up rule uses this figure—not your current salary—to decide whether catch-up contributions must be Roth.' },
+  priorYearWages: { help: 'Used for catch-up contribution rules at 50+.', detail: 'If you are 50 or older, enter Social Security wages from W-2 Box 3 for the employer sponsoring this plan. The 2027 Roth catch-up rule uses this figure—not your current salary—to decide whether catch-up contributions must be Roth.' },
   employerContributionRate: { help: 'Match plus profit sharing, as a % of salary.', detail: 'Enter the actual match or other employer contribution as a percent of salary. It grows your retirement account without reducing take-home pay and is subject to the separate employee-plus-employer limit.' },
   employerContributionDest: { help: 'Where the match lands.', detail: 'Most employer contributions are traditional pre-tax money. Choose Roth only if your plan specifically lets you designate employer matching or nonelective contributions as Roth; Roth employer money is taxable in the contribution year.' },
   spouseSalary: { help: 'Gross pay before taxes and deductions.', detail: 'Combined with their employee and employer contribution rates to model yearly additions before retirement.' },
-  spousePriorYearWages: { help: 'Used for catch-up rules at 50+.', detail: 'For a partner age 50 or older, enter W-2 Box 3 Social Security wages from the employer sponsoring the plan. This controls whether 2026 catch-up contributions must be Roth.' },
+  spousePriorYearWages: { help: 'Used for catch-up rules at 50+.', detail: 'For a partner age 50 or older, enter W-2 Box 3 Social Security wages from the employer sponsoring the plan. This controls whether 2027 catch-up contributions must be Roth.' },
   spouseSavingsRate: { help: 'Share of salary saved each year.', detail: 'This is the employee contribution taken from your partner’s pay; employer money is entered separately.' },
   spouseSavingsDest: { help: 'Where new savings land.', detail: 'Pre-tax contributions lower current taxes but are taxed on withdrawal; Roth contributions are taxed now but generally tax-free later. Split puts half in each.' },
   spouseEmployerContributionRate: { help: 'Match plus profit sharing.', detail: 'Enter the actual match or other employer contribution as a percent of salary. It does not reduce take-home pay and is subject to workplace-plan limits.' },
@@ -52,10 +52,10 @@ const FIELD_INFO = {
 
   ssBenefit: {
     help: 'From your statement, in today’s dollars.',
-    detail: 'Your estimated yearly benefit at full retirement age (67) — take the monthly figure on your Social Security statement at ssa.gov and multiply by 12. Claiming earlier reduces it; waiting until 70 increases it about 8% per year.',
+    detail: 'Your estimated yearly benefit at full retirement age (67) — take the monthly figure on your Social Security statement at ssa.gov and multiply by 12. Claiming earlier reduces it; waiting until 70 increases it about 8% per year. Your statement assumes you keep working at your current pay until 67. If you plan to stop earlier, your real benefit will usually be lower, so use an estimate based on the age you plan to stop.',
   },
   ssClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. You can claim from 62 to 70; waiting past 67 increases the annual benefit. Note: if you claim before full retirement age (67) AND have part-time earnings, the plan applies the standard under-67 earnings test ($1 withheld per $2 over the annual limit). It does NOT model the more generous special rule for the single year you REACH 67, so benefits in that one transition year may be modeled slightly low.' },
-  spouseSS: { help: 'From your partner’s statement.', detail: 'Your partner’s estimated yearly Social Security at their full retirement age. Couples can stagger claim ages to balance income and survivor benefits.' },
+  spouseSS: { help: 'From your partner’s statement.', detail: 'Your partner’s estimated yearly Social Security at their full retirement age. Couples can stagger claim ages to balance income and survivor benefits. Their statement assumes they keep working at their current pay until 67. If they plan to stop earlier, their real benefit will usually be lower, so use an estimate based on the age they plan to stop.' },
   spouseClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. Set it independently from yours; delaying the higher earner can improve the survivor benefit.' },
   enableSpousalBenefit: { help: 'Can top up the lower earner’s check.', detail: 'When on, the lower earner can receive up to half of the higher earner’s full benefit if that exceeds their own. Worth enabling when one partner earned much more than the other.' },
 
@@ -77,7 +77,7 @@ const FIELD_INFO = {
 
   savingsDest: { help: 'Where new savings land.', detail: 'Pre-tax (traditional 401k/IRA) lowers today’s taxes but is taxed on withdrawal; Roth is taxed now but tax-free later. Split puts half in each. This shapes your future tax bill, not how much you save.' },
 
-  healthcare65: { help: 'Medicare premiums, supplements, out-of-pocket.', detail: 'Medicare premiums plus out-of-pocket costs once you’re eligible at 65, per person, in today’s dollars. Added on top of your spending for the rest of the plan. The sample plan uses $2,435, the 2026 standard Medicare Part B premium alone; most people pay more once drug coverage, a supplement, dental and out-of-pocket costs are added. Leaving this at $0 understates a real, lifelong cost.' },
+  healthcare65: { help: 'Medicare premiums, supplements, out-of-pocket.', detail: 'Medicare premiums plus out-of-pocket costs once you’re eligible at 65, per person, in today’s dollars. Added on top of your spending for the rest of the plan. The sample plan uses $2,513, the 2027 standard Medicare Part B premium alone; most people pay more once drug coverage, a supplement, dental and out-of-pocket costs are added. Leaving this at $0 understates a real, lifelong cost.' },
   healthcareInflation: { help: 'Medical costs rise faster than everyday prices.', detail: 'Medical costs have historically grown faster than general inflation, so this is set higher than the everyday inflation figure by default.' },
   spendingReduction: { help: 'Many people naturally slow down in their 80s.', detail: 'Research shows spending often tapers in the “slow-go” years. Turn this on to model a permanent step-down in the budget from a chosen age onward.' },
   spendingReductionAge: { help: 'When the slowdown starts.', detail: 'From this age, your annual spending drops by the percentage below and stays there for the rest of the plan.' },
@@ -121,6 +121,14 @@ const FIELD_INFO = {
 
 // Small "i" affordance that reveals a field's deeper explanation on hover,
 // focus, or tap. Theme-aware; popover floats below-right and never blocks input.
+// V20.1: how far to slide the popover left so all of it stays on the screen (0 or negative). It used
+// to open rightward from the icon no matter what, so on a 375px phone 61 of 83 were cut off where
+// nobody could scroll to them.
+const INFO_TIP_WIDTH = 232;
+function infoTipShift(iconLeft, screenWidth) {
+  const room = screenWidth - 10 - INFO_TIP_WIDTH - iconLeft;   // 10px clear of the right edge
+  return room >= 0 ? 0 : Math.max(room, 10 - iconLeft);        // and never past the left edge
+}
 function InfoTip({ field, label, text, theme }) {
   const t = theme || {};
   const ink = t.ink || '#1a1815';
@@ -130,9 +138,23 @@ function InfoTip({ field, label, text, theme }) {
   const body = t.body || 'Inter, system-ui, sans-serif';
   const detail = text || (field && FIELD_INFO[field] && FIELD_INFO[field].detail) || '';
   const [open, setOpen] = React.useState(false);
+  // Measured from the icon when the popover opens, before the browser paints it, and again if the
+  // screen changes size while it is open (turning a phone).
+  const wrapRef = React.useRef(null);
+  const [shift, setShift] = React.useState(0);
+  React.useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      if (wrapRef.current) setShift(infoTipShift(wrapRef.current.getBoundingClientRect().left, document.documentElement.clientWidth));
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open]);
   if (!detail) return null;
   return (
     <span
+      ref={wrapRef}
       style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
@@ -154,14 +176,15 @@ function InfoTip({ field, label, text, theme }) {
         <span
           role="tooltip"
           style={{
-            position: 'absolute', top: 'calc(100% + 7px)', left: 0,
-            width: 232, background: paper, color: ink, border: `1px solid ${ink}`,
+            position: 'absolute', top: 'calc(100% + 7px)', left: shift,
+            width: INFO_TIP_WIDTH, background: paper, color: ink, border: `1px solid ${ink}`,
             padding: '11px 13px', fontFamily: body, fontSize: 12, lineHeight: 1.5, fontWeight: 400,
             letterSpacing: 0, textTransform: 'none', zIndex: 50,
             boxShadow: '0 6px 22px rgba(0,0,0,0.16)', textAlign: 'left',
           }}
         >
-          <span style={{ position: 'absolute', bottom: '100%', left: 8,
+          {/* The pointer stays under the icon when the popover slides. */}
+          <span style={{ position: 'absolute', bottom: '100%', left: Math.min(8 - shift, INFO_TIP_WIDTH - 22),
             width: 0, height: 0, borderLeft: '6px solid transparent', borderRight: '6px solid transparent',
             borderBottom: `6px solid ${ink}` }} />
           {detail}
@@ -304,4 +327,4 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
   );
 }
 
-Object.assign(window, { FIELD_INFO, InfoTip, DiffChip, NumericStepper });
+Object.assign(window, { FIELD_INFO, InfoTip, infoTipShift, DiffChip, NumericStepper });

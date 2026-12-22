@@ -8,15 +8,19 @@ projection with a plain-English verdict.
 
 ## Current release
 
-**V20.0 RC1** (2026-12-11, candidate on branch `v20.0-rc1`, not deployed): a simulation fails only when an expense goes unpaid (a $0 balance alone is not a failure), the score rounds down, only confirmed safe-to-spend figures are shown, a with/without-adjustments spending analysis, and a reconciled year table. See `CHANGELOG.md`.
+**V20.1** (2026-12-21) is the yearly figures refresh. Every tax, 401(k), Social Security and Medicare
+figure is now the official 2027 one; no formula changed. The opening screen also asks for a yearly
+update of your own numbers from January 1 until it's done, and says so if Compass's own figures ever
+fall behind the calendar.
 
-**V20.0** (2026-12-11) is an accuracy release from an independent audit of V19.22: a future now
-fails if any year's bills go unpaid; Social Security earnings test on job pay with credit back at 67,
-spousal top-ups added correctly, pension raises from the first payment; RMDs from last year's
-balance; over-65 deductions; payroll tax; the 10% penalty before 59&frac12; with a Rule of 55
-question; household-level guardrails; an honest Results screen (one alert at most, details
-collapsed, safe-to-spend confirmed across all futures); and safer plan-file loading. See
-`CHANGELOG.md` for the full list and disclosed simplifications.
+**V20.0** (2026-12-12) is an accuracy release from an independent audit of V19.22: a simulation fails
+only when a year's bills go unpaid (a $0 balance alone is not a failure), and the score rounds down.
+Social Security earnings test on job pay with credit back at 67, spousal top-ups added correctly,
+pension raises from the first payment; RMDs from last year's balance; over-65 deductions; payroll
+tax; the 10% penalty before 59&frac12; with a Rule of 55 question; household-level guardrails; an
+honest Results screen (one alert at most, details collapsed, safe-to-spend confirmed across all
+simulations); and safer plan-file loading. See `CHANGELOG.md` for the full list and disclosed
+simplifications.
 
 The notes below describe **V19.9** and earlier. The app is organized into four screens:
 **Input Data** (the questionnaire), **Results** (score, verdict, plan-at-a-glance, paycheck,
@@ -47,7 +51,10 @@ exactly what you entered; each later balance belongs to the following birthday).
 - Salary, contributions, retirement spending, Social Security, Medicare, pensions, RMDs, housing,
   and conversions are applied during the age when they occur.
 - The resulting portfolio balance is assigned to the next birthday.
-- A path succeeds when it remains solvent and, when entered, also meets the legacy goal.
+- A path succeeds when every year's bills and taxes are paid and, when entered, it also meets the
+  legacy goal. Savings reaching $0 is reported separately; on its own it is not a failure.
+- Tax, contribution, Social Security and Medicare rules start from the official 2027 figures and are
+  projected forward from there. They are refreshed once a year.
 - Projection charts show today’s entered balance followed by annual ending balances through the
   planning age.
 
@@ -64,16 +71,23 @@ Additional disclosed limitations:
 - **Ending balances and the legacy goal are future (nominal) dollars** — not adjusted for inflation,
   so they buy less than the same number today. The Charts year-by-year table has a today's-dollars
   toggle.
-- **"Safe to spend" is a fast estimate**, not a full-precision figure; it is labeled as such.
+- **"Safe to spend" takes a few seconds.** It reads "Confirming" until the exact amount has passed the
+  90% test across all simulations. A figure at the $2,000,000 search limit reads "at least".
 - **The full-retirement-age-year Social Security earnings test is not modeled.** Compass always
   applies the standard under-67 earnings limit and does not apply the more generous special rule for
   the single year a person reaches full retirement age (that rule needs a birth month the annual
   model does not track). Only affects people who claim before 67 while still earning.
+- **Medicare's income-based surcharges stay at their 2027 dollar amounts** in later years; the income
+  lines that trigger them do rise. A household that pays them for many years reads slightly better than
+  it should. Growing the amounts too changed no test plan's score, but few futures in those plans pay
+  one (6% at most).
+- **"Assume higher future tax rates" uses the pre-2017 brackets in 2018 dollars**, so that stress test
+  (off by default) overstates the tax.
 - The flat state-tax rate does not honor state-specific Social Security or pension exemptions.
 
 ## Verification
 
-The automated checks (95 tests) cover timeline boundaries, contribution growth and limits, tax and
+The automated checks (356 tests) cover timeline boundaries, contribution growth and limits, tax and
 Medicare baselines, Social Security, housing, healthcare, saved-plan compatibility, exact numerical
 entry, and complete input/help coverage. V19.9 adds permanent invariants for the household-cash
 identity (every retired year is funded), the sustainable-spending solver, shared parameter

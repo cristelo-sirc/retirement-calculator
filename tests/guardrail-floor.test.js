@@ -41,15 +41,17 @@ test('G2. the gauge counts housing and healthcare the portfolio pays', () => {
 });
 
 test('G3. the gauge counts last year\'s taxes', () => {
-  // $58k spending from $1.1M, no income. Roth (no tax): year-1 gauge = 58,000 / 1,042,000 = 5.57% -> no trim.
-  // Pre-tax: year-0 tax ~$5.4k, so year-1 gauge = (58,000 + tax) / ~1,036,600 = ~6.1% -> trim.
-  const roth = simulatePath(flat({ userRothBalance: 1100000, lifestyleSpending: 58000 }), 0);
-  const pre = simulatePath(flat({ userPreTaxBalance: 1100000, lifestyleSpending: 58000 }), 0);
+  // $59k spending from $1.1M, no income. Roth (no tax): year-1 gauge = 59,000 / 1,041,000 = 5.67% -> no trim.
+  // Pre-tax, by hand (2027, single, 65: deductions 16,600 + 2,100 + 6,000 = 24,700): draw W = 59,000 +
+  // 1,280 + 12% x (W - 24,700 - 12,800) = $63,386, tax $4,386; gauge = 63,386 / 1,036,614 = 6.11% -> trim.
+  // V20.1: was $58k, which sat on the 6% edge (6.007% with 2026 figures, 5.999% with 2027).
+  const roth = simulatePath(flat({ userRothBalance: 1100000, lifestyleSpending: 59000 }), 0);
+  const pre = simulatePath(flat({ userPreTaxBalance: 1100000, lifestyleSpending: 59000 }), 0);
   close(roth.log[1].guardrailMult, 1, 'Roth: no trim');
   close(pre.log[1].guardrailMult, 0.9, 'pre-tax: trimmed because taxes are part of the draw');
-  const t0 = pre.log[0].taxBill, gauge = (58000 + t0) / pre.log[0].totalBal;
-  assert.ok(t0 > 4000 && t0 < 7000, `year-0 tax is plausible: ${t0}`);
-  assert.ok(gauge > 0.06 && 58000 / pre.log[0].totalBal < 0.06, 'taxes are what push it over the ceiling');
+  const t0 = pre.log[0].taxBill, gauge = (59000 + t0) / pre.log[0].totalBal;
+  assert.ok(Math.abs(t0 - 4386) <= 1, `year-0 tax matches the hand calculation: ${t0}`);
+  assert.ok(gauge > 0.06 && 59000 / pre.log[0].totalBal < 0.06, 'taxes are what push it over the ceiling');
 });
 
 test('G4. a paycheck year\'s tax is not used as the next year\'s estimate', () => {
