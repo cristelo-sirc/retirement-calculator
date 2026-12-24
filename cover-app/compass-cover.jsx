@@ -201,6 +201,9 @@ function cvScoreDetails(results) {
   sec.rows.push({ label: 'Used up savings after retirement began', value: c.depleted ? ME.shareText(c.depleted, n) + ' of simulations' : 'No simulation' });
   var ea = results.earlyAccess;
   if (ea && ea.penaltyPaths > 0) sec.rows.push({ label: '10% early-withdrawal penalty (included)', value: ME.shareText(ea.penaltyPaths, n) + ' of simulations' + (ea.medianPenalty > 0 ? ', about ' + fmt(ea.medianPenalty, { compact: true }) + ' in a typical one' : '') });
+  // V20.2: the extra tax on conversions made while everyone still works comes out of savings. Say how much.
+  var ct = results.conversionTax;
+  if (ct && ct.years > 0) sec.rows.push({ label: 'Tax on Roth conversions before you retire', value: 'About ' + fmt(ct.total / ct.years, { compact: true }) + ' a year, paid from savings (average markets, ' + ct.years + (ct.years === 1 ? ' year)' : ' years)') });
   if (!p.enableGuardrails) sec.rows.push({ label: 'Highest spending passing the 90% test', value: limit(results.sustainableSpending, results.sustainableCapped) });
   // RC3 (RC1-08): no "savings build" claim -- an ending balance doesn't show savings grew (a windfall
   // can be drawn down to it). The $0 starting row above and the coverage rows are the facts.
@@ -341,7 +344,7 @@ function cvRetireMoveNote(warnings) {
     body: parts.join(' ') + ' Compass can only plan a retirement that’s still ahead, so this plan assumes ' +
       (warnings.length > 1 ? 'more working and saving years' : 'more working and saving') +
       ' than you may have. The score may look better than your situation. If you’ve already retired, ' +
-      'Compass can’t model that yet. Set the retirement age yourself in Input Data to clear this note.'
+      'Compass can’t model that yet. Set the retirement age yourself in My numbers to clear this note.'
   };
 }
 window.cvRetireMoveNote = cvRetireMoveNote;
@@ -371,7 +374,7 @@ function cvConflictNote(params) {
   if (!list.length) return null;
   return { kicker: list.length > 1 ? 'Check these settings' : 'Check this setting',
     items: list.map(function (c) { return c.text; }),
-    footer: 'The score uses these settings as entered. Fix them in Input Data to clear this note.' };
+    footer: 'The score uses these settings as entered. Fix them in My numbers to clear this note.' };
 }
 window.cvConflictNote = cvConflictNote;
 
@@ -458,8 +461,7 @@ function cvGlanceFacts(params, results) {
       sub: (p.legacyGoal || 0) > 0 ? 'target left at the end (future $)' : 'no target set' },
     { label: 'Plan horizon', value: 'Ages ' + startAge + '–' + p.endAge,
       sub: (p.endAge - startAge) + ' years' + (couple ? ' (your timeline)' : '') },
-    { label: 'Monthly paycheck', value: fmt(pc.total || 0) + '/mo',
-      sub: 'once fully retired' },
+    cvPaycheckFact(pc),   // V20.2: names the age, the kind of dollars, and any shortfall
     // V19.16: the key assumptions driving the Monte Carlo, grouped together at the end so
     // the score above is interpretable. Params here are whole-number percentages (inflation
     // 2.5, stockReturn 7.0, bondReturn 3.5, guardrailAdjustment 10) — the /100 conversion is
@@ -485,6 +487,46 @@ function cvGlanceFacts(params, results) {
   return facts;
 }
 window.cvGlanceFacts = cvGlanceFacts;
+
+// V20.2: the paycheck, in words. The figures are that year's (future) dollars, which nothing on screen said:
+// the sample's $14,791 at 67 is about $11,000 today. And in a plan that can't cover its first retired year,
+// the sources add up to what the plan CAN pay, so "you'll need $2,540/mo" sat beside "$10,299/mo is what
+// you spend". Shared by desktop and phone.
+function cvPaycheckFact(pc) {
+  var fmt = window.MockEngine.formatCurrency, near = function (n) { return fmt(Math.round((n || 0) / 100) * 100); };
+  pc = pc || {};
+  var when = pc.fullyRetired === false ? 'in the plan\u2019s last year' : 'at ' + pc.atAge + ', once fully retired';
+  if ((pc.unpaid || 0) > 0.5) return { label: 'Monthly paycheck', value: fmt((pc.total || 0) + (pc.windfall || 0)) + '/mo',
+    sub: when + ' \u00b7 short of the ' + fmt(pc.needed) + ' you\u2019d need, both in that year\u2019s dollars' };
+  return { label: 'Monthly paycheck', value: fmt(pc.total || 0) + '/mo',
+    sub: when + ' \u00b7 about ' + near(pc.today) + ' in today\u2019s dollars' };
+}
+window.cvPaycheckFact = cvPaycheckFact;
+function cvPaycheckStory(params, pc) {
+  var fmt = window.MockEngine.formatCurrency, near = function (n) { return fmt(Math.round((n || 0) / 100) * 100); };
+  params = params || {}; pc = pc || {};
+  var short = (pc.unpaid || 0) > 0.5, paid = (pc.total || 0) + (pc.windfall || 0), fromSavings = (pc.portfolio || 0) > 0.5;
+  var hasSS = (params.ssBenefit || 0) > 0 || (params.hasPartner && (params.spouseSS || 0) > 0);
+  var out = { short: short };
+  out.headline = short ? 'Your plan can pay ' + fmt(paid) + ' of the ' + fmt(pc.needed) + ' a month you\u2019d need at ' + pc.atAge + '.'
+    : fromSavings ? fmt(pc.total) + ' a month at ' + pc.atAge + ', and most of the worry is in one part.'
+    : fmt(pc.total) + ' a month at ' + pc.atAge + ', with nothing sold from savings.';
+  out.dollars = short ? 'Both are in the dollars of that year. In today\u2019s dollars, that\u2019s about ' + near(paid * (pc.neededToday || 0) / (pc.needed || 1)) + ' of ' + near(pc.neededToday) + '.'
+    : 'That\u2019s in the dollars of that year, about ' + near(pc.today) + ' a month in today\u2019s dollars.';
+  var ss = (pc.ss || 0) > 0.5 ? 'Social Security comes first and rises with inflation.'
+    : hasSS ? 'Social Security hasn\u2019t started yet at that age.' : 'This plan has no Social Security in it.';
+  out.story = ss + (short && fromSavings ? ' That year uses up the last of your savings, and it still isn\u2019t enough.' : fromSavings ? ' ' + ((pc.ss || 0) > 0.5 ? 'The rest' : 'What income doesn\u2019t cover') + ' is sold from your portfolio each year, the part a run of bad markets can squeeze.'
+    : short ? ' There are no savings left to fill the gap.' : ' Income covers that year without selling investments.');
+  // Under the bar: where the money goes. Taxes here are income tax plus any payroll tax.
+  var taxes = (pc.needed || 0) - (pc.spending || 0);
+  out.uses = short
+    ? 'You\u2019d need ' + fmt(pc.spending) + '/mo to spend' + (taxes > 0.5 ? ' and ' + fmt(taxes) + '/mo for taxes' : '') + '. ' + fmt(pc.unpaid) + '/mo of that goes unpaid.'
+    : taxes > 0.5 || (pc.saved || 0) > 0.5
+    ? 'Includes ' + fmt(taxes) + '/mo for taxes; ' + fmt(pc.spending) + '/mo is what you spend' + ((pc.saved || 0) > 0.5 ? '; ' + fmt(pc.saved) + '/mo of leftover income is saved back to your portfolio' : '') + '.'
+    : '';
+  return out;
+}
+window.cvPaycheckStory = cvPaycheckStory;
 function cvSafeFact(p, r) {
   var fmt = window.MockEngine.formatCurrency, g = (p && p.legacyGoal) || 0;
   // RC2 (RC1-05): with a legacy goal the 90% test also requires the goal, so say so.
@@ -711,18 +753,26 @@ function cvMovesTeaserTitle(count) {
 }
 window.cvMovesTeaserTitle = cvMovesTeaserTitle;
 
+// V20.2: what to say when NO move adds a full point. "You're already at the top of the range" was written
+// for plans near 100, but it also greeted a plan scoring 0 that nothing could rescue. The words now depend on
+// the score. Shared by the Results cards, the phone cards and the Try Changes bars.
+function cvNoMoves(rate) {
+  if (rate >= 95) return { kicker: 'Already at the Top', message: CV_NO_MOVES_MESSAGE };
+  if (rate >= 90) return { kicker: 'No Move Adds a Point', message: 'No move we test adds a full point, but your plan is already on track.' };
+  return { kicker: 'No Single Move Is Enough', message: 'None of the moves we test adds a full point on its own. This plan needs a bigger change, or several changes together. Start with the largest numbers: when you retire, what you spend, and what you\u2019ve saved.' };
+}
+window.cvNoMoves = cvNoMoves;
+
 // Small-caps kicker above the desktop "ranked" card list — same count, label-style casing.
-function cvMovesRankedKicker(count) {
-  if (count === 0) return 'Already at the Top';
+function cvMovesRankedKicker(count, rate) {
+  if (count === 0) return cvNoMoves(rate).kicker;
   var n = { 1: 'One Move', 2: 'Two Moves', 3: 'Three Moves' }[count] || (count + ' Moves');
   return n + ', Ranked';
 }
 window.cvMovesRankedKicker = cvMovesRankedKicker;
 
-// V19.13 (2a): honest empty-state copy when NO move clears the >=1-point bar. Decided with
-// Cris 2026-07-10: keep it plain, no pointer to Safe-to-spend. Shared by the Results cards
-// list, the mobile Results cards, and the Try Changes bars chart, so the ceiling story reads
-// identically everywhere it appears.
+// V19.13 (2a): the message for a plan at the ceiling. Decided with
+// Cris 2026-07-10: keep it plain, no pointer to Safe-to-spend. V20.2: only for scores of 95+ (cvNoMoves).
 var CV_NO_MOVES_MESSAGE = 'No move we test improves your odds — you’re already at the top of the range.';
 window.CV_NO_MOVES_MESSAGE = CV_NO_MOVES_MESSAGE;
 
@@ -755,7 +805,7 @@ window.CompassIO = {
     try { stored = localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.1',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.2',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       params: params || {}
     }, null, 2);
@@ -771,6 +821,7 @@ window.CompassIO = {
       a.href = url; a.download = 'compass-plan-' + stamp + '.json';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      cvRememberFile(params);   // V20.2: every Save button, not only the one on Results
       return { ok: true };
     } catch (e) { return { ok: false, error: 'Could not save: ' + e }; }
   },
@@ -815,6 +866,7 @@ window.CompassIO = {
       // V19.20 (F1, F6): tells the app shell's setParams boundary that the next write is a
       // DIFFERENT plan, so the old plan's retirement-age record and wizard position are dropped.
       self._justLoaded = true;
+      cvRememberFile(norm.params);   // V20.2: every Load button
     };
     return res;
   },
@@ -966,7 +1018,12 @@ window.CoverSaveLoadCallout = CoverSaveLoadCallout;
 // RC1 (brief section 05): compact Save / Load for the Results masthead, replacing the large saved-plan
 // box that interrupted reading. Same actions and feedback; a status line says whether the plan on
 // screen differs from the last file saved or loaded in this browser session.
+// V20.2: recorded inside CompassIO, so a save or load made anywhere counts. Only the Results buttons used to
+// record it, so a plan just saved from the questions read "Changes not saved to a file".
 var CV_FILE_KEY = 'compassLastFileJSON';   // sessionStorage: the params last saved to / loaded from a file
+function cvRememberFile(p) { try { sessionStorage.setItem(CV_FILE_KEY, JSON.stringify(p)); } catch (e) {} }
+function cvForgetFile() { try { sessionStorage.removeItem(CV_FILE_KEY); } catch (e) {} }
+window.cvForgetFile = cvForgetFile;
 function cvFileStatus(params) {
   var last = null;
   try { last = sessionStorage.getItem(CV_FILE_KEY); } catch (e) {}
@@ -974,25 +1031,31 @@ function cvFileStatus(params) {
   return last === JSON.stringify(params) ? { text: 'Saved to a file', warn: false } : { text: 'Changes not saved to a file', warn: true };
 }
 window.cvFileStatus = cvFileStatus;
-function CoverSaveCompact({ params, setParams, compact }) {
-  const [msg, setMsg] = React.useState(null);
-  const remember = (pp) => { try { sessionStorage.setItem(CV_FILE_KEY, JSON.stringify(pp)); } catch (e) {} };
-  const save = () => { const r = window.CompassIO.savePlan(params); if (r.ok) remember(params); setMsg({ text: r.ok ? 'Saved to your downloads.' : (r.error || 'Could not save.'), ok: r.ok }); };
-  const load = () => { setMsg(null); window.CompassIO.pickPlanFile(r => {
-    if (r && r.ok) { const norm = window.MockEngine.normalizeParams(r.params).params; remember(norm); setParams(r.params); setMsg({ text: r.note || 'Plan loaded.', ok: true }); }
-    else setMsg({ text: (r && r.error) || 'Could not load that file.', ok: false });
+// V20.2: `saveOnly` is the version in the questionnaire's header (its first chapter has its own Load).
+function CoverSaveCompact({ params, setParams, compact, saveOnly }) {
+  const [note, setNote] = React.useState(null);
+  // A message belongs to the plan it was about, so the next edit goes back to the live status.
+  const say = (text, ok, plan) => setNote({ text: text, ok: ok, plan: JSON.stringify(plan) });
+  const msg = note && note.plan === JSON.stringify(params) ? note : null;
+  const save = () => { const r = window.CompassIO.savePlan(params); say(r.ok ? 'Saved to your downloads.' : (r.error || 'Could not save.'), r.ok, params); };
+  const load = () => { setNote(null); window.CompassIO.pickPlanFile(r => {
+    if (r && r.ok) { setParams(r.params); say(r.note || 'Plan loaded.', true, r.params); }
+    else say((r && r.error) || 'Could not load that file.', false, params);
   }); };
   const st = cvFileStatus(params);
   const btn = (filled) => ({ minHeight: 44, padding: compact ? '0 12px' : '0 16px', cursor: 'pointer',
     border: `1px solid ${cvStyles.ink}`, background: filled ? cvStyles.ink : 'transparent', color: filled ? cvStyles.paper : cvStyles.ink,
     fontFamily: cvStyles.body, fontSize: 11.5, letterSpacing: '0.12em', textTransform: 'uppercase', fontWeight: 600, whiteSpace: 'nowrap' });
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: compact ? 'space-between' : 'flex-end' }}>
-      <span role="status" style={{ fontFamily: cvStyles.body, fontSize: 12.5, color: msg ? (msg.ok ? cvStyles.sage : cvStyles.clay) : (st.warn ? cvStyles.clay : cvStyles.ink70),
-        fontWeight: (msg || st.warn) ? 600 : 400, flex: compact ? '1 1 140px' : '0 1 auto' }}>{msg ? msg.text : st.text}</span>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: saveOnly ? 'nowrap' : 'wrap',
+      justifyContent: compact && !saveOnly ? 'space-between' : 'flex-end', textAlign: saveOnly ? 'right' : 'left' }}>
+      {/* The resting line ("Auto-saved in this browser") steps aside where the header is tight (index.html); a
+          result or an unsaved-changes warning always shows. */}
+      <span role="status" className={msg || st.warn || (compact && !saveOnly) ? undefined : (compact ? 'cv-quiet-phone' : 'cv-quiet')} style={{ fontFamily: cvStyles.body, fontSize: 12.5, color: msg ? (msg.ok ? cvStyles.sage : cvStyles.clay) : (st.warn ? cvStyles.clay : cvStyles.ink70),
+        fontWeight: (msg || st.warn) ? 600 : 400, flex: compact && !saveOnly ? '1 1 140px' : '0 1 auto', maxWidth: compact ? 'none' : 190, lineHeight: 1.35 }}>{msg ? msg.text : st.text}</span>
       <span style={{ display: 'flex', gap: 8 }}>
-        <button type="button" onClick={load} style={btn(false)}>Load ↑</button>
-        <button type="button" onClick={save} style={btn(true)}>Save ↓</button>
+        {!saveOnly && <button type="button" onClick={load} style={btn(false)}>Load ↑</button>}
+        <button type="button" onClick={save} style={btn(!saveOnly)}>Save ↓</button>
       </span>
     </div>
   );
@@ -1041,20 +1104,9 @@ function CoverDesktop(props) {
           section — once the reader scrolled into the Results article below, the nav scrolled off
           (contradicting the V19.1 "stays in view" note). Lifted out, its containing block is the
           full page, so it stays pinned the whole way down Results. */}
-      {/* V19.15: the single ink rule now sits BELOW the tabs (matching CoverChrome and the
-          handoff design) — the active tab's 2px underline lands on it. The old layout had
-          the rule between the wordmark and the tab row. */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 10, background: cvStyles.paper,
-        padding: '34px 64px 0', borderBottom: `1px solid ${cvStyles.ink}` }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <div style={{ fontFamily: cvStyles.display, fontSize: 34, lineHeight: 1 }}>Compass</div>
-          {/* RC1: compact Save / Load replaces the issue line and the large saved-plan box */}
-          <CoverSaveCompact params={params} setParams={setParams} />
-        </div>
-        <CoverNav active="cover" />
-      </div>
+      <CoverHeader active="cover" sticky right={<CoverSaveCompact params={params} setParams={setParams} />} />
       {/* ===== COVER ===== */}
-      <section style={{ minHeight: 780, padding: '0 64px 40px', boxSizing: 'border-box',
+      <section style={{ minHeight: 780, padding: '28px clamp(20px, 5vw, 64px) 40px', boxSizing: 'border-box',
         display: 'flex', flexDirection: 'column', position: 'relative' }}>
 
         <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '0.85fr 1.15fr',
@@ -1139,10 +1191,12 @@ function CoverDesktop(props) {
             marginBottom: 64 }}>
             <h2 style={{ fontFamily: cvStyles.display, fontSize: 40, lineHeight: 1.12, margin: 0,
               letterSpacing: '-0.01em' }}>
-              {fmt(results.paycheck.total)} a month, and most of the worry is in one part.
+              {cvPaycheckStory(params, results.paycheck).headline}
+              <span style={{ display: 'block', fontFamily: cvStyles.body, fontSize: 14, lineHeight: 1.55, letterSpacing: 0,
+                color: cvStyles.ink70, marginTop: 12 }}>{cvPaycheckStory(params, results.paycheck).dollars}</span>
             </h2>
             <div>
-              <CoverPaycheck paycheck={results.paycheck} />
+              <CoverPaycheck paycheck={results.paycheck} uses={cvPaycheckStory(params, results.paycheck).uses} />
               {results.paycheck.fullyRetired === false && (
                 <p style={{ fontSize: 13, lineHeight: 1.55, color: cvStyles.clay, marginTop: 12,
                   border: `1px solid ${cvStyles.clay}`, background: cvStyles.claySoft, padding: '8px 12px' }}>
@@ -1152,8 +1206,7 @@ function CoverDesktop(props) {
                 </p>
               )}
               <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, marginTop: 18 }}>
-                Social Security arrives first, inflation-protected and certain. The rest is sold from
-                your portfolio each year — the part a bad market sequence can squeeze.
+                {cvPaycheckStory(params, results.paycheck).story}
               </p>
             </div>
           </div>
@@ -1165,13 +1218,13 @@ function CoverDesktop(props) {
           <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 56,
             alignItems: 'start' }}>
             <div>
-              <div style={{ ...cvKicker, marginBottom: 18 }}>{window.cvMovesRankedKicker(moveCards.length)}</div>
+              <div style={{ ...cvKicker, marginBottom: 18 }}>{window.cvMovesRankedKicker(moveCards.length, results.successRate)}</div>
               {/* V19.13 (Release 2a): honest empty state when no move clears +1 — replaces the
                   ranked cards + footer instead of showing three "+0" cards. */}
               {moveCards.length === 0 ? (
                 <div style={{ border: `1px solid ${cvStyles.rule}`, background: cvStyles.paper,
                   padding: '18px 20px', fontSize: 14, lineHeight: 1.6, color: cvStyles.ink70 }}>
-                  {window.CV_NO_MOVES_MESSAGE}
+                  {cvNoMoves(results.successRate).message}
                 </div>
               ) : (
                 <>
@@ -1227,7 +1280,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.1</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.2</div>
         </div>
       </section>
     </div>
@@ -1246,7 +1299,7 @@ function CoverLine({ kicker, title, body, accent, big }) {
   );
 }
 
-function CoverPaycheck({ paycheck }) {
+function CoverPaycheck({ paycheck, uses }) {
   const fmt = window.MockEngine.formatCurrency;
   const total = paycheck.total || 1;
   const segs = [
@@ -1269,12 +1322,7 @@ function CoverPaycheck({ paycheck }) {
         letterSpacing: '0.06em', textTransform: 'uppercase', color: cvStyles.ink70, flexWrap: 'wrap', gap: 8 }}>
         {segs.map(s => <span key={s.key}>{s.label} {Math.round((s.val / total) * 100)}%</span>)}
       </div>
-      {paycheck.taxes > 0.5 && (
-        <div style={{ fontSize: 12, color: cvStyles.ink70, marginTop: 8 }}>
-          Total includes {fmt(paycheck.taxes)}/mo for taxes; {fmt(paycheck.spending)}/mo is what you actually spend
-          {paycheck.saved > 0.5 ? `; ${fmt(paycheck.saved)}/mo of leftover guaranteed income is saved back to your portfolio` : ''}.
-        </div>
-      )}
+      {uses && <div style={{ fontSize: 12, color: cvStyles.ink70, marginTop: 8 }}>{uses}</div>}
     </div>
   );
 }
@@ -1382,73 +1430,63 @@ function CoverSlider({ label, value, onChange, min, max, step = 1, display, acce
 // ============================================================================
 // SHARED CHROME + NAV
 // ============================================================================
-// V19.15: two labeled zones (design_handoff_input_chapters) — "Step 1 · Enter" holds
-// Input Data, "Step 2 · Your plan" holds the three plan tabs, separated by a hairline.
-// Results is prominent by full-ink color only; bold + underline is reserved strictly for
-// the ACTIVE tab. Internal ids are unchanged so window._coverNav routing keeps working.
-// The V19.3 "Start here" CTA pill (emphasizeQuiz) is retired — the Step 1 kicker plus the
-// hero's own "Enter your data" button carry that job now. Tabs stay real <button>s with
-// aria-current (V19.9 A5).
-function CoverNav({ active }) {
-  const navKicker = { fontFamily: cvStyles.body, fontSize: 10, letterSpacing: '0.16em',
-    textTransform: 'uppercase', color: cvStyles.ink70 };
-  const tabBtn = (id, label, prominent) => (
-    <button key={id} type="button" onClick={() => window._coverNav && window._coverNav(id)}
-      aria-current={active === id ? 'page' : undefined}
-      style={{ cursor: 'pointer', background: 'transparent', border: 'none', fontFamily: cvStyles.body,
-        fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase', padding: '0 2px 8px',
-        color: (active === id || prominent) ? cvStyles.ink : cvStyles.ink70,
-        fontWeight: active === id ? 600 : 400,
-        borderBottom: active === id ? `2px solid ${cvStyles.ink}` : '2px solid transparent' }}>
-      {label}</button>
-  );
+// V20.2 (Cris, 2026-12-24): real tabs. The V19.15 "Step 1 · Enter / Step 2 · Your plan" labels were
+// 10-11px text, 24px tall, in the same style as the captions around them, so they didn't read as buttons.
+// "Step" also only fits a first visit; after that people go back and forth. The tabs reuse the "Just me /
+// Me + partner" switch: outlined, the current one filled, 44px tall. Names are the same on the phone.
+// Internal ids are unchanged so window._coverNav routing keeps working. Real <button>s with aria-current.
+const CV_TABS = [{ id: 'quiz', label: 'My numbers' }, { id: 'cover', label: 'Results' },
+  { id: 'rework', label: 'Try Changes' }, { id: 'chart', label: 'Charts' }];
+window.CV_TABS = CV_TABS;
+function CoverTabs({ tabs, active, onSelect, stretch }) {
   return (
-    <nav style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 44, paddingTop: 12 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-        <span style={navKicker}>Step 1 · Enter</span>
-        {tabBtn('quiz', 'Input Data')}
-      </div>
-      <span aria-hidden="true" style={{ width: 1, height: 30, background: cvStyles.rule, marginBottom: 6 }} />
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-        <span style={navKicker}>Step 2 · Your plan</span>
-        <div style={{ display: 'flex', gap: 24 }}>
-          {tabBtn('cover', 'Results', true)}
-          {tabBtn('rework', 'Try Changes')}
-          {tabBtn('chart', 'Charts')}
-        </div>
-      </div>
+    <nav aria-label="Main" style={{ display: 'flex', border: `1px solid ${cvStyles.ink}`, background: cvStyles.paper,
+      width: stretch ? '100%' : 'auto', boxSizing: 'border-box' }}>
+      {tabs.map((t, i) => {
+        const on = active === t.id;
+        return (
+          <button key={t.id} type="button" onClick={() => onSelect(t.id)} aria-current={on ? 'page' : undefined}
+            style={{ flex: stretch ? '1 1 0' : '0 0 auto', minHeight: 44, padding: stretch ? '0 8px' : '0 clamp(12px, 1.6vw, 22px)',
+              cursor: 'pointer', border: 'none', borderLeft: i ? `1px solid ${cvStyles.ink}` : 'none', borderRadius: 0,
+              fontFamily: cvStyles.body, fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap',
+              background: on ? cvStyles.ink : 'transparent', color: on ? cvStyles.paper : cvStyles.ink }}>{t.label}</button>
+        );
+      })}
     </nav>
   );
 }
+window.CoverTabs = CoverTabs;
+// One header for all four desktop screens: wordmark, tabs, Save. It wraps rather than clips on a narrow
+// window, and is about half the old height, which matters on a phone held sideways.
+function CoverHeader({ active, right, sticky }) {
+  return (
+    <header style={{ background: cvStyles.paper, borderBottom: `1px solid ${cvStyles.ink}`,
+      padding: '14px clamp(20px, 5vw, 64px)', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      flexWrap: 'wrap', gap: '10px 24px', ...(sticky ? { position: 'sticky', top: 0, zIndex: 10 } : { flex: '0 0 auto' }) }}>
+      <div style={{ fontFamily: cvStyles.display, fontSize: 30, lineHeight: 1 }}>Compass</div>
+      <CoverTabs tabs={CV_TABS} active={active} onSelect={(id) => window._coverNav && window._coverNav(id)} />
+      {right}
+    </header>
+  );
+}
 
-// V19.15: `fill` mode for the chapter wizard — a fixed-viewport flex column (masthead on
+// V19.15: `fill` mode for the chapter wizard — a fixed-viewport flex column (header on
 // top, children own the remaining height with their internal scroll + pinned footer). The
-// other three screens keep the default page-scroll behavior, byte-for-byte. In fill mode
+// other screens keep the default page-scroll behavior. In fill mode
 // the bottom version-tag strip is omitted (the wizard shows its version in the chapter
 // rail instead, keeping an on-screen stamp for cache verification during live tests).
-function CoverChrome({ active, children, bg, tag, rightExtra, fill }) {
+function CoverChrome({ active, children, bg, tag, right, fill }) {
   return (
     <div style={fill
       ? { width: '100%', height: '100%', background: bg || cvStyles.paper, color: cvStyles.ink,
           fontFamily: cvStyles.body, display: 'flex', flexDirection: 'column', overflow: 'hidden' }
       : { width: '100%', height: '100%', background: bg || cvStyles.paper, color: cvStyles.ink,
           fontFamily: cvStyles.body, overflowY: 'auto', overflowX: 'hidden' }}>
-      <div style={{ padding: '30px 64px 0', background: cvStyles.paper,
-        borderBottom: `1px solid ${cvStyles.ink}`,
-        ...(fill ? { flex: '0 0 auto' } : { position: 'sticky', top: 0, zIndex: 5 }) }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 16 }}>
-          <div style={{ fontFamily: cvStyles.display, fontSize: 30, lineHeight: 1 }}>Compass</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <div style={{ ...cvKicker }}>The Retirement Issue · January 2027 · No. 6</div>
-            {rightExtra}
-          </div>
-        </div>
-        <CoverNav active={active} />
-      </div>
+      <CoverHeader active={active} right={right} sticky={!fill} />
       {fill
         ? <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</div>
         : children}
-      {!fill && <div style={{ ...cvKicker, textAlign: 'center', padding: '36px 0 48px' }}>{tag}</div>}
+      {!fill && <div style={{ ...cvKicker, textAlign: 'center', padding: '36px 0 48px' }}>The Retirement Issue · January 2027 · No. 6 · {tag}</div>}
     </div>
   );
 }
@@ -1487,8 +1525,14 @@ function CoverAdjust(props) {
   // 80-cap leaves no room to move, and move ONLY the partner(s) actually claiming before 70
   // (a spouse already at 70 is never silently touched). Same applicability as computeMoves().
   const _delayedRet = Math.min(80, params.retireAge + 2);
-  const _userEarly = params.ssClaimAge < 70;
-  const _spouseEarly = params.hasPartner && params.spouseClaimAge < 70;
+  const _wait = window.MockEngine.ssWaitable(params);   // V20.2: never someone already collecting
+  const _userEarly = _wait.user, _spouseEarly = _wait.spouse;
+  const collecting = (who, age) => (
+    <div style={{ marginBottom: 4 }}>
+      <div style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', color: cvStyles.ink70 }}>{who}</div>
+      <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 6 }}>Already started, at {age}. If that’s wrong, change it in My numbers.</div>
+    </div>
+  );
   const _ssTitle = (_userEarly && _spouseEarly) ? 'Claim SS at 70 (both of you)'
     : _userEarly ? 'You claim SS at 70' : 'Spouse claims SS at 70';
   const _possibleLevers = [
@@ -1524,7 +1568,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.1">
+    <CoverChrome active="rework" tag="V20.2" right={<CoverSaveCompact params={params} setParams={setParams} />}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -1577,13 +1621,13 @@ function CoverAdjust(props) {
                 min={40000} max={250000} step={5000} display={fmt(sc.spending)} accent={vc} kind="money" />
               <Chip k="spending" fromTxt={fmt(params.spending)} toTxt={fmt(sc.spending)} />
               <div style={{ height: 16 }} />
-              <CoverSlider label={params.hasPartner ? 'You claim SS at' : 'Claim SS at'} value={sc.ssClaimAge} onChange={v => setField('ssClaimAge', v)}
-                min={62} max={70} display={sc.ssClaimAge} accent={vc} last={!params.hasPartner} kind="ss" />
+              {_wait.userCollecting ? collecting(params.hasPartner ? 'Your Social Security' : 'Social Security', params.ssClaimAge) : <CoverSlider label={params.hasPartner ? 'You claim SS at' : 'Claim SS at'} value={sc.ssClaimAge} onChange={v => setField('ssClaimAge', v)}
+                min={62} max={70} display={sc.ssClaimAge} accent={vc} last={!params.hasPartner} kind="ss" />}
               <Chip k="ssClaimAge" fromTxt={params.ssClaimAge} toTxt={sc.ssClaimAge} />
               {params.hasPartner && <>
                 <div style={{ height: 16 }} />
-                <CoverSlider label="Spouse claims SS at" value={sc.spouseClaimAge} onChange={v => setField('spouseClaimAge', v)}
-                  min={62} max={70} display={sc.spouseClaimAge} accent={vc} last kind="ss" />
+                {_wait.spouseCollecting ? collecting('Spouse’s Social Security', params.spouseClaimAge) : <CoverSlider label="Spouse claims SS at" value={sc.spouseClaimAge} onChange={v => setField('spouseClaimAge', v)}
+                  min={62} max={70} display={sc.spouseClaimAge} accent={vc} last kind="ss" />}
                 <Chip k="spouseClaimAge" fromTxt={params.spouseClaimAge} toTxt={sc.spouseClaimAge} />
               </>}
               <button onClick={commit} disabled={!anyChange} style={{ width: '100%', marginTop: 22, padding: '14px',
@@ -1648,7 +1692,7 @@ function CoverCharts(props) {
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   return (
-    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.1">
+    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.2" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
         {!dirty && (
@@ -1668,11 +1712,11 @@ function CoverCharts(props) {
         <div style={{ marginTop: 56 }}>
           <div style={{ ...cvKicker, marginBottom: 8 }}>Your paycheck, year by year</div>
           <h2 style={{ fontFamily: cvStyles.display, fontSize: 34, margin: '0 0 8px', letterSpacing: '-0.01em' }}>
-            Guaranteed income on the bottom. The portfolio fills the gap.
+            Guaranteed income on the bottom. The portfolio fills the gap while it lasts.
           </h2>
           <p style={{ fontSize: 14.5, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 620, margin: '0 0 24px' }}>
-            Social Security is fixed and inflation-protected. The hatched band on top is what you sell
-            from investments — the slice a rough market makes you think twice about.
+            Social Security rises with inflation. The hatched band is what you sell from investments, including
+            what goes to taxes. A red band means bills go unpaid because savings have run out.
           </p>
           <IncomeSourceChart results={results} theme={theme} width={960} height={300} />
         </div>
@@ -1695,7 +1739,7 @@ function CoverCharts(props) {
               ? `Your glide path moves into stocks as you age, from ${params.stockAllocation}% to ${params.glidePathEndStock}%. That aims for more growth later, but a crash late in retirement would hit a bigger share of your money.`
               : params.enableGlidePath
               ? `Your glide path starts and ends at ${params.stockAllocation}% stocks, so your mix stays flat for the whole plan.`
-              : `Your mix stays flat at ${params.stockAllocation}% stocks for the whole plan. Turn on the glide path in Input Data if you'd rather ease out of stocks as you age.`}
+              : `Your mix stays flat at ${params.stockAllocation}% stocks for the whole plan. Turn on the glide path in My numbers if you'd rather ease out of stocks as you age.`}
           </p>
           <GlidePathChart results={results} theme={theme} width={960} height={240} />
         </div>
@@ -1863,7 +1907,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.1</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.2</div>
       </div>
     );
   }
@@ -1968,7 +2012,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.1</span>
+        <span style={{ ...cvKicker }}>V20.2</span>
       </div>
     </div>
   );

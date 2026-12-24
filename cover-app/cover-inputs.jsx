@@ -18,9 +18,13 @@ const cvi = window.cvStyles;
 const cviKicker = { fontFamily: cvi.body, fontSize: 12, letterSpacing: '0.18em',
   textTransform: 'uppercase', color: cvi.ink70 };
 
+// V20.2: up to three boxes across, fewer when the window can't give each one 190px. Three were always forced
+// into the row, so on a sideways phone or an upright tablet a $78,000 salary read "$78,0".
+const CVI_GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(max(190px, calc((100% - 56px) / 3)), 1fr))', gap: '24px 28px' };
+
 // Editable field with optional step buttons, helper line + info icon.
 // V19.22 (F9): `note` is a linked-settings conflict from PlanRefresh.findConflicts, shown under the box.
-function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 1, suffix, format, theme, note }) {
+function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, suffix, format, theme, note }) {
   const info = field && window.FIELD_INFO[field];
   return (
     <div>
@@ -32,7 +36,7 @@ function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 
       {info && <div style={{ fontSize: 11.5, lineHeight: 1.4, color: cvi.ink70, marginBottom: 8,
         textWrap: 'pretty' }}>{info.help}</div>}
       <window.NumericStepper label={label} value={value} onChange={onChange} min={min} max={max}
-        step={step} suffix={suffix} format={format} buttonStyle={cviStepBtn}
+        step={step} precision={precision} suffix={suffix} format={format} buttonStyle={cviStepBtn}
         rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           borderBottom: `1px solid ${cvi.ink}`, paddingBottom: 6 }}
         inputStyle={{ width: '100%', minWidth: 0, margin: '0 8px', padding: '2px 4px', border: 'none',
@@ -129,7 +133,7 @@ function CSub({ title, children }) {
     <div role="group" aria-labelledby={headingId} style={{ marginBottom: 30 }}>
       <div id={headingId} style={{ fontFamily: cvi.display, fontSize: 20, color: cvi.ink,
         borderTop: `1px solid ${cvi.rule}`, paddingTop: 14, marginBottom: 16 }}>{title}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '24px 28px' }}>{children}</div>
+      <div style={CVI_GRID}>{children}</div>
     </div>
   );
 }
@@ -193,7 +197,7 @@ function cvStoreChapter(n, visited) {
     sessionStorage.setItem(CV_VISITED_KEY, JSON.stringify(visited)); } catch (e) {}
 }
 
-function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart, adjustNote } = props || {};
+function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart, adjustNote, resultsReady } = props || {};
   const [localParams, setLocalParams] = React.useState(window.MockEngine.DEFAULTS); const params = extP || localParams; const setParams = extSP || setLocalParams;
   const update = (k, v) => setParams(p => ({ ...p, [k]: v }));
   const fmt = window.MockEngine.formatCurrency;
@@ -204,14 +208,14 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
   // V19.22 (F9): settings that contradict each other, shown under the box to fix.
   const conflicts = window.PlanRefresh.findConflicts(params);
   const noteFor = k => window.PlanRefresh.conflictNote(conflicts, k);
+  // V20.2: the partner's age when the plan ends. An older partner outlives the plan's end age, so lifelong income needs a higher limit.
+  const partnerLastAge = Math.min(110, Math.max(params.endAge, params.spouseAge + (params.endAge - params.currentAge)));
   // Questionnaire values stay exact after entry; compact rounding belongs on summary screens.
   const money = v => fmt(v);
 
   const [chapter, setChapter] = React.useState(cvLoadChapter);
   const [visited, setVisited] = React.useState(cvLoadVisited);
-  const [saveMsg, setSaveMsg] = React.useState(null); // { text, ok }
   const scrollRef = React.useRef(null);
-  const saveTimer = React.useRef(null);
 
   const goTo = (i) => {
     const next = Math.max(0, Math.min(CV_CHAPTERS.length - 1, i));
@@ -223,14 +227,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
     setChapter(next);
   };
   React.useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [chapter]);
-  React.useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
 
-  const savePlan = () => {
-    const r = window.CompassIO.savePlan(params);
-    setSaveMsg({ text: r.ok ? 'Saved to your downloads.' : (r.error || 'Could not save.'), ok: r.ok });
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => setSaveMsg(null), 5000);
-  };
   const finish = () => {
     setVisited(prev => {
       const v = prev.includes(chapter) ? prev : [...prev, chapter];
@@ -241,11 +238,11 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
   };
 
   const ch = CV_CHAPTERS[chapter];
-  const grid3 = { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '24px 28px' };
+  const grid3 = CVI_GRID;
   const last = chapter === CV_CHAPTERS.length - 1;
 
   return (
-    <window.CoverChrome active="quiz" fill>
+    <window.CoverChrome active="quiz" fill right={<window.CoverSaveCompact params={params} setParams={setParams} saveOnly />}>
       {/* Progress bar — 3px, fill tracks (chapter+1)/8 */}
       <div style={{ height: 3, background: 'rgba(26,24,21,0.12)', flex: '0 0 auto' }}>
         <div style={{ height: 3, background: cvi.ink,
@@ -279,12 +276,12 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
           </div>
           {/* On-screen version stamp (lives here since fill-mode chrome has no footer tag). */}
           <div style={{ marginTop: 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
-            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.1</div>
+            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.2</div>
         </div>
 
         {/* Chapter content + pinned footer */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: '36px 56px 12px' }}>
+          <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: 'clamp(18px, 4vh, 36px) clamp(24px, 5vw, 56px) 12px' }}>
             {adjustNote && adjustNote.length > 0 && (
               <div style={{ maxWidth: 680, marginBottom: 20, padding: '10px 14px',
                 border: `1px solid ${cvi.amber}`, background: cvi.amberSoft, color: cvi.ink,
@@ -330,21 +327,21 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             {chapter === 0 && (
               <div style={grid3}>
                 <CField field="currentAge" label="Your age" value={params.currentAge} onChange={v => update('currentAge', v)} min={20} max={85} theme={theme} />
-                <CField field="retireAge" label="You retire at" value={params.retireAge} onChange={v => update('retireAge', v)} min={params.currentAge + 1} max={80} theme={theme} />
+                <CField field="retireAge" label="You retire at" value={params.retireAge} onChange={v => update('retireAge', v)} note={noteFor('retireAge')} min={params.currentAge + 1} max={80} theme={theme} />
                 <CField field="endAge" label="Plan to age" value={params.endAge} onChange={v => update('endAge', v)} min={params.retireAge + 1} max={110} theme={theme} />
                 {partner && <CField field="spouseAge" label="Partner's age" value={params.spouseAge} onChange={v => update('spouseAge', v)} min={20} max={85} theme={theme} />}
-                {partner && <CField field="spouseRetireAge" label="Partner retires at" value={params.spouseRetireAge} onChange={v => update('spouseRetireAge', v)} min={params.spouseAge + 1} max={80} theme={theme} />}
+                {partner && <CField field="spouseRetireAge" label="Partner retires at" value={params.spouseRetireAge} onChange={v => update('spouseRetireAge', v)} note={noteFor('spouseRetireAge')} min={params.spouseAge + 1} max={80} theme={theme} />}
               </div>
             )}
 
             {/* ── Chapter 2 · What you've saved ── */}
             {chapter === 1 && (<React.Fragment>
               <CSub title="Accounts">
-                <CField field="preTax" label={partner ? 'Your pre-tax (401k/IRA)' : 'Pre-tax (401k/IRA)'} value={params.userPreTax} step={10000} min={0} max={5000000} onChange={v => update('userPreTax', v)} format={money} theme={theme} />
-                <CField field="roth" label={partner ? 'Your Roth' : 'Roth'} value={params.userRoth} step={10000} min={0} max={3000000} onChange={v => update('userRoth', v)} format={money} theme={theme} />
-                <CField field="taxable" label="Taxable (joint)" value={params.taxable} step={10000} min={0} max={3000000} onChange={v => update('taxable', v)} format={money} theme={theme} />
-                {partner && <CField field="spousePreTax" label="Partner's pre-tax" value={params.spousePreTax} step={10000} min={0} max={5000000} onChange={v => update('spousePreTax', v)} format={money} theme={theme} />}
-                {partner && <CField field="spouseRoth" label="Partner's Roth" value={params.spouseRoth} step={10000} min={0} max={3000000} onChange={v => update('spouseRoth', v)} format={money} theme={theme} />}
+                <CField field="preTax" label={partner ? 'Your pre-tax (401k/IRA)' : 'Pre-tax (401k/IRA)'} value={params.userPreTax} step={10000} min={0} max={20000000} onChange={v => update('userPreTax', v)} format={money} theme={theme} />
+                <CField field="roth" label={partner ? 'Your Roth' : 'Roth'} value={params.userRoth} step={10000} min={0} max={20000000} onChange={v => update('userRoth', v)} format={money} theme={theme} />
+                <CField field="taxable" label={partner ? 'Taxable (joint)' : 'Taxable'} value={params.taxable} step={10000} min={0} max={20000000} onChange={v => update('taxable', v)} format={money} theme={theme} />
+                {partner && <CField field="spousePreTax" label="Partner's pre-tax" value={params.spousePreTax} step={10000} min={0} max={20000000} onChange={v => update('spousePreTax', v)} format={money} theme={theme} />}
+                {partner && <CField field="spouseRoth" label="Partner's Roth" value={params.spouseRoth} step={10000} min={0} max={20000000} onChange={v => update('spouseRoth', v)} format={money} theme={theme} />}
               </CSub>
               {/* V20.0 (S4): Rule of 55, shown only to someone retiring at 54-59 with pre-tax savings. */}
               {((window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user')) || (window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse'))) && (
@@ -370,12 +367,12 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             {/* ── Chapter 3 · Salary & contributions ── */}
             {chapter === 2 && (<React.Fragment>
               <CSub title="You">
-                <CField field="salary" label={partner ? 'Your salary' : 'Salary'} value={params.salary} step={5000} min={0} max={1000000} onChange={v => update('salary', v)} format={money} theme={theme} />
+                <CField field="salary" label={partner ? 'Your salary' : 'Salary'} value={params.salary} step={5000} min={0} max={1000000} onChange={v => update('salary', v)} note={!(params.salary > 0) ? noteFor('retireAge') : undefined} format={money} theme={theme} />
                 {params.salary > 0 && <CToggle field="jobNoSS" label="This job doesn't pay into Social Security" value={params.jobNoSS} onChange={v => update('jobNoSS', v)} theme={theme} />}
                 <CField field="salaryGrowth" label={partner ? 'Your expected annual pay increase' : 'Expected annual pay increase'} value={params.salaryGrowth} step={0.1} min={0} max={10} onChange={v => update('salaryGrowth', Math.round(v * 10) / 10)} suffix="%" theme={theme} />
-                <CField field="savingsRate" label="Your contribution rate" value={params.savingsRate} min={0} max={60} onChange={v => update('savingsRate', v)} suffix="%" theme={theme} />
+                <CField field="savingsRate" label="Your contribution rate" value={params.savingsRate} min={0} max={60} precision={2} onChange={v => update('savingsRate', v)} suffix="%" theme={theme} />
                 {params.currentAge >= 50 && <CField field="priorYearWages" label="Your prior-year W-2 wages" value={params.priorYearWages} step={5000} min={0} max={1000000} onChange={v => update('priorYearWages', v)} format={money} theme={theme} />}
-                <CField field="employerContributionRate" label="Your employer adds" value={params.employerContributionRate} min={0} max={60} onChange={v => update('employerContributionRate', v)} suffix="%" theme={theme} />
+                <CField field="employerContributionRate" label="Your employer adds" value={params.employerContributionRate} min={0} max={60} precision={2} onChange={v => update('employerContributionRate', v)} suffix="%" theme={theme} />
                 <CSelect field="savingsDest" label="Your contributions go to" value={params.savingsDest} onChange={v => update('savingsDest', v)} theme={theme}
                   options={[{ v: 'pretax', label: 'Pre-tax (401k/IRA)' }, { v: 'roth', label: 'Roth' }, { v: 'split', label: 'Split 50/50' }]} />
                 {/* V19.14 (item 9): long label, last field in its sub-group — span 2 for room. */}
@@ -388,12 +385,12 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               </CSub>
               {partner && (
                 <CSub title="Your partner">
-                  <CField field="spouseSalary" label="Partner's salary" value={params.spouseSalary} step={5000} min={0} max={1000000} onChange={v => update('spouseSalary', v)} format={money} theme={theme} />
+                  <CField field="spouseSalary" label="Partner's salary" value={params.spouseSalary} step={5000} min={0} max={1000000} onChange={v => update('spouseSalary', v)} note={!(params.spouseSalary > 0) ? noteFor('spouseRetireAge') : undefined} format={money} theme={theme} />
                   {params.spouseSalary > 0 && <CToggle field="jobNoSS" label="Partner's job doesn't pay into Social Security" value={params.spouseJobNoSS} onChange={v => update('spouseJobNoSS', v)} theme={theme} />}
                   <CField field="spouseSalaryGrowth" label="Partner's expected annual pay increase" value={params.spouseSalaryGrowth} step={0.1} min={0} max={10} onChange={v => update('spouseSalaryGrowth', Math.round(v * 10) / 10)} suffix="%" theme={theme} />
-                  <CField field="spouseSavingsRate" label="Partner's contribution rate" value={params.spouseSavingsRate} min={0} max={60} onChange={v => update('spouseSavingsRate', v)} suffix="%" theme={theme} />
+                  <CField field="spouseSavingsRate" label="Partner's contribution rate" value={params.spouseSavingsRate} min={0} max={60} precision={2} onChange={v => update('spouseSavingsRate', v)} suffix="%" theme={theme} />
                   {params.spouseAge >= 50 && <CField field="spousePriorYearWages" label="Partner's prior-year W-2 wages" value={params.spousePriorYearWages} step={5000} min={0} max={1000000} onChange={v => update('spousePriorYearWages', v)} format={money} theme={theme} />}
-                  <CField field="spouseEmployerContributionRate" label="Partner's employer adds" value={params.spouseEmployerContributionRate} min={0} max={60} onChange={v => update('spouseEmployerContributionRate', v)} suffix="%" theme={theme} />
+                  <CField field="spouseEmployerContributionRate" label="Partner's employer adds" value={params.spouseEmployerContributionRate} min={0} max={60} precision={2} onChange={v => update('spouseEmployerContributionRate', v)} suffix="%" theme={theme} />
                   <CSelect field="spouseSavingsDest" label="Partner's contributions go to" value={params.spouseSavingsDest} onChange={v => update('spouseSavingsDest', v)} theme={theme}
                     options={[{ v: 'pretax', label: 'Pre-tax (401k/IRA)' }, { v: 'roth', label: 'Roth' }, { v: 'split', label: 'Split 50/50' }]} />
                   {params.spouseEmployerContributionRate > 0 && (
@@ -445,7 +442,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               {partner && (
                 <CSub title="Partner's pension">
                   <CField field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} theme={theme} />
-                  {params.spousePension > 0 && <CField field="pensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} theme={theme} />}
+                  {params.spousePension > 0 && <CField field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} theme={theme} />}
                   {params.spousePension > 0 && <CToggle field="pensionCOLA" label="Partner's pension has COLA" value={params.enableSpousePensionCOLA} onChange={v => update('enableSpousePensionCOLA', v)} theme={theme} />}
                 </CSub>
               )}
@@ -465,8 +462,8 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                   {params.spouseEnablePartTime && <CField field="partTimeIncome" label="Partner's amount / yr" value={params.spousePartTimeIncome} step={1000} min={0} max={200000} onChange={v => update('spousePartTimeIncome', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
                   {params.spouseEnablePartTime && params.spousePartTimeIncome > 0 && <CSelect field="partTimeType" label="What kind of income?" value={params.spousePartTimeType} onChange={v => update('spousePartTimeType', v)} theme={theme}
                     options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
-                  {params.spouseEnablePartTime && <CField field="partTimeStartAge" label="From partner's age" value={params.spousePartTimeStartAge} min={params.spouseAge} max={params.endAge} onChange={v => update('spousePartTimeStartAge', v)} theme={theme} />}
-                  {params.spouseEnablePartTime && <CField field="partTimeEndAge" label="To partner's age" value={params.spousePartTimeEndAge} min={params.spousePartTimeStartAge} max={params.endAge} onChange={v => update('spousePartTimeEndAge', v)} theme={theme} note={noteFor('spousePartTimeEndAge')} />}
+                  {params.spouseEnablePartTime && <CField field="partTimeStartAge" label="From partner's age" value={params.spousePartTimeStartAge} min={params.spouseAge} max={partnerLastAge} onChange={v => update('spousePartTimeStartAge', v)} theme={theme} />}
+                  {params.spouseEnablePartTime && <CField field="partTimeEndAge" label="To partner's age" value={params.spousePartTimeEndAge} min={params.spousePartTimeStartAge} max={partnerLastAge} onChange={v => update('spousePartTimeEndAge', v)} theme={theme} note={noteFor('spousePartTimeEndAge')} />}
                 </CSub>
               )}
             </React.Fragment>)}
@@ -477,8 +474,8 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                 <CSelect field="housingType" label="Own or rent" value={params.housingType} onChange={v => update('housingType', v)} theme={theme}
                   options={[{ v: 'own', label: 'Own your home' }, { v: 'rent', label: 'Rent' }]} />
                 {params.housingType === 'own' && <CField field="mortgagePayment" label="Mortgage P&I / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
-                {params.housingType === 'own' && params.mortgagePayment > 0 && <CField field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={params.endAge} onChange={v => update('mortgageLastAge', v)} theme={theme} />}
-                {params.housingType === 'own' && <CField field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
+                {params.housingType === 'own' && params.mortgagePayment > 0 && <CField field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={params.endAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} theme={theme} />}
+                {params.housingType === 'own' && <CField field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} format={v => '$' + v.toLocaleString()} theme={theme} />}
                 {params.housingType === 'rent' && <CField field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
               </div>
             )}
@@ -548,20 +545,19 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
           </div>
 
           {/* Pinned footer */}
-          <div style={{ borderTop: `1px solid ${cvi.rule}`, padding: '18px 56px 22px', flex: '0 0 auto' }}>
+          <div style={{ borderTop: `1px solid ${cvi.rule}`, padding: 'clamp(10px, 2vh, 18px) clamp(24px, 5vw, 56px) clamp(10px, 2.4vh, 22px)', flex: '0 0 auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
               <button type="button" onClick={() => goTo(chapter - 1)}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: cvi.body,
                   fontSize: 11.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: cvi.ink70,
                   padding: 0, visibility: chapter === 0 ? 'hidden' : 'visible' }}>← Back</button>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
-                {/* Small mid-entry save (Cris's addition to the handoff): numbers already
-                    auto-save in this browser; this writes a portable file without having
-                    to finish the wizard first. */}
-                <button type="button" onClick={savePlan}
-                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: cvi.body,
-                    fontSize: 11.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: cvi.ink70,
-                    padding: 0, textDecoration: 'underline', textUnderlineOffset: 3 }}>Save plan ↓</button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                {/* V20.2: once a plan has been finished, Results is one tap from any chapter. Before that, only
+                    "Next", so a first-time visitor isn't invited to read a half-entered plan. Save is in the header. */}
+                {resultsReady && !last && <button type="button" onClick={finish}
+                  style={{ padding: '12px 22px', background: 'transparent', color: cvi.ink, border: `1px solid ${cvi.ink}`,
+                    cursor: 'pointer', fontFamily: cvi.body, fontSize: 11.5, letterSpacing: '0.12em',
+                    textTransform: 'uppercase', fontWeight: 600, whiteSpace: 'nowrap' }}>See results</button>}
                 <button type="button" onClick={() => (last ? finish() : goTo(chapter + 1))}
                   style={{ padding: '13px 26px', background: cvi.ink, color: cvi.paper, border: 'none',
                     cursor: 'pointer', fontFamily: cvi.body, fontSize: 11.5, letterSpacing: '0.12em',
@@ -569,10 +565,6 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                   {last ? 'See your results →' : `Next: ${CV_CHAPTERS[chapter + 1].title} →`}</button>
               </div>
             </div>
-            {saveMsg && (
-              <div role="status" style={{ textAlign: 'right', fontSize: 11.5, marginTop: 8,
-                color: saveMsg.ok ? cvi.sage : cvi.clay, fontWeight: 600 }}>{saveMsg.text}</div>
-            )}
           </div>
         </div>
       </div>

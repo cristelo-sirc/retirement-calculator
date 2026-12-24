@@ -202,8 +202,9 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
       const c = checkOf(f);
       if (c.status === 'changed') edits[f] = c.value;
     });
-    const res = PR.applyFieldEdits(startParams, edits);
-    const withWages = PR.syncPriorWages(startParams, res.params);
+    // V20.2: applied to the plan as it is NOW. If another tab saved a change while this flow was open, that change stays.
+    const res = PR.applyFieldEdits(params, edits);
+    const withWages = PR.syncPriorWages(params, res.params);
     const norm = ME.normalizeParams(withWages);
     const typed = res.changed.concat(['priorYearWages', 'spousePriorYearWages']);
     setParams(withWages);
@@ -350,7 +351,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
         </div>
         <p style={{ fontSize: 12.5, color: cvu.ink50, lineHeight: 1.6, margin: '22px 0 0', maxWidth: 430 }}>
           Assumptions like inflation, expected returns and your glide path aren&rsquo;t part of this
-          refresh. They live in Input Data.
+          refresh. They live in My numbers.
         </p>
       </div>
     );
@@ -433,7 +434,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
           ))}
           <div style={{ fontSize: 12.5, lineHeight: 1.55, color: cvu.ink70, marginTop: 8 }}>
             {adjustedList.some(a => a.field === 'retireAge' || a.field === 'spouseRetireAge')
-              ? 'A retirement age has to come after your current age, so Compass moved it. That means the plan now assumes more working and saving years, which can make the score look better than your situation. If you’ve already retired, Compass can’t model that yet. Set the retirement age yourself in Input Data.'
+              ? 'A retirement age has to come after your current age, so Compass moved it. That means the plan now assumes more working and saving years, which can make the score look better than your situation. If you’ve already retired, Compass can’t model that yet. Set the retirement age yourself in My numbers.'
               : 'These had to move to keep your entries in order.'}
           </div>
         </div>

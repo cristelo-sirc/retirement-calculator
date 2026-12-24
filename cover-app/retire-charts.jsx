@@ -73,7 +73,7 @@ function BalanceFanChart({ results, theme: th, width = 860, height = 320 }) {
           );
         })}
         {[minAge, results.params.retireAge, results.params.endAge].map(a => (
-          <text key={a} x={xs(a)} y={H - 13} textAnchor="middle" fontSize="10.5" fill={th.ink70}
+          <text key={a} x={xs(a)} y={H - 13} textAnchor={a === results.params.endAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
             fontFamily={th.body}>Age {a}</text>
         ))}
       </svg>
@@ -90,7 +90,14 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
   const data = results.incomeByYear;
   if (!data || !data.length) return null;
   const W = width, H = height, pad = { l: 62, r: 16, t: 18, b: 34 };
-  const maxNeed = Math.max(...data.map(d => d.need), 1);
+  // V20.2: drawn from the year's real money. Each layer is what that source actually paid; the portfolio layer
+  // is what was really withdrawn (so it includes tax money, and stops when savings run out); the top layer is
+  // bills nobody paid. Before V20.2 everything above guaranteed income was painted "drawn from your portfolio"
+  // up to spending, even decades after the balance hit $0.
+  const guar = d => d.ss + d.pension + d.other + (d.windfall || 0);
+  const earned = d => guar(d) + (d.wages || 0);
+  const drawn = d => earned(d) + Math.max(0, d.portfolio);
+  const maxNeed = Math.max(...data.map(d => drawn(d) + (d.unpaid || 0)), 1);
   const minAge = data[0].age, maxAge = data[data.length - 1].age;
   const xs = a => pad.l + ((a - minAge) / (maxAge - minAge || 1)) * (W - pad.l - pad.r);
   const ys = v => pad.t + (1 - v / maxNeed) * (H - pad.t - pad.b);
@@ -101,7 +108,8 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
     for (let i = data.length - 1; i >= 0; i--) lo += 'L' + xs(data[i].age) + ',' + ys(loFn(data[i])) + ' ';
     return <path key={key} d={up + lo + 'Z'} fill={fill} />;
   };
-  const hasGuar = data.some(d => d.pension + d.other > 0);
+  const hasGuar = data.some(d => d.pension + d.other + (d.windfall || 0) > 0);
+  const hasUnpaid = data.some(d => (d.unpaid || 0) > 0.5);
   const hasWages = data.some(d => (d.wages || 0) > 0);
   const Legend = ({ c, label, hatch }) => (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 11.5, color: th.ink70 }}>
@@ -122,9 +130,10 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
           </pattern>
         </defs>
         {layer(() => 0, d => d.ss, th.sage, 'ss')}
-        {layer(d => d.ss, d => d.ss + d.pension + d.other, th.amber, 'pen')}
-        {layer(d => d.ss + d.pension + d.other, d => Math.min(d.need, d.ss + d.pension + d.other + (d.wages || 0)), th.clay, 'wage')}
-        {layer(d => Math.min(d.need, d.ss + d.pension + d.other + (d.wages || 0)), d => d.need, 'url(#rc-port-hatch)', 'port')}
+        {layer(d => d.ss, guar, th.amber, 'pen')}
+        {layer(guar, earned, th.rust || th.clay, 'wage')}
+        {layer(earned, drawn, 'url(#rc-port-hatch)', 'port')}
+        {hasUnpaid && layer(drawn, d => drawn(d) + (d.unpaid || 0), th.clay, 'unpaid')}
         {[0, 0.5, 1].map(f => {
           const v = maxNeed * f;
           return (
@@ -140,15 +149,16 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
           );
         })}
         {[minAge, Math.round((minAge + maxAge) / 2), maxAge].map(a => (
-          <text key={a} x={xs(a)} y={H - 12} textAnchor="middle" fontSize="10.5" fill={th.ink70}
+          <text key={a} x={xs(a)} y={H - 12} textAnchor={a === maxAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
             fontFamily={th.body}>Age {a}</text>
         ))}
       </svg>
       <div style={{ display: 'flex', gap: 22, marginTop: 12, fontFamily: th.body, flexWrap: 'wrap' }}>
         <Legend c={th.sage} label="Social Security" />
         {hasGuar && <Legend c={th.amber} label="Pension & other income" />}
-        {hasWages && <Legend c={th.clay} label="Wages (still working)" />}
+        {hasWages && <Legend c={th.rust || th.clay} label="Take-home pay (still working)" />}
         <Legend hatch label="Drawn from your portfolio" />
+        {hasUnpaid && <Legend c={th.clay} label="Unpaid: savings have run out" />}
       </div>
     </div>
   );
@@ -190,7 +200,7 @@ function GlidePathChart({ results, theme: th, width = 860, height = 240 }) {
         <text x={xs(maxAge)} y={ys(95)} textAnchor="end" fontSize="11" fill={th.ink70}
           fontFamily={th.body}>{100 - last.stock}% bonds at {maxAge}</text>
         {[minAge, results.params.retireAge, maxAge].map(a => (
-          <text key={a} x={xs(a)} y={H - 12} textAnchor="middle" fontSize="10.5" fill={th.ink70}
+          <text key={a} x={xs(a)} y={H - 12} textAnchor={a === maxAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
             fontFamily={th.body}>Age {a}</text>
         ))}
       </svg>
@@ -217,7 +227,7 @@ function ScenarioCompareChart({ data, theme: th, labelWidth = 168, baseLabel }) 
     return (
       <div style={{ fontSize: 14, lineHeight: 1.6, color: th.ink70, fontFamily: th.body,
         border: `1px solid ${th.rule}`, background: th.paperWarm, padding: '18px 20px' }}>
-        {window.CV_NO_MOVES_MESSAGE || 'No move we test improves your odds — you’re already at the top of the range.'}
+        {window.cvNoMoves(base).message}
       </div>
     );
   }
@@ -446,10 +456,11 @@ function YearByYearTable({ results, theme: th }) {
         birthday and matches the next row's Start balance. Wages are take-home pay after retirement
         contributions; payroll tax is shown on its own and is not inside Income tax. Expenses combine
         everyday spending, housing, and healthcare. Withdrawals include required minimum distributions.
-        Unpaid is the part of expenses and taxes no cash covered that year. Saved back is leftover income
-        or windfall deposited into savings. Every row adds up: money in equals money out, and Start balance
+        Unpaid is the part of expenses and taxes no cash covered that year. Saved back is leftover income,
+        leftover pay or windfall deposited into savings. Every row adds up: money in equals money out, and Start balance
         plus market growth, contributions and savings deposits, minus withdrawals, equals End balance.
-        Before retirement, take-home pay left after taxes covers living costs Compass doesn't model.
+        While everyone still works, take-home pay left after taxes covers living costs Compass doesn't model, so it isn't saved.
+        Once either of you retires, the whole budget is counted, so leftover pay is saved.
         {view === 'average' && (' The Average view usually finishes above the projection chart’s median line: '
           + 'a steady ride beats a bumpy one with the same average return when you’re withdrawing.')}
         {todays && (' Today’s dollars remove assumed inflation so amounts are comparable to your budget now. '

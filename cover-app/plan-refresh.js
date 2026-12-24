@@ -389,8 +389,77 @@
           pct(p.guardrailCeiling) + '). It should be the lower of the two, so there’s a range where spending holds steady. ' +
           'Set it below ' + pct(p.guardrailCeiling) + '.' });
     }
+    // V20.2: settings whose whole window is already behind the person. The boxes start at the sample's ages
+    // (income 65 to 70, conversions 65 to 72, mortgage paid off at 70), so anyone older who turned one on
+    // got $0 of it with no word on screen. A $3,000 mortgage left a 72-year-old's score at 97, not 74.
+    if (p.enablePartTime && p.partTimeIncome > 0 && num(p.partTimeEndAge) && p.partTimeEndAge >= p.partTimeStartAge) {
+      if (p.partTimeEndAge < p.currentAge) out.push({ id: 'partTimePast', field: 'partTimeEndAge',
+        text: 'Your part-time / other income is set to stop at ' + p.partTimeEndAge + ', but you’re ' + p.currentAge +
+          ' now, so the plan counts none of it. Set “To your age” to the last age you expect it.' });
+      else if (p.partTimeStartAge >= p.endAge) out.push({ id: 'partTimeAfterEnd', field: 'partTimeEndAge',
+        text: 'Your part-time / other income starts at ' + p.partTimeStartAge + ', but the plan ends at ' + p.endAge +
+          ', so the plan counts none of it.' });
+    }
+    if (p.hasPartner && p.spouseEnablePartTime && p.spousePartTimeIncome > 0 && num(p.spousePartTimeEndAge) &&
+        p.spousePartTimeEndAge >= p.spousePartTimeStartAge) {
+      var partnerEnd = p.spouseAge + (p.endAge - p.currentAge);
+      if (p.spousePartTimeEndAge < p.spouseAge) out.push({ id: 'spousePartTimePast', field: 'spousePartTimeEndAge',
+        text: 'Your partner’s part-time income is set to stop at ' + p.spousePartTimeEndAge + ', but they’re ' + p.spouseAge +
+          ' now, so the plan counts none of it. Set “To partner’s age” to the last age they expect it.' });
+      else if (p.spousePartTimeStartAge >= partnerEnd) out.push({ id: 'spousePartTimeAfterEnd', field: 'spousePartTimeEndAge',
+        text: 'Your partner’s part-time income starts at ' + p.spousePartTimeStartAge + ', but they’ll be ' + partnerEnd +
+          ' when the plan ends, so the plan counts none of it.' });
+    }
+    if (p.enableRothConversion && p.rothConversionAmount > 0 && num(p.rothConversionEndAge) &&
+        p.rothConversionEndAge >= p.rothConversionStartAge) {
+      if (p.rothConversionEndAge < p.currentAge) out.push({ id: 'rothPast', field: 'rothConversionEndAge',
+        text: 'Roth conversions are set to stop at ' + p.rothConversionEndAge + ', but you’re ' + p.currentAge +
+          ' now, so the plan converts nothing. Set the conversions’ “To age” later, or turn them off.' });
+      else if (p.rothConversionStartAge >= p.endAge) out.push({ id: 'rothAfterEnd', field: 'rothConversionEndAge',
+        text: 'Roth conversions start at ' + p.rothConversionStartAge + ', but the plan ends at ' + p.endAge +
+          ', so the plan converts nothing.' });
+    }
+    if (p.housingType === 'own' && p.mortgagePayment > 0 && num(p.mortgageLastAge) && p.mortgageLastAge < p.currentAge) {
+      out.push({ id: 'mortgagePast', field: 'mortgageLastAge',
+        text: 'Your mortgage is set to be paid off at ' + p.mortgageLastAge + ', but you’re ' + p.currentAge +
+          ' now, so the plan leaves the payment out. Set the age of your last payment. If it’s already paid off, set the payment to $0.' });
+    }
+    // V20.2: a monthly figure in the yearly home-cost box (see homeCostNote). On Results only when it is far
+    // too low to be likely; the box itself carries the note up to a higher figure.
+    if (p.housingType === 'own' && p.propertyTax > 0 && p.propertyTax < VERY_LOW_HOME_COST) {
+      out.push({ id: 'homeCostLow', field: 'propertyTax', text: homeCostNote(p.propertyTax) });
+    }
+    // V20.2 (Cris, 2026-12-24): a partner with no pay still needs a "retires at" age, and household
+    // retirement spending starts when EITHER person retires. Typed too early it starts the whole budget years
+    // too soon (one test plan scored 21 to 36 depending on that age alone). Say which age to use.
+    if (p.hasPartner && num(p.spouseRetireAge) && num(p.retireAge)) {
+      var theirs = partnerAgeWhenYouRetire(p), mine = yourAgeWhenPartnerRetires(p);
+      if (!(p.spouseSalary > 0) && p.salary > 0 && p.spouseRetireAge !== theirs && theirs > p.spouseAge && theirs <= 80) {
+        out.push({ id: 'partnerNoPay', field: 'spouseRetireAge',
+          text: 'Your partner has no pay in this plan, so set “Partner retires at” to ' + theirs + ', their age the year you retire. ' +
+            'Retirement spending starts when either of you retires, so ' + (p.spouseRetireAge < theirs ? 'an earlier age starts it too soon.' : 'their age should match your date.') });
+      } else if (!(p.salary > 0) && p.spouseSalary > 0 && p.retireAge !== mine && mine > p.currentAge && mine <= 80) {
+        out.push({ id: 'youNoPay', field: 'retireAge',
+          text: 'You have no pay in this plan, so set “You retire at” to ' + mine + ', your age the year your partner retires. ' +
+            'Retirement spending starts when either of you retires, so ' + (p.retireAge < mine ? 'an earlier age starts it too soon.' : 'your age should match their date.') });
+      }
+    }
     return out;
   }
+  // V20.2: "Tax + home insurance" is a yearly box beside a monthly mortgage box, and a monthly figure typed
+  // there hides most of the cost ($1,400 a month entered as $1,400 a year moved a test plan from 25 to
+  // 46). A note, never a block: some homes really are this cheap. Null when the figure looks plausible.
+  var LOW_HOME_COST = 3000, VERY_LOW_HOME_COST = 1800;
+  function homeCostNote(value) {
+    if (!num(value) || value <= 0 || value >= LOW_HOME_COST) return null;
+    var usd = function (n) { return '$' + Math.round(n).toLocaleString('en-US'); };
+    return usd(value) + ' a year is only about ' + usd(value / 12) + ' a month for property tax and home insurance together. ' +
+      'This box is yearly. If ' + usd(value) + ' is what you pay each month, enter ' + usd(value * 12) + '.';
+  }
+  // V20.2: the partner's age in the year you retire (and yours in the year they do).
+  function partnerAgeWhenYouRetire(p) { return p.spouseAge + (p.retireAge - p.currentAge); }
+  function yourAgeWhenPartnerRetires(p) { return p.currentAge + (p.spouseRetireAge - p.spouseAge); }
+
   // The inline note for one box, or null.
   function conflictNote(conflicts, field) {
     if (!conflicts || !conflicts.length) return null;
@@ -452,6 +521,7 @@
     updateHeadline: updateHeadline,
     findConflicts: findConflicts,
     conflictNote: conflictNote,
+    homeCostNote: homeCostNote,              // V20.2
     checkPlanFile: checkPlanFile,
     PLAN_KEYS_ADDED_LATER: PLAN_KEYS_ADDED_LATER
   };
