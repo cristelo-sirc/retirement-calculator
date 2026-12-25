@@ -385,8 +385,8 @@ window.CoverRetireNote = CoverRetireNote;
 // V19.22 (F9): linked settings that contradict each other (PlanRefresh.findConflicts), shown
 // on Results on both layouts. Same text as the inline note under the box in Input Data.
 // Disclosure only: the score is computed from the settings as entered.
-function cvConflictNote(params) {
-  var list = window.PlanRefresh ? window.PlanRefresh.findConflicts(params) : [];
+function cvConflictNote(params, kept) {
+  var PR = window.PlanRefresh, list = PR ? (PR.openConflicts || PR.findConflicts)(params, kept) : [];   // the second one: an old plan-refresh.js during a release
   if (!list.length) return null;
   return { kicker: list.length > 1 ? 'Check these settings' : 'Check this setting',
     items: list.map(function (c) { return c.text; }),
@@ -395,7 +395,7 @@ function cvConflictNote(params) {
 window.cvConflictNote = cvConflictNote;
 
 function CoverConflictNote({ params, compact }) {
-  var n = cvConflictNote(params);
+  var plan = React.useContext(window.CvPlan), n = cvConflictNote(params, plan && plan.kept);
   if (!n) return null;
   var body = { fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink };
   return (
@@ -987,7 +987,7 @@ window.CompassIO = {
       a.href = url; a.download = 'compass-plan-' + (editedNow ? 'with-changes-' : '') + stamp + '.json';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      cvRememberFile(params);   // V20.2: every Save button, not only the one on Results
+      cvRememberFile(params, editedNow);   // V20.2: every Save button, not only the one on Results
       return { ok: true };
     } catch (e) { return { ok: false, error: 'Could not save: ' + e }; }
   },
@@ -1045,8 +1045,12 @@ window.CompassIO = {
   pickPlanFile: function (onResult, draft) {
     try {
       var self = this;
+      self._opener = document.activeElement;            // V20.4: where the keyboard goes back to
       var input = document.createElement('input');
       input.type = 'file'; input.accept = 'application/json,.json';
+      // V20.4: on the page and held on to. Loose, the browser could throw it away, and now and then Load did nothing.
+      if (self._input) self._input.remove();
+      self._input = input; input.style.display = 'none'; document.body.appendChild(input);
       input.onchange = function (e) {
         var f = e.target.files && e.target.files[0];
         if (!f) { onResult({ ok: false, error: 'No file selected.' }); return; }
@@ -1109,7 +1113,25 @@ function PlanLoadPreview() {
   // V20.4: people now meet this on every load, so the keyboard starts on the safe answer and Escape means the same.
   const keepRef = React.useRef(null);
   const [saved, setSaved] = React.useState('');
-  React.useEffect(() => { if (req && keepRef.current) keepRef.current.focus(); }, [req]);
+  // Everything outside the box waits: Tab goes round inside it and Escape works wherever the focus is.
+  const boxRef = React.useRef(null);
+  React.useEffect(() => {
+    if (!req) return undefined;
+    const back = window.CompassIO._opener;
+    if (keepRef.current) keepRef.current.focus({ preventScroll: true });   // a tall box opens at its first line
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(req.cancel); return; }
+      if (e.key !== 'Tab' || !boxRef.current) return;
+      const all = Array.from(boxRef.current.querySelectorAll('button')), at = all.indexOf(document.activeElement);
+      const to = at === -1 ? 0 : (at + (e.shiftKey ? -1 : 1) + all.length) % all.length;
+      e.preventDefault(); all[to].focus();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+    };
+  }, [req]);
   if (!req) return null;
   const close = (fn) => { setReq(null); setSaved(''); fn(); };
   // The opening screen has no Save button, so the way to keep the current plan is right here.
@@ -1119,13 +1141,14 @@ function PlanLoadPreview() {
   const draft = req.preview.draft;
   const gaps = req.preview.missing.length > 0 || req.preview.adjusted.length > 0;
   const title = gaps ? 'Check this file before loading' : req.preview.replaces ? 'Replace your current plan?' : 'Clear your changes?';
-  const btn = (primary) => ({ padding: '12px 18px', cursor: 'pointer', fontFamily: cvStyles.body, fontSize: 12,
+  const btn = (primary) => ({ minHeight: 44, padding: '10px 18px', cursor: 'pointer', fontFamily: cvStyles.body, fontSize: 12,
     letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600, border: `1px solid ${cvStyles.ink}`,
     background: primary ? cvStyles.ink : 'transparent', color: primary ? cvStyles.paper : cvStyles.ink });
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} onKeyDown={e => { if (e.key === 'Escape') close(req.cancel); }} style={{ position: 'fixed', inset: 0, zIndex: 1000,
-      background: 'rgba(26,24,21,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: cvStyles.paper, maxWidth: 460, width: '100%', padding: '22px 22px 18px', boxSizing: 'border-box',
+    <div role="dialog" aria-modal="true" aria-label={title} style={{ position: 'fixed', inset: 0, zIndex: 1000,
+      background: 'rgba(26,24,21,0.45)', display: 'flex', overflowY: 'auto', padding: 16 }}>
+      {/* margin auto, not centering: a box taller than the screen stays reachable by scrolling. */}
+      <div ref={boxRef} style={{ background: cvStyles.paper, margin: 'auto', maxWidth: 460, width: '100%', padding: '22px 22px 18px', boxSizing: 'border-box',
         borderLeft: `3px solid ${cvStyles.clay}` }}>
         <div style={{ fontFamily: cvStyles.body, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase',
           color: cvStyles.clay, fontWeight: 600, marginBottom: 8 }}>{title}</div>
@@ -1138,7 +1161,7 @@ function PlanLoadPreview() {
           {draft && <button onClick={() => keep(draft, true)} style={btn(false)}>{req.preview.replaces ? 'Save it with my changes' : 'Save my changes to a file'}</button>}
           <button onClick={() => close(req.confirm)} style={btn(false)}>{gaps ? 'Load it anyway' : 'Load the file'}</button>
         </div>
-        <div role="status" style={{ fontFamily: cvStyles.body, fontSize: 13, fontWeight: 600, color: cvStyles.sage, marginTop: saved ? 10 : 0 }}>{saved}</div>
+        <div role="status" style={{ fontFamily: cvStyles.body, fontSize: 13, fontWeight: 600, color: cvStyles.ink, marginTop: saved ? 10 : 0 }}>{saved}</div>
       </div>
     </div>
   );
@@ -1210,17 +1233,19 @@ window.CoverSaveLoadCallout = CoverSaveLoadCallout;
 // V20.2: recorded inside CompassIO, so a save or load made anywhere counts. Only the Results buttons used to
 // record it, so a plan just saved from the questions read "Changes not saved to a file".
 var CV_FILE_KEY = 'compassLastFileJSON';   // sessionStorage: the params last saved to / loaded from a file
-function cvRememberFile(p) { try { sessionStorage.setItem(CV_FILE_KEY, JSON.stringify(p)); } catch (e) {} }
-function cvForgetFile() { try { sessionStorage.removeItem(CV_FILE_KEY); } catch (e) {} }
+// V20.4: a file of changes being tried is remembered beside the plan's own, or Results would say the untouched plan isn't saved.
+var CV_TRIED_KEY = 'compassLastTriedJSON';
+function cvRememberFile(p, tried) { try { sessionStorage.setItem(tried ? CV_TRIED_KEY : CV_FILE_KEY, JSON.stringify(p)); } catch (e) {} }
+function cvForgetFile() { try { sessionStorage.removeItem(CV_FILE_KEY); sessionStorage.removeItem(CV_TRIED_KEY); } catch (e) {} }
 window.cvForgetFile = cvForgetFile;
 // V20.3: `saveOk` is false when the browser refused the last save (full or blocked storage). It used to say
 // "Auto-saved" regardless, while the stored plan stayed at the old numbers.
 function cvFileStatus(params, saveOk) {
-  var last = null;
-  try { last = sessionStorage.getItem(CV_FILE_KEY); } catch (e) {}
-  var inFile = last != null && last === JSON.stringify(params);
+  var last = null, tried = null, now = JSON.stringify(params);
+  try { last = sessionStorage.getItem(CV_FILE_KEY); tried = sessionStorage.getItem(CV_TRIED_KEY); } catch (e) {}
+  var inFile = last === now || tried === now;
   if (saveOk === false && !inFile) return { text: 'Not saved in this browser. Tap Save to keep a file.', warn: true };
-  if (last == null) return { text: 'Auto-saved in this browser', warn: false };
+  if (last == null && !inFile) return { text: 'Auto-saved in this browser', warn: false };
   return inFile ? { text: 'Saved to a file', warn: false } : { text: 'Changes not saved to a file', warn: true };
 }
 window.cvFileStatus = cvFileStatus;
@@ -2101,7 +2126,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
               the issue number wrapping — the gap plus a shrink-to-fit, nowrap issue label fixes both. */}
           <div style={{ fontFamily: cvStyles.display, fontSize: 'clamp(28px,7vw,34px)', lineHeight: 1, flex: '0 0 auto' }}>Compass</div>
           <div style={{ ...cvKicker, fontSize: 'clamp(9px,2.4vw,12px)', letterSpacing: '0.12em',
-            textAlign: 'right', whiteSpace: 'nowrap', flex: '0 1 auto' }}>The Retirement Issue &middot; No. 6</div>
+            textAlign: 'right', whiteSpace: 'nowrap', flex: '0 1 auto' }} className="cv-roomy">The Retirement Issue &middot; No. 6</div>
         </div>
         {behind && (
           <div role="note" style={{ marginTop: 18, padding: isMobile ? '12px 14px' : '13px 18px',

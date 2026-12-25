@@ -29,7 +29,7 @@
     const info = field && FIELD_INFO[field];
     return (
       <div style={{ marginBottom: 7 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+        <div className="cv-tiny-wrap" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontFamily: cm.body, fontSize: 12, letterSpacing: '0.1em',
             textTransform: 'uppercase', color: cm.ink70 }}>{label}</span>
           {info && <InfoTip field={field} label={label} theme={cm} />}
@@ -185,7 +185,7 @@
         <div style={{ ...mKick, marginBottom: 12 }}>Your plan at a glance</div>
         <div>
           {facts.map((f, i) => (
-            <div key={f.label} style={{ display: 'flex', justifyContent: 'space-between',
+            <div key={f.label} className="cv-tiny-wrap" style={{ display: 'flex', justifyContent: 'space-between',
               alignItems: 'baseline', gap: 14, padding: '9px 0',
               borderBottom: i < facts.length - 1 ? `1px solid ${cm.rule}` : 'none' }}>
               <div style={{ flex: '1 1 auto', minWidth: 0 }}>
@@ -772,7 +772,7 @@
         {/* V20.2: the same two names and the same outlined switch as desktop (window.CoverTabs), full width and
             44px tall. The old "Step 1 / Step 2" row was 10px text that read as a caption. */}
         <header style={{ padding: '8px 20px 12px', borderBottom: `1px solid ${cm.ink}`, flex: '0 0 auto' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '4px 12px', minHeight: 44, marginBottom: 4 }}>
+          <div className="cv-tiny-wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px 12px', minHeight: 44, marginBottom: 4 }}>
             <div style={{ fontFamily: cm.display, fontSize: 22, lineHeight: 1 }}>Compass</div>
             {tab === 'quiz'
               ? <window.CoverSaveCompact params={params} setParams={setParams} compact saveOnly />

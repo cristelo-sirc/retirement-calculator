@@ -9,8 +9,8 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 **Resume point (2026-12-25, later):** V20.4 is on GitHub branch `v20.4`, NOT released; it needs Cris's "ship it". It holds items A, B and E of the
 UX assessment (https://claude.ai/artifact/HdPjP9qJu9SYqdMTzJ6Kq9), with item A at the figure Cris approved on 2026-12-25: **$3,600** a person a year
 after 65, marked as an example, an optional $6,800 Medigap button, and a guide to adjusting it for expected care. He turned down $7,000 (an
-average) and $4,800 (a median resting on 2020 premiums). C, D and F are later, as a mockup first (BACKLOG). Not checked: Cris's own iPhone, his
-own plan, an independent review.
+average) and $4,800 (a median resting on 2020 premiums). C, D and F are later, as a mockup first (BACKLOG). Two independent
+reviewers (numbers; ease of use) found nothing blocking; their findings are fixed on the branch. Not checked: Cris's own iPhone, his own plan.
 **Released before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
 rounds with two independent reviewers (math, ease of use). The last three fixes came after their final look and were checked only
 with their examples. Rollback = V20.2 (main `a5f838d`). Not checked yet: Cris's own iPhone, and his own plan's before/after score.
@@ -33,7 +33,7 @@ Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR 
 in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -371,6 +371,11 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`compassPaymentAsk`** ('1' while the stored payment isn't answered 'no') lets V20.4 ask again after V20.3 has saved over the answer. Never in
   the plan or a file. Back it up with the other keys before live testing.
 - With 'yes', a higher tax bill means raising BOTH the payment and the yearly cost; raising one shrinks the loan. Any copy about it must say so.
+- **`examplesLeft` marks `healthcare65` as `typical`.** `plan.left` leaves it out (no "isn't yours yet", no "nearly done"), `plan.isExample` keeps the
+  tag on its box. A new example that is a fair figure to leave alone gets the same mark; made-up household numbers never do.
+- **`keep: true` on a conflict** means a person can say the amount is right (`compassKeptAmounts`, `{ setting: amount }`, never in the plan or a file).
+  Screens use `openConflicts`. Only for questions, never for settings that can't be right.
+- A file of changes being tried is remembered under its own session key (`compassLastTriedJSON`), so the untouched plan doesn't read as unsaved.
 - `mortgageLastAge` is in `EXAMPLES`, shown only with a payment (kind 'mortgage').
 - **`HEALTH65` (typical 3,600, medigap 6,800)** lives in `real-engine.js`, with its sums and sources, and again in `plan-refresh.js` (a test compares
   them). Out-of-pocket costs there are medians, never averages: a few very large bills skew them. Premiums are current averages (CMS, KFF). Build both
@@ -652,7 +657,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 441 checks (V20.4). It takes about 10 minutes on a two-core cloud machine.
+  decide a migration before updating the pin. Suite: 449 checks (V20.4). It takes about 10 minutes on a two-core cloud machine.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

@@ -106,6 +106,17 @@ test('V20.4 pension: a monthly amount is questioned in both places, a yearly one
   assert.ok(read('cover-app', 'cover-update.jsx').includes('cvAskMonthlyPension'), 'and in Update my numbers');
 });
 
+test('V20.4 amounts that are right: said once, the note stays away until the amount changes', () => {
+  const p = norm({ ...D, pension: 4400, ssBenefit: 3000, healthcare65: 2513 }), open = (q, kept) => PR.openConflicts(q, kept).map(c => c.field);
+  assert.deepEqual(open(p, {}), ['ssBenefit', 'healthcare65', 'pension']); assert.deepEqual(open(p, { pension: 4400, ssBenefit: 3000, healthcare65: 2513 }), []);
+  assert.deepEqual(open({ ...p, pension: 4500 }, { pension: 4400, ssBenefit: 3000, healthcare65: 2513 }), ['pension'], 'a new amount is asked about');
+  // Only a question can be answered that way. A setting that can't be right stays on Results.
+  const past = norm({ ...D, currentAge: 72, retireAge: 73, spouseAge: 70, spouseRetireAge: 71, mortgagePayment: 3000 });
+  assert.deepEqual(open(past, { mortgageLastAge: 70 }), ['mortgageLastAge']);
+  for (const bad of [null, 'x', '[1]', '{']) assert.deepEqual(plain(PR.readKept(bad)), {});
+  assert.deepEqual(plain(BOX.cvAskMonthlyPension({ pension: 4400 }, 'pension', () => {})).value, 4400);
+});
+
 // ---- 3. Small fixes -----------------------------------------------------------------------------------
 test('V20.4 safe to spend: always says it leaves out housing and health', () => {
   const p = norm(D);
@@ -130,7 +141,7 @@ test('V20.4 load: the question comes before anything changes, and carries the ch
   const React = { createElement: (type, props, ...kids) => ({ type, props: props || {}, kids: kids.flat(9) }), createContext: () => ({}), useContext: () => null, useState: (v) => [v, () => {}], useEffect() {}, useRef: (v) => ({ current: v }), Fragment: 'f' };
   const window = { MockEngine: ME, PlanRefresh: PR, innerWidth: 1280, dispatchEvent: (e) => seen.push(e.detail) };
   vm.runInNewContext(Babel.transform(read('cover-app', 'compass-cover.jsx'), { presets: ['react'] }).code, { window, React, console, Math, JSON, Date, Intl, Object, setTimeout,
-    sessionStorage: ss, localStorage: ss, document: { addEventListener() {}, createElement: () => (input = { click() {} }) },
+    sessionStorage: ss, localStorage: ss, document: { addEventListener() {}, body: { appendChild: (x) => { x.onPage = true; } }, createElement: () => (input = { style: {}, remove() { this.onPage = false; }, click() { assert.ok(this.onPage, 'on the page before it opens'); } }) },
     CustomEvent: function (type, o) { this.detail = o.detail; }, FileReader: function () { this.readAsText = (t) => { this.result = t; this.onload(); }; } });
   const io = window.CompassIO, mine = norm({ ...D, spending: 60000 }), other = JSON.stringify({ params: { ...plain(D), spending: 70000 } });
   io._own = true; io._current = mine;
@@ -153,6 +164,13 @@ test('V20.4 save: a file made while trying changes is dated today, the plan\u201
   assert.equal(JSON.parse(io.buildPlanJSON(tried)).savedAt, '2025-03-01T00:00:00.000Z');
   const f = JSON.parse(io.buildPlanJSON(tried, true)); assert.equal(f.savedAt.slice(0, 4), String(new Date().getUTCFullYear())); assert.equal(f.params.retireAge, 70);
   B.sessionStorage.removeItem('compassParamsSavedAt');
+});
+test('V20.4 file status: saving changes being tried doesn\u2019t make the plan itself look unsaved', () => {
+  const io = UI.CompassIO, mine = norm({ ...D, spending: 60000 }), tried = norm({ ...mine, retireAge: 70 }), st = (p) => UI.cvFileStatus(p, true).text;
+  assert.equal(st(mine), 'Auto-saved in this browser'); 
+  B.sessionStorage.setItem('compassLastFileJSON', JSON.stringify(mine)); B.sessionStorage.setItem('compassLastTriedJSON', JSON.stringify(tried));
+  assert.equal(st(mine), 'Saved to a file'); assert.equal(st(tried), 'Saved to a file', 'published: that file has it'); assert.equal(st(norm({ ...mine, retireAge: 68 })), 'Changes not saved to a file');
+  assert.match(read('cover-app', 'compass-cover.jsx'), /cvRememberFile\(params, editedNow\)/); UI.cvForgetFile(); assert.equal(st(mine), 'Auto-saved in this browser');
 });
 test('V20.4 amounts: shrink a little, then take the whole row; never wider than the room', () => {
   const fit = BOX.cvAmountFit;
@@ -186,6 +204,12 @@ test('V20.4 health: an untouched stored sample moves once; everyone else\u2019s 
   assert.equal(open({ ...plain(D), healthcare65: 2513 }, ME.SAMPLE_MARK).healthcare65, 2513, 'typed afterwards: theirs');
   assert.equal(open({ ...v203, spending: 90000 }, '2027').healthcare65, 2513, 'a personal plan');
   assert.ok(read('index.html').includes('localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.SAMPLE_MARK))'));
+});
+test('V20.4 health: left alone, it keeps its tag but never makes a plan look unfinished', () => {
+  const all = PR.examplesLeft(D, [], D); assert.deepEqual(all.filter(e => e.typical).map(e => e.key), ['healthcare65']);
+  const done = all.map(e => e.key).filter(k => k !== 'healthcare65');
+  assert.deepEqual(PR.examplesLeft(D, done, D).filter(e => !e.typical), [], 'nothing left to enter');
+  assert.match(read('index.html'), /const left = examples\.filter\(x => !x\.typical\)/); assert.match(read('index.html'), /isExample: \(k\) => examples\.some/);
 });
 test('V20.4 health: Results points out the old figure, and only that', () => {
   for (const v of [2435, 2513]) assert.deepEqual(ids({ healthcare65: v }), ['health65Old']);

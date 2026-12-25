@@ -469,24 +469,33 @@
       }
     }
     // V20.3: a monthly Social Security amount in the yearly box (see monthlySSNote).
+    // `keep`: V20.4: the person can say the amount is right, once, and the note stays away until it changes (see keptAdd).
     [['ssBenefit', 'Your'], ['spouseSS', 'Your partner’s']].forEach(function (w) {
       if (w[0] === 'spouseSS' && !p.hasPartner) return;
       if (monthlySSNote(p[w[0]])) out.push({ id: w[0] + 'Monthly', field: w[0],
         text: w[1] + ' Social Security is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
-          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, ignore this.' });
+          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, say so under the box.', keep: true });
     });
     // V20.4: a plan still holding the after-65 figure Compass used to fill in, the Medicare premium alone. The plan keeps it.
     if (OLD_HEALTH65.indexOf(p.healthcare65) !== -1) out.push({ id: 'health65Old', field: 'healthcare65',
       text: 'Health costs after 65 are ' + usd(p.healthcare65) + ' a person a year. That’s the basic Medicare premium alone, which Compass used to fill in. A typical person pays about ' +
-        usd(HEALTH65.typical) + ' in all, or ' + usd(HEALTH65.medigap) + ' with a Medigap supplement.' });
+        usd(HEALTH65.typical) + ' in all, or ' + usd(HEALTH65.medigap) + ' with a Medigap supplement.', keep: true });
     // V20.4: the same for a pension.
     [['pension', 'Your'], ['spousePension', 'Your partner’s']].forEach(function (w) {
       if (w[0] === 'spousePension' && !p.hasPartner) return;
       if (monthlyPensionNote(p[w[0]])) out.push({ id: w[0] + 'Monthly', field: w[0],
         text: w[1] + ' pension is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
-          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, ignore this.' });
+          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, say so under the box.', keep: true });
     });
     return out;
+  }
+  // V20.4: amounts a person has said are right, as { setting: amount }. An amount that changes is asked about again. Kept in its
+  // own browser key, never in the plan or a file.
+  function readKept(text) {
+    try { var v = JSON.parse(text); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+  }
+  function openConflicts(p, kept) {
+    return findConflicts(p).filter(function (c) { return !(c.keep && kept && kept[c.field] === p[c.field]); });
   }
   function usd(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
 
@@ -556,7 +565,9 @@
       return touched.indexOf(e[0]) === -1 && p[e[0]] === defaults[e[0]];
     }).map(function (e) {
       var v = p[e[0]], text = /Rate$/.test(e[0]) ? v + '%' : /Age$/.test(e[0]) ? String(v) : usd(v);
-      return { key: e[0], label: e[1], chapter: e[2], value: text, added: e[3] || null };
+      // `typical`: a fair figure to leave alone, unlike the rest, which belong to a made-up household. The box still says Example,
+      // but it never makes a finished plan look unfinished (Cris's rule: a typical plan gets no new required questions).
+      return { key: e[0], label: e[1], chapter: e[2], value: text, added: e[3] || null, typical: e[0] === 'healthcare65' };
     });
   }
   // The boxes a write changed join the list. Returns the same array when nothing new was touched.
@@ -698,7 +709,7 @@
     retireMoveWarnings: retireMoveWarnings,
     adjustedFields: adjustedFields,
     updateHeadline: updateHeadline,
-    findConflicts: findConflicts,
+    findConflicts: findConflicts, openConflicts: openConflicts, readKept: readKept,
     conflictNote: conflictNote,
     homeCostNote: homeCostNote,              // V20.2
     planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3

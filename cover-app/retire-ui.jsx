@@ -52,11 +52,11 @@ const FIELD_INFO = {
   legacyGoal: { help: 'What you want left over at the end, if anything.', detail: 'An amount you’d like to leave to heirs or charity. Set it above zero and the plan treats it as a balance that must survive to your planning age.' },
 
   ssBenefit: {
-    help: 'From your statement, in today’s dollars.',
-    detail: 'Your estimated yearly benefit at full retirement age (67) — take the monthly figure on your Social Security statement at ssa.gov and multiply by 12. Claiming earlier reduces it; waiting until 70 increases it about 8% per year. Your statement assumes you keep working at your current pay until 67. If you plan to stop earlier, your real benefit will usually be lower, so use an estimate based on the age you plan to stop.',
+    help: 'The yearly amount, before Medicare premiums come out.',
+    detail: 'Your estimated yearly benefit at full retirement age (67), in today’s dollars — take the monthly figure on your Social Security statement at ssa.gov and multiply by 12. Claiming earlier reduces it; waiting until 70 increases it about 8% per year. Your statement assumes you keep working at your current pay until 67. If you plan to stop earlier, your real benefit will usually be lower, so use an estimate based on the age you plan to stop.',
   },
   ssClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. You can claim from 62 to 70; waiting past 67 increases the annual benefit. Note: if you claim before full retirement age (67) AND have part-time earnings, the plan applies the standard under-67 earnings test ($1 withheld per $2 over the annual limit). It does NOT model the more generous special rule for the single year you REACH 67, so benefits in that one transition year may be modeled slightly low.' },
-  spouseSS: { help: 'From your partner’s statement. $0 if they have no benefit of their own.', detail: 'Your partner’s own estimated yearly Social Security at 67: the monthly amount on their statement, times 12. Don’t add a spousal benefit here. If they’d get more as your spouse, Compass adds it by itself, and it assumes you’re married. Their statement assumes they keep working at their current pay until 67. If they plan to stop earlier, their real benefit will usually be lower, so use an estimate based on the age they plan to stop.' },
+  spouseSS: { help: 'The yearly amount, before Medicare premiums come out. $0 if they have no benefit of their own.', detail: 'Your partner’s own estimated yearly Social Security at 67: the monthly amount on their statement, times 12. Don’t add a spousal benefit here. If they’d get more as your spouse, Compass adds it by itself, and it assumes you’re married. Their statement assumes they keep working at their current pay until 67. If they plan to stop earlier, their real benefit will usually be lower, so use an estimate based on the age they plan to stop.' },
   spouseClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. Set it separately from yours. A partner whose check is mostly a spousal benefit gains nothing by waiting past 67. The score assumes you both live to the plan’s end; Results shows what changes if one of you dies earlier.' },
 
   // V19.19: which figure to take off the statement. Without a COLA the engine treats this as
@@ -85,7 +85,7 @@ const FIELD_INFO = {
 
   housingType: { help: 'For the household in retirement. Choosing Rent swaps these fields for Rent / mo.', detail: 'Owning models fixed mortgage principal and interest until payoff, plus property tax and homeowners insurance for as long as you own. Renting models monthly rent that grows with inflation.' },
   mortgagePayment: { help: 'The whole amount you pay each month. $0 if your home is paid off.', detail: 'Enter the full payment on your mortgage statement. Next, Compass asks whether it includes property tax and insurance. The loan part stays the same until the mortgage is paid off, then ends.' },
-  paymentIncludes: { help: 'Often yes, if your lender pays them for you (escrow).', detail: 'Your mortgage statement shows this. An “escrow” line means your lender collects property tax and insurance with the loan and pays them for you. It matters because the loan ends one day, but tax and insurance don’t. If your payment covers only one of the two, choose No and leave that part out of the payment above.' },
+  paymentIncludes: { help: 'Often yes, if your lender pays them for you (escrow). Only one of the two? Choose No and leave it out of the payment above.', detail: 'Your mortgage statement shows this. An “escrow” line means your lender collects property tax and insurance with the loan and pays them for you. It matters because the loan ends one day, but tax and insurance don’t. If your payment covers only one of the two, choose No and leave that part out of the payment above.' },
   mortgageLastAge: { help: 'Your age when the last payment lands.', detail: 'After this age the loan drops out of your budget. Property tax and insurance go on. Your mortgage statement shows the payoff date.' },
   propertyTax: { help: 'A full year’s cost. These continue after the mortgage ends.', detail: 'If you know the monthly amount, such as the escrow line on your mortgage statement, multiply it by 12. Enter their combined annual cost in today’s dollars. Both continue after the mortgage is paid off and grow with general inflation. If they’re part of your house payment, Compass takes them out of it, so nothing is counted twice.' },
   monthlyRent: { help: 'Your monthly rent.', detail: 'Rent per month in today’s dollars; the plan grows it with inflation across retirement.' },
@@ -155,12 +155,15 @@ function cvFocus(el) {
 }
 window.cvFocus = cvFocus;
 function BoxAsk({ ask }) {
-  if (!ask) return null;
+  const plan = React.useContext(CvPlan);
+  if (!ask || (plan && plan.kept && plan.kept[ask.key] === ask.value)) return null;
   return (
     <div role="note" style={{ marginTop: 8, borderLeft: '2px solid #9c4b3e', paddingLeft: 9, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.45, color: '#1a1815' }}>
       {ask.text}
       <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); ask.apply(); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: '0 14px', cursor: 'pointer',
         border: '1px solid #1a1815', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}>{ask.button}</button>
+      {plan && plan.keep && <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); plan.keep(ask.key, ask.value); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: 0, cursor: 'pointer',
+        border: 'none', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>No, that&rsquo;s the yearly amount</button>}
     </div>
   );
 }
@@ -187,7 +190,7 @@ function ExampleLegend({ style }) {
   const plan = React.useContext(CvPlan);
   if (!plan || !plan.left.length) return null;
   return <p style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.5, margin: '0 0 20px', color: '#1a1815', ...style }}>
-    Boxes marked <span style={{ color: '#9c4b3e', fontWeight: 600 }}>Example</span> hold made-up numbers. Type yours over them.</p>;
+    Boxes marked <span style={{ color: '#9c4b3e', fontWeight: 600 }}>Example</span> hold our numbers, not yours. Type yours over them.</p>;
 }
 // How many examples a chapter still holds, for the chapter list: a tick on a chapter nobody filled in was wrong.
 function cvChapterLeft(plan, i) { return plan ? plan.left.filter(e => e.chapter === i).length : 0; }
@@ -195,12 +198,12 @@ Object.assign(window, { cvAimAtExample, useAimedBox, ExampleLegend, cvChapterLef
 // The question for one Social Security box, or null. `set` writes that box.
 function cvAskMonthlySS(params, key, set) {
   const n = window.PlanRefresh.monthlySSNote(params[key]);
-  return n ? { text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
+  return n ? { key, value: params[key], text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
 }
 // V20.4: the same question for a pension box.
 function cvAskMonthlyPension(params, key, set) {
   const n = window.PlanRefresh.monthlyPensionNote(params[key]);
-  return n ? { text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
+  return n ? { key, value: params[key], text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
 }
 // V20.4: under the tax and insurance box, how the house payment was split, or that this comes on top of it.
 function cvHousingHint(p) {
@@ -216,7 +219,8 @@ Object.assign(window, { cvAskMonthlyPension, cvHousingHint });
 // adjust it for the care someone expects. Reading it is optional; it adds no question. Both layouts.
 function HealthNeeds({ value, onUse }) {
   const H = window.MockEngine.HEALTH65, usd = (n) => '$' + n.toLocaleString('en-US');
-  const old = window.MockEngine.EARLIER_SAMPLE_HEALTH65.includes(value);
+  const plan = React.useContext(CvPlan);
+  const old = window.MockEngine.EARLIER_SAMPLE_HEALTH65.includes(value), kept = plan && plan.kept && plan.kept.healthcare65 === value;
   const font = { fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.5, color: '#1a1815' };
   const offer = (amount, label) => (
     <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); onUse(amount); }} style={{ ...font, display: 'block', marginTop: 8, minHeight: 44,
@@ -228,12 +232,14 @@ function HealthNeeds({ value, onUse }) {
       {value === H.typical && <BoxHint text={'About what a typical person on Medicare Advantage pays. ' + usd(window.MockEngine.PART_B.annual) + ' of it is the basic Medicare premium, which usually comes out of the Social Security check.'} />}
       {value === H.medigap && <BoxHint text="About what a typical person with a Medigap supplement pays, Medicare premiums included." />}
       {(old || value === H.medigap) && offer(H.typical, (old ? 'Use the typical ' : 'No Medigap: use ') + usd(H.typical))}
-      {(old || value === H.typical) && offer(H.medigap, 'I plan to buy Medigap: use ' + usd(H.medigap))}
+      {(old || value === H.typical) && offer(H.medigap, 'I have or want Medigap: use ' + usd(H.medigap))}
+      {old && !kept && plan && plan.keep && <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); plan.keep('healthcare65', value); }} style={{ ...font, display: 'block', marginTop: 6, minHeight: 44, padding: 0,
+        cursor: 'pointer', border: 'none', background: 'transparent', textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>{usd(value)} is right for me</button>}
       <details style={{ ...font, marginTop: 6 }}>
         <summary style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Adjust it for the care you expect</span></summary>
         <div style={{ ...head, marginTop: 0 }}>Go higher for</div>
         <ul style={list}>
-          <li>A Medigap supplement. A typical person with one pays about {usd(H.medigap)} in all.</li>
+          <li>A Medigap supplement: insurance you buy to cover what Original Medicare doesn&rsquo;t. A typical person with one pays about {usd(H.medigap)} in all.</li>
           <li>An ongoing condition. In a typical year, diabetes adds roughly $250 and heart disease roughly $500.</li>
           <li>Costly medicines. With a Medicare drug plan, the most you&rsquo;d pay for covered drugs in 2027 is $2,400.</li>
           <li>Dental work, hearing aids or glasses. Original Medicare mostly doesn&rsquo;t pay for these. Many Advantage plans pay part.</li>
@@ -252,7 +258,7 @@ function HealthNeeds({ value, onUse }) {
   );
 }
 window.HealthNeeds = HealthNeeds;
-const CV_PAYMENT_OPTIONS = [{ v: 'ask', label: 'Choose one' }, { v: 'yes', label: 'Yes, it covers both' }, { v: 'no', label: 'No, I pay those separately' }];
+const CV_PAYMENT_OPTIONS = [{ v: 'ask', label: 'Choose one' }, { v: 'yes', label: 'Yes, both' }, { v: 'no', label: 'No, separately' }];
 window.CV_PAYMENT_OPTIONS = CV_PAYMENT_OPTIONS;
 // The line under a couple's lower Social Security box when the spousal benefit adds to it.
 function cvTopUpHint(params, key) {
