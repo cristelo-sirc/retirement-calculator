@@ -1,6 +1,6 @@
 # Change log
 
-## 20.3.0 &mdash; not released yet
+## 20.3.0 &mdash; 2026-12-25
 
 Numbers you can trust: Compass says which numbers are still its examples, stops when it refuses one, and shows couples what happens when one of them dies.
 

@@ -5,10 +5,12 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.2 is live. **20.3 is built on branch `v20.3`, not released** (needs Cris's "ship it").
-**Resume point (2026-12-24):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24. Rollback = V20.2 (main `a5f838d`). Update 2
-(a shorter first path, about 28 questions) is NOT approved. Left out on purpose: when in the year spending happens, and an
-"already retired" mode.
+**Current Version:** 20.3 &mdash; released 2026-12-25
+**Resume point (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
+rounds with two independent reviewers (math, ease of use). The last three fixes came after their final look and were checked only
+with their examples. Rollback = V20.2 (main `a5f838d`). Not checked yet: Cris's own iPhone, and his own plan's before/after score.
+Next, none of it approved: tell people state tax is assumed 0%; question a yearly rent typed in the monthly box; Update 2 (a shorter
+first path, about 28 questions). Left out on purpose: when in the year spending happens, and an "already retired" mode.
 **Previous release (2026-12-24):** V20.2 fixes two pieces of math (tax on working-year Roth conversions, spousal benefits claimed
 after 67), adds the My numbers / Results tabs, and closes a 15-item bug hunt. An independent reviewer found a wrong
 leftover-pay change before release; Cris's final "ship it" covered the corrected build. Rollback = V20.1 (main `f621376`).
@@ -54,7 +56,7 @@ What's specific to THIS project:
   (`node --test tests/*.test.js`) once before you report. Don't re-run passing tests. For engine math,
   scoring or saved plans, check as much as you need.
 - **Zero-Trust Logic Protocol.** Role is Compliance Engineer / Legacy Maintainer, not Product
-  Architect. Goal is logic preservation, not feature optimization. The current engine (V20.1, checked
+  Architect. Goal is logic preservation, not feature optimization. The current engine (V20.3, checked
   by the test suite) is the baseline. Preserve it, and change its math only with Cris's approval.
 - **Version references show the number only** (e.g. "V18.1"), no descriptive names or subtitles.
 - **Use HTML entities** (`&mdash;` `&rarr;` `&middot;`) not Unicode, in app copy and docs, to prevent mojibake.
@@ -618,11 +620,11 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 
 - **Grade flows against executable invariants, not documentation.** When explaining a computed value,
   compare against the computed value itself, not the raw inputs feeding it.
-- **The untouched-DEFAULTS regression gate is 50/100** (V20.0; was 64 &mdash; the change is documented at
-  `tests/audit-adapter.test.js` above the check), asserted in that file. V20.1's 2027 figures left it at 50.
+- **The untouched-DEFAULTS regression gate is 44/100** (V20.3, which covers the sample's younger partner; 50 in V20.0&ndash;V20.2, 64 before).
+  Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 356 checks (V20.1).
+  decide a migration before updating the pin. Suite: 425 checks (V20.3).
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

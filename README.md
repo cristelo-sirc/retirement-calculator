@@ -8,7 +8,7 @@ projection with a plain-English verdict.
 
 ## Current release
 
-**V20.3** (not released yet) marks the numbers that are still examples, stops when it refuses one, covers a younger partner in new
+**V20.3** (2026-12-25) marks the numbers that are still examples, stops when it refuses one, covers a younger partner in new
 plans, counts the Social Security spousal benefit automatically, and shows two "what if" results: one of a couple
 dying at 80, and a Social Security cut. See `CHANGELOG.md`.
 
