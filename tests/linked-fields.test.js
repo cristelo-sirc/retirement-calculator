@@ -71,11 +71,13 @@ test('F9 rule 7: guardrail win-back level at or above the ceiling', () => {
   assert.match(c.text, /Win back trims below/, 'uses the V19.21 label');
 });
 
-test('F9: rules 8-13 (sensible engine readings) are NOT flagged', () => {
+// V20.2 EXPECTATION CHANGE: V19.22 rule 10 treated a mortgage payoff age already behind you as a sensible
+// reading ("it's paid off"). The 2026-12-24 bug hunt showed what it usually is: a payment someone just typed,
+// silently left out because the payoff box starts at 70. Cris approved flagging it. See tests/v20-2.test.js.
+test('F9: rules 8-9 (sensible engine readings) are NOT flagged', () => {
   const p = plan({
     enablePartTime: true, partTimeStartAge: 50, partTimeEndAge: 60,          // 8: start before now
     enableRothConversion: true, rothConversionStartAge: 50, rothConversionEndAge: 60, // 9
-    housingType: 'own', mortgagePayment: 2000, mortgageLastAge: 50,           // 10
   });
   assert.deepEqual(ids(p), []);
 });

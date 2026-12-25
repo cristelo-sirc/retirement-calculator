@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.1';
+      s.src = 'engine.js?v=20.2';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -113,7 +113,7 @@
     inflation: [0, 20], healthcareInflation: [0, 30],
     savingsRate: [0, 100], employerContributionRate: [0, 100],
     spouseSavingsRate: [0, 100], spouseEmployerContributionRate: [0, 100],
-    priorYearWages: [0, 1000000], spousePriorYearWages: [0, 1000000],
+    priorYearWages: [0, 5000000], spousePriorYearWages: [0, 5000000],
     salaryGrowth: [0, 10], spouseSalaryGrowth: [0, 10],
     stockAllocation: [0, 100], glidePathEndStock: [0, 100],
     stockReturn: [0, 30], bondReturn: [0, 30], stockVol: [0, 60], bondVol: [0, 40],
@@ -534,6 +534,19 @@
   // baseRate: pass the already-computed headline successRate; the deterministic solver
   // RNG makes a re-run identical, so reusing it saves one full run. includeCombined
   // adds the "all three together" run (only the Try Changes bars show it).
+  // V20.2: who can still choose to wait until 70 for Social Security. Someone whose age has reached their
+  // claim age is modeled as already collecting, so "wait until 70" is not something they can do -- a
+  // couple aged 68 and 72 was once offered it for +29 points. Same rule as PlanRefresh.stepsFor. Shared
+  // by the move cards, the suggested moves and the Try Changes dials so they cannot disagree.
+  function ssWaitable(m) {
+    return {
+      user: m.currentAge < m.ssClaimAge && m.ssClaimAge < 70,
+      spouse: !!m.hasPartner && m.spouseAge < m.spouseClaimAge && m.spouseClaimAge < 70,
+      userCollecting: m.currentAge >= m.ssClaimAge,
+      spouseCollecting: !!m.hasPartner && m.spouseAge >= m.spouseClaimAge
+    };
+  }
+
   function computeMoves(params, baseRate, opts) {
     opts = opts || {};
     if (!window.simulatePath) return { base: baseRate || 0, moves: [], combined: null };
@@ -576,11 +589,11 @@
       note: '$' + Math.round(newSpend / 1000) + 'k/yr', rate: r2, delta: r2 - base });
     combinedPatch.lifestyleSpending = newSpend;
 
-    // Wait until 70 for SS — eligible if EITHER existing partner claims before 70. The scored
-    // patch moves ONLY the partner(s) actually below 70, and the card wording names them, so
+    // Wait until 70 for SS — eligible if EITHER existing partner claims before 70 AND isn't collecting
+    // yet (V20.2: ssWaitable). The scored
+    // patch moves ONLY the partner(s) who can still wait, and the card wording names them, so
     // tapping the card stages exactly what was scored and "all together" matches the cards.
-    var userEarly = m.ssClaimAge < 70;
-    var spouseEarly = m.hasPartner && m.spouseClaimAge < 70;
+    var wait = ssWaitable(m), userEarly = wait.user, spouseEarly = wait.spouse;
     if (userEarly || spouseEarly) {
       var ssPatch = {};
       if (userEarly) ssPatch.userClaimAge = 70;
@@ -619,6 +632,13 @@
         v = Object.assign({}, v, { failCause: 'legacy',
           verdictBlurb: 'Your bills are covered in ' + shareText(counts.funded, counts.n) + ' of simulations. What falls short is the ' +
             fmtG + ' you want to leave: ' + shareText(counts.success, counts.n) + ' of simulations get there.' });
+      } else if (counts.legacyMissedOnly > 0 && rate < 80) {
+        // V20.2: the score is low for BOTH reasons, so the stock sentence ("More than 1 in 5 simulations
+        // leave some expenses unpaid") overstated the unpaid share: 17% in the case that exposed it.
+        v = Object.assign({}, v, { failCause: 'both',
+          verdictBlurb: 'Your expenses are covered in ' + shareText(counts.funded, counts.n) + ' of simulations, and ' +
+            shareText(counts.success, counts.n) + ' also leave the ' + formatCurrency(goal, { compact: true }) + ' you want. ' +
+            (rate >= 65 ? 'Worth strengthening before you count on this.' : 'Changes are needed.') });
       }
     }
     return v;
@@ -710,11 +730,13 @@
         // payrollTax is its own column and is NOT inside taxes (counted once).
         retired: !!y.retired,
         grossWithdrawals: (y.totalWithdrawal || 0) + (y.rmd || 0),
+        rmd: y.rmd || 0,                               // V20.2: tells a required withdrawal from a needed one
         windfallToBills: y.windfallToBills || 0,
         payrollTax: y.payrollTax || 0,
         unpaid: y.unfundedNeed || 0,
         savedBack: (y.surplusBanked || 0) + (y.windfallBanked || 0),
         windfallBanked: y.windfallBanked || 0,
+        conversionTaxPaid: y.conversionTaxPaid || 0,   // V20.2: savings used for a working-year Roth conversion's tax
         growth: y.investmentReturn || 0
       };
     });
@@ -843,7 +865,15 @@
     var srcTotal = (ry.ssIncome || 0) + (ry.pensionIncome || 0) + (ry.partTimeIncome || 0) + (ry.wages || 0) + grossPortfolio;
     var taxesMo = (ry.taxBill || 0) / 12;
     var spendingMo = (ry.spending || 0) / 12;
+    // V20.2: when that year's bills aren't fully covered, the sources add up to what the plan CAN pay, not
+    // what the household needs. `unpaid` and `needed` let the screens say so instead of calling the
+    // smaller figure "what you'll need". `today` restates the total in today's dollars.
+    var unpaidMo = (ry.unfundedNeed || 0) / 12, infl = ry.inflation || 1;
     var paycheck = {
+      unpaid: unpaidMo,
+      needed: ((ry.spending || 0) + (ry.taxBill || 0) + (ry.payrollTax || 0)) / 12,
+      windfall: (ry.windfallToBills || 0) / 12,
+      today: srcTotal / 12 / infl, neededToday: ((ry.spending || 0) + (ry.taxBill || 0) + (ry.payrollTax || 0)) / 12 / infl,
       total: srcTotal / 12,                        // gross monthly sources = spending + taxes + saved
       ss: (ry.ssIncome || 0) / 12,
       pension: ((ry.pensionIncome || 0) + (ry.partTimeIncome || 0)) / 12,
@@ -874,7 +904,9 @@
     var mFirstDep = failedOf(p50) ? firstFailAgeOf(p50) : null;   // V20.0 (S1): $0 or unpaid bills
     var mRunwayEndAge = (mFirstDep != null) ? mFirstDep
       : (p50.depletionAge !== null ? p50.depletionAge : m.endAge);
-    var runwayYears = mRunwayEndAge - m.retireAge;
+    // V20.2: never below 0. When a partner retires first, bills can go unpaid before YOUR retirement age, and
+    // the subtraction alone put "-16 yrs" on Charts.
+    var runwayYears = Math.max(0, mRunwayEndAge - m.retireAge);
     var medianDepletion = {
       everDepleted: failedOf(p50),
       firstDepletionAge: mFirstDep,
@@ -918,6 +950,11 @@
         wages: y.wages || 0,
         // V19.5 (F-SURPLUS fix): net out banked surplus -- see the paycheck note above.
         portfolio: (y.rmd || 0) + (y.wdTaxable || 0) + (y.wdPreTax || 0) + (y.wdRoth || 0) - (y.surplusBanked || 0),
+        // V20.2: what the income chart needs to tell the truth. The chart used to paint everything above
+        // guaranteed income as "drawn from your portfolio", even in years the portfolio was empty, and left
+        // out the withdrawals that pay taxes.
+        windfall: y.windfallToBills || 0, unpaid: y.unfundedNeed || 0,
+        taxes: (y.taxBill || 0) + (y.payrollTax || 0),
         need: y.spending || 0 };
     });
     var allocByYear = medianLog.map(function (y) {
@@ -940,8 +977,14 @@
     var firstShortfall = (av && av.firstShortfallAge != null)
       ? { age: av.firstShortfallAge, amount: Math.round(av.firstShortfallAmount), payroll: Math.round(av.firstShortfallPayroll), view: 'average' } : null;
 
+    // V20.2: savings used to pay the extra tax on Roth conversions while everyone still works, in the
+    // average-markets projection. Shown in "What's behind this score?" so the cost is never invisible.
+    var conversionTax = { total: 0, years: 0 };
+    if (av) av.rows.forEach(function (row) { if (row.conversionTaxPaid > 0.5) { conversionTax.total += row.conversionTaxPaid; conversionTax.years++; } });
+
     var v = vBase;
     return Object.assign({
+      conversionTax: conversionTax,
       params: m, successRate: successRate, successExact: successExact, numPaths: real.numPaths,
       sustainableSpending: sustainableSpending, runwayYears: runwayYears, medianLegacy: medianLegacy,
       sustainableSpendingNoCuts: null, sustainableChecked: false,           // V20.0 (S6): filled by extrasAsync
@@ -1213,6 +1256,7 @@
   window.MockEngine = {
     DEFAULTS: DEFAULTS, compute: compute, scoreAsync: scoreAsync, computeMoves: computeMoves,
     normalizeParams: normalizeParams, rule55Relevant: rule55Relevant,   // V20.0 (S4)
+    ssWaitable: ssWaitable,                                              // V20.2
     extrasAsync: extrasAsync,                                            // V20.0 (S6)
     formatCurrency: formatCurrency, formatPct: formatPct, clone: clone, ssFactor: ssFactor,
     shareText: shareText,   // V20.0 (S6)

@@ -73,7 +73,7 @@ function BalanceFanChart({ results, theme: th, width = 860, height = 320 }) {
           );
         })}
         {[minAge, results.params.retireAge, results.params.endAge].map(a => (
-          <text key={a} x={xs(a)} y={H - 13} textAnchor="middle" fontSize="10.5" fill={th.ink70}
+          <text key={a} x={xs(a)} y={H - 13} textAnchor={a === results.params.endAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
             fontFamily={th.body}>Age {a}</text>
         ))}
       </svg>
@@ -90,7 +90,14 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
   const data = results.incomeByYear;
   if (!data || !data.length) return null;
   const W = width, H = height, pad = { l: 62, r: 16, t: 18, b: 34 };
-  const maxNeed = Math.max(...data.map(d => d.need), 1);
+  // V20.2: drawn from the year's real money. Each layer is what that source actually paid; the portfolio layer
+  // is what was really withdrawn (so it includes tax money, and stops when savings run out); the top layer is
+  // bills nobody paid. Before V20.2 everything above guaranteed income was painted "drawn from your portfolio"
+  // up to spending, even decades after the balance hit $0.
+  const guar = d => d.ss + d.pension + d.other + (d.windfall || 0);
+  const earned = d => guar(d) + (d.wages || 0);
+  const drawn = d => earned(d) + Math.max(0, d.portfolio);
+  const maxNeed = Math.max(...data.map(d => drawn(d) + (d.unpaid || 0)), 1);
   const minAge = data[0].age, maxAge = data[data.length - 1].age;
   const xs = a => pad.l + ((a - minAge) / (maxAge - minAge || 1)) * (W - pad.l - pad.r);
   const ys = v => pad.t + (1 - v / maxNeed) * (H - pad.t - pad.b);
@@ -101,7 +108,8 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
     for (let i = data.length - 1; i >= 0; i--) lo += 'L' + xs(data[i].age) + ',' + ys(loFn(data[i])) + ' ';
     return <path key={key} d={up + lo + 'Z'} fill={fill} />;
   };
-  const hasGuar = data.some(d => d.pension + d.other > 0);
+  const hasGuar = data.some(d => d.pension + d.other + (d.windfall || 0) > 0);
+  const hasUnpaid = data.some(d => (d.unpaid || 0) > 0.5);
   const hasWages = data.some(d => (d.wages || 0) > 0);
   const Legend = ({ c, label, hatch }) => (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 11.5, color: th.ink70 }}>
@@ -122,9 +130,10 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
           </pattern>
         </defs>
         {layer(() => 0, d => d.ss, th.sage, 'ss')}
-        {layer(d => d.ss, d => d.ss + d.pension + d.other, th.amber, 'pen')}
-        {layer(d => d.ss + d.pension + d.other, d => Math.min(d.need, d.ss + d.pension + d.other + (d.wages || 0)), th.clay, 'wage')}
-        {layer(d => Math.min(d.need, d.ss + d.pension + d.other + (d.wages || 0)), d => d.need, 'url(#rc-port-hatch)', 'port')}
+        {layer(d => d.ss, guar, th.amber, 'pen')}
+        {layer(guar, earned, th.rust || th.clay, 'wage')}
+        {layer(earned, drawn, 'url(#rc-port-hatch)', 'port')}
+        {hasUnpaid && layer(drawn, d => drawn(d) + (d.unpaid || 0), th.clay, 'unpaid')}
         {[0, 0.5, 1].map(f => {
           const v = maxNeed * f;
           return (
@@ -140,15 +149,16 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
           );
         })}
         {[minAge, Math.round((minAge + maxAge) / 2), maxAge].map(a => (
-          <text key={a} x={xs(a)} y={H - 12} textAnchor="middle" fontSize="10.5" fill={th.ink70}
+          <text key={a} x={xs(a)} y={H - 12} textAnchor={a === maxAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
             fontFamily={th.body}>Age {a}</text>
         ))}
       </svg>
       <div style={{ display: 'flex', gap: 22, marginTop: 12, fontFamily: th.body, flexWrap: 'wrap' }}>
         <Legend c={th.sage} label="Social Security" />
         {hasGuar && <Legend c={th.amber} label="Pension & other income" />}
-        {hasWages && <Legend c={th.clay} label="Wages (still working)" />}
+        {hasWages && <Legend c={th.rust || th.clay} label="Take-home pay (still working)" />}
         <Legend hatch label="Drawn from your portfolio" />
+        {hasUnpaid && <Legend c={th.clay} label="Unpaid: savings have run out" />}
       </div>
     </div>
   );
@@ -190,7 +200,7 @@ function GlidePathChart({ results, theme: th, width = 860, height = 240 }) {
         <text x={xs(maxAge)} y={ys(95)} textAnchor="end" fontSize="11" fill={th.ink70}
           fontFamily={th.body}>{100 - last.stock}% bonds at {maxAge}</text>
         {[minAge, results.params.retireAge, maxAge].map(a => (
-          <text key={a} x={xs(a)} y={H - 12} textAnchor="middle" fontSize="10.5" fill={th.ink70}
+          <text key={a} x={xs(a)} y={H - 12} textAnchor={a === maxAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
             fontFamily={th.body}>Age {a}</text>
         ))}
       </svg>
@@ -217,7 +227,7 @@ function ScenarioCompareChart({ data, theme: th, labelWidth = 168, baseLabel }) 
     return (
       <div style={{ fontSize: 14, lineHeight: 1.6, color: th.ink70, fontFamily: th.body,
         border: `1px solid ${th.rule}`, background: th.paperWarm, padding: '18px 20px' }}>
-        {window.CV_NO_MOVES_MESSAGE || 'No move we test improves your odds — you’re already at the top of the range.'}
+        {window.cvNoMoves(base).message}
       </div>
     );
   }
@@ -285,6 +295,14 @@ function rcRowChecks(r) {
   // RC3 (RC1-07): no $0-balance shortcut. The old one-sided test let a row that drew more than it had
   // pass; a $0 row's pre-clamp residue is ~1e-11 over every fixture, well inside the $2 tolerance.
   return { bal, cash, ok: Math.abs(bal) <= 2 && Math.abs(cash) <= 2 };
+}
+// V20.2: years when one partner still works can bring in more pay than the year's bills. The plan leaves that
+// pay out of savings on purpose, so it is explained with a mark of its own instead of "Does not reconcile".
+function rcPayLeft(r) {
+  const c = rcRowChecks(r);
+  // Pay can only be left over in a year that sold nothing beyond required withdrawals and left no bill unpaid.
+  const needed = r.grossWithdrawals - (r.rmd || 0) > 2 || r.unpaid > 0.5;
+  return r.retired && r.wages > 0 && !needed && Math.abs(c.bal) <= 2 && c.cash > 2 && c.cash <= r.wages + 2 ? c.cash : 0;
 }
 function YearByYearTable({ results, theme: th }) {
   const focus = React.useRef(window.__cvYearFocus || null);
@@ -434,7 +452,7 @@ function YearByYearTable({ results, theme: th }) {
                   <td style={tdStyle}>{money(r.contributions, r.inflation)}</td>
                   <td style={tdStyle}>{money(r.growth, r.inflation)}</td>
                   <td style={{ ...tdStyle, fontWeight: 600 }}>{fmt$(d(r.endBalance, endFactor(i)))}</td>
-                  <td style={{ ...tdStyle, textAlign: 'center', color: chk.ok ? th.sage : th.clay }} title={chk.ok ? 'Money in equals money out (checked in future dollars)' : 'Does not reconcile'}>{chk.ok ? '✓' : '!'}</td>
+                  <td style={{ ...tdStyle, textAlign: 'center', color: chk.ok || rcPayLeft(r) ? th.sage : th.clay }} title={chk.ok ? 'Money in equals money out (checked in future dollars)' : rcPayLeft(r) ? 'Adds up, with pay left over that isn’t counted as savings' : 'Does not reconcile'}>{chk.ok ? '✓' : rcPayLeft(r) ? '✓*' : '!'}</td>
                 </tr>
               );
             })}
@@ -450,11 +468,13 @@ function YearByYearTable({ results, theme: th }) {
         or windfall deposited into savings. Every row adds up: money in equals money out, and Start balance
         plus market growth, contributions and savings deposits, minus withdrawals, equals End balance.
         Before retirement, take-home pay left after taxes covers living costs Compass doesn't model.
+        {rows.some(r => rcPayLeft(r)) && ' * One of you still works that year and earns more than the year’s bills. That leftover pay isn’t added to savings, so if you’d save it, your real odds may be better than the score.'}
         {view === 'average' && (' The Average view usually finishes above the projection chart’s median line: '
           + 'a steady ride beats a bumpy one with the same average return when you’re withdrawing.')}
         {todays && (' Today’s dollars remove assumed inflation so amounts are comparable to your budget now. '
           + 'The Adds up check is done in future dollars. In this view each figure is divided by its own year’s inflation, '
           + 'and End balance uses the next birthday’s, so the shown numbers can be off by thousands. That gap is inflation, not missing money.')}
+        {params.enableRothConversion && ' While everyone still works, Withdrawals also include the savings used to pay the extra tax on a Roth conversion.'}
         {params.enableWindfall && ` A windfall of ${fmt$(params.windfallAmount)} arrives at age ${params.windfallAge} (it appears in the balance, not as income).`}
       </div>
     </div>

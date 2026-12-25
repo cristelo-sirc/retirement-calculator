@@ -15,7 +15,7 @@ const FIELD_INFO = {
   },
   currentAge: { help: 'How old you are today.', detail: 'Today’s age is the starting snapshot: the chart shows exactly the balances you enter, with no growth added yet. The first projected year runs from this age to your next birthday.' },
   retireAge: { help: 'The age you stop working for pay.', detail: 'Salary and saving continue through the year before this age. Retirement spending and withdrawals begin in the year that starts at this age.' },
-  spouseRetireAge: { help: 'When your partner stops working.', detail: 'Your partner’s salary and contributions continue through the year before this age, then stop in the yearly period that starts at this age.' },
+  spouseRetireAge: { help: 'When your partner stops working. No job? Use their age the year you retire.', detail: 'Retirement spending for the household starts when either of you retires. Your partner’s salary and contributions continue through the year before this age, then stop in the yearly period that starts at this age.' },
   endAge: { help: 'The birthday your plan must reach.', detail: 'The ending balance is measured when you reach this age. For example, a plan from age 50 to 90 contains 40 yearly periods and funds spending through the year that begins at 89.' },
   spouseAge: { help: 'How old your partner is today.', detail: 'Used to time your partner’s retirement and Social Security separately from yours.' },
 
@@ -44,8 +44,8 @@ const FIELD_INFO = {
 
   spending: { help: 'Everything except housing and healthcare.', detail: 'Your annual budget in today’s dollars for food, utilities, travel, and other everyday spending. Enter mortgage or rent, property tax and insurance, and healthcare separately so the plan can time them correctly.' },
   healthcare: {
-    help: 'Premiums plus out-of-pocket, before Medicare.',
-    detail: 'Premiums and out-of-pocket costs to bridge from retirement to Medicare eligibility at 65. Added on top of your spending only for those early years, where coverage is often most expensive.',
+    help: 'Per person: premiums plus out-of-pocket, before Medicare.',
+    detail: 'Enter the cost for ONE person, not the household; Compass counts it for each of you from the year you retire until 65. Premiums and out-of-pocket costs to bridge from retirement to Medicare eligibility at 65. Added on top of your spending only for those early years, where coverage is often most expensive.',
   },
   inflation: { help: 'How fast everyday prices rise. 2.5% is typical.', detail: 'Erodes the buying power of your money over time. We project in today’s dollars, so a higher figure means your portfolio has to work harder.' },
   legacyGoal: { help: 'What you want left over at the end, if anything.', detail: 'An amount you’d like to leave to heirs or charity. Set it above zero and the plan treats it as a balance that must survive to your planning age.' },
@@ -73,27 +73,27 @@ const FIELD_INFO = {
   partTime: { help: 'Consulting, rentals, a bridge job.', detail: 'Part-time work, an annuity, or rental income — anything dependable over a set age range. It reduces what you draw from the portfolio while it lasts. Couples get one channel each: if the earner claims Social Security before full retirement age, this income can temporarily reduce THEIR OWN benefit (never their partner’s).' },
   partTimeIncome: { help: 'In today’s dollars.', detail: 'The annual amount, in today’s dollars. The plan grows it with inflation over the years you specify.' },
   partTimeStartAge: { help: 'When it starts.', detail: 'The first age at which the extra income is received — measured against the earner’s own age.' },
-  partTimeEndAge: { help: 'When it ends.', detail: 'The last age at which the extra income is received — for lifelong income like an annuity, set this to the planning age. Measured against the earner’s own age.' },
+  partTimeEndAge: { help: 'When it ends.', detail: 'The last age at which the extra income is received. For lifelong income like an annuity, use the highest age this box allows. Measured against the earner’s own age.' },
 
   savingsDest: { help: 'Where new savings land.', detail: 'Pre-tax (traditional 401k/IRA) lowers today’s taxes but is taxed on withdrawal; Roth is taxed now but tax-free later. Split puts half in each. This shapes your future tax bill, not how much you save.' },
 
-  healthcare65: { help: 'Medicare premiums, supplements, out-of-pocket.', detail: 'Medicare premiums plus out-of-pocket costs once you’re eligible at 65, per person, in today’s dollars. Added on top of your spending for the rest of the plan. The sample plan uses $2,513, the 2027 standard Medicare Part B premium alone; most people pay more once drug coverage, a supplement, dental and out-of-pocket costs are added. Leaving this at $0 understates a real, lifelong cost.' },
+  healthcare65: { help: 'Per person: Medicare premiums, supplements, out-of-pocket.', detail: 'Medicare premiums plus out-of-pocket costs once you’re eligible at 65, per person, in today’s dollars. Added on top of your spending for the rest of the plan. The sample plan uses $2,513, the 2027 standard Medicare Part B premium alone; most people pay more once drug coverage, a supplement, dental and out-of-pocket costs are added. Leaving this at $0 understates a real, lifelong cost.' },
   healthcareInflation: { help: 'Medical costs rise faster than everyday prices.', detail: 'Medical costs have historically grown faster than general inflation, so this is set higher than the everyday inflation figure by default.' },
   spendingReduction: { help: 'Many people naturally slow down in their 80s.', detail: 'Research shows spending often tapers in the “slow-go” years. Turn this on to model a permanent step-down in the budget from a chosen age onward.' },
   spendingReductionAge: { help: 'When the slowdown starts.', detail: 'From this age, your annual spending drops by the percentage below and stays there for the rest of the plan.' },
   spendingReductionPercent: { help: 'The reduction from then on.', detail: 'The permanent reduction applied from the slow-down age — e.g. 20% turns an $80k budget into $64k.' },
 
   housingType: { help: 'For the household in retirement. Choosing Rent swaps these fields for Rent / mo.', detail: 'Owning models fixed mortgage principal and interest until payoff, plus property tax and homeowners insurance for as long as you own. Renting models monthly rent that grows with inflation.' },
-  mortgagePayment: { help: 'Principal and interest only.', detail: 'Enter the principal-and-interest portion, not the full escrowed payment. It stays fixed through the payoff age. Property tax and homeowners insurance are entered separately because they continue after payoff.' },
+  mortgagePayment: { help: 'One month’s principal and interest only.', detail: 'Enter the principal-and-interest portion, not the full escrowed payment. It stays fixed through the payoff age. Property tax and homeowners insurance are entered separately because they continue after payoff.' },
   mortgageLastAge: { help: 'Your age when the last payment lands.', detail: 'After this age the mortgage payment drops out of your budget. Required once a payment is entered.' },
-  propertyTax: { help: 'These continue after the mortgage ends.', detail: 'Enter their combined annual cost in today’s dollars. Both continue after the mortgage is paid off and grow with general inflation.' },
+  propertyTax: { help: 'A full year’s cost. These continue after the mortgage ends.', detail: 'If you know the monthly amount, multiply it by 12. Enter their combined annual cost in today’s dollars. Both continue after the mortgage is paid off and grow with general inflation.' },
   monthlyRent: { help: 'Your monthly rent.', detail: 'Rent per month in today’s dollars; the plan grows it with inflation across retirement.' },
 
   windfall: { help: 'An inheritance or home sale you expect.', detail: 'An inheritance, home sale, or other one-off amount. It lands in your taxable account in the single year you choose.' },
-  windfallAmount: { help: 'In today’s dollars.', detail: 'The amount received, in dollars at the age you specify.' },
+  windfallAmount: { help: 'The actual amount you expect to receive that year.', detail: 'Enter the dollars you expect to arrive, not today’s value. Compass adds exactly this amount at the age you choose and does not grow it with inflation.' },
   windfallAge: { help: 'Your age when it arrives.', detail: 'The age at which the windfall is added to your savings.' },
-  rothConversion: { help: 'Move pre-tax money to Roth in low-tax years.', detail: 'Converting traditional balances to Roth during lower-income years raises taxes now but shrinks future required withdrawals and the taxes on them. A common strategy in the gap between retiring and starting Social Security.' },
-  rothConversionAmount: { help: 'Converted each year.', detail: 'The yearly amount moved from pre-tax to Roth over the age range below. It’s taxed as ordinary income in the year converted.' },
+  rothConversion: { help: 'Move pre-tax money to Roth in low-tax years.', detail: 'The extra tax is paid from your savings: taxable first, then pre-tax (plus the 10% penalty if that person is under 59½), then Roth. Converting traditional balances to Roth during lower-income years raises taxes now but shrinks future required withdrawals and the taxes on them. A common strategy in the gap between retiring and starting Social Security.' },
+  rothConversionAmount: { help: 'Converted each year.', detail: 'The yearly amount moved from pre-tax to Roth over the age range below, in today’s dollars; it grows with inflation. It’s taxed as ordinary income in the year converted.' },
   rothConversionStartAge: { help: 'First conversion year.', detail: 'Conversions usually start at retirement, when income — and your tax rate — drop.' },
   rothConversionEndAge: { help: 'Last conversion year.', detail: 'Often set just before Social Security or required withdrawals begin, to keep the conversion years in lower tax brackets.' },
 
@@ -108,6 +108,7 @@ const FIELD_INFO = {
   tcjaSunset: { help: 'Models current tax cuts expiring.', detail: 'The 2017 tax cuts (TCJA) were made permanent by the 2025 budget law (Public Law 119-21), so they are no longer scheduled to expire. Turn this on only to stress-test a future policy reversal: the model reverts to the higher pre-2017 brackets and lower standard deduction, raising projected taxes.' },
   numPaths: { help: 'More paths, steadier score.', detail: 'Each path is one possible future. More paths give a more precise, steadier estimate of your odds but take longer to calculate. 5,000 is plenty for most plans; raise it toward 10,000 for a touch more precision, lower it for speed. This is the single setting that drives the odds on every screen.' },
   pensionStartAge: { help: 'Your age at the first check.', detail: 'Payments begin in the yearly period that starts at this age. Many pensions start at a different age from retirement.' },
+  spousePensionStartAge: { help: 'Your partner’s age at the first check.', detail: 'Use your partner’s own age, not yours. Payments begin in the yearly period that starts at this age.' },
   stockReturn: { help: 'Long-run average, before inflation.', detail: 'The average yearly growth assumed for the stock portion, before inflation. The default reflects a broadly diversified equity portfolio; lowering it makes for a more conservative plan.' },
   bondReturn: { help: 'Long-run average, before inflation.', detail: 'The average yearly growth assumed for the bond portion, before inflation. Bonds are steadier than stocks but grow more slowly.' },
   stockVol: { help: 'How bumpy the ride is, year to year.', detail: 'Volatility — the size of the year-to-year ups and downs. Higher volatility widens the range of outcomes and raises the risk of a damaging loss early in retirement.' },
@@ -225,9 +226,10 @@ function DiffChip({ from, to, onReset, theme }) {
 
 // Editable number with optional step buttons. Typing commits only on Enter or
 // blur, so incomplete text never reaches the retirement calculations.
-function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step = 1,
+// V20.2: `precision` lets a box accept finer typing than its + and - move (a 4.5% match, a step of 1).
+function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step = 1, precision: typed,
   suffix, format, rowStyle, buttonStyle, inputStyle, errorStyle }) {
-  const precision = window.NumericEntry.stepPrecision(step);
+  const precision = typed != null ? typed : window.NumericEntry.stepPrecision(step);
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(String(value));
   const [error, setError] = React.useState('');
@@ -259,7 +261,10 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
       ? window.NumericEntry.validateDraft(draft, { min, max, precision })
       : { ok: true, value };
     const base = parsed.ok ? parsed.value : value;
-    const next = window.NumericEntry.adjustedValue(base, direction * step, { min, max, precision });
+    // V20.2: a stored value can sit outside this box's range (typed in "Update my numbers", or loaded from a
+    // file). The range never pulls it the wrong way: + on a $6.5M balance used to drop it to the $5M limit.
+    const next = window.NumericEntry.adjustedValue(base, direction * step,
+      { min: Math.min(min, base), max: Math.max(max, base), precision });
     setEditing(false);
     setDraft(String(next));
     setError('');
@@ -276,6 +281,9 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
   };
 
   const shown = editing ? draft : `${format ? format(value) : value}${suffix || ''}`;
+  // V20.2: long amounts shrink a little instead of being cut off.
+  const baseSize = (inputStyle && inputStyle.fontSize) || 26;
+  const fontSize = shown.length > 9 ? Math.max(16, Math.round(baseSize * 9 / shown.length)) : baseSize;
   return (
     <div>
       <div style={rowStyle}>
@@ -317,7 +325,7 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
               e.currentTarget.blur();
             }
           }}
-          style={{ ...inputStyle, outline: editing ? '1px solid currentColor' : 'none',
+          style={{ ...inputStyle, fontSize, outline: editing ? '1px solid currentColor' : 'none',
             background: editing ? 'rgba(26,24,21,0.045)' : 'transparent' }}
         />
         <button type="button" aria-label={`Increase ${label}`} onClick={() => adjust(1)} style={buttonStyle}>+</button>

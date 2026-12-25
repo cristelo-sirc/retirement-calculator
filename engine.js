@@ -1439,13 +1439,17 @@
                 // (in the recipient's years) is the later of their own claim and the worker's filing.
                 // userOwnBenefit/spouseSpousalBenefit etc. above are kept for reference only.
                 const ageOffset = spouseCurrentAge - currentYearAge;   // spouse's age minus user's age
+                // V20.2: a person who waits past 67 on their OWN benefit earns delayed credits, and SSA
+                // subtracts those credits from the spousal excess, down to zero (POMS RS 00615.694).
+                // Paying both overstated the lower earner's check and the "wait until 70" move.
+                const delayedCredits = (pia, claimAge) => pia * Math.max(0, claimAge - 67) * 0.08;
                 if (userPIA * 0.5 > spousePIA) {
                     return { recipient: 'spouse', higherPIA: userPIA, lowerClaimAge: spouseClaimAge,
-                        excessPIA: userPIA * 0.5 - spousePIA, spousalStartAge: Math.max(spouseClaimAge, userClaimAge + ageOffset) };
+                        excessPIA: Math.max(0, userPIA * 0.5 - spousePIA - delayedCredits(spousePIA, spouseClaimAge)), spousalStartAge: Math.max(spouseClaimAge, userClaimAge + ageOffset) };
                 }
                 if (spousePIA * 0.5 > userPIA) {
                     return { recipient: 'user', higherPIA: spousePIA, lowerClaimAge: userClaimAge,
-                        excessPIA: spousePIA * 0.5 - userPIA, spousalStartAge: Math.max(userClaimAge, spouseClaimAge - ageOffset) };
+                        excessPIA: Math.max(0, spousePIA * 0.5 - userPIA - delayedCredits(userPIA, userClaimAge)), spousalStartAge: Math.max(userClaimAge, spouseClaimAge - ageOffset) };
                 }
                 // Neither qualifies
                 return { recipient: 'none', higherPIA: 0, lowerClaimAge: 0 };
@@ -1567,6 +1571,38 @@
                 // State tax typically applies to AGI (Ord Income) + Capital Gains, less a state deduction (approximated here by Federal SD)
                 const stateTaxableBase = Math.max(0, ordinaryIncome + taxableGains - SD);
                 return stateTaxableBase * stateRate;
+            }
+
+            // V20.2: one year's income tax (no early-withdrawal penalty, no IRMAA) from ordinary income BEFORE
+            // taxable Social Security. The tax loop uses it for the real bill and, in a working year with a
+            // Roth conversion, for the bill WITHOUT the conversion. One function, so the two can't drift.
+            // Returns { ordIncome (including taxable Social Security), tax }.
+            function calculateYearIncomeTax(ordBeforeSS, taxableGains, ssIncome, ctx) {
+                const { filingStatus, bracketMult, age65Count, calendarYear, enableTCJASunset, stateTaxRate } = ctx;
+                // SS taxability depends on other income + capital gains, per the IRS.
+                const ordIncome = ordBeforeSS + calculateTaxableSS(ssIncome, ordBeforeSS + taxableGains, filingStatus);
+                // Determine if TCJA has sunset (2026+)
+                const useTCJASunset = enableTCJASunset && calendarYear >= 2026;
+
+                // V20.0 (S3): age-based deductions act exactly like extra standard deduction, so the
+                // ordinary income handed to the ordinary and capital-gains routines is reduced by
+                // them (gains still stack on top, and any leftover deduction offsets gains, F-CG-SD).
+                // NIIT, IRMAA, taxable-SS and state tax keep using undeducted income.
+                let ageDeduction = 0;
+                if (age65Count > 0) {
+                    ageDeduction += age65Count * (filingStatus === 'MFJ' ? ADDL_SD_65_MFJ : ADDL_SD_65_SINGLE) * bracketMult;
+                    if (calendarYear <= SENIOR_DEDUCTION_LAST_YEAR) {
+                        const magi = ordIncome + taxableGains;
+                        const over = Math.max(0, magi - (filingStatus === 'MFJ' ? SENIOR_PHASEOUT_MFJ : SENIOR_PHASEOUT_SINGLE));
+                        ageDeduction += age65Count * Math.max(0, SENIOR_DEDUCTION - SENIOR_PHASEOUT_RATE * over);
+                    }
+                }
+                const ordinaryAfterAgeDeduction = ordIncome - ageDeduction;
+                const federalOrdinaryTax = calculateFederalOrdinaryTax(ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult, useTCJASunset);
+                const capGainsTax = calculateCapGainsTax(taxableGains, ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult);
+                const niitTax = calculateNIIT(ordIncome, taxableGains, filingStatus);
+                const stateTax = calculateStateTax(ordIncome, taxableGains, stateTaxRate, filingStatus, bracketMult);
+                return { ordIncome: ordIncome, tax: federalOrdinaryTax + capGainsTax + niitTax + stateTax };
             }
 
             function calculateIRMAA(magi, filingStatus, inflationMult) {
@@ -2268,6 +2304,18 @@
                     // Normal years still converge in 3-5 passes and break early, so there is no
                     // performance cost outside pathological, tax-churning years.
                     const MAX_TAX_PASSES = 100;
+                    const taxContext = { filingStatus: filingStatus, bracketMult: bracketMult, age65Count: age65Count,
+                        calendarYear: MODEL_BASE_YEAR + i, enableTCJASunset: params.enableTCJASunset, stateTaxRate: params.stateTaxRate };
+                    // V20.2 (audit 2026-12-15, finding 1): while everyone still works, spending isn't modeled and pay
+                    // covers real life, INCLUDING that year's ordinary tax. A Roth conversion adds tax on top, and it
+                    // used to be charged to that same pay, so the conversion looked free. The extra tax (the bill with
+                    // the conversion minus the bill without it) now comes out of savings in the usual order: taxable,
+                    // then pre-tax (with the 10% if early), then Roth. Once retirement spending starts, the loop below
+                    // already pays the whole tax bill, so nothing changes there. null = not such a year.
+                    const conversionBaseTax = (!retirementStarted && rothConversion > 0)
+                        ? calculateYearIncomeTax(userNetSalary + spouseNetSalary + userRothContrib + spouseRothContrib + otherIncome + ptIncome + totalRmd,
+                            0, ssIncome, taxContext).tax
+                        : null;
                     for (let iteration = 0; iteration < MAX_TAX_PASSES; iteration++) {
                         // Temporary balances for this iteration (reset after RMD)
                         let temp_userPreTax = userPreTax_startOfYear - userRmd;
@@ -2285,6 +2333,7 @@
 
                         // The gap includes the spending need + the tax burden (estimated from last pass)
                         let gap = totalNeedUsedThisPass + iterationTax - availableCash;
+                        if (conversionBaseTax !== null) gap = Math.max(gap, iterationTax - conversionBaseTax);   // V20.2
 
                         let withdrawals_this_pass = { taxable: 0, userPreTax: 0, spousePreTax: 0, userRoth: 0, spouseRoth: 0 };
                         let taxableGains_this_pass = 0;
@@ -2367,9 +2416,9 @@
 
                         let currentOrdIncome = ordIncomeFromSalary + ordIncomeFromContributions + otherIncome + ptIncome + totalRmd + executedConversion + ordIncomeFromWithdrawals + rothEarlyTaxable_this_pass;
 
-                        // 5c. SS Tax calculation (SS taxability depends on other income + capital gains per IRS)
-                        const taxableSS = calculateTaxableSS(ssIncome, currentOrdIncome + taxableGains_this_pass, filingStatus);
-                        currentOrdIncome += taxableSS;
+                        // 5c. Income tax on this pass, including the taxable part of Social Security (V20.2: shared function)
+                        const yearTax = calculateYearIncomeTax(currentOrdIncome, taxableGains_this_pass, ssIncome, taxContext);
+                        currentOrdIncome = yearTax.ordIncome;
 
                         // 5d. Calculate IRMAA — per Medicare-covered person, on a 2-year MAGI lookback.
                         // V18.11 (item 4): charged for EACH covered partner (× medicareCount), and based on
@@ -2391,31 +2440,8 @@
                         // the 2-year-lookback MAGI sat deep in a surcharge tier.
                         totalNeed = baseSpending + irmaa;
 
-                        // 5e. Calculate New Total Tax
-                        // Determine if TCJA has sunset (2026+)
-                        const currentCalendarYear = MODEL_BASE_YEAR + i;
-                        const useTCJASunset = params.enableTCJASunset && currentCalendarYear >= 2026;
-
-                        // V20.0 (S3): age-based deductions act exactly like extra standard deduction, so the
-                        // ordinary income handed to the ordinary and capital-gains routines is reduced by
-                        // them (gains still stack on top, and any leftover deduction offsets gains, F-CG-SD).
-                        // NIIT, IRMAA, taxable-SS and state tax keep using undeducted income.
-                        let ageDeduction = 0;
-                        if (age65Count > 0) {
-                            ageDeduction += age65Count * (filingStatus === 'MFJ' ? ADDL_SD_65_MFJ : ADDL_SD_65_SINGLE) * bracketMult;
-                            if (currentCalendarYear <= SENIOR_DEDUCTION_LAST_YEAR) {
-                                const magi = currentOrdIncome + taxableGains_this_pass;
-                                const over = Math.max(0, magi - (filingStatus === 'MFJ' ? SENIOR_PHASEOUT_MFJ : SENIOR_PHASEOUT_SINGLE));
-                                ageDeduction += age65Count * Math.max(0, SENIOR_DEDUCTION - SENIOR_PHASEOUT_RATE * over);
-                            }
-                        }
-                        const ordinaryAfterAgeDeduction = currentOrdIncome - ageDeduction;
-                        const federalOrdinaryTax = calculateFederalOrdinaryTax(ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult, useTCJASunset);
-                        const capGainsTax = calculateCapGainsTax(taxableGains_this_pass, ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult);
-                        const niitTax = calculateNIIT(currentOrdIncome, taxableGains_this_pass, filingStatus);
-                        const stateTax = calculateStateTax(currentOrdIncome, taxableGains_this_pass, params.stateTaxRate, filingStatus, bracketMult);
-
-                        let newTax = federalOrdinaryTax + capGainsTax + niitTax + stateTax + earlyPenalty_this_pass;   // V20.0 (S4): penalty is owed with the tax
+                        // 5e. New total tax
+                        let newTax = yearTax.tax + earlyPenalty_this_pass;   // V20.0 (S4): penalty is owed with the tax
 
                         // 5f. Check for Convergence / Finalize
                         // V19.5 (F-IRMAA-SKIP fix): converge only once BOTH the tax bill AND the
@@ -2468,6 +2494,9 @@
                     // take-home pay is assumed to fund real, unmodeled living expenses -- sweeping
                     // leftover salary into savings here would silently double-count it as both
                     // implicit living expenses AND portfolio growth.
+                    // Tried and dropped in V20.2 (2026-12-24): banking leftover wages in the years one partner still
+                    // works. Everyday spending isn't modeled until someone retires, so banking made a couple's score
+                    // RISE when one of them quit early (partner leaves a $30k job at 51 instead of 65: 27 -> 99).
                     const finalAvailableCash = otherIncome + ptIncome + ssIncome + totalRmd - ptPayrollTax;   // V20.0 (S3)
                     const surplusCash = retirementStarted ? Math.max(0, finalAvailableCash + totalWithdrawal - totalNeed - finalTax) : 0;
                     taxable += surplusCash;
@@ -2568,6 +2597,7 @@
                         unfundedNeed: unfundedNeed,       // V20.0 (S1): spending + tax this year that no cash covered
                         windfallToBills: windfallToBills, // V20.0 (S1): part of this year's windfall spent on unpaid bills (not banked)
                         surplusBanked: surplusCash, // V19.5 (F-SURPLUS): leftover guaranteed-income cash banked into taxable this year
+                        conversionTaxPaid: conversionBaseTax !== null ? totalWithdrawal : 0, // V20.2: savings used to pay a working-year Roth conversion's extra tax
                         guardrailMult: guardrailSpendingMultiplier, // V19.21: share of planned lifestyle spending after guardrail cuts/raises (1 = as planned)
                         retired: retirementStarted,       // RC1 (F1): retirement spending has started (either spouse)
                         lifestylePlanned: retirementStarted ? baseLifestyle : 0, // RC1 (Stage 2): planned everyday spending this year, TODAY's dollars, after any scheduled reduction, before guardrails

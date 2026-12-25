@@ -8,6 +8,10 @@ projection with a plain-English verdict.
 
 ## Current release
 
+**V20.2** (2026-12-24) corrects two pieces of math (tax on Roth conversions before retirement and spousal benefits claimed after 67),
+stops advice nobody could follow, warns about settings that were
+silently ignored, and replaces the "Step 1 / Step 2" labels with real tabs. See `CHANGELOG.md`.
+
 **V20.1** (2026-12-21) is the yearly figures refresh. Every tax, 401(k), Social Security and Medicare
 figure is now the official 2027 one; no formula changed. The opening screen also asks for a yearly
 update of your own numbers from January 1 until it's done, and says so if Compass's own figures ever
@@ -23,7 +27,7 @@ simulations); and safer plan-file loading. See `CHANGELOG.md` for the full list 
 simplifications.
 
 The notes below describe **V19.9** and earlier. The app is organized into four screens:
-**Input Data** (the questionnaire), **Results** (score, verdict, plan-at-a-glance, paycheck,
+**My numbers** (the questionnaire), **Results** (score, verdict, plan-at-a-glance, paycheck,
 outcomes), **Try Changes** (test moves before committing), and **Charts** (projection + year-by-year
 table). Highlights of this release:
 

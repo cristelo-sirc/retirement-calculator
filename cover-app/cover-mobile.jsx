@@ -6,8 +6,8 @@
 //                  desktop chapter rail, a sticky Back/Save/Next footer, and NO
 //                  score shown anywhere during entry (no masthead chip, no
 //                  result card — the number appears only on Results).
-// V19.15 masthead: two rows — wordmark + issue line, then "Step 1 · Input Data" /
-// "Step 2 · Your plan" as the screen switcher (the old bottom tab bar is retired).
+// V20.2 header: wordmark (+ Save while entering numbers), then the "My numbers" / "Results" tabs shared with
+// desktop. Replaces V19.15's "Step 1 / Step 2" row.
 // V19.4 (mobile-parity decision, Option B): mobile deliberately stays this two-screen
 // companion — Try Changes and Charts are desktop-only, disclosed in CoverView copy.
 // Reuses window.cvStyles / window.FIELD_INFO / window.InfoTip / window.MockEngine /
@@ -46,12 +46,12 @@
     alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: '0 0 auto', fontFamily: cm.body };
 
   // V19.22 (F9): `note` is a linked-settings conflict from PlanRefresh.findConflicts, shown under the box.
-  function MStep({ field, label, value, onChange, min = 0, max = 9999999, step = 1, format, suffix, note }) {
+  function MStep({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, format, suffix, note }) {
     return (
       <div style={{ marginBottom: 22 }}>
         <FieldHead field={field} label={label} />
         <window.NumericStepper label={label} value={value} onChange={onChange} min={min} max={max}
-          step={step} suffix={suffix} format={format} buttonStyle={mStepBtn}
+          step={step} precision={precision} suffix={suffix} format={format} buttonStyle={mStepBtn}
           rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             borderBottom: `1px solid ${cm.ink}`, paddingBottom: 8 }}
           inputStyle={{ width: '100%', minWidth: 0, margin: '0 10px', padding: '3px 4px', border: 'none',
@@ -131,13 +131,14 @@
   }
 
   // ── Paycheck mini-bar ─────────────────────────────────────────────────────
-  function MPaycheck({ paycheck }) {
-    const total = paycheck.total || 1;
+  function MPaycheck({ paycheck, uses }) {
+    const total = window.cvPaid(paycheck) || 1;
     const segs = [
       { key: 'ss', label: 'Social Security', val: paycheck.ss, bg: cm.sage, fg: cm.paper },
       { key: 'pension', label: 'Pension & other', val: paycheck.pension, bg: cm.amber, fg: cm.paper },
       { key: 'wages', label: 'Wages', val: paycheck.wages, bg: cm.clay, fg: cm.paper },
       { key: 'port', label: 'Portfolio', val: paycheck.portfolio, bg: cm.paperWarm, fg: cm.ink },
+      { key: 'windfall', label: 'Windfall', val: paycheck.windfall, bg: cm.rust || cm.clay, fg: cm.paper },   // V20.2
     ].filter(s => s.val > 0.5);
     return (
       <div>
@@ -153,12 +154,7 @@
           letterSpacing: '0.06em', textTransform: 'uppercase', color: cm.ink70 }}>
           {segs.map(s => <span key={s.key}>{s.label} {Math.round((s.val / total) * 100)}%</span>)}
         </div>
-        {paycheck.taxes > 0.5 && (
-          <div style={{ fontSize: 11.5, color: cm.ink70, marginTop: 7, lineHeight: 1.4 }}>
-            Includes {ME.formatCurrency(paycheck.taxes)}/mo for taxes; {ME.formatCurrency(paycheck.spending)}/mo is what you spend
-            {paycheck.saved > 0.5 ? `; ${ME.formatCurrency(paycheck.saved)}/mo saved back to your portfolio` : ''}.
-          </div>
-        )}
+        {uses && <div style={{ fontSize: 11.5, color: cm.ink70, marginTop: 7, lineHeight: 1.4 }}>{uses}</div>}
         {paycheck.fullyRetired === false && (
           <div style={{ fontSize: 11.5, color: cm.clay, marginTop: 7, lineHeight: 1.4,
             border: `1px solid ${cm.clay}`, background: cm.claySoft, padding: '7px 10px' }}>
@@ -231,6 +227,7 @@
     // V19.3: exact move deltas at the FULL path count, from the same computeMoves
     // source the desktop Results cards and Try Changes bars read.
     const moves = React.useMemo(() => ME.computeMoves(params, results.successRate), [params, results]);
+    const story = window.cvPaycheckStory(params, results.paycheck);   // V20.2: shared wording
     // V19.13 (Release 2a): >=1-point rule — matches desktop's cvQualifyingMoves exactly.
     const moveCards = window.cvQualifyingMoves ? window.cvQualifyingMoves(moves.moves).slice(0, 3)
       : moves.moves.filter(l => l.delta >= 1).sort((a, b) => b.delta - a.delta).slice(0, 3);
@@ -289,14 +286,16 @@
         <section style={{ marginBottom: 26 }}>
           <div style={{ ...mKick, marginBottom: 10 }}>Your paycheck, explained</div>
           <p style={{ fontFamily: cm.display, fontSize: 19, lineHeight: 1.4, margin: '0 0 14px', color: cm.ink }}>
-            At {results.paycheck.atAge}, {partner ? "you'll both" : "you'll"} need{' '}
-            {ME.formatCurrency(results.paycheck.total)}/mo.
+            {story.short ? story.headline : <React.Fragment>At {results.paycheck.atAge}, {partner ? "you'll both" : "you'll"} need{' '}
+              {ME.formatCurrency(window.cvPaid(results.paycheck))}/mo.</React.Fragment>}
+            <span style={{ display: 'block', fontFamily: cm.body, fontSize: 12.5, color: cm.ink70, marginTop: 6, lineHeight: 1.45 }}>{story.dollars}</span>
             {(window.cvPaycheckNote && window.cvPaycheckNote(params, results.paycheck.atAge))
               ? <span style={{ display: 'block', fontFamily: cm.body, fontSize: 12.5, color: cm.ink70,
                   marginTop: 6, lineHeight: 1.45 }}>{window.cvPaycheckNote(params, results.paycheck.atAge)}</span>
               : null}
           </p>
-          <MPaycheck paycheck={results.paycheck} />
+          <MPaycheck paycheck={results.paycheck} uses={story.uses} />
+          <p style={{ fontSize: 12.5, lineHeight: 1.55, color: cm.ink70, margin: '10px 0 0', textWrap: 'pretty' }}>{story.story}</p>
         </section>
 
         <MOutcomes results={results} />
@@ -306,7 +305,7 @@
           <div style={{ ...mKick, marginBottom: 12 }}>
             {moveCards.length > 0
               ? (window.cvMovesTeaserTitle ? window.cvMovesTeaserTitle(moveCards.length) : 'Moves that buy better odds')
-              : 'Already at the top'}
+              : window.cvNoMoves(results.successRate).kicker}
           </div>
           {moveCards.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -326,7 +325,7 @@
             </div>
           ) : (
             <p style={{ fontSize: 13, lineHeight: 1.55, color: cm.ink70, textWrap: 'pretty' }}>
-              {window.CV_NO_MOVES_MESSAGE || 'No move we test improves your odds — you’re already at the top of the range.'}
+              {window.cvNoMoves(results.successRate).message}
             </p>
           )}
         </section>
@@ -365,17 +364,17 @@
       sessionStorage.setItem(VISITED_KEY, JSON.stringify(visited)); } catch (e) {}
   }
 
-  function WizardView({ params, update, setParams, partner, hideReturning, adjustNote, onFinish }) {
+  function WizardView({ params, update, setParams, partner, hideReturning, adjustNote, onFinish, resultsReady }) {
     const chapters = CHAPTERS();
     // V19.22 (F9): settings that contradict each other, shown under the box to fix.
     const conflicts = window.PlanRefresh.findConflicts(params);
     const noteFor = k => window.PlanRefresh.conflictNote(conflicts, k);
+    // V20.2: see cover-inputs.jsx.
+    const partnerLastAge = Math.min(110, Math.max(params.endAge, params.spouseAge + (params.endAge - params.currentAge)));
     const [chapter, setChapter] = React.useState(loadChapter);
     const [visited, setVisited] = React.useState(loadVisited);
     const [sheet, setSheet] = React.useState(false);
-    const [saveMsg, setSaveMsg] = React.useState(null); // { text, ok }
     const scrollRef = React.useRef(null);
-    const saveTimer = React.useRef(null);
 
     const goTo = (i) => {
       const next = Math.max(0, Math.min(chapters.length - 1, i));
@@ -389,14 +388,7 @@
     };
     // Scroll position resets to top on chapter change (handoff spec).
     React.useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [chapter]);
-    React.useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
 
-    const savePlan = () => {
-      const r = window.CompassIO.savePlan(params);
-      setSaveMsg({ text: r.ok ? 'Saved to your downloads.' : (r.error || 'Could not save.'), ok: r.ok });
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => setSaveMsg(null), 5000);
-    };
     const finish = () => {
       setVisited(prev => {
         const v = prev.includes(chapter) ? prev : [...prev, chapter];
@@ -477,20 +469,20 @@
           {/* ── Chapter 1 · The people (flat) ── */}
           {chapter === 0 && (<React.Fragment>
             <MStep field="currentAge" label="Your age" value={params.currentAge} onChange={v => update('currentAge', v)} min={20} max={85} />
-            <MStep field="retireAge" label="You retire at" value={params.retireAge} onChange={v => update('retireAge', v)} min={params.currentAge + 1} max={80} />
+            <MStep field="retireAge" label="You retire at" value={params.retireAge} onChange={v => update('retireAge', v)} note={noteFor('retireAge')} min={params.currentAge + 1} max={80} />
             <MStep field="endAge" label="Plan to age" value={params.endAge} onChange={v => update('endAge', v)} min={params.retireAge + 1} max={110} />
             {partner && <MStep field="spouseAge" label="Partner's age" value={params.spouseAge} onChange={v => update('spouseAge', v)} min={20} max={85} />}
-            {partner && <MStep field="spouseRetireAge" label="Partner retires at" value={params.spouseRetireAge} onChange={v => update('spouseRetireAge', v)} min={params.spouseAge + 1} max={80} />}
+            {partner && <MStep field="spouseRetireAge" label="Partner retires at" value={params.spouseRetireAge} onChange={v => update('spouseRetireAge', v)} note={noteFor('spouseRetireAge')} min={params.spouseAge + 1} max={80} />}
           </React.Fragment>)}
 
           {/* ── Chapter 2 · What you've saved ── */}
           {chapter === 1 && (<React.Fragment>
             <MSub title="Accounts">
-              <MStep field="preTax" label={partner ? 'Your pre-tax (401k/IRA)' : 'Pre-tax (401k/IRA)'} value={params.userPreTax} step={10000} min={0} max={5000000} onChange={v => update('userPreTax', v)} format={money} />
-              <MStep field="roth" label={partner ? 'Your Roth' : 'Roth'} value={params.userRoth} step={10000} min={0} max={3000000} onChange={v => update('userRoth', v)} format={money} />
-              <MStep field="taxable" label="Taxable (joint)" value={params.taxable} step={10000} min={0} max={3000000} onChange={v => update('taxable', v)} format={money} />
-              {partner && <MStep field="spousePreTax" label="Partner's pre-tax" value={params.spousePreTax} step={10000} min={0} max={5000000} onChange={v => update('spousePreTax', v)} format={money} />}
-              {partner && <MStep field="spouseRoth" label="Partner's Roth" value={params.spouseRoth} step={10000} min={0} max={3000000} onChange={v => update('spouseRoth', v)} format={money} />}
+              <MStep field="preTax" label={partner ? 'Your pre-tax (401k/IRA)' : 'Pre-tax (401k/IRA)'} value={params.userPreTax} step={10000} min={0} max={20000000} onChange={v => update('userPreTax', v)} format={money} />
+              <MStep field="roth" label={partner ? 'Your Roth' : 'Roth'} value={params.userRoth} step={10000} min={0} max={20000000} onChange={v => update('userRoth', v)} format={money} />
+              <MStep field="taxable" label={partner ? 'Taxable (joint)' : 'Taxable'} value={params.taxable} step={10000} min={0} max={20000000} onChange={v => update('taxable', v)} format={money} />
+              {partner && <MStep field="spousePreTax" label="Partner's pre-tax" value={params.spousePreTax} step={10000} min={0} max={20000000} onChange={v => update('spousePreTax', v)} format={money} />}
+              {partner && <MStep field="spouseRoth" label="Partner's Roth" value={params.spouseRoth} step={10000} min={0} max={20000000} onChange={v => update('spouseRoth', v)} format={money} />}
             </MSub>
             {/* V20.0 (S4): Rule of 55, shown only to someone retiring at 54-59 with pre-tax savings. */}
             {((window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user')) || (window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse'))) && (
@@ -513,12 +505,12 @@
           {/* ── Chapter 3 · Salary & contributions ── */}
           {chapter === 2 && (<React.Fragment>
             <MSub title="You">
-              <MStep field="salary" label={partner ? 'Your salary' : 'Salary'} value={params.salary} step={5000} min={0} max={1000000} onChange={v => update('salary', v)} format={money} />
+              <MStep field="salary" label={partner ? 'Your salary' : 'Salary'} value={params.salary} step={5000} min={0} max={1000000} onChange={v => update('salary', v)} note={!(params.salary > 0) ? noteFor('retireAge') : undefined} format={money} />
               {params.salary > 0 && <MToggle field="jobNoSS" label="This job doesn't pay into Social Security" value={params.jobNoSS} onChange={v => update('jobNoSS', v)} />}
               <MStep field="salaryGrowth" label={partner ? 'Your expected annual pay increase' : 'Expected annual pay increase'} value={params.salaryGrowth} step={0.1} min={0} max={10} onChange={v => update('salaryGrowth', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
-              <MStep field="savingsRate" label="Your contribution rate" value={params.savingsRate} min={0} max={60} onChange={v => update('savingsRate', v)} suffix="%" />
+              <MStep field="savingsRate" label="Your contribution rate" value={params.savingsRate} min={0} max={60} precision={2} onChange={v => update('savingsRate', v)} suffix="%" />
               {params.currentAge >= 50 && <MStep field="priorYearWages" label="Your prior-year W-2 wages" value={params.priorYearWages} step={5000} min={0} max={1000000} onChange={v => update('priorYearWages', v)} format={money} />}
-              <MStep field="employerContributionRate" label="Your employer adds" value={params.employerContributionRate} min={0} max={60} onChange={v => update('employerContributionRate', v)} suffix="%" />
+              <MStep field="employerContributionRate" label="Your employer adds" value={params.employerContributionRate} min={0} max={60} precision={2} onChange={v => update('employerContributionRate', v)} suffix="%" />
               <MSelect field="savingsDest" label="Your contributions go to" value={params.savingsDest} onChange={v => update('savingsDest', v)}
                 options={[{ v: 'pretax', label: 'Pre-tax (401k/IRA)' }, { v: 'roth', label: 'Roth' }, { v: 'split', label: 'Split 50/50' }]} />
               {params.employerContributionRate > 0 && <MSelect field="employerContributionDest" label="Your employer contributions go to" value={params.employerContributionDest} onChange={v => update('employerContributionDest', v)}
@@ -526,12 +518,12 @@
             </MSub>
             {partner && (
               <MSub title="Your partner">
-                <MStep field="spouseSalary" label="Partner's salary" value={params.spouseSalary} step={5000} min={0} max={1000000} onChange={v => update('spouseSalary', v)} format={money} />
+                <MStep field="spouseSalary" label="Partner's salary" value={params.spouseSalary} step={5000} min={0} max={1000000} onChange={v => update('spouseSalary', v)} note={!(params.spouseSalary > 0) ? noteFor('spouseRetireAge') : undefined} format={money} />
                 {params.spouseSalary > 0 && <MToggle field="jobNoSS" label="Partner's job doesn't pay into Social Security" value={params.spouseJobNoSS} onChange={v => update('spouseJobNoSS', v)} />}
                 <MStep field="spouseSalaryGrowth" label="Partner's expected annual pay increase" value={params.spouseSalaryGrowth} step={0.1} min={0} max={10} onChange={v => update('spouseSalaryGrowth', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
-                <MStep field="spouseSavingsRate" label="Partner's contribution rate" value={params.spouseSavingsRate} min={0} max={60} onChange={v => update('spouseSavingsRate', v)} suffix="%" />
+                <MStep field="spouseSavingsRate" label="Partner's contribution rate" value={params.spouseSavingsRate} min={0} max={60} precision={2} onChange={v => update('spouseSavingsRate', v)} suffix="%" />
                 {params.spouseAge >= 50 && <MStep field="spousePriorYearWages" label="Partner's prior-year W-2 wages" value={params.spousePriorYearWages} step={5000} min={0} max={1000000} onChange={v => update('spousePriorYearWages', v)} format={money} />}
-                <MStep field="spouseEmployerContributionRate" label="Partner's employer adds" value={params.spouseEmployerContributionRate} min={0} max={60} onChange={v => update('spouseEmployerContributionRate', v)} suffix="%" />
+                <MStep field="spouseEmployerContributionRate" label="Partner's employer adds" value={params.spouseEmployerContributionRate} min={0} max={60} precision={2} onChange={v => update('spouseEmployerContributionRate', v)} suffix="%" />
                 <MSelect field="spouseSavingsDest" label="Partner's contributions go to" value={params.spouseSavingsDest} onChange={v => update('spouseSavingsDest', v)}
                   options={[{ v: 'pretax', label: 'Pre-tax (401k/IRA)' }, { v: 'roth', label: 'Roth' }, { v: 'split', label: 'Split 50/50' }]} />
                 {params.spouseEmployerContributionRate > 0 && <MSelect field="spouseEmployerContributionDest" label="Partner's employer contributions go to" value={params.spouseEmployerContributionDest} onChange={v => update('spouseEmployerContributionDest', v)}
@@ -579,7 +571,7 @@
             {partner && (
               <MSub title="Partner's pension">
                 <MStep field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} />
-                {params.spousePension > 0 && <MStep field="pensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} />}
+                {params.spousePension > 0 && <MStep field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} />}
                 {params.spousePension > 0 && <MToggle field="pensionCOLA" label="Partner's pension has COLA" value={params.enableSpousePensionCOLA} onChange={v => update('enableSpousePensionCOLA', v)} />}
               </MSub>
             )}
@@ -597,8 +589,8 @@
                 {params.spouseEnablePartTime && <MStep field="partTimeIncome" label="Partner's amount / yr" value={params.spousePartTimeIncome} step={1000} min={0} max={200000} onChange={v => update('spousePartTimeIncome', v)} format={v => '$' + v.toLocaleString()} />}
                 {params.spouseEnablePartTime && params.spousePartTimeIncome > 0 && <MSelect field="partTimeType" label="What kind of income?" value={params.spousePartTimeType} onChange={v => update('spousePartTimeType', v)}
                   options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
-                {params.spouseEnablePartTime && <MStep field="partTimeStartAge" label="From partner's age" value={params.spousePartTimeStartAge} min={params.spouseAge} max={params.endAge} onChange={v => update('spousePartTimeStartAge', v)} />}
-                {params.spouseEnablePartTime && <MStep field="partTimeEndAge" label="To partner's age" value={params.spousePartTimeEndAge} min={params.spousePartTimeStartAge} max={params.endAge} onChange={v => update('spousePartTimeEndAge', v)} note={noteFor('spousePartTimeEndAge')} />}
+                {params.spouseEnablePartTime && <MStep field="partTimeStartAge" label="From partner's age" value={params.spousePartTimeStartAge} min={params.spouseAge} max={partnerLastAge} onChange={v => update('spousePartTimeStartAge', v)} />}
+                {params.spouseEnablePartTime && <MStep field="partTimeEndAge" label="To partner's age" value={params.spousePartTimeEndAge} min={params.spousePartTimeStartAge} max={partnerLastAge} onChange={v => update('spousePartTimeEndAge', v)} note={noteFor('spousePartTimeEndAge')} />}
               </MSub>
             )}
           </React.Fragment>)}
@@ -608,8 +600,8 @@
             <MSelect field="housingType" label="Own or rent" value={params.housingType} onChange={v => update('housingType', v)}
               options={[{ v: 'own', label: 'Own your home' }, { v: 'rent', label: 'Rent' }]} />
             {params.housingType === 'own' && <MStep field="mortgagePayment" label="Mortgage P&I / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} />}
-            {params.housingType === 'own' && params.mortgagePayment > 0 && <MStep field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={params.endAge} onChange={v => update('mortgageLastAge', v)} />}
-            {params.housingType === 'own' && <MStep field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} format={v => '$' + v.toLocaleString()} />}
+            {params.housingType === 'own' && params.mortgagePayment > 0 && <MStep field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={params.endAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} />}
+            {params.housingType === 'own' && <MStep field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} format={v => '$' + v.toLocaleString()} />}
             {params.housingType === 'rent' && <MStep field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} />}
           </React.Fragment>)}
 
@@ -663,27 +655,22 @@
         {/* Sticky footer */}
         <div style={{ borderTop: `1px solid ${cm.rule}`, padding: '12px 20px 20px', flex: '0 0 auto',
           background: cm.paper }}>
-          {saveMsg && (
-            <div role="status" style={{ fontSize: 11.5, marginBottom: 8, fontWeight: 600,
-              color: saveMsg.ok ? cm.sage : cm.clay }}>{saveMsg.text}</div>
-          )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <button type="button" onClick={() => goTo(chapter - 1)}
               style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: cm.body,
                 fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: cm.ink70,
                 padding: 0, minHeight: 44, flex: '0 0 auto',
                 visibility: chapter === 0 ? 'hidden' : 'visible' }}>← Back</button>
-            {/* Small mid-entry save (Cris's addition to the handoff). */}
-            <button type="button" onClick={savePlan}
-              style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: cm.body,
-                fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: cm.ink70,
-                padding: 0, minHeight: 44, flex: '0 0 auto', textDecoration: 'underline',
-                textUnderlineOffset: 3 }}>Save ↓</button>
+            {/* V20.2: once a plan has been finished, Results is one tap from any chapter. Save is in the header. */}
+            {resultsReady && !last && <button type="button" onClick={finish}
+              style={{ flex: '1 1 0', minHeight: 48, padding: '0 10px', background: 'transparent', color: cm.ink,
+                border: `1px solid ${cm.ink}`, cursor: 'pointer', fontFamily: cm.body, fontSize: 11,
+                letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600, whiteSpace: 'nowrap' }}>See results</button>}
             <button type="button" onClick={() => (last ? finish() : goTo(chapter + 1))}
-              style={{ flex: 1, minHeight: 48, padding: '0 16px', background: cm.ink, color: cm.paper,
+              style={{ flex: '1 1 0', minHeight: 48, padding: '0 10px', background: cm.ink, color: cm.paper,
                 border: 'none', cursor: 'pointer', fontFamily: cm.body, fontSize: 11,
                 letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600 }}>
-              {last ? 'See your results →' : `Next: ${chapters[chapter + 1].title} →`}</button>
+              {last ? 'See your results →' : resultsReady ? 'Next →' : `Next: ${chapters[chapter + 1].title} →`}</button>
           </div>
         </div>
 
@@ -752,28 +739,20 @@
     const partner = params.hasPartner;
     const dirty = JSON.stringify(params) !== JSON.stringify(ME.DEFAULTS);
 
-    // V19.15 masthead: two rows — wordmark + issue line, then the Step 1 / Step 2
-    // switcher (replaces both the old score chip and the old bottom tab bar).
-    const stepBtn = (id, label) => (
-      <button type="button" onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
-        style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: cm.body,
-          fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', padding: '8px 0',
-          color: tab === id ? cm.ink : cm.ink70, fontWeight: tab === id ? 600 : 400 }}>{label}</button>
-    );
-
     return (
       <div style={{ width: '100%', height: '100%', background: cm.paper, color: cm.ink,
         fontFamily: cm.body, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <header style={{ padding: '14px 20px 2px', borderBottom: `1px solid ${cm.ink}`, flex: '0 0 auto' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <div style={{ fontFamily: cm.display, fontSize: 20, lineHeight: 1 }}>Compass</div>
-            <span style={{ fontFamily: cm.body, fontSize: 9, letterSpacing: '0.14em',
-              textTransform: 'uppercase', color: cm.ink70 }}>No. 6 · January 2027</span>
+        {/* V20.2: the same two names and the same outlined switch as desktop (window.CoverTabs), full width and
+            44px tall. The old "Step 1 / Step 2" row was 10px text that read as a caption. */}
+        <header style={{ padding: '8px 20px 12px', borderBottom: `1px solid ${cm.ink}`, flex: '0 0 auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, marginBottom: 4 }}>
+            <div style={{ fontFamily: cm.display, fontSize: 22, lineHeight: 1 }}>Compass</div>
+            {tab === 'quiz'
+              ? <window.CoverSaveCompact params={params} setParams={setParams} compact saveOnly />
+              : <span style={{ fontFamily: cm.body, fontSize: 9, letterSpacing: '0.14em',
+                  textTransform: 'uppercase', color: cm.ink70 }}>No. 6 · January 2027</span>}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2 }}>
-            {stepBtn('quiz', 'Step 1 · Input Data')}
-            {stepBtn('cover', 'Step 2 · Your plan')}
-          </div>
+          <window.CoverTabs tabs={window.CV_TABS.slice(0, 2)} active={tab} onSelect={setTab} stretch />
         </header>
 
         {tab === 'cover'
@@ -783,7 +762,7 @@
                 retireWarnings={props.retireWarnings} />
             </main>
           : <WizardView params={params} update={update} setParams={setParams} partner={partner}
-              hideReturning={suppressReturning} adjustNote={props.adjustNote}
+              hideReturning={suppressReturning} adjustNote={props.adjustNote} resultsReady={props.resultsReady}
               onFinish={() => setTab('cover')} />}
       </div>
     );

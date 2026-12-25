@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Compass &middot; The Retirement Issue &middot; V20.1</title>
+  <title>Compass &middot; The Retirement Issue &middot; V20.2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -13,6 +13,9 @@
     details > summary { list-style: none; } details > summary::-webkit-details-marker { display: none; }
     details > summary .cv-chev::before { content: '\25B8'; } details[open] > summary .cv-chev::before { content: '\25BE'; }
     body { background: #f6f2ea; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    /* V20.2: the resting "Auto-saved" line gives way to the tabs where the header is tight. */
+    @media (max-width: 1080px) { .cv-quiet { display: none; } }
+    @media (max-width: 360px) { .cv-quiet-phone { display: none; } }
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-thumb { background: rgba(26,24,21,0.2); border-radius: 5px; }
   </style>
@@ -42,22 +45,22 @@
   </script>
 
   <!-- Real engine adapter: defines window.MockEngine and loads engine.js (math) after DOMContentLoaded -->
-  <script src="cover-app/real-engine.js?v=20.1"></script>
+  <script src="cover-app/real-engine.js?v=20.2"></script>
 </head>
 <body>
   <div id="root"></div>
 
   <!-- The mockup design components (the exact handoff UI) -->
-  <script src="cover-app/numeric-entry.js?v=20.1"></script>
+  <script src="cover-app/numeric-entry.js?v=20.2"></script>
   <!-- V19.19: pure staleness/field-write-back helpers (window.PlanRefresh). Plain JS, not
        Babel, so the node test suite can require() the same file the browser runs. -->
-  <script src="cover-app/plan-refresh.js?v=20.1"></script>
-  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.1"></script>
-  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.1"></script>
-  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.1"></script>
-  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.1"></script>
-  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.1"></script>
-  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.1"></script>
+  <script src="cover-app/plan-refresh.js?v=20.2"></script>
+  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.2"></script>
+  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.2"></script>
+  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.2"></script>
+  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.2"></script>
+  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.2"></script>
+  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.2"></script>
 
   <!-- App shell: one shared params state across all screens; nav switches screens -->
   <script type="text/babel">
@@ -79,6 +82,9 @@
     // V20.1: which year's sample figures this browser's stored plan was last moved to (see
     // PlanRefresh.readStoredPlan). Written only after the moved plan itself is saved.
     const SAMPLE_KEY = 'compassSampleYear';
+    // V20.2: '1' once a finished plan has been seen on Results, '0' while a new one is being entered. Decides
+    // whether the questions offer "See results" on every chapter. Never inside the plan or a file.
+    const READY_KEY = 'compassResultsReady';
     // V20.1: read the stored plan. If the one-time sample step can't run (a browser can hold one old file
     // for a moment during a release), open the plan the plain way V20.0 did. Without this the app fell
     // back to the sample and then saved the sample over the user's plan.
@@ -151,13 +157,8 @@
       // Welcome launch screen shows on every load. hasSession = a personalized
       // saved plan already exists (saved params differ from the defaults).
       const [started, setStarted] = useState(false);
-      const [hasSession] = useState(() => {
-        try {
-          var saved = readStored();
-          if (!saved) return false;
-          return JSON.stringify(saved) !== JSON.stringify(window.MockEngine.DEFAULTS);
-        } catch (e) { return false; }
-      });
+      const isOwnPlan = (p) => !!p && JSON.stringify(p) !== JSON.stringify(window.MockEngine.DEFAULTS);
+      const [hasSession, setHasSession] = useState(() => { try { return isOwnPlan(readStored()); } catch (e) { return false; } });
       // V19.19: null means "we have no idea when this plan was last touched" — true for every
       // plan stored before this release, and the Welcome screen has copy for that state.
       const [savedAt, setSavedAt] = useState(() => {
@@ -181,6 +182,14 @@
         try { localStorage.setItem(YEARLY_KEY, String(year)); } catch (e) {}
       };
       const markYearDone = () => storeYearly(new Date().getFullYear());
+      // V20.2: someone with a stored plan and no note yet (every plan from before V20.2) has seen their results.
+      const [resultsReady, setResultsReady] = useState(() => {
+        try { const v = localStorage.getItem(READY_KEY); return v === null ? hasSession : v === '1'; } catch (e) { return hasSession; }
+      });
+      const storeReady = (on) => {
+        setResultsReady(on);
+        try { localStorage.setItem(READY_KEY, on ? '1' : '0'); } catch (e) {}
+      };
       const [isMobile, setIsMobile] = useState(window.innerWidth < 769);
       // V19.1: freshStart is a one-shot flag — true only for the visit right after
       // Welcome → "Start a new plan", so the Questionnaire's "Returning? Load your saved
@@ -193,10 +202,55 @@
       // by CoverAdjust once it has applied the matching lever.
       const [stageLever, setStageLever] = useState(null);
       const openReworkWithLever = (leverId) => { setStageLever(leverId); setScreen('rework'); };
+      const mobileRef = React.useRef(isMobile);
       useEffect(() => {
-        const onResize = () => setIsMobile(window.innerWidth < 769);
+        const onResize = () => {
+          const next = window.innerWidth < 769;
+          if (next === mobileRef.current) return;       // a phone keyboard opening is also a resize: leave the box alone
+          mobileRef.current = next;
+          // V20.2: turning a phone sideways swaps the whole layout and used to throw away a half-typed number.
+          // Leaving the box first commits it, exactly as tapping elsewhere does.
+          const box = document.activeElement;
+          if (box && box.tagName === 'INPUT') box.blur();
+          setIsMobile(next);
+        };
         window.addEventListener('resize', onResize);
         return () => window.removeEventListener('resize', onResize);
+      }, []);
+      // V20.2: the exact text this tab last read from or wrote to storage. When storage holds something else,
+      // another tab saved a newer plan, so this tab takes it. Before, whichever tab was edited last wrote its
+      // whole plan over the other's changes. Checked when the other tab saves and again whenever this tab comes
+      // back into view (phones pause background tabs, which then never hear the first signal).
+      const lastText = React.useRef(null);
+      const fromOtherTab = React.useRef(false);
+      useEffect(() => {
+        const sync = () => {
+          try {
+            const text = localStorage.getItem(SAVE_KEY);
+            if (!text || lastText.current === null || text === lastText.current) return;
+            const theirs = readStored();
+            if (!theirs) return;
+            lastText.current = text;
+            fromOtherTab.current = true;                 // adopting is not an edit: nothing is written or re-dated
+            const rec = JSON.parse(localStorage.getItem(RETIRE_MOVE_KEY) || 'null');
+            retireMoveRef.current = rec; setRetireMove(rec);
+            setSavedAt(localStorage.getItem(STAMP_KEY) || null);
+            setYearlyDone(window.PlanRefresh.readYearlyNote(localStorage.getItem(YEARLY_KEY), new Date()));
+            setWelcomeScore(null);
+            setHasSession(isOwnPlan(theirs));
+            setParamsRaw(theirs);
+          } catch (e) {}
+        };
+        const onStorage = (e) => { if (e.key === SAVE_KEY) sync(); };
+        const onShow = () => { if (document.visibilityState !== 'hidden') sync(); };
+        window.addEventListener('storage', onStorage);
+        window.addEventListener('focus', onShow);
+        window.addEventListener('pageshow', onShow);
+        document.addEventListener('visibilitychange', onShow);
+        return () => {
+          window.removeEventListener('storage', onStorage); window.removeEventListener('focus', onShow);
+          window.removeEventListener('pageshow', onShow); document.removeEventListener('visibilitychange', onShow);
+        };
       }, []);
       // Persist params across refreshes (private to this browser; no data in the repo)
       // V19.19: the stamp is written on genuine EDITS only. The first run of this effect is
@@ -207,7 +261,11 @@
       useEffect(() => {
         try {
           if (firstPersist.current && unreadable.current) { firstPersist.current = false; return; }   // V20.1
-          localStorage.setItem(SAVE_KEY, JSON.stringify(params));
+          const text = JSON.stringify(params);
+          // V20.2: a plan just taken from another tab is already stored, exactly like this.
+          if (fromOtherTab.current) { fromOtherTab.current = false; if (text === lastText.current) return; }
+          localStorage.setItem(SAVE_KEY, text);
+          lastText.current = text;     // only after a write that worked: with full storage the old text is still what's there
           // V20.1: its own try, so full storage can't stop the edit date below from being saved.
           if (firstPersist.current) { try { localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.PART_B.year)); } catch (e) {} }
           // A just-loaded file carries its own savedAt (set by CompassIO.parsePlan). It is
@@ -236,20 +294,30 @@
       const [welcomeScore, setWelcomeScore] = useState(null);
 
       const beginContinue = () => setStarted(true);
-      const beginLoad = (loaded) => { setParams(loaded); setScreen('cover'); setStarted(true); };
+      const beginLoad = (loaded) => { setParams(loaded); storeReady(true); setScreen('cover'); setStarted(true); };
       const beginUpdate = () => { setScreen('update'); setStarted(true); };
       const beginNew = () => {
-        if (hasSession && !window.confirm('Starting a new plan replaces the plan saved in this browser. You can Save it to a file first. Continue?')) return;
+        // V20.2: ask storage at the moment of the tap. Another tab may have saved a plan since this page opened,
+        // and starting over would now replace it in both tabs.
+        let holdsPlan = hasSession;
+        try { holdsPlan = holdsPlan || isOwnPlan(readStored()); } catch (e) {}
+        if (holdsPlan && !window.confirm('Starting a new plan replaces the plan saved in this browser. You can Save it to a file first. Continue?')) return;
         // V19.20 (F6, F1): a new plan starts at chapter 1 with nothing ticked and no
         // retirement-age record. Cleared BEFORE setParams so the boundary sees no record.
         clearWizardPosition();
         retireMoveRef.current = null; storeRetireMove(null);
+        if (window.cvForgetFile) window.cvForgetFile();   // V20.2: the last file belonged to the old plan
+        storeReady(false);                                // V20.2
         setParams(window.MockEngine.DEFAULTS);
         markYearDone();   // V20.1: numbers typed today need no yearly update until January
         setScreen('quiz');
         setFreshStart(true);
         setStarted(true);
       };
+
+      // V20.2: Results on screen with the person's own numbers = finished once.
+      const own = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
+      useEffect(() => { if (started && screen === 'cover' && own && !resultsReady) storeReady(true); }, [started, screen, own, resultsReady]);
 
       if (!started) return <CoverWelcome params={params} savedAt={savedAt} hasSession={hasSession}
         score={welcomeScore} onScore={setWelcomeScore}
@@ -265,7 +333,7 @@
 
       // V19.20 (F1): only while the moved age is still what's stored.
       const retireWarnings = window.PlanRefresh.retireMoveWarnings(retireMove, params);
-      const shared = { params, setParams, retireWarnings };
+      const shared = { params, setParams, retireWarnings, resultsReady };
       if (isMobile)             return <CoverMobile {...shared} adjustNote={adjustNote} initialTab={screen === 'quiz' ? 'quiz' : 'cover'} freshStart={freshStart} onTabChange={(id) => setScreen(id)} />;
       if (screen === 'quiz')    return <CoverInputs {...shared} adjustNote={adjustNote} freshStart={freshStart} />;
       if (screen === 'rework')  return <CoverAdjust {...shared} stageLever={stageLever} onLeverStaged={() => setStageLever(null)} />;
