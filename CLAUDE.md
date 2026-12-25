@@ -341,8 +341,8 @@ Deriving values instead of using actual simulation data causes mismatches.
   against a separate calculation.
 - **`touch()` also starts tracking by itself** when someone edits the sample or adds a partner (or switches rent/own) in a plan that
   isn't tracked. "They're right" stores the list, never null, or a partner added later counts as real.
-- **`lifelongIncome`:** pension-type ("other") income that reaches the plan's last counted year is sent to the engine without an end, so it
-  lasts through a longer run. It never changes a plan that ends at `endAge`.
+- **`lifelongIncome`:** pension-type ("other") income typed to an end of the plan (or the year before) is sent to the engine without an end, so
+  it lasts through a longer run. Any other age is a real end: income to 95 in a plan that runs to 104 stops at 95. It never changes a plan that ends at `endAge`.
 - **Show an age past `endAge` with the partner's** (`cvAgeBoth`).
 - **The "wait until 70" move carries `claim`**: the exact ages it scored. Buttons and dials must use it, not assume "both".
 - **`userJobDraw` / `spouseJobDraw` are display only.** Blocking that money was tried and gave perverse scores.

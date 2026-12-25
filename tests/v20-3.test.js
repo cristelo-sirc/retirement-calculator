@@ -321,8 +321,12 @@ test('V20.3 review: a plan file carries the boxes that are still examples, outsi
   const W = UI; W.PlanRefresh = PR; W.CompassIO._examples = ['userRoth', 'taxable'];
   const f = JSON.parse(W.CompassIO.buildPlanJSON({ ...D, currentAge: 58 })); assert.deepEqual(f.examples, ['userRoth', 'taxable']); assert.ok(!('examples' in f.params));
   W.CompassIO._examples = []; assert.ok(!('examples' in JSON.parse(W.CompassIO.buildPlanJSON(D))), 'a finished plan has none');
-  assert.deepEqual(PR.examplesLeft({ ...D, currentAge: 58 }, PR.touchedFromFile(f.examples), D).map(e => e.key), ['userRoth', 'taxable']);
-  for (const none of [undefined, null, [], ['nonsense'], 'userRoth', [1]]) assert.equal(PR.touchedFromFile(none), null);
+  assert.deepEqual(PR.examplesLeft({ ...D, currentAge: 58 }, PR.touchedFromFile(f.examples, { ...D, currentAge: 58 }, D), D).map(e => e.key), ['userRoth', 'taxable']);
+  // Boxes the plan wasn't showing are still ours when they appear: a partner added after loading, or a switch to rent.
+  const single = { ...D, hasPartner: false, currentAge: 58, userPreTax: 310000 }, t = PR.touchedFromFile(['userRoth'], single, D);
+  assert.equal(PR.examplesLeft({ ...single, hasPartner: true }, t, D).filter(e => e.added === 'two').length, 7); assert.ok(PR.examplesLeft({ ...single, housingType: 'rent' }, t, D).some(e => e.key === 'monthlyRent'));
+  assert.equal(PR.examplesLeft({ ...single, hasPartner: true, spouseSS: 9000 }, PR.touchedFromFile(['userRoth'], { ...single, spouseSS: 9000 }, D), D).filter(e => e.added === 'two').length, 6, 'their own number from before');
+  for (const none of [undefined, null, [], ['nonsense'], 'userRoth', [1]]) assert.equal(PR.touchedFromFile(none, D, D), null);
 });
 test('V20.3 review: "Just me" and back does not mark a real partner\u2019s numbers', () => {
   const couple = { ...D, currentAge: 60, spending: 80000 }, single = { ...couple, hasPartner: false };   // the partner's boxes equal the examples, but were on screen
@@ -358,7 +362,10 @@ test('V20.3 review: the what-if row says who, how old the other is, and explains
   assert.doesNotMatch(row('spouse', 0, 0, 2).body, /higher/);
   // A saved plan that stops when the partner is 80: 12 more years, so no "instead of".
   const p = norm({ ...D, currentAge: 66, spouseAge: 54, retireAge: 68, spouseRetireAge: 62, coverPartner: false }), r = UI.cvWhatIfRows({ params: p, whatIf: { base: 98, survivor: { ...ME.survivorCases(p)[0], rate: 82 }, ssCut: null } })[0];
-  assert.equal(r.vs, 'to age 92'); assert.match(r.body, /Your main score stops 12 years sooner, when your partner is 80, so the two don\u2019t compare\.$/);
+  assert.equal(r.vs, 'to age 92'); assert.match(r.body, /Your main score stops 12 years sooner, when your partner is 80, so don\u2019t compare it with this one\.$/);
+  // Shorter than the main plan (an older partner, or an older you left alone): the same.
+  const o = norm({ ...D, currentAge: 64, spouseAge: 72, retireAge: 65, spouseRetireAge: 73 }), u = UI.cvWhatIfRows({ params: o, whatIf: { base: 69, survivor: { ...ME.survivorCases(o)[0], rate: 77 }, ssCut: null } })[0];
+  assert.equal(u.vs, 'to age 92'); assert.match(u.body, /Your main score covers 8 years more, so don\u2019t compare it with this one\.$/); assert.doesNotMatch(u.body, /higher/);
 });
 test('V20.3 review: Medicare judges income by the filing status of the year it came from', () => {
   // About $200,000 as a couple: under the joint line ($224,000), over the single one ($112,000) once it is judged as single.
@@ -405,7 +412,7 @@ test('V20.3 review: income that lasted to the plan\u2019s end is questioned once
   const ids = (x) => PR.findConflicts(norm({ ...p, ...x })).map(c => c.id);
   // Your own goes on by itself, whether it was entered to 92 or 91 (the last year the old plan counted).
   const last = (x) => { const l = calm({ ...p, ...x }).log; return l.filter(y => y.partTimeIncome > 0).at(-1).age; };
-  assert.equal(last({}), 103); assert.equal(last({ partTimeEndAge: 91 }), 103); assert.equal(last({ partTimeEndAge: 85 }), 85); assert.equal(last({ partTimeType: 'work' }), 92);
+  assert.equal(last({}), 103); assert.equal(last({ partTimeEndAge: 91 }), 103); for (const typed of [85, 95, 98, 102]) assert.equal(last({ partTimeEndAge: typed }), typed, 'a fixed end is kept: ' + typed); assert.equal(last({ partTimeEndAge: 104 }), 103); assert.equal(last({ partTimeType: 'work' }), 92);
   assert.equal(last({ coverPartner: false }), 91, 'a plan that ends at 92 is unchanged');
   assert.match(UI.cvLifelongHint(norm(p)), /goes on to the end of the plan, when you\u2019re 104/); assert.equal(UI.cvLifelongHint(norm({ ...p, coverPartner: false })), null);
   // A partner's, entered to 80 (their age where the plan used to end), gets a note.

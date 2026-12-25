@@ -272,10 +272,14 @@
   // V20.3: pension, annuity or rental income entered as lasting to the end of the plan lasts for life, so it goes on
   // when a run is longer than the plan-to age (a younger partner is covered, or the "if one of you died" row).
   // In a plan that ends at the plan-to age this changes nothing: the last year counted is the one before it.
+  // Only an age that IS an end of the plan counts as "for life" (it, or the year before). Income to 95 in a plan
+  // that runs from 92 to 104 stops at 95: an annuity with a fixed term, or a rental to be sold.
   var FOR_LIFE = 999;
   function lifelongIncome(m, partner) {
-    if (partner) return m.spousePartTimeType === 'other' && m.spousePartTimeEndAge >= m.spouseAge + planEndAge(m) - m.currentAge - 1;
-    return m.partTimeType === 'other' && m.partTimeEndAge >= m.endAge - 1;
+    var end = planEndAge(m), to = partner ? m.spousePartTimeEndAge : m.partTimeEndAge;
+    if ((partner ? m.spousePartTimeType : m.partTimeType) !== 'other') return false;
+    var early = partner ? m.spouseAge + end - m.currentAge : m.endAge, last = partner ? Math.max(early, m.endAge) : end;
+    return to === early || to === early - 1 || to >= Math.min(last, 110) - 1;
   }
 
   // V20.3: the last age of the plan on YOUR timeline. With coverPartner on and a younger partner, the plan

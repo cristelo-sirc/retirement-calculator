@@ -539,11 +539,12 @@
     return add.length ? touched.concat(add) : touched;
   }
   // A plan file carries the boxes that still held examples (never inside the plan itself). Read back, everything else
-  // is the person's. null = nothing to track.
-  function touchedFromFile(list) {
-    if (!Array.isArray(list)) return null;
-    var keys = EXAMPLES.map(function (e) { return e[0]; }), open = keys.filter(function (k) { return list.indexOf(k) !== -1; });
-    return open.length ? keys.filter(function (k) { return open.indexOf(k) === -1; }) : null;
+  // is the person's, except boxes their plan wasn't showing (a partner's, rent or own) that still equal the example.
+  // null = nothing to track.
+  function touchedFromFile(list, p, defaults) {
+    if (!Array.isArray(list) || !p || !defaults) return null;
+    if (!EXAMPLES.some(function (e) { return list.indexOf(e[0]) !== -1; })) return null;
+    return EXAMPLES.filter(function (e) { return list.indexOf(e[0]) === -1 && (shownBox(e, p) || p[e[0]] !== defaults[e[0]]); }).map(function (e) { return e[0]; });
   }
   function readTouched(text) {
     try { var v = JSON.parse(text); return Array.isArray(v) ? v.filter(function (k) { return typeof k === 'string'; }) : null; } catch (e) { return null; }

@@ -775,15 +775,16 @@ function cvWhatIfRows(results) {
     // The finished row names who dies, how old the other is then, and how long the money has to last. A score that
     // doesn't fall is explained, so it can't read as "better off alone".
     var s = w && w.survivor, one = s || (cases.length === 1 ? cases[0] : null), you = one && one.who === 'spouse', less = 100 - ME.SURVIVOR.spending;
-    var longer = one && one.who === 'user' ? one.endAge - ME.planEndAge(p) : 0;
+    var longer = one ? one.endAge - ME.planEndAge(p) : 0, many = Math.abs(longer) + (Math.abs(longer) === 1 ? ' year' : ' years');   // both are ages of yours
     rows.push(Object.assign({ key: 'survivor', label: !one ? 'If one of you died at ' + Math.min.apply(null, cases.map(function (c) { return c.age; })) : (you ? 'If your partner died at ' : 'If you died at ') + one.age,
       body: (!one ? 'The other keeps the bigger Social Security check and half of any pension, and spends ' + less + '% less.'
         : (you ? 'You, then ' : 'Your partner, then ') + one.otherAge + (you ? ', keep' : ', keeps') + ' the bigger Social Security check and half of any pension, ' +
           (you ? 'spend ' : 'spends ') + less + '% less, and ' + (you ? 'need' : 'needs') + ' the money to last to ' + p.endAge + '.') +
         (s && cases.length > 1 ? ' This is the harder of the two cases.' : '') +
-        // Years the main score leaves out would read as the cost of the death, so that comparison isn't made.
-        (one && longer > 0 ? ' Your main score stops ' + longer + (longer === 1 ? ' year' : ' years') + ' sooner, when your partner is ' + (p.endAge - longer) + ', so the two don\u2019t compare.' : '') +
-        (s && longer === 0 && s.rate > w.base ? ' It\u2019s higher because one person spends less.' : '') }, s && longer > 0 ? { value: String(s.rate), vs: 'to age ' + p.endAge } : side(s)));
+        // Years only one of the two scores covers would read as the effect of the death, so that comparison isn't made.
+        (longer > 0 ? ' Your main score stops ' + many + ' sooner, when your partner is ' + (p.endAge - longer) + ', so don\u2019t compare it with this one.' : '') +
+        (longer < 0 ? ' Your main score covers ' + many + ' more, so don\u2019t compare it with this one.' : '') +
+        (s && longer === 0 && s.rate > w.base ? ' It\u2019s higher because one person spends less.' : '') }, s && longer !== 0 ? { value: String(s.rate), vs: 'to age ' + p.endAge } : side(s)));
   }
   if (hasSS && !(w && !w.ssCut)) {
     rows.push(Object.assign({ key: 'ssCut', label: 'If Social Security is cut',
@@ -1026,7 +1027,7 @@ window.CompassIO = {
     res.commit = function () {
       self._pendingSavedAt = window.PlanRefresh.fileEditStamp(obj);
       self._pendingChanged = window.PlanRefresh.whatChanged(raw, ME);   // V20.3: a file from before it
-      self._pendingTouched = window.PlanRefresh.touchedFromFile(obj.examples);
+      self._pendingTouched = window.PlanRefresh.touchedFromFile(obj.examples, norm.params, DEF);
       // V19.20 (F1, F6): tells the app shell's setParams boundary that the next write is a
       // DIFFERENT plan, so the old plan's retirement-age record and wizard position are dropped.
       self._justLoaded = true;

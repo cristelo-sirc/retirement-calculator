@@ -14,7 +14,7 @@ Numbers you can trust: Compass says which numbers are still its examples, stops 
 - Every other plan scores exactly as in V20.2: 34 of the 35 test plans (the other is the sample), and 644 of 644 random plans that none of the above applies to. A saved plan that is affected gets a note on Results, once.
 
 **Results**
-- **What if&hellip;** Two rows that never change the score. If one of you died at 80: the harder case is shown, and the other keeps the bigger Social Security check and half of any pension, spends 20% less, and is followed to the plan-to age. When that runs past the end of the main score, the row says so instead of comparing the two. If Social Security is cut: every check is 22% smaller from 2033, about what its trustees expect if Congress does nothing.
+- **What if&hellip;** Two rows that never change the score. If one of you died at 80: the harder case is shown, and the other keeps the bigger Social Security check and half of any pension, spends 20% less, and is followed to the plan-to age. When that covers more or fewer years than the main score, the row says so instead of comparing them. If Social Security is cut: every check is 22% smaller from 2033, about what its trustees expect if Congress does nothing.
 - &ldquo;Wait until 70&rdquo; tests you, your partner and both, and suggests whichever helps most. It used to tell a partner living on the spousal benefit to wait, which can&rsquo;t raise their check.
 - The plan length says when it ends for each of you, and that it assumes you both live that long. An age past your plan-to age always comes with your partner&rsquo;s age that year.
 - &ldquo;All together&rdquo; leaves out waiting for Social Security when waiting would cost points.
