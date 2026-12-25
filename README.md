@@ -8,8 +8,8 @@ projection with a plain-English verdict.
 
 ## Current release
 
-**V20.2** corrects three pieces of math (tax on Roth conversions before retirement, spousal benefits claimed after 67,
-and leftover pay while one partner still works), stops advice nobody could follow, warns about settings that were
+**V20.2** corrects two pieces of math (tax on Roth conversions before retirement and spousal benefits claimed after 67),
+stops advice nobody could follow, warns about settings that were
 silently ignored, and replaces the "Step 1 / Step 2" labels with real tabs. See `CHANGELOG.md`.
 
 **V20.1** (2026-12-21) is the yearly figures refresh. Every tax, 401(k), Social Security and Medicare

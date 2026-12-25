@@ -492,30 +492,35 @@ window.cvGlanceFacts = cvGlanceFacts;
 // the sample's $14,791 at 67 is about $11,000 today. And in a plan that can't cover its first retired year,
 // the sources add up to what the plan CAN pay, so "you'll need $2,540/mo" sat beside "$10,299/mo is what
 // you spend". Shared by desktop and phone.
+// What the plan can pay that year. A windfall that lands in a year with bills left over pays them first.
+function cvPaid(pc) { return ((pc && pc.total) || 0) + ((pc && pc.windfall) || 0); }
+window.cvPaid = cvPaid;
 function cvPaycheckFact(pc) {
   var fmt = window.MockEngine.formatCurrency, near = function (n) { return fmt(Math.round((n || 0) / 100) * 100); };
   pc = pc || {};
   var when = pc.fullyRetired === false ? 'in the plan\u2019s last year' : 'at ' + pc.atAge + ', once fully retired';
-  if ((pc.unpaid || 0) > 0.5) return { label: 'Monthly paycheck', value: fmt((pc.total || 0) + (pc.windfall || 0)) + '/mo',
+  if ((pc.unpaid || 0) > 0.5) return { label: 'Monthly paycheck', value: fmt(cvPaid(pc)) + '/mo',
     sub: when + ' \u00b7 short of the ' + fmt(pc.needed) + ' you\u2019d need, both in that year\u2019s dollars' };
-  return { label: 'Monthly paycheck', value: fmt(pc.total || 0) + '/mo',
-    sub: when + ' \u00b7 about ' + near(pc.today) + ' in today\u2019s dollars' };
+  return { label: 'Monthly paycheck', value: fmt(cvPaid(pc)) + '/mo',
+    sub: when + ' \u00b7 about ' + near((pc.windfall || 0) > 0.5 ? pc.neededToday : pc.today) + ' in today\u2019s dollars' };
 }
 window.cvPaycheckFact = cvPaycheckFact;
 function cvPaycheckStory(params, pc) {
   var fmt = window.MockEngine.formatCurrency, near = function (n) { return fmt(Math.round((n || 0) / 100) * 100); };
   params = params || {}; pc = pc || {};
-  var short = (pc.unpaid || 0) > 0.5, paid = (pc.total || 0) + (pc.windfall || 0), fromSavings = (pc.portfolio || 0) > 0.5;
+  var short = (pc.unpaid || 0) > 0.5, paid = cvPaid(pc), fromSavings = (pc.portfolio || 0) > 0.5;
+  var lump = !short && (pc.windfall || 0) > 0.5;
   var hasSS = (params.ssBenefit || 0) > 0 || (params.hasPartner && (params.spouseSS || 0) > 0);
   var out = { short: short };
   out.headline = short ? 'Your plan can pay ' + fmt(paid) + ' of the ' + fmt(pc.needed) + ' a month you\u2019d need at ' + pc.atAge + '.'
+    : lump ? fmt(paid) + ' a month at ' + pc.atAge + (paid - pc.windfall > 0.5 ? ', part of it paid by' : ', paid by') + ' your windfall.'
     : fromSavings ? fmt(pc.total) + ' a month at ' + pc.atAge + ', and most of the worry is in one part.'
     : fmt(pc.total) + ' a month at ' + pc.atAge + ', with nothing sold from savings.';
   out.dollars = short ? 'Both are in the dollars of that year. In today\u2019s dollars, that\u2019s about ' + near(paid * (pc.neededToday || 0) / (pc.needed || 1)) + ' of ' + near(pc.neededToday) + '.'
-    : 'That\u2019s in the dollars of that year, about ' + near(pc.today) + ' a month in today\u2019s dollars.';
+    : 'That\u2019s in the dollars of that year, about ' + near(lump ? pc.neededToday : pc.today) + ' a month in today\u2019s dollars.';
   var ss = (pc.ss || 0) > 0.5 ? 'Social Security comes first and rises with inflation.'
     : hasSS ? 'Social Security hasn\u2019t started yet at that age.' : 'This plan has no Social Security in it.';
-  out.story = ss + (short && fromSavings ? ' That year uses up the last of your savings, and it still isn\u2019t enough.' : fromSavings ? ' ' + ((pc.ss || 0) > 0.5 ? 'The rest' : 'What income doesn\u2019t cover') + ' is sold from your portfolio each year, the part a run of bad markets can squeeze.'
+  out.story = ss + (lump ? (fromSavings ? ' That year uses up the savings you had, and' : ' With no savings left to draw on,') + ' the windfall pays ' + fmt(pc.windfall) + '/mo of the bills. The rest of it goes into savings.' : short && fromSavings ? ' That year uses up the last of your savings, and it still isn\u2019t enough.' : fromSavings ? ' ' + ((pc.ss || 0) > 0.5 ? 'The rest' : 'What income doesn\u2019t cover') + ' is sold from your portfolio each year, the part a run of bad markets can squeeze.'
     : short ? ' There are no savings left to fill the gap.' : ' Income covers that year without selling investments.');
   // Under the bar: where the money goes. Taxes here are income tax plus any payroll tax.
   var taxes = (pc.needed || 0) - (pc.spending || 0);
@@ -1301,12 +1306,13 @@ function CoverLine({ kicker, title, body, accent, big }) {
 
 function CoverPaycheck({ paycheck, uses }) {
   const fmt = window.MockEngine.formatCurrency;
-  const total = paycheck.total || 1;
+  const total = cvPaid(paycheck) || 1;
   const segs = [
     { key: 'ss', label: 'Social Security', val: paycheck.ss, bg: cvStyles.sage, fg: cvStyles.paper },
     { key: 'pension', label: 'Pension & other', val: paycheck.pension, bg: cvStyles.amber, fg: cvStyles.paper },
     { key: 'wages', label: 'Wages', val: paycheck.wages, bg: cvStyles.clay, fg: cvStyles.paper },
     { key: 'port', label: 'Portfolio', val: paycheck.portfolio, bg: cvStyles.paperWarm, fg: cvStyles.ink },
+    { key: 'windfall', label: 'Windfall', val: paycheck.windfall, bg: cvStyles.rust, fg: cvStyles.paper },   // V20.2
   ].filter(s => s.val > 0.5);
   return (
     <div>
@@ -1500,16 +1506,24 @@ function CoverAdjust(props) {
   props = props || {}; const [localParams, setLocalParams] = React.useState(window.MockEngine.DEFAULTS); const params = props.params || localParams; const setParams = props.setParams || setLocalParams;
   const base = React.useMemo(() => window.MockEngine.compute(params), [params]);
   // scenario (uncommitted) overrides
-  const [sc, setSc] = React.useState({ retireAge: params.retireAge, spending: params.spending, ssClaimAge: params.ssClaimAge, spouseClaimAge: params.spouseClaimAge });
+  // V20.2: only the dials moved HERE. It used to copy all four from the plan once, so when a different plan
+  // arrived (Load on this screen, or another tab) the old plan's figures looked like a draft and could be published.
+  const [draft, setDraft] = React.useState({});
+  const sc = React.useMemo(() => {
+    const at = {};
+    ['retireAge', 'spending', 'ssClaimAge', 'spouseClaimAge'].forEach(k => { at[k] = draft[k] !== undefined ? draft[k] : params[k]; });
+    return at;
+  }, [params, draft]);
   const proposed = React.useMemo(() => window.MockEngine.compute({ ...params, ...sc }), [params, sc]);
   const fmt = window.MockEngine.formatCurrency;
   const delta = proposed.successRate - base.successRate;
   const vc = cvVerdictColor(proposed.verdict);
   const theme = cvTheme(vc);
-  const setField = (k, v) => setSc(s => ({ ...s, [k]: v }));
-  const resetField = (k) => setSc(s => ({ ...s, [k]: params[k] }));
-  const resetAll = () => setSc({ retireAge: params.retireAge, spending: params.spending, ssClaimAge: params.ssClaimAge, spouseClaimAge: params.spouseClaimAge });
-  const commit = () => setParams(p => ({ ...p, ...sc }));
+  const setField = (k, v) => setDraft(d => ({ ...d, [k]: v }));
+  const resetField = (k) => setDraft(d => { const n = { ...d }; delete n[k]; return n; });
+  const resetAll = () => setDraft({});
+  const commit = () => { const mine = draft; setParams(p => ({ ...p, ...mine })); setDraft({}); };
+  const loadPlan = (next) => { setDraft({}); setParams(next); };   // a file is a different plan: no draft carries over
   const anyChange = sc.retireAge !== params.retireAge || sc.spending !== params.spending || sc.ssClaimAge !== params.ssClaimAge || sc.spouseClaimAge !== params.spouseClaimAge;
   // V19.3: the comparison bars (formerly Income & Odds) live here now, fed by the same
   // full-path-count computeMoves source as the Results cards. They compare the FILED
@@ -1527,10 +1541,10 @@ function CoverAdjust(props) {
   const _delayedRet = Math.min(80, params.retireAge + 2);
   const _wait = window.MockEngine.ssWaitable(params);   // V20.2: never someone already collecting
   const _userEarly = _wait.user, _spouseEarly = _wait.spouse;
-  const collecting = (who, age) => (
+  const collecting = (who, age, benefit) => (
     <div style={{ marginBottom: 4 }}>
       <div style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', color: cvStyles.ink70 }}>{who}</div>
-      <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 6 }}>Already started, at {age}. If that’s wrong, change it in My numbers.</div>
+      <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 6 }}>{benefit > 0 ? 'Already started, at ' + age + '. If that’s wrong, change it in My numbers.' : 'None in this plan. To add it, go to My numbers.'}</div>
     </div>
   );
   const _ssTitle = (_userEarly && _spouseEarly) ? 'Claim SS at 70 (both of you)'
@@ -1541,7 +1555,7 @@ function CoverAdjust(props) {
       apply: () => setField('retireAge', _delayedRet), active: sc.retireAge === _delayedRet }] : []),
     { id: 'spend', title: 'Spend 10% less', apply: () => setField('spending', Math.round(params.spending * 0.9 / 1000) * 1000), active: sc.spending === Math.round(params.spending * 0.9 / 1000) * 1000 },
     ...((_userEarly || _spouseEarly) ? [{ id: 'ss', title: _ssTitle,
-      apply: () => setSc(s => ({ ...s, ...(_userEarly ? { ssClaimAge: 70 } : {}), ...(_spouseEarly ? { spouseClaimAge: 70 } : {}) })),
+      apply: () => setDraft(d => ({ ...d, ...(_userEarly ? { ssClaimAge: 70 } : {}), ...(_spouseEarly ? { spouseClaimAge: 70 } : {}) })),
       active: (!_userEarly || sc.ssClaimAge === 70) && (!_spouseEarly || sc.spouseClaimAge === 70) }] : []),
   ];
   // V19.13 (Release 2a): "possible" isn't the same bar as "worth showing" — a lever that's
@@ -1568,7 +1582,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.2" right={<CoverSaveCompact params={params} setParams={setParams} />}>
+    <CoverChrome active="rework" tag="V20.2" right={<CoverSaveCompact params={params} setParams={loadPlan} />}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -1621,12 +1635,12 @@ function CoverAdjust(props) {
                 min={40000} max={250000} step={5000} display={fmt(sc.spending)} accent={vc} kind="money" />
               <Chip k="spending" fromTxt={fmt(params.spending)} toTxt={fmt(sc.spending)} />
               <div style={{ height: 16 }} />
-              {_wait.userCollecting ? collecting(params.hasPartner ? 'Your Social Security' : 'Social Security', params.ssClaimAge) : <CoverSlider label={params.hasPartner ? 'You claim SS at' : 'Claim SS at'} value={sc.ssClaimAge} onChange={v => setField('ssClaimAge', v)}
+              {_wait.userCollecting ? collecting(params.hasPartner ? 'Your Social Security' : 'Social Security', params.ssClaimAge, params.ssBenefit) : <CoverSlider label={params.hasPartner ? 'You claim SS at' : 'Claim SS at'} value={sc.ssClaimAge} onChange={v => setField('ssClaimAge', v)}
                 min={62} max={70} display={sc.ssClaimAge} accent={vc} last={!params.hasPartner} kind="ss" />}
               <Chip k="ssClaimAge" fromTxt={params.ssClaimAge} toTxt={sc.ssClaimAge} />
               {params.hasPartner && <>
                 <div style={{ height: 16 }} />
-                {_wait.spouseCollecting ? collecting('Spouse’s Social Security', params.spouseClaimAge) : <CoverSlider label="Spouse claims SS at" value={sc.spouseClaimAge} onChange={v => setField('spouseClaimAge', v)}
+                {_wait.spouseCollecting ? collecting('Spouse’s Social Security', params.spouseClaimAge, (params.spouseSS || 0) + (params.enableSpousalBenefit ? params.ssBenefit || 0 : 0)) : <CoverSlider label="Spouse claims SS at" value={sc.spouseClaimAge} onChange={v => setField('spouseClaimAge', v)}
                   min={62} max={70} display={sc.spouseClaimAge} accent={vc} last kind="ss" />}
                 <Chip k="spouseClaimAge" fromTxt={params.spouseClaimAge} toTxt={sc.spouseClaimAge} />
               </>}

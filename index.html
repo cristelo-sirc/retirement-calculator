@@ -157,13 +157,8 @@
       // Welcome launch screen shows on every load. hasSession = a personalized
       // saved plan already exists (saved params differ from the defaults).
       const [started, setStarted] = useState(false);
-      const [hasSession] = useState(() => {
-        try {
-          var saved = readStored();
-          if (!saved) return false;
-          return JSON.stringify(saved) !== JSON.stringify(window.MockEngine.DEFAULTS);
-        } catch (e) { return false; }
-      });
+      const isOwnPlan = (p) => !!p && JSON.stringify(p) !== JSON.stringify(window.MockEngine.DEFAULTS);
+      const [hasSession, setHasSession] = useState(() => { try { return isOwnPlan(readStored()); } catch (e) { return false; } });
       // V19.19: null means "we have no idea when this plan was last touched" — true for every
       // plan stored before this release, and the Welcome screen has copy for that state.
       const [savedAt, setSavedAt] = useState(() => {
@@ -242,6 +237,7 @@
             setSavedAt(localStorage.getItem(STAMP_KEY) || null);
             setYearlyDone(window.PlanRefresh.readYearlyNote(localStorage.getItem(YEARLY_KEY), new Date()));
             setWelcomeScore(null);
+            setHasSession(isOwnPlan(theirs));
             setParamsRaw(theirs);
           } catch (e) {}
         };
@@ -301,7 +297,11 @@
       const beginLoad = (loaded) => { setParams(loaded); storeReady(true); setScreen('cover'); setStarted(true); };
       const beginUpdate = () => { setScreen('update'); setStarted(true); };
       const beginNew = () => {
-        if (hasSession && !window.confirm('Starting a new plan replaces the plan saved in this browser. You can Save it to a file first. Continue?')) return;
+        // V20.2: ask storage at the moment of the tap. Another tab may have saved a plan since this page opened,
+        // and starting over would now replace it in both tabs.
+        let holdsPlan = hasSession;
+        try { holdsPlan = holdsPlan || isOwnPlan(readStored()); } catch (e) {}
+        if (holdsPlan && !window.confirm('Starting a new plan replaces the plan saved in this browser. You can Save it to a file first. Continue?')) return;
         // V19.20 (F6, F1): a new plan starts at chapter 1 with nothing ticked and no
         // retirement-age record. Cleared BEFORE setParams so the boundary sees no record.
         clearWizardPosition();

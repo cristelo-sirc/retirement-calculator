@@ -296,6 +296,12 @@ function rcRowChecks(r) {
   // pass; a $0 row's pre-clamp residue is ~1e-11 over every fixture, well inside the $2 tolerance.
   return { bal, cash, ok: Math.abs(bal) <= 2 && Math.abs(cash) <= 2 };
 }
+// V20.2: years when one partner still works can bring in more pay than the year's bills. The plan leaves that
+// pay out of savings on purpose, so it is explained with a mark of its own instead of "Does not reconcile".
+function rcPayLeft(r) {
+  const c = rcRowChecks(r);
+  return r.retired && r.wages > 0 && Math.abs(c.bal) <= 2 && c.cash > 2 && c.cash <= r.wages + 2 ? c.cash : 0;
+}
 function YearByYearTable({ results, theme: th }) {
   const focus = React.useRef(window.__cvYearFocus || null);
   const [open, setOpen] = React.useState(!!focus.current);
@@ -444,7 +450,7 @@ function YearByYearTable({ results, theme: th }) {
                   <td style={tdStyle}>{money(r.contributions, r.inflation)}</td>
                   <td style={tdStyle}>{money(r.growth, r.inflation)}</td>
                   <td style={{ ...tdStyle, fontWeight: 600 }}>{fmt$(d(r.endBalance, endFactor(i)))}</td>
-                  <td style={{ ...tdStyle, textAlign: 'center', color: chk.ok ? th.sage : th.clay }} title={chk.ok ? 'Money in equals money out (checked in future dollars)' : 'Does not reconcile'}>{chk.ok ? '✓' : '!'}</td>
+                  <td style={{ ...tdStyle, textAlign: 'center', color: chk.ok || rcPayLeft(r) ? th.sage : th.clay }} title={chk.ok ? 'Money in equals money out (checked in future dollars)' : rcPayLeft(r) ? 'Adds up, with pay left over that isn’t counted as savings' : 'Does not reconcile'}>{chk.ok ? '✓' : rcPayLeft(r) ? '✓*' : '!'}</td>
                 </tr>
               );
             })}
@@ -456,11 +462,11 @@ function YearByYearTable({ results, theme: th }) {
         birthday and matches the next row's Start balance. Wages are take-home pay after retirement
         contributions; payroll tax is shown on its own and is not inside Income tax. Expenses combine
         everyday spending, housing, and healthcare. Withdrawals include required minimum distributions.
-        Unpaid is the part of expenses and taxes no cash covered that year. Saved back is leftover income,
-        leftover pay or windfall deposited into savings. Every row adds up: money in equals money out, and Start balance
+        Unpaid is the part of expenses and taxes no cash covered that year. Saved back is leftover income
+        or windfall deposited into savings. Every row adds up: money in equals money out, and Start balance
         plus market growth, contributions and savings deposits, minus withdrawals, equals End balance.
-        While everyone still works, take-home pay left after taxes covers living costs Compass doesn't model, so it isn't saved.
-        Once either of you retires, the whole budget is counted, so leftover pay is saved.
+        Before retirement, take-home pay left after taxes covers living costs Compass doesn't model.
+        {rows.some(r => rcPayLeft(r)) && ' * One of you still works that year and earns more than the year’s bills. That leftover pay isn’t added to savings, so if you’d save it, your real odds are a little better than the score.'}
         {view === 'average' && (' The Average view usually finishes above the projection chart’s median line: '
           + 'a steady ride beats a bumpy one with the same average return when you’re withdrawing.')}
         {todays && (' Today’s dollars remove assumed inflation so amounts are comparable to your budget now. '

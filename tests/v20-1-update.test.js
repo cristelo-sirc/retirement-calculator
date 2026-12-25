@@ -229,9 +229,9 @@ test('V20.1: the app shell connects the reminder, and opening the plan does not 
   // Full storage: the year just worked out is used even when it can't be saved.
   assert.match(shell, /try \{ localStorage\.setItem\(YEARLY_KEY, String\(first\)\); \} catch \(e\) \{\}\s*return first;/);
   // The sample moves once: both first reads use the marker, and it is written only after the moved plan is saved.
-  // V20.2: a third read picks up a plan another tab saved. By then this page's first write has already moved the
-  // sample and set the marker, so that read can't move it a second time.
-  assert.equal(shell.split('= readStored();').length - 1, 3);
+  // V20.2: two more, both later. One picks up a plan another tab saved, one checks for a plan when "Start over" is
+  // tapped. By then this page's first write has moved the sample and set the marker, so neither can move it again.
+  assert.equal(shell.split('readStored()').length - 1, 4);
   assert.match(shell, /lastText\.current === null \|\| text === lastText\.current\) return;\s*const theirs = readStored\(\);/,
     'the third read waits for this page\u2019s first write');
   const write = shell.indexOf('localStorage.setItem(SAVE_KEY, text);');

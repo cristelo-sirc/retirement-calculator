@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const { loadAdapter } = require('./audit-helpers.js');
 const PR = require('../cover-app/plan-refresh.js');
 const NE = require('../cover-app/numeric-entry.js');
@@ -61,22 +62,31 @@ test('V20.2 spousal: works the same when the USER is the lower earner', () => {
   near(y.ssIncome / y.inflation, 78300, 1, 'mirror');
 });
 
-// ---- 3. Leftover pay while one partner works -----------------------------------------------------
+// ---- 3. Pay left over while one partner works ----------------------------------------------------
+// An early V20.2 build saved it. That made quitting early look BETTER than working: this couple went from 27 with
+// both working to 65, to 99 with one leaving a $30,000 job at 51. It is left out of savings, as in V20.1.
+const HIGH_LOW = { currentAge: 50, spouseAge: 50, retireAge: 65, salary: 250000, priorYearWages: 250000, spouseSalary: 30000,
+  spousePriorYearWages: 30000, spouseSS: 0, spending: 80000, userPreTax: 300000, spousePreTax: 0, userRoth: 0, spouseRoth: 0, taxable: 20000 };
+const scoreOf = (p) => ME.compute(ME.normalizeParams({ ...D, numPaths: 1000, ...p }).params).successExact;
+test('V20.2 leftover pay: a partner who quits early never scores better than one who keeps working', () => {
+  const works = scoreOf({ ...HIGH_LOW, spouseRetireAge: 65 });
+  for (const age of [51, 55, 60]) assert.ok(scoreOf({ ...HIGH_LOW, spouseRetireAge: age }) <= works + 0.5, 'stops at ' + age);
+  const noPay = { ...HIGH_LOW, spouseSalary: 0, spousePriorYearWages: 0 };
+  assert.ok(Math.abs(scoreOf({ ...noPay, spouseRetireAge: 51 }) - scoreOf({ ...noPay, spouseRetireAge: 65 })) < 5, 'a no-pay partner’s age is not worth 70 points');
+});
 const STAGGERED = { currentAge: 58, retireAge: 60, spouseAge: 52, spouseRetireAge: 62, salary: 95000, priorYearWages: 95000,
   spouseSalary: 150000, spousePriorYearWages: 150000, spending: 100000 };
-const cashGap = (y) => y.wages + y.ssIncome + y.pensionIncome + y.partTimeIncome + y.rmd + y.totalWithdrawal + y.windfallToBills + y.unfundedNeed
-  - y.spending - y.taxBill - y.payrollTax - y.surplusBanked;
-test('V20.2 leftover pay: every retired year adds up, and the leftover is saved', () => {
-  const log = calm(STAGGERED).log, mixed = log.filter(y => y.age >= 60 && y.age < 68);
-  log.filter(y => y.retired).forEach(y => near(cashGap(y), 0, 2, 'cash at ' + y.age));
-  assert.ok(mixed.every(y => y.surplusBanked > 1), 'pay beats the budget in each of those years');
+test('V20.2 leftover pay: the year table explains it instead of flagging those years as wrong', () => {
+  const cs = read('cover-app', 'retire-charts.jsx'), ctx = {}; vm.createContext(ctx);
+  vm.runInContext(cs.match(/function rcRowChecks\(r\) \{[\s\S]*?\n\}/)[0] + cs.match(/function rcPayLeft\(r\) \{[\s\S]*?\n\}/)[0] + ';this.f = rcRowChecks; this.g = rcPayLeft;', ctx);
+  const rows = ME.compute({ ...D, ...STAGGERED, numPaths: 500 }).yearTables.average.rows, left = rows.filter(r => ctx.g(r) > 0);
+  assert.ok(left.length > 0 && left.every(r => r.wages > 0 && r.savedBack === 0));
+  rows.forEach(r => assert.ok(ctx.f(r).ok || ctx.g(r) > 0, 'age ' + r.age));
+  const odd = { ...left[0], wages: 0 };
+  assert.equal(ctx.g(odd), 0, 'without pay, a gap is still a gap'); assert.equal(ctx.f(odd).ok, false);
+  assert.match(cs, /isn’t added to savings, so if you’d save it/);
 });
-test('V20.2 leftover pay: nothing is banked while everyone still works', () => {
-  assert.ok(calm(STAGGERED).log.filter(y => !y.retired).every(y => y.surplusBanked === 0));
-});
-test('V20.2 leftover pay: couples who retire together score exactly as before', () => {
-  assert.equal(ME.compute(D).successExact, 50.16);
-});
+test('V20.2: the sample plan scores exactly as before', () => { assert.equal(ME.compute(D).successExact, 50.16); });
 
 // ---- 4. Advice that can be followed ----------------------------------------------------------------
 const FAST = { numPaths: 500 };
@@ -127,7 +137,10 @@ test('V20.2 runway: never negative', () => {
 test('V20.2 income chart: sources plus unpaid bills equal the year\'s spending and taxes', () => {
   for (const p of [{}, STAGGERED, { userPreTax: 300000, userRoth: 50000, spousePreTax: 50000, spouseRoth: 0, taxable: 20000 }]) {
     const rows = ME.compute({ ...D, ...FAST, ...p }).incomeByYear;
-    rows.forEach(d => near(d.ss + d.pension + d.other + d.wages + d.portfolio + d.windfall + d.unpaid, d.need + d.taxes, 2, 'age ' + d.age));
+    rows.forEach(d => {   // pay left over while one partner works can exceed the bills; nothing else may
+      const gap = d.ss + d.pension + d.other + d.wages + d.portfolio + d.windfall + d.unpaid - d.need - d.taxes;
+      assert.ok(gap > -2 && gap <= (d.wages > 0 ? d.wages : 2), 'age ' + d.age + ': ' + gap);
+    });
   }
   const src = read('cover-app', 'retire-charts.jsx');
   assert.match(src, /const drawn = d => earned\(d\) \+ Math\.max\(0, d\.portfolio\)/); assert.doesNotMatch(src, /d => d\.need, 'url\(#rc-port-hatch\)'/);
@@ -180,4 +193,24 @@ test('V20.2 tabs: one list of names for both layouts, and the old step labels ar
     const screen = s.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(screen, /Step 1 ·|Step 2 ·|Input Data/, f);
   }
+});
+
+// ---- Release review, 2026-12-24 ------------------------------------------------------------------
+test('V20.2 paycheck: a windfall that pays the first retired year is named', () => {
+  const m = ME.normalizeParams({ ...D, hasPartner: false, numPaths: 500, currentAge: 60, retireAge: 62, salary: 50000, savingsRate: 0,
+    employerContributionRate: 0, userPreTax: 0, userRoth: 0, taxable: 0, spending: 60000, ssClaimAge: 67, enableWindfall: true, windfallAmount: 900000, windfallAge: 62 }).params;
+  const pc = ME.compute(m).paycheck, st = UI.cvPaycheckStory(m, pc);
+  assert.ok(pc.total < 1 && pc.unpaid < 1); near(pc.windfall, pc.needed, 1, 'the windfall covers the year');
+  assert.match(st.headline, /^\$[1-9][\d,]* a month at 62, paid by your windfall\.$/); assert.doesNotMatch(st.story, /Income covers/);
+  assert.match(UI.cvPaycheckFact(pc).value, /^\$[1-9]/);
+});
+test('V20.2 Try Changes: a draft holds only the dials moved there, and a loaded file clears it', () => {
+  const cs = read('cover-app', 'compass-cover.jsx');
+  assert.match(cs, /const \[draft, setDraft\] = React\.useState\(\{\}\);/);
+  assert.match(cs, /setParams\(p => \(\{ \.\.\.p, \.\.\.mine \}\)\); setDraft\(\{\}\);/);
+  assert.match(cs, /const loadPlan = \(next\) => \{ setDraft\(\{\}\); setParams\(next\); \};/);
+  assert.match(cs, /active="rework"[^\n]*setParams=\{loadPlan\}/);
+});
+test('V20.2 start over: storage is asked at the moment of the tap', () => {
+  assert.match(read('index.html'), /holdsPlan = holdsPlan \|\| isOwnPlan\(readStored\(\)\);[\s\S]{0,60}if \(holdsPlan && !window\.confirm/);
 });

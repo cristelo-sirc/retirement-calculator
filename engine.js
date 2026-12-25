@@ -2113,14 +2113,17 @@
                     const userWorkPt = (params.partTimeType || 'work') === 'work' ? userPtEarnings : 0;
                     const spouseWorkPt = (params.spousePartTimeType || 'work') === 'work' ? spousePtEarnings : 0;
                     const addlMedicareThreshold = filingStatus === 'MFJ' ? ADDL_MEDICARE_MFJ : ADDL_MEDICARE_SINGLE;
-                    let payrollTax = 0;
+                    let payrollTax = 0, ptPayrollTax = 0;
                     if (userSalary > 0 || spouseSalary > 0 || userWorkPt > 0 || spouseWorkPt > 0) {
                         const uCov = params.userSSCovered !== false ? userSalary : 0;
                         const sCov = params.spouseSSCovered !== false ? spouseSalary : 0;
                         const wagesOnly = userSalary + spouseSalary;
                         const allWork = wagesOnly + userWorkPt + spouseWorkPt;
+                        const taxWagesOnly = SS_PAYROLL_RATE * (Math.min(uCov, ssWageBaseNominal) + Math.min(sCov, ssWageBaseNominal))
+                            + MEDICARE_PAYROLL_RATE * wagesOnly + ADDL_MEDICARE_RATE * Math.max(0, wagesOnly - addlMedicareThreshold);
                         payrollTax = SS_PAYROLL_RATE * (Math.min(uCov + userWorkPt, ssWageBaseNominal) + Math.min(sCov + spouseWorkPt, ssWageBaseNominal))
                             + MEDICARE_PAYROLL_RATE * allWork + ADDL_MEDICARE_RATE * Math.max(0, allWork - addlMedicareThreshold);
+                        ptPayrollTax = payrollTax - taxWagesOnly;   // share caused by other-income work
                     }
 
                     // V20.0 (S2, audit findings 26-28): Social Security per person.
@@ -2479,17 +2482,22 @@
                     earlyPenaltyTotal += earlyPenalty_converged;
                     spouseRoth = spouseRoth_startOfYear - withdrawals_converged.spouseRoth + spouseRothContrib;
 
-                    // V19.5 (F-SURPLUS fix): income plus this year's discretionary withdrawal can exceed what's
-                    // needed for spending + taxes -- most commonly a large forced RMD in a low-spending year. That
-                    // leftover is real money a household would keep, so it is banked into taxable instead of
-                    // evaporating.
-                    // V20.2 (Cris, 2026-12-24): take-home PAY counts too once retirement spending has started. In
-                    // the years one partner still works, the whole household budget, housing, health costs and tax
-                    // are already charged, so pay left after all of them is savings. Before V20.2 it was dropped,
-                    // which understated couples who retire at different times and left those rows of the year
-                    // table not adding up. While EVERYONE still works nothing is banked: spending is modeled as $0
-                    // then (V18.13) because pay covers real, unmodeled living costs.
-                    const finalAvailableCash = userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome + totalRmd - payrollTax;
+                    // V19.5 (F-SURPLUS fix): guaranteed RETIREMENT income (SS + pension +
+                    // part-time + RMD) plus this year's discretionary withdrawal can exceed what's
+                    // actually needed for spending + taxes -- most commonly a large forced RMD in a
+                    // low-spending year. That leftover cash is real money that a real household
+                    // would simply keep; bank it into taxable instead of letting it evaporate
+                    // (previously: the RMD left the pre-tax account regardless of need, and any
+                    // surplus was never reinvested anywhere, understating legacy/success).
+                    // Deliberately EXCLUDES salary/wages and is gated on retirementStarted: while
+                    // still working, spending is intentionally modeled as $0 (V18.13) because
+                    // take-home pay is assumed to fund real, unmodeled living expenses -- sweeping
+                    // leftover salary into savings here would silently double-count it as both
+                    // implicit living expenses AND portfolio growth.
+                    // Tried and dropped in V20.2 (2026-12-24): banking leftover wages in the years one partner still
+                    // works. Everyday spending isn't modeled until someone retires, so banking made a couple's score
+                    // RISE when one of them quit early (partner leaves a $30k job at 51 instead of 65: 27 -> 99).
+                    const finalAvailableCash = otherIncome + ptIncome + ssIncome + totalRmd - ptPayrollTax;   // V20.0 (S3)
                     const surplusCash = retirementStarted ? Math.max(0, finalAvailableCash + totalWithdrawal - totalNeed - finalTax) : 0;
                     taxable += surplusCash;
 
@@ -2588,7 +2596,7 @@
                         payrollTax: payrollTax,           // V20.0 (S3): employee Social Security + Medicare tax on wages and work income
                         unfundedNeed: unfundedNeed,       // V20.0 (S1): spending + tax this year that no cash covered
                         windfallToBills: windfallToBills, // V20.0 (S1): part of this year's windfall spent on unpaid bills (not banked)
-                        surplusBanked: surplusCash, // V19.5 (F-SURPLUS): leftover income banked into taxable this year (V20.2: includes take-home pay)
+                        surplusBanked: surplusCash, // V19.5 (F-SURPLUS): leftover guaranteed-income cash banked into taxable this year
                         conversionTaxPaid: conversionBaseTax !== null ? totalWithdrawal : 0, // V20.2: savings used to pay a working-year Roth conversion's extra tax
                         guardrailMult: guardrailSpendingMultiplier, // V19.21: share of planned lifestyle spending after guardrail cuts/raises (1 = as planned)
                         retired: retirementStarted,       // RC1 (F1): retirement spending has started (either spouse)

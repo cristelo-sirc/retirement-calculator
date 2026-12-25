@@ -2,13 +2,12 @@
 
 ## 20.2.0 &mdash; not released (preview built 2026-12-24)
 
-Three corrections to the math, advice that can always be followed, and tabs that look like tabs. Built from the December 15 audit&rsquo;s open findings and a December 24 bug hunt.
+Two corrections to the math, advice that can always be followed, and tabs that look like tabs. Built from the December 15 audit&rsquo;s open findings and a December 24 bug hunt.
 
 **Scores that can change**
 - **Roth conversions before retirement now cost something.** The extra tax used to be charged to a paycheck and never left your savings, so early conversions looked free. It now comes out of savings: taxable first, then pre-tax (with the 10% penalty if that person is under 59&frac12;), then Roth. &ldquo;What&rsquo;s behind this score?&rdquo; says how much a year. In the audit&rsquo;s test plan, converting $60,000 a year from 50 to 61 scored 60 against 52 without converting; it now scores 43.
 - **Spousal benefit.** When the lower earner waits past 67, Social Security subtracts the credits for waiting from the spousal top-up. Compass paid both. The audit&rsquo;s test couple drops from $82,620 to $78,300 a year.
-- **Leftover pay when one partner keeps working is saved.** Those years already charge the whole household budget, so pay left after it is savings. V20.0 dropped it and disclosed that as conservative; one test couple goes from 68 to 76. The year table no longer marks those years as not adding up.
-- Couples who retire together, singles, and plans without early Roth conversions or a late spousal claim score exactly as in V20.1. All 35 test plans are identical.
+- Every plan without early Roth conversions or a spousal benefit claimed late scores exactly as in V20.1. All 35 test plans are identical, and so were 107 random ones.
 
 **Advice**
 - &ldquo;Wait until 70 for Social Security&rdquo; is only offered to someone who hasn&rsquo;t started. Try Changes shows &ldquo;Already started&rdquo; in place of the dial.
@@ -23,6 +22,8 @@ Three corrections to the math, advice that can always be followed, and tabs that
 
 **Results and Charts**
 - The income chart draws what each source really paid. The portfolio band includes money withdrawn for taxes and stops when savings run out; unpaid bills are their own band.
+- In the year table, years when one partner still works and earns more than the bills are marked &#10003;* and explained, instead of looking like an error.
+- The monthly paycheck names a windfall when that is what pays the first retired year.
 - The monthly paycheck says it is in that year&rsquo;s dollars and gives today&rsquo;s. If the plan can&rsquo;t cover that year, it says how much of the need it can pay.
 - The runway is never negative. The last age on the charts is no longer cut off.
 - Clearer labels: the windfall is the actual amount you expect, a partner&rsquo;s pension uses their age, health costs are per person, and Results no longer calls Social Security &ldquo;certain&rdquo; or says it comes first in years before it starts.
@@ -37,11 +38,17 @@ Three corrections to the math, advice that can always be followed, and tabs that
 - + never lowers a balance above the box&rsquo;s limit, and balances can be typed up to $20 million.
 - Turning the phone keeps a number you were typing.
 - Two open tabs no longer overwrite each other: each picks up the other&rsquo;s changes.
+- Load on Try Changes brings in the whole new plan. Dials you haven&rsquo;t moved always show the current plan&rsquo;s figures.
+- Start over checks for a plan saved by another tab, and asks first.
 - &ldquo;Saved to a file&rdquo; is right wherever you saved from. &ldquo;Taxable (joint)&rdquo; is just &ldquo;Taxable&rdquo; for one person.
+
+**Tried and taken out before release:** saving the pay left over while one partner still works. An independent review found it could make quitting early look better than working: in one plan, a partner leaving a $30,000 job at 51 took the score from 27 to 99. Everyday spending isn&rsquo;t counted until someone retires, so that pay isn&rsquo;t really spare. It stays out of savings, as in V20.1.
+
+**Still open:** if a browser&rsquo;s storage is full, the app can say &ldquo;Auto-saved&rdquo; when the last change wasn&rsquo;t stored (already true in V20.1).
 
 **Still open from December 15:** plans end on your birthday rather than a younger partner&rsquo;s; one-earner couples must find the spousal switch; which average the stock return box wants; a Social Security cut test; income while both partners still work isn&rsquo;t counted; drawing on a current employer&rsquo;s 401(k); survivor assumptions; the 2018 tax table behind &ldquo;higher future tax rates&rdquo;; the $40,000 spending minimum.
 
-**Tests:** 23 new checks. Expected dollars are worked out by hand from the published 2027 figures.
+**Tests:** 26 new checks. Expected dollars are worked out by hand from the published 2027 figures.
 
 ## 20.1.0 &mdash; 2026-12-21
 

@@ -132,12 +132,13 @@
 
   // ── Paycheck mini-bar ─────────────────────────────────────────────────────
   function MPaycheck({ paycheck, uses }) {
-    const total = paycheck.total || 1;
+    const total = window.cvPaid(paycheck) || 1;
     const segs = [
       { key: 'ss', label: 'Social Security', val: paycheck.ss, bg: cm.sage, fg: cm.paper },
       { key: 'pension', label: 'Pension & other', val: paycheck.pension, bg: cm.amber, fg: cm.paper },
       { key: 'wages', label: 'Wages', val: paycheck.wages, bg: cm.clay, fg: cm.paper },
       { key: 'port', label: 'Portfolio', val: paycheck.portfolio, bg: cm.paperWarm, fg: cm.ink },
+      { key: 'windfall', label: 'Windfall', val: paycheck.windfall, bg: cm.rust || cm.clay, fg: cm.paper },   // V20.2
     ].filter(s => s.val > 0.5);
     return (
       <div>
@@ -286,7 +287,7 @@
           <div style={{ ...mKick, marginBottom: 10 }}>Your paycheck, explained</div>
           <p style={{ fontFamily: cm.display, fontSize: 19, lineHeight: 1.4, margin: '0 0 14px', color: cm.ink }}>
             {story.short ? story.headline : <React.Fragment>At {results.paycheck.atAge}, {partner ? "you'll both" : "you'll"} need{' '}
-              {ME.formatCurrency(results.paycheck.total)}/mo.</React.Fragment>}
+              {ME.formatCurrency(window.cvPaid(results.paycheck))}/mo.</React.Fragment>}
             <span style={{ display: 'block', fontFamily: cm.body, fontSize: 12.5, color: cm.ink70, marginTop: 6, lineHeight: 1.45 }}>{story.dollars}</span>
             {(window.cvPaycheckNote && window.cvPaycheckNote(params, results.paycheck.atAge))
               ? <span style={{ display: 'block', fontFamily: cm.body, fontSize: 12.5, color: cm.ink70,

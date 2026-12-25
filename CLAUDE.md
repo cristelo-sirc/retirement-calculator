@@ -293,8 +293,13 @@ Deriving values instead of using actual simulation data causes mismatches.
   penalty. Logged as `conversionTaxPaid`. `conversionBaseTax` is null in every other year, so nothing else moves.
 - **`calculateYearIncomeTax`** is the one income-tax function: the loop's real bill and the no-conversion bill both use it.
 - **Spousal excess** is reduced by the recipient's own delayed credits, to a floor of 0 (POMS RS 00615.694).
-- **Surplus includes take-home pay** once `retirementStarted` (Cris, 2026-12-24; reverses V20.0's "conservative" choice).
-  Never while everyone works: spending is modeled as $0 then.
+- **Never bank leftover wages.** V20.2 tried it (surplus including take-home pay once `retirementStarted`) and the release
+  review killed it: spending starts when EITHER person retires, so banking made quitting early raise the score (27 to 99 when
+  a partner left a $30k job at 51). `tests/v20-2.test.js` holds the line. The year table marks those years with a star.
+- **Check direction across STAGGERED couples.** The random-plan check missed this. For any math change, also run "one
+  partner works four more years" on couples with uneven pay: the score must not fall.
+- **A what-if screen stores only what was changed there** (`draft` in CoverAdjust), never a copy of the plan. A copy turns
+  into the old plan's figures the moment a file or another tab changes the plan.
 - **The 35 fixtures contain none of these cases**, which is why the suite never caught them. They are covered by hand-worked
   figures in `tests/v20-2.test.js`.
 - **Advice must be possible:** `MockEngine.ssWaitable` decides who can still wait for Social Security, for the cards, the
