@@ -199,10 +199,12 @@ test('headline label: covering all expenses (and the legacy goal when set)', () 
 test('performance: progressive delivery gives confirmed figures first, then the what-ifs', async () => {
   const m = edge('both-alerts'), base = ME.compute(m), got = [];
   await new Promise(res => ME.extrasAsync(m, base, (ex) => { got.push(ex); if (!ex.partial) res(); }, { progressive: true }));
-  assert.equal(got.length, 2);
-  assert.equal(got[0].partial, true); assert.equal(got[0].sensitivity, null);
-  assert.equal(got[0].sustainableSpending, got[1].sustainableSpending, 'same confirmed figure in both deliveries');
-  assert.equal(got[1].sensitivity.length, 2);
+  // V20.3: a delivery in between carries the "what if" rows.
+  assert.equal(got.length, 3);
+  assert.equal(got[0].partial, true); assert.equal(got[0].sensitivity, null); assert.equal(got[0].whatIf, null);
+  assert.equal(got[1].partial, true); assert.equal(got[1].sensitivity, null); assert.ok(got[1].whatIf);
+  assert.equal(got[0].sustainableSpending, got[2].sustainableSpending, 'same confirmed figure in every delivery');
+  assert.equal(got[2].sensitivity.length, 2);
   const r = merged(base, got[0]);
   assert.equal(W.cvScoreAlert(r), null, 'no alert until the checks finish');
   assert.match(detailText(r), /Checking how much your answers matter/);

@@ -75,7 +75,10 @@ function renderedControls(source) {
 
 test('every saved-plan input has an editable field on desktop and mobile', () => {
   const defaults = loadDefaults();
-  for (const key of Object.keys(defaults)) {
+  // V20.3: the spousal benefit is automatic. Its old setting stays in the plan for a rollback, with no control.
+  const RETIRED = ['enableSpousalBenefit'];
+  for (const key of RETIRED) assert.ok(!hasUpdate(desktop, key) && !hasUpdate(mobile, key), `${key} has no switch any more`);
+  for (const key of Object.keys(defaults).filter(k => !RETIRED.includes(k))) {
     assert.ok(hasUpdate(desktop, key), `desktop is missing an input for ${key}`);
     assert.ok(hasUpdate(mobile, key), `mobile is missing an input for ${key}`);
   }

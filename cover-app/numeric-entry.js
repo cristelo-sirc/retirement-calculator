@@ -4,6 +4,22 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.NumericEntry = api;
 })(typeof window !== 'undefined' ? window : null, function () {
+  // V20.3: a number a box refused. Tapping Next used to move on at once, so the message vanished with the
+  // screen and the old number stayed ($32,000 typed, $115,000 kept, no word). A box notes the refusal;
+  // whatever is about to change the screen asks takeRejection() first and stays put once when it is true.
+  // A second tap goes on, with the previous number, which the message has said is still there. The box is
+  // brought back into view when someone is held, and nobody is held for a box that is no longer on the page.
+  var rejected = false, rejectedBox = null;
+  function noteRejection(box) { rejected = true; rejectedBox = box || null; }
+  function clearRejection() { rejected = false; rejectedBox = null; }
+  function takeRejection() {
+    var was = rejected, box = rejectedBox;
+    clearRejection();
+    if (was && box && box.isConnected === false) return false;
+    if (was && box && box.scrollIntoView) box.scrollIntoView({ block: 'center' });
+    return was;
+  }
+
   function stepPrecision(step) {
     var text = String(step == null ? 1 : step).toLowerCase();
     if (text.indexOf('e-') !== -1) return Number(text.split('e-')[1]) || 0;
@@ -22,7 +38,8 @@
       .replace(/\u2212/g, '-')
       .replace(/[$,%\s]/g, '');
 
-    if (!cleaned || !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(cleaned)) {
+    if (!cleaned) return { ok: false, reason: 'empty' };
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(cleaned)) {
       return { ok: false, reason: 'number' };
     }
     if (precision != null && decimalPlaces(cleaned) > precision) {
@@ -54,6 +71,7 @@
     adjustedValue: adjustedValue,
     parseDraft: parseDraft,
     stepPrecision: stepPrecision,
-    validateDraft: validateDraft
+    validateDraft: validateDraft,
+    noteRejection: noteRejection, clearRejection: clearRejection, takeRejection: takeRejection   // V20.3
   };
 });

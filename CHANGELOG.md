@@ -1,5 +1,43 @@
 # Change log
 
+## 20.3.0 &mdash; 2026-12-25
+
+Numbers you can trust: Compass says which numbers are still its examples, stops when it refuses one, and shows couples what happens when one of them dies.
+
+**Scores that can change**
+- **New plans cover the younger partner.** A plan used to end on your birthday, even if your partner was 12 years younger. New plans run until the younger of you reaches the plan-to age. Plans already saved keep their length, with a button on Results to turn this on. Adding a partner to an older single plan covers them too. It usually lowers the score.
+- **Pension, annuity or rental income entered to the end of your plan** carries on when the plan runs longer to cover a partner.
+- **The spousal benefit is automatic.** Social Security pays it to anyone who qualifies, so the switch is gone. A line under the box says how much is added and to whom.
+- **Required withdrawals while someone still works.** If the bills don&rsquo;t need the money, it now goes back into savings, less the tax it caused. It used to vanish.
+- **&ldquo;Assume higher future tax rates&rdquo;** uses the official 2018 table brought up to today&rsquo;s dollars, with its personal exemptions. It was overcharging: $24,883 on a $150,000 joint income, now $18,958.
+- **The built-in sample goes from 50 to 44**, only because it now covers the partner two more years.
+- Every other plan scores exactly as in V20.2: 34 of the 35 test plans (the other is the sample), and 423 of 423 random plans that none of the above applies to. A saved plan that is affected gets a note on Results, once.
+
+**Results**
+- **What if&hellip;** Two rows that never change the score. If one of you died at 80: the harder case is shown, and the other keeps the bigger Social Security check and half of any pension, spends 20% less, and is followed to the plan-to age. When that covers more or fewer years than the main score, the row says so instead of comparing them. If Social Security is cut: every check is 22% smaller from 2033, about what its trustees expect if Congress does nothing.
+- &ldquo;Wait until 70&rdquo; tests you, your partner and both, and suggests whichever helps most. It used to tell a partner living on the spousal benefit to wait, which can&rsquo;t raise their check.
+- The plan length says when it ends for each of you, and that it assumes you both live that long. An age past your plan-to age always comes with your partner&rsquo;s age that year.
+- &ldquo;All together&rdquo; leaves out waiting for Social Security when waiting would cost points.
+- &ldquo;What&rsquo;s behind this score?&rdquo; warns when the plan spends pre-tax savings while their owner is still working before 60. A 401(k) at a current job usually can&rsquo;t be used then.
+
+**Entering numbers**
+- In a new plan, boxes still holding Compass&rsquo;s example are marked, and Results lists them until you type your own or say they&rsquo;re right. The chapter list says how many are left.
+- **Adding a partner to a saved plan marks the partner&rsquo;s boxes too.** Before, the example partner&rsquo;s savings, pay and Social Security counted as real: one plan went from 14 to 99.
+- A plan that still holds examples opens with &ldquo;Keep going&rdquo; and names what&rsquo;s left, instead of a score built on them. A saved file remembers which boxes those are.
+- A number Compass refuses stops you once, with the reason brought into view. It used to slip back to the old number as you moved on.
+- A Social Security amount that looks monthly is questioned, with one tap to fix it.
+- Everyday spending can go down to $10,000 (was $40,000).
+- If the browser can&rsquo;t store the plan, the header says &ldquo;Not saved in this browser&rdquo;.
+- Clearer help on stock and bond returns (enter a plain average), partner benefits, pensions that start before anyone retires, and higher tax rates.
+
+**Tried and changed before release:** covering the younger partner on every saved plan (it doubled up for people who had already typed a later age, 76 to 56 in one plan), and saving a required withdrawal before its tax (it could make quitting a small job look better than keeping it).
+
+**Found by two independent reviews of the finished build, and fixed before release:** the &ldquo;one of you died&rdquo; row overpaid a survivor under 67, underpaid the survivor of someone who claimed while still working, stopped following a younger survivor too early (98 where 82 was right), and dropped rental or annuity income to $0; some saved plans changed score without a note; a new partner&rsquo;s example numbers counted as real; Next could seem to do nothing; moving a half-finished plan by file dropped its example marks.
+
+**Known limits:** spousal and survivor benefits assume you&rsquo;re married. If V20.2 is ever restored, couples who started their plan in V20.3 would need its spousal switch turned on. The &ldquo;died at 80&rdquo; row uses age 80, not your odds of dying then. The trustees expect deeper cuts later in the century than the 22% tested. Quitting work in your 70s still scored more than a point better than staying in 1 of 200 random couples (4 in V20.2), by up to 3 points.
+
+**Tests:** 43 new checks. Expected dollars are worked out by hand from published rules.
+
 ## 20.2.0 &mdash; 2026-12-24
 
 Two corrections to the math, advice that can always be followed, and tabs that look like tabs. Built from the December 15 audit&rsquo;s open findings and a December 24 bug hunt.

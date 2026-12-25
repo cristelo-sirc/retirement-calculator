@@ -72,9 +72,9 @@ function BalanceFanChart({ results, theme: th, width = 860, height = 320 }) {
             </g>
           );
         })}
-        {[minAge, results.params.retireAge, results.params.endAge].map(a => (
-          <text key={a} x={xs(a)} y={H - 13} textAnchor={a === results.params.endAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
-            fontFamily={th.body}>Age {a}</text>
+        {[minAge, results.params.retireAge, results.planEndAge].map(a => (
+          <text key={a} x={xs(a)} y={H - 13} textAnchor={a === results.planEndAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
+            fontFamily={th.body}>Age {a}{a > results.params.endAge ? ` (partner ${results.params.spouseAge + a - results.params.currentAge})` : ''}</text>
         ))}
       </svg>
       <div style={{ fontSize: 12, color: th.ink70, marginTop: 8, fontFamily: th.body, lineHeight: 1.5 }}>
@@ -150,7 +150,7 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
         })}
         {[minAge, Math.round((minAge + maxAge) / 2), maxAge].map(a => (
           <text key={a} x={xs(a)} y={H - 12} textAnchor={a === maxAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
-            fontFamily={th.body}>Age {a}</text>
+            fontFamily={th.body}>Age {a}{a > results.params.endAge ? ` (partner ${results.params.spouseAge + a - results.params.currentAge})` : ''}</text>
         ))}
       </svg>
       <div style={{ display: 'flex', gap: 22, marginTop: 12, fontFamily: th.body, flexWrap: 'wrap' }}>
@@ -201,7 +201,7 @@ function GlidePathChart({ results, theme: th, width = 860, height = 240 }) {
           fontFamily={th.body}>{100 - last.stock}% bonds at {maxAge}</text>
         {[minAge, results.params.retireAge, maxAge].map(a => (
           <text key={a} x={xs(a)} y={H - 12} textAnchor={a === maxAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
-            fontFamily={th.body}>Age {a}</text>
+            fontFamily={th.body}>Age {a}{a > results.params.endAge ? ` (partner ${results.params.spouseAge + a - results.params.currentAge})` : ''}</text>
         ))}
       </svg>
     </div>
@@ -317,6 +317,7 @@ function YearByYearTable({ results, theme: th }) {
   const yt = results.yearTables;
   if (!yt) return null;
   const params = results.params;
+  const both = params.hasPartner && results.planEndAge > params.endAge;   // V20.3: rows past the plan-to age are the older person's
   const fmt$ = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString();
   const nSims = Number(params.numPaths || 5000).toLocaleString();
   const VIEWS = [
@@ -410,7 +411,7 @@ function YearByYearTable({ results, theme: th }) {
         <div style={{ padding: '10px 14px', marginBottom: 14, border: `1px solid ${th.clay}`,
           background: th.claySoft, color: th.clay, fontFamily: th.body, fontSize: 13.5 }}>
           {/* RC1 (F1, F3e): name the first UNPAID year and amount; a $0 balance alone is not a failure. */}
-          In this storyline, expenses first go unpaid at age {v.firstShortfallAge}: {fmt$(d(v.firstShortfallAmount, (rows.find(r => r.age === v.firstShortfallAge) || { inflation: 1 }).inflation))} short
+          In this storyline, expenses first go unpaid at age {window.cvAgeBoth(v.firstShortfallAge, params)}: {fmt$(d(v.firstShortfallAmount, (rows.find(r => r.age === v.firstShortfallAge) || { inflation: 1 }).inflation))} short
           {v.firstShortfallPayroll > 0.5 ? `, including ${fmt$(d(v.firstShortfallPayroll, (rows.find(r => r.age === v.firstShortfallAge) || { inflation: 1 }).inflation))} payroll tax` : ''}.
           {' '}Unpaid years are shaded.
         </div>
@@ -420,7 +421,7 @@ function YearByYearTable({ results, theme: th }) {
           <thead>
             <tr>
               {COLS.map(c => (
-                <th key={c.key} title={c.title} style={{ ...thStyle, textAlign: c.left ? 'left' : 'right' }}>{c.label}</th>
+                <th key={c.key} title={c.title} style={{ ...thStyle, textAlign: c.left ? 'left' : 'right' }}>{c.key === 'age' && both ? 'Age / partner' : c.label}</th>
               ))}
             </tr>
           </thead>
@@ -436,7 +437,7 @@ function YearByYearTable({ results, theme: th }) {
                   outline: focused ? `2px solid ${th.clay}` : 'none', outlineOffset: -2,
                   borderTop: retireYear ? `2px solid ${th.ink}` : `1px solid ${th.rule}` }}>
                   <td style={{ ...tdStyle, textAlign: 'left', fontWeight: retireYear || focused ? 700 : 400 }}>
-                    {r.age}{retireYear ? ' · retire' : ''}
+                    {r.age}{both ? ' / ' + (params.spouseAge + r.age - params.currentAge) : ''}{retireYear ? ' · retire' : ''}
                   </td>
                   <td style={tdStyle}>{fmt$(d(r.startBalance, r.inflation))}</td>
                   <td style={tdStyle}>{money(r.wages, r.inflation)}</td>

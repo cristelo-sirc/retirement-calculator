@@ -370,10 +370,10 @@
     }
     // V20.0 (S6, audit case 03): the plan's last year is the one before its end age, so a windfall at
     // or after the end age never reaches the math. Say so instead of letting a chart mention it.
-    if (p.enableWindfall && num(p.windfallAge) && num(p.endAge) && p.windfallAge >= p.endAge) {
+    if (p.enableWindfall && num(p.windfallAge) && num(p.endAge) && p.windfallAge >= planEndAge(p)) {
       out.push({ id: 'windfallAfterEnd', field: 'windfallAge',
-        text: 'Your windfall is set for age ' + p.windfallAge + ', but the plan ends at ' + p.endAge +
-          ', so it isn’t counted. Set it to age ' + (p.endAge - 1) + ' or earlier, or extend the plan.' });
+        text: 'Your windfall is set for age ' + p.windfallAge + ', but the plan ends at ' + planEndAge(p) +
+          ', so it isn’t counted. Set it to age ' + (planEndAge(p) - 1) + ' or earlier, or extend the plan.' });
     }
     if (p.enableSpendingReduction && num(p.spendingReductionAge) && num(p.retireAge) &&
         p.spendingReductionAge < p.retireAge) {
@@ -396,27 +396,33 @@
       if (p.partTimeEndAge < p.currentAge) out.push({ id: 'partTimePast', field: 'partTimeEndAge',
         text: 'Your part-time / other income is set to stop at ' + p.partTimeEndAge + ', but you’re ' + p.currentAge +
           ' now, so the plan counts none of it. Set “To your age” to the last age you expect it.' });
-      else if (p.partTimeStartAge >= p.endAge) out.push({ id: 'partTimeAfterEnd', field: 'partTimeEndAge',
-        text: 'Your part-time / other income starts at ' + p.partTimeStartAge + ', but the plan ends at ' + p.endAge +
+      else if (p.partTimeStartAge >= planEndAge(p)) out.push({ id: 'partTimeAfterEnd', field: 'partTimeEndAge',
+        text: 'Your part-time / other income starts at ' + p.partTimeStartAge + ', but the plan ends at ' + planEndAge(p) +
           ', so the plan counts none of it.' });
     }
     if (p.hasPartner && p.spouseEnablePartTime && p.spousePartTimeIncome > 0 && num(p.spousePartTimeEndAge) &&
         p.spousePartTimeEndAge >= p.spousePartTimeStartAge) {
-      var partnerEnd = p.spouseAge + (p.endAge - p.currentAge);
+      var partnerEnd = partnerAgeAtEnd(p), oldEnd = p.spouseAge + p.endAge - p.currentAge;
       if (p.spousePartTimeEndAge < p.spouseAge) out.push({ id: 'spousePartTimePast', field: 'spousePartTimeEndAge',
         text: 'Your partner’s part-time income is set to stop at ' + p.spousePartTimeEndAge + ', but they’re ' + p.spouseAge +
           ' now, so the plan counts none of it. Set “To partner’s age” to the last age they expect it.' });
       else if (p.spousePartTimeStartAge >= partnerEnd) out.push({ id: 'spousePartTimeAfterEnd', field: 'spousePartTimeEndAge',
         text: 'Your partner’s part-time income starts at ' + p.spousePartTimeStartAge + ', but they’ll be ' + partnerEnd +
           ' when the plan ends, so the plan counts none of it.' });
+      // V20.3: a younger partner's income, entered as lasting to where the plan used to end, stops short once they
+      // are covered. (Your own needs no note: real-engine.js lifelongIncome carries it on.)
+      else if (p.coverPartner && p.spousePartTimeType === 'other' && partnerEnd === p.endAge && oldEnd < p.endAge &&
+        (p.spousePartTimeEndAge === oldEnd || p.spousePartTimeEndAge === oldEnd - 1)) out.push({ id: 'spouseIncomeStopsShort', field: 'spousePartTimeEndAge',
+        text: 'Your partner’s other income stops at ' + p.spousePartTimeEndAge + ', but the plan runs until they’re ' + p.endAge +
+          '. If it lasts for life, set “To partner’s age” to ' + p.endAge + '.' });
     }
     if (p.enableRothConversion && p.rothConversionAmount > 0 && num(p.rothConversionEndAge) &&
         p.rothConversionEndAge >= p.rothConversionStartAge) {
       if (p.rothConversionEndAge < p.currentAge) out.push({ id: 'rothPast', field: 'rothConversionEndAge',
         text: 'Roth conversions are set to stop at ' + p.rothConversionEndAge + ', but you’re ' + p.currentAge +
           ' now, so the plan converts nothing. Set the conversions’ “To age” later, or turn them off.' });
-      else if (p.rothConversionStartAge >= p.endAge) out.push({ id: 'rothAfterEnd', field: 'rothConversionEndAge',
-        text: 'Roth conversions start at ' + p.rothConversionStartAge + ', but the plan ends at ' + p.endAge +
+      else if (p.rothConversionStartAge >= planEndAge(p)) out.push({ id: 'rothAfterEnd', field: 'rothConversionEndAge',
+        text: 'Roth conversions start at ' + p.rothConversionStartAge + ', but the plan ends at ' + planEndAge(p) +
           ', so the plan converts nothing.' });
     }
     if (p.housingType === 'own' && p.mortgagePayment > 0 && num(p.mortgageLastAge) && p.mortgageLastAge < p.currentAge) {
@@ -444,15 +450,150 @@
             'Retirement spending starts when either of you retires, so ' + (p.retireAge < mine ? 'an earlier age starts it too soon.' : 'your age should match their date.') });
       }
     }
+    // V20.3: a monthly Social Security amount in the yearly box (see monthlySSNote).
+    [['ssBenefit', 'Your'], ['spouseSS', 'Your partner’s']].forEach(function (w) {
+      if (w[0] === 'spouseSS' && !p.hasPartner) return;
+      if (monthlySSNote(p[w[0]])) out.push({ id: w[0] + 'Monthly', field: w[0],
+        text: w[1] + ' Social Security is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
+          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, ignore this.' });
+    });
     return out;
   }
+  function usd(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+
+  // ---- V20.3: how long the plan runs ------------------------------------------------
+  // The same rule as MockEngine.planEndAge (a test keeps them equal): with coverPartner on, a plan for two
+  // runs until the younger partner reaches the plan-to age. On your timeline, so it can pass that age.
+  function planEndAge(p) {
+    return p.endAge + (p.hasPartner && p.coverPartner ? Math.max(0, p.currentAge - p.spouseAge) : 0);
+  }
+  function partnerAgeAtEnd(p) { return p.spouseAge + planEndAge(p) - p.currentAge; }
+
+  // ---- V20.3: monthly Social Security in the yearly box ------------------------------
+  // Statements lead with a monthly figure, and $2,100 typed as a year's benefit took a test plan from 48 to
+  // 6. No monthly benefit is above about $5,500, and few yearly ones are below it, so this asks and never
+  // changes anything by itself. Returns { text, yearly } or null.
+  var SS_MONTHLY_MIN = 200, SS_MONTHLY_MAX = 5500;
+  function monthlySSNote(value) {
+    if (!num(value) || value < SS_MONTHLY_MIN || value > SS_MONTHLY_MAX) return null;
+    return { yearly: value * 12, text: usd(value) + ' a year is only about ' + usd(value / 12) + ' a month. This box is yearly. Is ' + usd(value) + ' your monthly amount?' };
+  }
+
+  // ---- V20.3: a pension that starts while everyone still works ------------------------
+  // Compass doesn't model spending until someone retires: pay, and any income beside it, is taken to cover
+  // life. So those early checks add nothing to savings. Say so under the box (who = 'user' | 'spouse').
+  function earlyPensionNote(p, who) {
+    var mine = who !== 'spouse';
+    if (!mine && !p.hasPartner) return null;
+    if (!((mine ? p.pension : p.spousePension) > 0)) return null;
+    var starts = Math.max(0, mine ? p.pensionStartAge - p.currentAge : p.spousePensionStartAge - p.spouseAge);
+    var stops = Math.min(p.retireAge - p.currentAge, p.hasPartner ? p.spouseRetireAge - p.spouseAge : Infinity);
+    if (starts >= stops) return null;
+    return 'This pension starts before ' + (p.hasPartner ? 'either of you retires' : 'you retire') +
+      '. Compass assumes you spend those early checks, so they don’t add to your savings.';
+  }
+
+  // ---- V20.3: example numbers in a new plan ------------------------------------------
+  // A new plan opens on the sample household's numbers. The "Sample" label went away after ONE edit, and
+  // then a skipped box scored as the person's own ($210,000 of Roth and taxable savings nobody typed: 98,
+  // not 83). `touched` lists the boxes a person has set or confirmed since starting; null means this plan
+  // isn't tracked (every plan from before V20.3, and any loaded file). Kept in its own browser key,
+  // never in the plan or a file. Only personal facts are listed, not settings most people leave alone.
+  var EXAMPLES = [
+    ['currentAge', 'your age', 0], ['retireAge', 'when you retire', 0], ['spouseAge', 'partner’s age', 0, 'two'], ['spouseRetireAge', 'when your partner retires', 0, 'two'],
+    ['userPreTax', 'your pre-tax savings', 1], ['userRoth', 'your Roth savings', 1], ['taxable', 'taxable savings', 1],
+    ['spousePreTax', 'partner’s pre-tax savings', 1, 'two'], ['spouseRoth', 'partner’s Roth savings', 1, 'two'],
+    ['salary', 'your salary', 2], ['savingsRate', 'your contribution rate', 2], ['spouseSalary', 'partner’s salary', 2, 'two'], ['spouseSavingsRate', 'partner’s contribution rate', 2, 'two'],
+    ['spending', 'everyday spending', 3], ['ssBenefit', 'your Social Security', 4], ['spouseSS', 'partner’s Social Security', 4, 'two'],
+    ['propertyTax', 'property tax and home insurance', 5, 'own'], ['monthlyRent', 'rent', 5, 'rent']];
+  function shownBox(e, p) {
+    return e[3] === 'two' ? !!p.hasPartner : (e[3] === 'own' || e[3] === 'rent') ? p.housingType === e[3] : true;
+  }
+  function examplesLeft(p, touched, defaults) {
+    if (!Array.isArray(touched) || !p || !defaults) return [];
+    return EXAMPLES.filter(function (e) {
+      if (!shownBox(e, p)) return false;
+      // A contribution rate means nothing without pay.
+      if ((e[0] === 'savingsRate' && !(p.salary > 0)) || (e[0] === 'spouseSavingsRate' && !(p.spouseSalary > 0))) return false;
+      return touched.indexOf(e[0]) === -1 && p[e[0]] === defaults[e[0]];
+    }).map(function (e) {
+      var v = p[e[0]], text = /Rate$/.test(e[0]) ? v + '%' : /Age$/.test(e[0]) ? String(v) : usd(v);
+      return { key: e[0], label: e[1], chapter: e[2], value: text, added: e[3] || null };
+    });
+  }
+  // The boxes a write changed join the list. Returns the same array when nothing new was touched.
+  // Tracking also starts by itself in two cases, because boxes appear that hold numbers nobody typed: someone
+  // edits the built-in sample, and someone adds a partner (or switches to rent or own) in a plan that isn't
+  // tracked. A saved plan scoring 14 went to 99 on the example partner's savings, pay and Social Security.
+  function touch(touched, before, after, defaults) {
+    if (!Array.isArray(touched)) {
+      if (!defaults || !before || !after) return touched;
+      if (Object.keys(defaults).every(function (k) { return before[k] === defaults[k]; })) touched = [];
+      else {
+        // Every box that was on screen is theirs, so "Just me" and back doesn't mark a real partner's numbers.
+        if (EXAMPLES.every(function (e) { return shownBox(e, after) === shownBox(e, before); })) return touched;
+        return EXAMPLES.filter(function (e) { return shownBox(e, before) || after[e[0]] !== defaults[e[0]]; }).map(function (e) { return e[0]; });
+      }
+    }
+    var add = EXAMPLES.map(function (e) { return e[0]; }).filter(function (k) { return before[k] !== after[k] && touched.indexOf(k) === -1; });
+    return add.length ? touched.concat(add) : touched;
+  }
+  // A plan file carries the boxes that still held examples (never inside the plan itself). Read back, everything else
+  // is the person's, except boxes their plan wasn't showing (a partner's, rent or own) that still equal the example.
+  // null = nothing to track.
+  function touchedFromFile(list, p, defaults) {
+    if (!Array.isArray(list) || !p || !defaults) return null;
+    if (!EXAMPLES.some(function (e) { return list.indexOf(e[0]) !== -1; })) return null;
+    return EXAMPLES.filter(function (e) { return list.indexOf(e[0]) === -1 && (shownBox(e, p) || p[e[0]] !== defaults[e[0]]); }).map(function (e) { return e[0]; });
+  }
+  function readTouched(text) {
+    try { var v = JSON.parse(text); return Array.isArray(v) ? v.filter(function (k) { return typeof k === 'string'; }) : null; } catch (e) { return null; }
+  }
+
+  // ---- V20.3: what this release changed for a plan saved before it --------------------
+  // Read from the RAW stored plan or file (a plan without coverPartner predates V20.3), once. Each id has a
+  // sentence in changeText. An empty list means nothing in this plan moved.
+  var SHORT_PARTNER_AGE = 90;
+  function whatChanged(raw, ME) {
+    if (!raw || typeof raw !== 'object' || raw.coverPartner !== undefined) return [];
+    var p = ME.normalizeParams(raw).params, ids = [];
+    if (p.hasPartner && p.coverPartner) return [];                     // the untouched sample
+    if (p.hasPartner && !p.enableSpousalBenefit && ME.spousalTopUp(p)) ids.push('spousal');
+    if (partnerCutShort(p)) ids.push('partner');
+    if (worksPast75(p)) ids.push('withdrawals');
+    if (p.enableTCJASunset) ids.push('taxes');
+    return ids;
+  }
+  // Someone who already typed a later plan-to age for a younger partner is not nagged: 90 is far enough.
+  function partnerCutShort(p) {
+    return !!p.hasPartner && !p.coverPartner && partnerAgeAtEnd(p) < Math.min(p.endAge, SHORT_PARTNER_AGE);
+  }
+  function worksPast75(p) {
+    var last = Math.max(p.retireAge - p.currentAge, p.hasPartner ? p.spouseRetireAge - p.spouseAge : 0);   // years until nobody works
+    return (hasPreTax(p, false) && p.currentAge + last > 75) || (!!p.hasPartner && hasPreTax(p, true) && p.spouseAge + last > 75);
+  }
+  // Pre-tax savings now, or on the way from a paycheck.
+  function hasPreTax(p, partner) {
+    var k = partner ? ['spousePreTax', 'spouseSalary', 'spouseSavingsRate', 'spouseSavingsDest', 'spouseEmployerContributionRate', 'spouseEmployerContributionDest']
+      : ['userPreTax', 'salary', 'savingsRate', 'savingsDest', 'employerContributionRate', 'employerContributionDest'];
+    return p[k[0]] > 0 || (p[k[1]] > 0 && ((p[k[2]] > 0 && p[k[3]] !== 'roth') || (p[k[4]] > 0 && p[k[5]] !== 'roth')));
+  }
+  function changeText(id, p, ME) {
+    var t = p.hasPartner ? ME.spousalTopUp(p) : null;
+    if (id === 'spousal') return t ? 'Social Security’s spousal benefit is now counted automatically: up to ' + usd(t.amount) + ' a year more for ' + (t.who === 'user' ? 'you' : 'your partner') + ', if you’re married. That can raise the score.' : null;
+    if (id === 'partner') return partnerCutShort(p) ? 'Your plan ends when your partner is ' + partnerAgeAtEnd(p) + '. It can keep going until they’re ' + p.endAge + '. That usually lowers the score.' : null;
+    if (id === 'partnerOn') return p.hasPartner && p.coverPartner && planEndAge(p) > p.endAge ? 'Your plan now runs until your partner is ' + p.endAge + ', ' + (planEndAge(p) - p.endAge) + (planEndAge(p) - p.endAge === 1 ? ' year' : ' years') + ' longer.' : null;
+    if (id === 'withdrawals') return 'Required withdrawals you don’t need while someone still works now go back into savings.';
+    if (id === 'taxes') return '“Assume higher future tax rates” now uses up-to-date figures. It was charging too much.';
+    return null;
+  }
+
   // V20.2: "Tax + home insurance" is a yearly box beside a monthly mortgage box, and a monthly figure typed
   // there hides most of the cost ($1,400 a month entered as $1,400 a year moved a test plan from 25 to
   // 46). A note, never a block: some homes really are this cheap. Null when the figure looks plausible.
   var LOW_HOME_COST = 3000, VERY_LOW_HOME_COST = 1800;
   function homeCostNote(value) {
     if (!num(value) || value <= 0 || value >= LOW_HOME_COST) return null;
-    var usd = function (n) { return '$' + Math.round(n).toLocaleString('en-US'); };
     return usd(value) + ' a year is only about ' + usd(value / 12) + ' a month for property tax and home insurance together. ' +
       'This box is yearly. If ' + usd(value) + ' is what you pay each month, enter ' + usd(value * 12) + '.';
   }
@@ -478,7 +619,7 @@
     'salaryGrowth', 'spouseSalaryGrowth', 'priorYearWages', 'spousePriorYearWages',
     'employerContributionRate', 'spouseEmployerContributionRate', 'employerContributionDest',
     'spouseEmployerContributionDest', 'spouseEnablePartTime', 'spousePartTimeIncome',
-    'spousePartTimeStartAge', 'spousePartTimeEndAge', 'numPaths'];
+    'spousePartTimeStartAge', 'spousePartTimeEndAge', 'numPaths', 'coverPartner'];
   var PLAN_REQUIRED = ['currentAge', 'retireAge', 'spending'];
   var PLAN_MONEY = ['userPreTax', 'userRoth', 'taxable', 'salary', 'spousePreTax', 'spouseRoth'];
   function checkPlanFile(raw, defaults) {
@@ -522,6 +663,9 @@
     findConflicts: findConflicts,
     conflictNote: conflictNote,
     homeCostNote: homeCostNote,              // V20.2
+    planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3
+    earlyPensionNote: earlyPensionNote, examplesLeft: examplesLeft, touch: touch, readTouched: readTouched, touchedFromFile: touchedFromFile,
+    whatChanged: whatChanged, changeText: changeText,
     checkPlanFile: checkPlanFile,
     PLAN_KEYS_ADDED_LATER: PLAN_KEYS_ADDED_LATER
   };

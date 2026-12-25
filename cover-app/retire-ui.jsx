@@ -16,7 +16,8 @@ const FIELD_INFO = {
   currentAge: { help: 'How old you are today.', detail: 'Today’s age is the starting snapshot: the chart shows exactly the balances you enter, with no growth added yet. The first projected year runs from this age to your next birthday.' },
   retireAge: { help: 'The age you stop working for pay.', detail: 'Salary and saving continue through the year before this age. Retirement spending and withdrawals begin in the year that starts at this age.' },
   spouseRetireAge: { help: 'When your partner stops working. No job? Use their age the year you retire.', detail: 'Retirement spending for the household starts when either of you retires. Your partner’s salary and contributions continue through the year before this age, then stop in the yearly period that starts at this age.' },
-  endAge: { help: 'The birthday your plan must reach.', detail: 'The ending balance is measured when you reach this age. For example, a plan from age 50 to 90 contains 40 yearly periods and funds spending through the year that begins at 89.' },
+  endAge: { help: 'The birthday your plan must reach.', detail: 'The ending balance is measured when you reach this age. For example, a plan from age 50 to 90 contains 40 yearly periods and funds spending through the year that begins at 89. If your partner is younger, the plan can keep going until they reach it too. Both of you are assumed to live to the plan’s end.' },
+  coverPartner: { help: 'Keeps the plan going until the younger of you gets there.', detail: 'Your partner is younger, so they reach your plan-to age after you do. When this is on, the plan runs until they get there, and both of you are assumed to live that long. When it’s off, the plan stops when you reach that age, and your partner’s later years aren’t covered.' },
   spouseAge: { help: 'How old your partner is today.', detail: 'Used to time your partner’s retirement and Social Security separately from yours.' },
 
   preTax: { help: 'Traditional 401(k)s and IRAs, combined.', detail: 'Traditional 401(k), 403(b), and IRA balances. You got a tax break going in, so withdrawals are taxed as ordinary income — and required minimum distributions start at 73–75.' },
@@ -55,15 +56,14 @@ const FIELD_INFO = {
     detail: 'Your estimated yearly benefit at full retirement age (67) — take the monthly figure on your Social Security statement at ssa.gov and multiply by 12. Claiming earlier reduces it; waiting until 70 increases it about 8% per year. Your statement assumes you keep working at your current pay until 67. If you plan to stop earlier, your real benefit will usually be lower, so use an estimate based on the age you plan to stop.',
   },
   ssClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. You can claim from 62 to 70; waiting past 67 increases the annual benefit. Note: if you claim before full retirement age (67) AND have part-time earnings, the plan applies the standard under-67 earnings test ($1 withheld per $2 over the annual limit). It does NOT model the more generous special rule for the single year you REACH 67, so benefits in that one transition year may be modeled slightly low.' },
-  spouseSS: { help: 'From your partner’s statement.', detail: 'Your partner’s estimated yearly Social Security at their full retirement age. Couples can stagger claim ages to balance income and survivor benefits. Their statement assumes they keep working at their current pay until 67. If they plan to stop earlier, their real benefit will usually be lower, so use an estimate based on the age they plan to stop.' },
-  spouseClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. Set it independently from yours; delaying the higher earner can improve the survivor benefit.' },
-  enableSpousalBenefit: { help: 'Can top up the lower earner’s check.', detail: 'When on, the lower earner can receive up to half of the higher earner’s full benefit if that exceeds their own. Worth enabling when one partner earned much more than the other.' },
+  spouseSS: { help: 'From your partner’s statement. $0 if they have no benefit of their own.', detail: 'Your partner’s own estimated yearly Social Security at 67: the monthly amount on their statement, times 12. Don’t add a spousal benefit here. If they’d get more as your spouse, Compass adds it by itself, and it assumes you’re married. Their statement assumes they keep working at their current pay until 67. If they plan to stop earlier, their real benefit will usually be lower, so use an estimate based on the age they plan to stop.' },
+  spouseClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. Set it separately from yours. A partner whose check is mostly a spousal benefit gains nothing by waiting past 67. The score assumes you both live to the plan’s end; Results shows what changes if one of you dies earlier.' },
 
   // V19.19: which figure to take off the statement. Without a COLA the engine treats this as
   // a FIXED amount for the whole plan and never grows it, so the number it wants is the
   // projected benefit AT RETIREMENT — not the amount accrued to date, which would model
   // someone who stops earning pension credit today.
-  pension: { help: 'Annual pension at retirement. $0 if you don’t have one.', detail: 'Guaranteed yearly income from an employer or government pension (monthly amount × 12). If you’re still working, use your statement’s estimated benefit at retirement — not the amount earned to date, which assumes you stop accruing today. Counts alongside Social Security as income you don’t have to draw from savings.' },
+  pension: { help: 'Annual pension at retirement. $0 if you don’t have one.', detail: 'Guaranteed yearly income from an employer or government pension (monthly amount × 12). If you’re still working, use your statement’s estimated benefit at retirement — not the amount earned to date, which assumes you stop accruing today. Counts alongside Social Security as income you don’t have to draw from savings. While everyone in the plan still works, Compass assumes any pension or Social Security you already receive is spent, like your pay, so it isn’t added to savings.' },
   spousePension: { help: 'Annual pension at retirement. $0 if none.', detail: 'Guaranteed yearly pension income for your partner (monthly amount × 12). If they’re still working, use the estimated benefit at retirement rather than the amount earned so far.' },
   pensionCOLA: { help: 'Rises with inflation each year.', detail: 'A cost-of-living adjustment keeps the pension’s buying power steady over time. Most private pensions are fixed (leave off); many government and military pensions have a COLA (turn on).' },
   rule55: { help: 'Leaving your job at 55 or later? That employer\u2019s plan may be penalty-free.', detail: 'Before age 59\u00bd, most pre-tax withdrawals cost an extra 10% tax. The Rule of 55 is an exception: money in the 401(k) or 403(b) of the employer you leave in or after the calendar year you turn 55 can come out penalty-free once you leave. It does not cover IRAs or plans from earlier jobs, and rolling the money into an IRA ends it. Some plans limit how often you can take money out; check your plan\u2019s rules. Compass uses that plan first before 59\u00bd, then other pre-tax money (with the 10%), then Roth. Not sure? Compass assumes the 10% applies and shows how much your answer would change the result.' },
@@ -105,12 +105,12 @@ const FIELD_INFO = {
   stateTaxRate: { help: 'One flat rate on income and gains.', detail: 'A single flat rate applied to income and capital gains in retirement. It does not apply state-specific exemptions (some states don’t tax Social Security or pensions) — enter an effective rate that reflects your situation, or 0 for no-income-tax states.' },
   taxableGainRatio: { help: 'Share of your taxable balance that is unrealized gains.', detail: 'In a regular brokerage account, only the gain portion is taxed when you sell. A higher figure means more of each withdrawal is taxable. 60% is a reasonable default for a long-held account.' },
   bracketGrowth: { help: 'How fast tax brackets rise over time.', detail: 'Tax brackets are indexed to inflation each year. The default tracks long-run inflation; it’s separate from your price-inflation figure so you can stress-test bracket creep.' },
-  tcjaSunset: { help: 'Models current tax cuts expiring.', detail: 'The 2017 tax cuts (TCJA) were made permanent by the 2025 budget law (Public Law 119-21), so they are no longer scheduled to expire. Turn this on only to stress-test a future policy reversal: the model reverts to the higher pre-2017 brackets and lower standard deduction, raising projected taxes.' },
+  tcjaSunset: { help: 'Tests what happens if Congress raises income taxes.', detail: 'Today’s federal tax rates have no end date, so leave this off unless you want a stress test. When it’s on, the plan uses the tax rules from before the 2017 tax cuts, brought up to today’s dollars: higher rates and smaller deductions. That adds roughly a quarter to a middle-income tax bill. It’s an estimate, because no official figures exist for that law today.' },
   numPaths: { help: 'More paths, steadier score.', detail: 'Each path is one possible future. More paths give a more precise, steadier estimate of your odds but take longer to calculate. 5,000 is plenty for most plans; raise it toward 10,000 for a touch more precision, lower it for speed. This is the single setting that drives the odds on every screen.' },
   pensionStartAge: { help: 'Your age at the first check.', detail: 'Payments begin in the yearly period that starts at this age. Many pensions start at a different age from retirement.' },
   spousePensionStartAge: { help: 'Your partner’s age at the first check.', detail: 'Use your partner’s own age, not yours. Payments begin in the yearly period that starts at this age.' },
-  stockReturn: { help: 'Long-run average, before inflation.', detail: 'The average yearly growth assumed for the stock portion, before inflation. The default reflects a broadly diversified equity portfolio; lowering it makes for a more conservative plan.' },
-  bondReturn: { help: 'Long-run average, before inflation.', detail: 'The average yearly growth assumed for the bond portion, before inflation. Bonds are steadier than stocks but grow more slowly.' },
+  stockReturn: { help: 'The simple average of yearly returns, before inflation.', detail: 'Enter a plain average of the yearly returns you expect. Good and bad years don’t cancel out, so savings grow more slowly than that average: 7% a year with 17% swings grows money like a steady 5.6%. Many published forecasts are already the steady kind. To use one, add about 1.5 points. Lowering this makes for a more cautious plan.' },
+  bondReturn: { help: 'The simple average of yearly returns, before inflation.', detail: 'A plain average of the yearly returns you expect from bonds. Bonds swing less than stocks, so the steady growth rate is only slightly lower than this average.' },
   stockVol: { help: 'How bumpy the ride is, year to year.', detail: 'Volatility — the size of the year-to-year ups and downs. Higher volatility widens the range of outcomes and raises the risk of a damaging loss early in retirement.' },
   bondVol: { help: 'Year-to-year swings in bonds.', detail: 'The year-to-year variability of the bond portion. Bonds are far steadier than stocks, so this is much lower than stock volatility.' },
   guardrails: { help: 'Trim spending in bad markets, win it back in good ones.', detail: 'Dynamic guardrails trim spending after bad years and win those trims back after good ones, keeping the plan on course. Spending never rises above what you planned. A flexible budget is one of the most powerful ways to avoid running out.' },
@@ -130,6 +130,81 @@ function infoTipShift(iconLeft, screenWidth) {
   const room = screenWidth - 10 - INFO_TIP_WIDTH - iconLeft;   // 10px clear of the right edge
   return room >= 0 ? 0 : Math.max(room, 10 - iconLeft);        // and never past the left edge
 }
+// V20.3: what the app shell shares with every screen: which boxes still hold the sample's numbers, whether the
+// last save worked, and what this release changed for an older plan (index.html fills it in).
+const CvPlan = React.createContext(null);
+window.CvPlan = CvPlan;
+// The small tag beside a box that still holds an example. `k` is the plan setting's own name.
+function ExampleTag({ k }) {
+  const plan = React.useContext(CvPlan);
+  if (!plan || !k || !plan.isExample(k)) return null;
+  return <span style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 11, fontWeight: 600, color: '#9c4b3e',
+    border: '1px solid #9c4b3e', padding: '1px 6px', whiteSpace: 'nowrap' }}>Example</span>;
+}
+window.ExampleTag = ExampleTag;
+// Plain information under a box (not a warning), and a question with a one-tap answer. Both layouts.
+function BoxHint({ text }) {
+  if (!text) return null;
+  return <div style={{ marginTop: 8, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.45, color: 'rgba(26,24,21,0.7)', textWrap: 'pretty' }}>{text}</div>;
+}
+// After a tap that removes its own button, keyboard and screen-reader users land here instead of at the top of the page.
+function cvFocus(el) {
+  if (!el) return;
+  el.tabIndex = -1; el.style.outline = 'none'; el.focus({ preventScroll: true });
+}
+window.cvFocus = cvFocus;
+function BoxAsk({ ask }) {
+  if (!ask) return null;
+  return (
+    <div role="note" style={{ marginTop: 8, borderLeft: '2px solid #9c4b3e', paddingLeft: 9, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.45, color: '#1a1815' }}>
+      {ask.text}
+      <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); ask.apply(); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: '0 14px', cursor: 'pointer',
+        border: '1px solid #1a1815', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}>{ask.button}</button>
+    </div>
+  );
+}
+window.BoxHint = BoxHint; window.BoxAsk = BoxAsk;
+// "Enter mine" on Results and "Keep going" on the opening screen: open the questions at the first box that
+// still holds an example, with the cursor in it. The chapter page picks the box up when it appears.
+const CV_FOCUS_KEY = 'compassFocusBox';
+function cvAimAtExample(left) {
+  try { sessionStorage.setItem('compassChapter', String(left[0].chapter)); sessionStorage.setItem(CV_FOCUS_KEY, left[0].key); } catch (e) {}
+}
+function useAimedBox(ref) {
+  React.useEffect(() => {
+    let key = null;
+    try { key = sessionStorage.getItem(CV_FOCUS_KEY); sessionStorage.removeItem(CV_FOCUS_KEY); } catch (e) {}
+    const box = key && ref.current && ref.current.querySelector(`[data-ex="${key}"]`);
+    if (!box) return;
+    box.scrollIntoView({ block: 'center' });
+    const input = box.querySelector('input');
+    if (input) input.focus({ preventScroll: true });
+  }, []);
+}
+// One line at the top of the questions, only while something is marked.
+function ExampleLegend({ style }) {
+  const plan = React.useContext(CvPlan);
+  if (!plan || !plan.left.length) return null;
+  return <p style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.5, margin: '0 0 20px', color: '#1a1815', ...style }}>
+    Boxes marked <span style={{ color: '#9c4b3e', fontWeight: 600 }}>Example</span> hold made-up numbers. Type yours over them.</p>;
+}
+// How many examples a chapter still holds, for the chapter list: a tick on a chapter nobody filled in was wrong.
+function cvChapterLeft(plan, i) { return plan ? plan.left.filter(e => e.chapter === i).length : 0; }
+Object.assign(window, { cvAimAtExample, useAimedBox, ExampleLegend, cvChapterLeft });
+// The question for one Social Security box, or null. `set` writes that box.
+function cvAskMonthlySS(params, key, set) {
+  const n = window.PlanRefresh.monthlySSNote(params[key]);
+  return n ? { text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
+}
+// The line under a couple's lower Social Security box when the spousal benefit adds to it.
+function cvTopUpHint(params, key) {
+  const t = window.MockEngine.spousalTopUp(params);
+  if (!t || (t.who === 'user' ? 'ssBenefit' : 'spouseSS') !== key || window.PlanRefresh.monthlySSNote(params[key])) return null;
+  return 'Compass adds up to $' + Math.round(t.amount).toLocaleString('en-US') + ' a year in spousal benefits, because half of ' +
+    (t.who === 'user' ? 'your partner\u2019s benefit is more than yours' : 'your benefit is more than theirs') + '. It\u2019s less if ' + (t.who === 'user' ? 'you claim' : 'they claim') + ' before 67. This assumes you\u2019re married.';
+}
+window.cvAskMonthlySS = cvAskMonthlySS; window.cvTopUpHint = cvTopUpHint;
+
 function InfoTip({ field, label, text, theme }) {
   const t = theme || {};
   const ink = t.ink || '#1a1815';
@@ -227,7 +302,7 @@ function DiffChip({ from, to, onReset, theme }) {
 // Editable number with optional step buttons. Typing commits only on Enter or
 // blur, so incomplete text never reaches the retirement calculations.
 // V20.2: `precision` lets a box accept finer typing than its + and - move (a 4.5% match, a step of 1).
-function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step = 1, precision: typed,
+function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999, step = 1, precision: typed,
   suffix, format, rowStyle, buttonStyle, inputStyle, errorStyle }) {
   const precision = typed != null ? typed : window.NumericEntry.stepPrecision(step);
   const [editing, setEditing] = React.useState(false);
@@ -235,12 +310,21 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
   const [error, setError] = React.useState('');
   const ignoreBlurRef = React.useRef(false);
   const errorId = React.useId();
+  const typedRef = React.useRef(false);      // V20.3: the person typed in the box, even if it's the same number
+  const errorRef = React.useRef(null);
+  const boxRef = React.useRef(null);
+  React.useEffect(() => { if (error && errorRef.current && errorRef.current.scrollIntoView) errorRef.current.scrollIntoView({ block: 'nearest' }); }, [error]);
 
   const errorMessage = (reason) => {
-    if (reason === 'precision') return precision === 0
-      ? 'Use a whole number. Your previous value was kept.'
-      : `Use no more than ${precision} decimal place${precision === 1 ? '' : 's'}. Your previous value was kept.`;
-    return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}. Your previous value was kept.`;
+    // V20.3: onSame is only passed while the box still holds Compass's example.
+    const kept = onSame ? ` Our example (${format ? format(value) : value}${suffix || ''}) is still here.` : ' Your previous value was kept.';
+    if (reason === 'precision') return (precision === 0 ? 'Use a whole number.'
+      : `Use no more than ${precision} decimal place${precision === 1 ? '' : 's'}.`) + kept;
+    if (reason === 'number') return 'Use digits only' + (max >= 10000 ? ', like 72000.' : '.') + kept;
+    // A box says what it wants: "$2,150" typed as monthly spending gets "a yearly amount", not just a range.
+    const per = /\/ ?yr\b/i.test(label) ? 'yearly amount' : /\/ ?mo\b/i.test(label) ? 'monthly amount' : null;
+    if (per && format) return `Enter a ${per} from ${format(min)} to ${format(max)}.` + kept;
+    return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}.` + kept;
   };
 
   const commit = () => {
@@ -249,11 +333,16 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
     if (!parsed.ok) {
       setDraft(String(value));
       setError(errorMessage(parsed.reason));
+      window.NumericEntry.noteRejection(boxRef.current);           // V20.3: Next stops once instead of hiding this message
+      typedRef.current = false;
       return;
     }
     setError('');
+    window.NumericEntry.clearRejection();
     setDraft(String(parsed.value));
     if (parsed.value !== value) onChange(parsed.value);
+    else if (typedRef.current && onSame) onSame();   // V20.3: typed the example's own number: it's theirs now
+    typedRef.current = false;
   };
 
   const adjust = (direction) => {
@@ -268,6 +357,7 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
     setEditing(false);
     setDraft(String(next));
     setError('');
+    window.NumericEntry.clearRejection();   // V20.3
     if (next !== value) onChange(next);
   };
 
@@ -285,13 +375,13 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
   const baseSize = (inputStyle && inputStyle.fontSize) || 26;
   const fontSize = shown.length > 9 ? Math.max(16, Math.round(baseSize * 9 / shown.length)) : baseSize;
   return (
-    <div>
+    <div ref={boxRef}>
       <div style={rowStyle}>
         <button type="button" aria-label={`Decrease ${label}`} onClick={() => adjust(-1)} style={buttonStyle}>−</button>
         <input
           type="text"
           inputMode={precision > 0 ? 'decimal' : 'numeric'}
-          aria-label={`${label}, type an exact value`}
+          aria-label={`${label}${onSame ? ', example number' : ''}, type an exact value`}
           aria-invalid={!!error}
           aria-describedby={error ? errorId : undefined}
           title="Click or tap to type an exact value"
@@ -300,6 +390,7 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
           onClick={(e) => beginEditing(e.currentTarget)}
           onChange={(e) => {
             setEditing(true);
+            typedRef.current = true;
             setDraft(e.target.value);
             setError('');
           }}
@@ -330,7 +421,7 @@ function NumericStepper({ label, value, onChange, min = 0, max = 9999999, step =
         />
         <button type="button" aria-label={`Increase ${label}`} onClick={() => adjust(1)} style={buttonStyle}>+</button>
       </div>
-      {error && <div id={errorId} role="alert" style={errorStyle}>{error}</div>}
+      {error && <div id={errorId} ref={errorRef} role="alert" style={{ ...errorStyle, fontSize: 13, fontWeight: 600 }}>{error}</div>}
     </div>
   );
 }

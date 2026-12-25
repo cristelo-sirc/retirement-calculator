@@ -47,7 +47,7 @@ function loadFinancialEngine() {
   context.globalThis = context;
   vm.createContext(context);
   vm.runInContext(`${source}\n;globalThis.__financialEngine = {
-    simulatePath, calculateWorkplaceContributions, calculateFederalOrdinaryTax,
+    simulatePath, calculateWorkplaceContributions, calculateFederalOrdinaryTax, calculateYearIncomeTax,
     calculateTaxableSS, calculateCapGainsTax, calculateNIIT, calculateStateTax,
     calculateIRMAA, calculateSSBenefit, calculateSpousalBenefit,
     calculateOwnBenefitAtClaiming, determineSpousalBenefitRecipient,
