@@ -52,11 +52,11 @@ const FIELD_INFO = {
   legacyGoal: { help: 'What you want left over at the end, if anything.', detail: 'An amount you’d like to leave to heirs or charity. Set it above zero and the plan treats it as a balance that must survive to your planning age.' },
 
   ssBenefit: {
-    help: 'From your statement, in today’s dollars.',
-    detail: 'Your estimated yearly benefit at full retirement age (67) — take the monthly figure on your Social Security statement at ssa.gov and multiply by 12. Claiming earlier reduces it; waiting until 70 increases it about 8% per year. Your statement assumes you keep working at your current pay until 67. If you plan to stop earlier, your real benefit will usually be lower, so use an estimate based on the age you plan to stop.',
+    help: 'The yearly amount, before Medicare premiums come out.',
+    detail: 'Your estimated yearly benefit at full retirement age (67), in today’s dollars — take the monthly figure on your Social Security statement at ssa.gov and multiply by 12. Claiming earlier reduces it; waiting until 70 increases it about 8% per year. Your statement assumes you keep working at your current pay until 67. If you plan to stop earlier, your real benefit will usually be lower, so use an estimate based on the age you plan to stop.',
   },
   ssClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. You can claim from 62 to 70; waiting past 67 increases the annual benefit. Note: if you claim before full retirement age (67) AND have part-time earnings, the plan applies the standard under-67 earnings test ($1 withheld per $2 over the annual limit). It does NOT model the more generous special rule for the single year you REACH 67, so benefits in that one transition year may be modeled slightly low.' },
-  spouseSS: { help: 'From your partner’s statement. $0 if they have no benefit of their own.', detail: 'Your partner’s own estimated yearly Social Security at 67: the monthly amount on their statement, times 12. Don’t add a spousal benefit here. If they’d get more as your spouse, Compass adds it by itself, and it assumes you’re married. Their statement assumes they keep working at their current pay until 67. If they plan to stop earlier, their real benefit will usually be lower, so use an estimate based on the age they plan to stop.' },
+  spouseSS: { help: 'The yearly amount, before Medicare premiums come out. $0 if they have no benefit of their own.', detail: 'Your partner’s own estimated yearly Social Security at 67: the monthly amount on their statement, times 12. Don’t add a spousal benefit here. If they’d get more as your spouse, Compass adds it by itself, and it assumes you’re married. Their statement assumes they keep working at their current pay until 67. If they plan to stop earlier, their real benefit will usually be lower, so use an estimate based on the age they plan to stop.' },
   spouseClaimAge: { help: 'Between 62 and 70.', detail: 'Benefits begin in the yearly period that starts at this age. Set it separately from yours. A partner whose check is mostly a spousal benefit gains nothing by waiting past 67. The score assumes you both live to the plan’s end; Results shows what changes if one of you dies earlier.' },
 
   // V19.19: which figure to take off the statement. Without a COLA the engine treats this as
@@ -77,16 +77,17 @@ const FIELD_INFO = {
 
   savingsDest: { help: 'Where new savings land.', detail: 'Pre-tax (traditional 401k/IRA) lowers today’s taxes but is taxed on withdrawal; Roth is taxed now but tax-free later. Split puts half in each. This shapes your future tax bill, not how much you save.' },
 
-  healthcare65: { help: 'Per person: Medicare premiums, supplements, out-of-pocket.', detail: 'Medicare premiums plus out-of-pocket costs once you’re eligible at 65, per person, in today’s dollars. Added on top of your spending for the rest of the plan. The sample plan uses $2,513, the 2027 standard Medicare Part B premium alone; most people pay more once drug coverage, a supplement, dental and out-of-pocket costs are added. Leaving this at $0 understates a real, lifelong cost.' },
+  healthcare65: { help: 'Per person. Include premiums taken out of your Social Security check.', detail: 'Everything one person pays for health care in a year from 65, in today’s dollars. Compass counts it for each of you, on top of your spending, for the rest of the plan. The example is about what a typical person on Medicare Advantage pays: $2,513, the 2027 standard Medicare Part B premium, plus roughly $1,100 for the plan, copays, drugs and dental. Leaving this at $0 understates a real, lifelong cost.' },
   healthcareInflation: { help: 'Medical costs rise faster than everyday prices.', detail: 'Medical costs have historically grown faster than general inflation, so this is set higher than the everyday inflation figure by default.' },
   spendingReduction: { help: 'Many people naturally slow down in their 80s.', detail: 'Research shows spending often tapers in the “slow-go” years. Turn this on to model a permanent step-down in the budget from a chosen age onward.' },
   spendingReductionAge: { help: 'When the slowdown starts.', detail: 'From this age, your annual spending drops by the percentage below and stays there for the rest of the plan.' },
   spendingReductionPercent: { help: 'The reduction from then on.', detail: 'The permanent reduction applied from the slow-down age — e.g. 20% turns an $80k budget into $64k.' },
 
   housingType: { help: 'For the household in retirement. Choosing Rent swaps these fields for Rent / mo.', detail: 'Owning models fixed mortgage principal and interest until payoff, plus property tax and homeowners insurance for as long as you own. Renting models monthly rent that grows with inflation.' },
-  mortgagePayment: { help: 'One month’s principal and interest only.', detail: 'Enter the principal-and-interest portion, not the full escrowed payment. It stays fixed through the payoff age. Property tax and homeowners insurance are entered separately because they continue after payoff.' },
-  mortgageLastAge: { help: 'Your age when the last payment lands.', detail: 'After this age the mortgage payment drops out of your budget. Required once a payment is entered.' },
-  propertyTax: { help: 'A full year’s cost. These continue after the mortgage ends.', detail: 'If you know the monthly amount, multiply it by 12. Enter their combined annual cost in today’s dollars. Both continue after the mortgage is paid off and grow with general inflation.' },
+  mortgagePayment: { help: 'The whole amount you pay each month. $0 if your home is paid off.', detail: 'Enter the full payment on your mortgage statement. Next, Compass asks whether it includes property tax and insurance. The loan part stays the same until the mortgage is paid off, then ends.' },
+  paymentIncludes: { help: 'Often yes, if your lender pays them for you (escrow). Only one of the two? Choose No and leave it out of the payment above.', detail: 'Your mortgage statement shows this. An “escrow” line means your lender collects property tax and insurance with the loan and pays them for you. It matters because the loan ends one day, but tax and insurance don’t. If your payment covers only one of the two, choose No and leave that part out of the payment above.' },
+  mortgageLastAge: { help: 'Your age when the last payment lands.', detail: 'After this age the loan drops out of your budget. Property tax and insurance go on. Your mortgage statement shows the payoff date.' },
+  propertyTax: { help: 'A full year’s cost. These continue after the mortgage ends.', detail: 'If you know the monthly amount, such as the escrow line on your mortgage statement, multiply it by 12. Enter their combined annual cost in today’s dollars. Both continue after the mortgage is paid off and grow with general inflation. If they’re part of your house payment, Compass takes them out of it, so nothing is counted twice.' },
   monthlyRent: { help: 'Your monthly rent.', detail: 'Rent per month in today’s dollars; the plan grows it with inflation across retirement.' },
 
   windfall: { help: 'An inheritance or home sale you expect.', detail: 'An inheritance, home sale, or other one-off amount. It lands in your taxable account in the single year you choose.' },
@@ -154,12 +155,15 @@ function cvFocus(el) {
 }
 window.cvFocus = cvFocus;
 function BoxAsk({ ask }) {
-  if (!ask) return null;
+  const plan = React.useContext(CvPlan);
+  if (!ask || (plan && plan.kept && plan.kept[ask.key] === ask.value)) return null;
   return (
     <div role="note" style={{ marginTop: 8, borderLeft: '2px solid #9c4b3e', paddingLeft: 9, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.45, color: '#1a1815' }}>
       {ask.text}
       <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); ask.apply(); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: '0 14px', cursor: 'pointer',
         border: '1px solid #1a1815', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}>{ask.button}</button>
+      {plan && plan.keep && <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); plan.keep(ask.key, ask.value); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: 0, cursor: 'pointer',
+        border: 'none', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>No, that&rsquo;s the yearly amount</button>}
     </div>
   );
 }
@@ -186,7 +190,7 @@ function ExampleLegend({ style }) {
   const plan = React.useContext(CvPlan);
   if (!plan || !plan.left.length) return null;
   return <p style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.5, margin: '0 0 20px', color: '#1a1815', ...style }}>
-    Boxes marked <span style={{ color: '#9c4b3e', fontWeight: 600 }}>Example</span> hold made-up numbers. Type yours over them.</p>;
+    Boxes marked <span style={{ color: '#9c4b3e', fontWeight: 600 }}>Example</span> hold our numbers, not yours. Type yours over them.</p>;
 }
 // How many examples a chapter still holds, for the chapter list: a tick on a chapter nobody filled in was wrong.
 function cvChapterLeft(plan, i) { return plan ? plan.left.filter(e => e.chapter === i).length : 0; }
@@ -194,8 +198,68 @@ Object.assign(window, { cvAimAtExample, useAimedBox, ExampleLegend, cvChapterLef
 // The question for one Social Security box, or null. `set` writes that box.
 function cvAskMonthlySS(params, key, set) {
   const n = window.PlanRefresh.monthlySSNote(params[key]);
-  return n ? { text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
+  return n ? { key, value: params[key], text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
 }
+// V20.4: the same question for a pension box.
+function cvAskMonthlyPension(params, key, set) {
+  const n = window.PlanRefresh.monthlyPensionNote(params[key]);
+  return n ? { key, value: params[key], text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
+}
+// V20.4: under the tax and insurance box, how the house payment was split, or that this comes on top of it.
+function cvHousingHint(p) {
+  if (p.housingType !== 'own' || !(p.mortgagePayment > 0) || !(p.propertyTax > 0) || p.paymentIncludes === 'ask') return null;
+  const usd = (n) => '$' + Math.round(n).toLocaleString('en-US'), monthly = p.propertyTax / 12;
+  if (p.paymentIncludes === 'no') return 'Counted on top of your ' + usd(p.mortgagePayment) + ' payment: about ' + usd(monthly) + ' a month.';
+  if (monthly > p.mortgagePayment) return null;                          // PlanRefresh asks about that one
+  const loan = Math.round(window.MockEngine.loanPart(p));                // the two add up to the payment on screen
+  return 'Of your ' + usd(p.mortgagePayment) + ' payment, about ' + usd(loan) + ' is the loan, which ends at ' + p.mortgageLastAge + '. The other ' + usd(p.mortgagePayment - loan) + ' goes on.';
+}
+Object.assign(window, { cvAskMonthlyPension, cvHousingHint });
+// V20.4 (Cris, 2026-12-25): under the after-65 health box: what the example stands for, one tap for a Medigap supplement, and how to
+// adjust it for the care someone expects. Reading it is optional; it adds no question. Both layouts.
+function HealthNeeds({ value, onUse }) {
+  const H = window.MockEngine.HEALTH65, usd = (n) => '$' + n.toLocaleString('en-US');
+  const plan = React.useContext(CvPlan);
+  const old = window.MockEngine.EARLIER_SAMPLE_HEALTH65.includes(value), kept = plan && plan.kept && plan.kept.healthcare65 === value;
+  const font = { fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.5, color: '#1a1815' };
+  const offer = (amount, label) => (
+    <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); onUse(amount); }} style={{ ...font, display: 'block', marginTop: 8, minHeight: 44,
+      padding: '6px 14px', cursor: 'pointer', border: '1px solid #1a1815', background: 'transparent', fontWeight: 600, textAlign: 'left' }}>{label}</button>
+  );
+  const head = { fontWeight: 600, marginTop: 10 }, list = { margin: '2px 0 0', paddingLeft: 18 };
+  return (
+    <div style={{ marginTop: 8 }}>
+      {value === H.typical && <BoxHint text={'About what a typical person on Medicare Advantage pays. ' + usd(window.MockEngine.PART_B.annual) + ' of it is the basic Medicare premium, which usually comes out of the Social Security check.'} />}
+      {value === H.medigap && <BoxHint text="About what a typical person with a Medigap supplement pays, Medicare premiums included." />}
+      {(old || value === H.medigap) && offer(H.typical, (old ? 'Use the typical ' : 'No Medigap: use ') + usd(H.typical))}
+      {(old || value === H.typical) && offer(H.medigap, 'I have or want Medigap: use ' + usd(H.medigap))}
+      {old && !kept && plan && plan.keep && <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); plan.keep('healthcare65', value); }} style={{ ...font, display: 'block', marginTop: 6, minHeight: 44, padding: 0,
+        cursor: 'pointer', border: 'none', background: 'transparent', textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>{usd(value)} is right for me</button>}
+      <details style={{ ...font, marginTop: 6 }}>
+        <summary style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Adjust it for the care you expect</span></summary>
+        <div style={{ ...head, marginTop: 0 }}>Go higher for</div>
+        <ul style={list}>
+          <li>A Medigap supplement: insurance you buy to cover what Original Medicare doesn&rsquo;t. A typical person with one pays about {usd(H.medigap)} in all.</li>
+          <li>An ongoing condition. In a typical year, diabetes adds roughly $250 and heart disease roughly $500.</li>
+          <li>Costly medicines. With a Medicare drug plan, the most you&rsquo;d pay for covered drugs in 2027 is $2,400.</li>
+          <li>Dental work, hearing aids or glasses. Original Medicare mostly doesn&rsquo;t pay for these. Many Advantage plans pay part.</li>
+        </ul>
+        <div style={head}>Go lower if</div>
+        <ul style={list}><li>A former employer, the military or your state pays some of your premiums or bills.</li></ul>
+        <div style={head}>Leave out</div>
+        <ul style={list}>
+          <li>The extra Medicare premium for higher incomes. Compass adds that for you.</li>
+          <li>A nursing home or long-term help at home. This figure doesn&rsquo;t cover either, and they can cost far more.</li>
+        </ul>
+        <p style={{ margin: '10px 0 0' }}>If you and a partner expect different costs, enter the average of the two. About 1 in 10 people pay $9,000 or more in a year, so try a higher number too and see if your plan still holds up.</p>
+        <p style={{ margin: '8px 0 0', color: 'rgba(26,24,21,0.7)' }}>Both amounts are rounded estimates for 2027: Medicare&rsquo;s premium, average plan premiums (Medicare and KFF), and about $900 for copays, drugs and dental, based on what a Wharton study found people typically pay.</p>
+      </details>
+    </div>
+  );
+}
+window.HealthNeeds = HealthNeeds;
+const CV_PAYMENT_OPTIONS = [{ v: 'ask', label: 'Choose one' }, { v: 'yes', label: 'Yes, both' }, { v: 'no', label: 'No, separately' }];
+window.CV_PAYMENT_OPTIONS = CV_PAYMENT_OPTIONS;
 // The line under a couple's lower Social Security box when the spousal benefit adds to it.
 function cvTopUpHint(params, key) {
   const t = window.MockEngine.spousalTopUp(params);
@@ -299,11 +363,21 @@ function DiffChip({ from, to, onReset, theme }) {
   );
 }
 
+// V20.4: how an amount fits its box. On an enlarged page the box is a few dozen pixels wide and "$520,000" read "$5". The
+// number shrinks a little first; past that the + and - drop below it and it gets the whole row. `text` is the amount's width at
+// the normal size, `beside` the room between the buttons, `row` the room without them.
+function cvAmountFit(text, beside, row, base) {
+  const at = (room) => (text > room ? Math.floor(base * room / text) : base);
+  const small = Math.min(base, 20);
+  if (at(beside) >= small) return { size: at(beside), stacked: false };
+  return { size: Math.max(9, at(row)), stacked: true };
+}
+window.cvAmountFit = cvAmountFit;
 // Editable number with optional step buttons. Typing commits only on Enter or
 // blur, so incomplete text never reaches the retirement calculations.
 // V20.2: `precision` lets a box accept finer typing than its + and - move (a 4.5% match, a step of 1).
 function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999, step = 1, precision: typed,
-  suffix, format, rowStyle, buttonStyle, inputStyle, errorStyle }) {
+  suffix, format, rowStyle, buttonStyle, inputStyle, errorStyle, belowMin }) {
   const precision = typed != null ? typed : window.NumericEntry.stepPrecision(step);
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(String(value));
@@ -315,7 +389,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
   const boxRef = React.useRef(null);
   React.useEffect(() => { if (error && errorRef.current && errorRef.current.scrollIntoView) errorRef.current.scrollIntoView({ block: 'nearest' }); }, [error]);
 
-  const errorMessage = (reason) => {
+  const errorMessage = (reason, typedValue) => {
     // V20.3: onSame is only passed while the box still holds Compass's example.
     const kept = onSame ? ` Our example (${format ? format(value) : value}${suffix || ''}) is still here.` : ' Your previous value was kept.';
     if (reason === 'precision') return (precision === 0 ? 'Use a whole number.'
@@ -324,7 +398,8 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
     // A box says what it wants: "$2,150" typed as monthly spending gets "a yearly amount", not just a range.
     const per = /\/ ?yr\b/i.test(label) ? 'yearly amount' : /\/ ?mo\b/i.test(label) ? 'monthly amount' : null;
     if (per && format) return `Enter a ${per} from ${format(min)} to ${format(max)}.` + kept;
-    return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}.` + kept;
+    // V20.4: a retired 70-year-old who typed 65 was only told "from 71 to 80".
+    return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}.` + (belowMin && typedValue < min ? ' ' + belowMin : '') + kept;
   };
 
   const commit = () => {
@@ -332,7 +407,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
     setEditing(false);
     if (!parsed.ok) {
       setDraft(String(value));
-      setError(errorMessage(parsed.reason));
+      setError(errorMessage(parsed.reason, parsed.value));
       window.NumericEntry.noteRejection(boxRef.current);           // V20.3: Next stops once instead of hiding this message
       typedRef.current = false;
       return;
@@ -371,12 +446,30 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
   };
 
   const shown = editing ? draft : `${format ? format(value) : value}${suffix || ''}`;
-  // V20.2: long amounts shrink a little instead of being cut off.
-  const baseSize = (inputStyle && inputStyle.fontSize) || 26;
-  const fontSize = shown.length > 9 ? Math.max(16, Math.round(baseSize * 9 / shown.length)) : baseSize;
+  // V20.4: measured, not guessed from the number of characters (cvAmountFit). The hidden copy holds the longer of the amount
+  // and what is being typed, at the normal size; the row is watched for zoom, rotation and the web font arriving.
+  const baseSize = (inputStyle && inputStyle.fontSize) || 26, stepW = (buttonStyle && buttonStyle.width) || 28;
+  const resting = `${format ? format(value) : value}${suffix || ''}`, longest = shown.length > resting.length ? shown : resting;
+  const rowRef = React.useRef(null), copyRef = React.useRef(null);
+  const [fit, setFit] = React.useState({ size: baseSize, stacked: false });
+  React.useLayoutEffect(() => {
+    const place = () => {
+      if (!rowRef.current || !copyRef.current) return;
+      const row = rowRef.current.clientWidth - 12, next = cvAmountFit(copyRef.current.getBoundingClientRect().width, row - 2 * stepW - 20, row, baseSize);
+      setFit(f => (f.size === next.size && f.stacked === next.stacked ? f : next));
+    };
+    place();
+    if (!window.ResizeObserver) { window.addEventListener('resize', place); return () => window.removeEventListener('resize', place); }
+    const watch = new window.ResizeObserver(place);
+    watch.observe(rowRef.current); watch.observe(copyRef.current);
+    return () => watch.disconnect();
+  }, [longest, baseSize, stepW]);
   return (
     <div ref={boxRef}>
-      <div style={rowStyle}>
+      <div ref={rowRef} style={{ ...rowStyle, position: 'relative', flexWrap: fit.stacked ? 'wrap' : 'nowrap', rowGap: 8 }}>
+        <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0, overflow: 'hidden', visibility: 'hidden' }}>
+          <span ref={copyRef} style={{ display: 'inline-block', whiteSpace: 'pre', fontFamily: inputStyle && inputStyle.fontFamily, fontSize: baseSize,
+            fontVariantNumeric: 'tabular-nums' }}>{longest}</span></span>
         <button type="button" aria-label={`Decrease ${label}`} onClick={() => adjust(-1)} style={buttonStyle}>−</button>
         <input
           type="text"
@@ -416,7 +509,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
               e.currentTarget.blur();
             }
           }}
-          style={{ ...inputStyle, fontSize, outline: editing ? '1px solid currentColor' : 'none',
+          style={{ ...inputStyle, fontSize: fit.size, ...(fit.stacked ? { order: -1, flex: '1 0 100%', margin: 0 } : null), outline: editing ? '1px solid currentColor' : 'none',
             background: editing ? 'rgba(26,24,21,0.045)' : 'transparent' }}
         />
         <button type="button" aria-label={`Increase ${label}`} onClick={() => adjust(1)} style={buttonStyle}>+</button>

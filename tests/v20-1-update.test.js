@@ -26,7 +26,7 @@ test('V20.1: every part of the app is on the same figures year', () => {
   assert.equal(engineYear, 2027);
   assert.equal(ME.PART_B.year, engineYear, 'the Part B premium is for the engine\'s year');
   assert.equal(ME.PART_B.annual, Math.round(ME.PART_B.monthly * 12), 'annual = monthly x 12, whole dollars');
-  assert.equal(D.healthcare65, ME.PART_B.annual, 'the sample plan uses it');
+  assert.equal(D.healthcare65, ME.HEALTH65.typical, 'the sample plan uses the typical cost (V20.4)'); assert.ok(ME.HEALTH65.typical > ME.PART_B.annual);
   // By law the second Part B surcharge step equals the standard premium itself (each is 25% of total
   // cost), so the premium must fit the engine's surcharge table: 249.10 less the 39.70 Part D part.
   assert.ok(Math.abs(E.calculateIRMAA(300000, 'MFJ', 1) / 12 - 39.70 - ME.PART_B.monthly) < 0.001, 'premium and surcharge table are the same year');
@@ -75,7 +75,7 @@ const SAMPLE_V20_0 = {"hasPartner":true,"currentAge":55,"retireAge":65,"endAge":
 
 // What a browser does when it opens a stored plan: `moved` is the sample year already applied there.
 const open = (raw, moved) => PR.readStoredPlan(raw === null ? null : JSON.stringify(raw), moved, ME);
-const YEAR = String(ME.PART_B.year);
+const YEAR = ME.SAMPLE_MARK;      // V20.4: no longer the year alone
 
 test('V20.1: an untouched V20.0 sample moves to the new premium, once, and is still the sample', () => {
   assert.equal(JSON.stringify(open(SAMPLE_V20_0, null)), JSON.stringify(D), 'exactly DEFAULTS, so not relabeled as a personal plan');
@@ -122,9 +122,9 @@ test('V20.1: any personal plan keeps the cost its owner entered', () => {
   for (const v of [0, 2400, 2434, 2436, 6000]) {
     assert.equal(open(Object.assign({}, SAMPLE_V20_0, { healthcare65: v }), null).healthcare65, v);
   }
-  // The older V19.22 sample ($0) still upgrades, now to the 2027 premium.
+  // The older V19.22 sample ($0) still upgrades, now to the typical cost.
   const v1922 = JSON.parse(read('tests', 'fixtures', 'audit-v19.22', '16-default.json')).params;
-  assert.equal(open(v1922, null).healthcare65, 2513);
+  assert.equal(open(v1922, null).healthcare65, D.healthcare65);
 });
 
 // ---------------------------------------------------------------- the yearly reminder

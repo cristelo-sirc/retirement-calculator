@@ -55,7 +55,7 @@ test('V20 S7: rollback -- a V20 plan opens in V19.22, which ignores exactly the 
   const v20plan = A.normalizeParams({ ...D, rule55: 'all', partTimeType: 'other', jobNoSS: true }).params;
   const back = v1922.engine.normalizeParams(v20plan);
   const ignored = Object.keys(v20plan).filter(k => !(k in back.params)).sort();
-  assert.deepEqual(ignored, ['coverPartner', 'jobNoSS', 'partTimeType', 'rule55', 'rule55Amount', 'spouseJobNoSS', 'spousePartTimeType', 'spouseRule55', 'spouseRule55Amount']);
+  assert.deepEqual(ignored, ['coverPartner', 'jobNoSS', 'partTimeType', 'paymentIncludes', 'rule55', 'rule55Amount', 'spouseJobNoSS', 'spousePartTimeType', 'spouseRule55', 'spouseRule55Amount']);
   for (const k of Object.keys(back.params)) assert.deepEqual(back.params[k], v20plan[k], k);
   assert.ok(Number.isFinite(v1922.engine.compute({ ...back.params, numPaths: 500 }).successRate));
 });

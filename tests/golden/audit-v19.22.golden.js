@@ -176,11 +176,11 @@ module.exports = {
  "16-default.json": {
   "sha256": "18a51f7d138fa10d385e3e94ea3fbfef1c828cb8abaeb742288ef975074bb699",
   "n": 5000,
-  "success": 2211,
-  "funded": 2211,
-  "depleted": 2789,
-  "shortfall": 2789,
-  "score": 44,
+  "success": 1935,
+  "funded": 1935,
+  "depleted": 3065,
+  "shortfall": 3065,
+  "score": 38,
   "verdictExact": "At Risk",
   "cutPaths": 0
  },
@@ -581,6 +581,16 @@ module.exports = {
     { date: '2026-12-24', stage: 'V20.3 (younger partner)', plan: '16-default.json', field: 'shortfall', from: 2492, to: 2789,
       reason: 'V20.3 (approved by Cris 2026-12-24): the untouched sample now covers the younger partner to the plan-to age, 39 years instead of 37. No formula behind this plan changed.' },
     { date: '2026-12-24', stage: 'V20.3 (younger partner)', plan: '16-default.json', field: 'score', from: 50, to: 44,
-      reason: 'V20.3 (approved by Cris 2026-12-24): the untouched sample now covers the younger partner to the plan-to age, 39 years instead of 37. No formula behind this plan changed.' }
+      reason: 'V20.3 (approved by Cris 2026-12-24): the untouched sample now covers the younger partner to the plan-to age, 39 years instead of 37. No formula behind this plan changed.' },
+    { date: '2026-12-25', stage: 'V20.4 (typical health cost)', plan: '16-default.json', field: 'success', from: 2211, to: 1935,
+      reason: 'V20.4 (approved by Cris 2026-12-25): the untouched sample\u2019s health cost after 65 moved from the Part B premium alone ($2,513) to what a typical person pays ($3,600). No formula changed.' },
+    { date: '2026-12-25', stage: 'V20.4 (typical health cost)', plan: '16-default.json', field: 'funded', from: 2211, to: 1935,
+      reason: 'V20.4 (approved by Cris 2026-12-25): the untouched sample\u2019s health cost after 65 moved from the Part B premium alone ($2,513) to what a typical person pays ($3,600). No formula changed.' },
+    { date: '2026-12-25', stage: 'V20.4 (typical health cost)', plan: '16-default.json', field: 'depleted', from: 2789, to: 3065,
+      reason: 'V20.4 (approved by Cris 2026-12-25): the untouched sample\u2019s health cost after 65 moved from the Part B premium alone ($2,513) to what a typical person pays ($3,600). No formula changed.' },
+    { date: '2026-12-25', stage: 'V20.4 (typical health cost)', plan: '16-default.json', field: 'shortfall', from: 2789, to: 3065,
+      reason: 'V20.4 (approved by Cris 2026-12-25): the untouched sample\u2019s health cost after 65 moved from the Part B premium alone ($2,513) to what a typical person pays ($3,600). No formula changed.' },
+    { date: '2026-12-25', stage: 'V20.4 (typical health cost)', plan: '16-default.json', field: 'score', from: 44, to: 38,
+      reason: 'V20.4 (approved by Cris 2026-12-25): the untouched sample\u2019s health cost after 65 moved from the Part B premium alone ($2,513) to what a typical person pays ($3,600). No formula changed.' }
   ]
 };

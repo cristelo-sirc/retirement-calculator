@@ -1,5 +1,44 @@
 # Change log
 
+## 20.4.0 &mdash; 2026-12-25
+
+A realistic health cost after 65, the house payment the way people know it, and small fixes from the December 25 assessment. No saved plan changes score.
+
+**Health costs after 65**
+- **The starting figure is $3,600 a person a year, not $2,513.** The old one was the basic Medicare premium alone. The new one is about what a typical person on Medicare Advantage pays: that premium ($2,513), the average plan premium for 2027 ($144, Medicare), and about $900 of copays, drugs and dental (a Wharton study&rsquo;s $800 median in 2024 dollars, brought forward). The $900 comes from a median, because a few very large bills pull an average up.
+- Its box is marked as an example. Leaving it alone is fine: it never makes a finished plan look unfinished, because a typical plan gets no new required questions.
+- One optional tap sets $6,800, about what a typical person with a Medigap supplement pays, worked out the same way: $2,513, about $2,970 for a Plan G supplement (KFF), $432 for a drug plan (Medicare) and the same $900. The study&rsquo;s own totals, $4,400 and $6,400 in 2024 dollars, use premiums from 2020.
+- &ldquo;Adjust it for the care you expect&rdquo; opens a short guide: what to add for a supplement, an ongoing condition, costly medicines or dental and hearing, when to go lower, and what to leave out. It asks nothing.
+- A saved plan still holding $2,513 or $2,435 keeps it, and Results says what it leaves out until you change it or say it&rsquo;s right.
+
+**Entering numbers**
+- **House payment.** The box asks for the full monthly payment, then whether it includes property tax and insurance. If it does, Compass takes them out, because the loan ends and they don&rsquo;t, and a line under the box shows the split. The second question appears only when there is a payment.
+- Results asks when that question is unanswered, when a home with a mortgage has $0 for tax and insurance (saved plans too), or when they come to more than the whole payment.
+- The age the mortgage is paid off is marked as an example until it&rsquo;s set.
+- A pension that looks monthly is questioned, with one tap to fix it, in My numbers, in Update my numbers and on Results. Same range as Social Security: $200 to $5,500. &ldquo;No, that&rsquo;s the yearly amount&rdquo; clears it for good, for both; it comes back only if the amount changes.
+- Update my numbers says to raise both the payment and the yearly cost when tax and insurance are inside the payment. Raising one alone would shrink the loan.
+- Someone past the age their mortgage was to be paid off gets one note about it, not two that disagree.
+- The Social Security boxes ask for the amount before Medicare premiums come out, because those are part of health costs.
+- People who have already retired are told on the opening screen that Compass can&rsquo;t model them yet, and again if a retirement age is refused for being in the past.
+
+**Saving and loading**
+- Save on Try Changes saves the changes on screen and says the plan here is still the old one. It used to save the old plan while showing the new score.
+- Load asks before it replaces a plan of your own, and offers to save yours first. A plan identical to yours, or the untouched sample, needs no question. While changes are being tried, the plan and the changes can each be saved first.
+- A tap on Load could, rarely, do nothing, because the browser was free to throw the file picker away. It can&rsquo;t now.
+- The Load question can be read and used on an enlarged phone, keeps the keyboard inside it, and closes with Escape from anywhere.
+
+**Reading results**
+- &ldquo;Safe to spend&rdquo; says it doesn&rsquo;t count housing and health costs.
+- Amounts are no longer cut off when the page is enlarged: at 200% on a phone, $520,000 read &ldquo;$5&rdquo;. The number shrinks a little, then moves above its buttons. An amount in the paycheck bar shows whole or not at all, and the key lists them all.
+
+**Scores that can change:** the built-in sample goes from 44 to 38, only because of its health cost. No saved plan of your own changes by itself; it changes only when you answer the new house question or change an amount. Checked with 20,035 plans (9,065 with a mortgage): identical inputs to the math in V20.3 and V20.4, except the sample. Of the 35 test plans, only the sample moved. `engine.js` is unchanged.
+
+**Known limits:** a typical year is not a bad one: about 1 in 10 people pay $9,000 or more, so $3,600 can run low over a long retirement, and it is too low for someone with a supplement. The $900 part is an estimate. If V20.3 is ever restored, a V20.4 plan whose payment includes tax and insurance would count them twice until the mortgage ends, which lowers its score, and V20.3 drops the answer when it saves; back in V20.4, Results asks the question again. A real yearly pension under $5,500 gets the question too, once; a monthly amount above $5,500 doesn&rsquo;t. Right after a release, a phone holding one old file may need a reload; the plan is kept.
+
+**Reviewed** before release by two independent reviewers (numbers and saved plans; ease of use). Neither found anything that had to stop it. Their findings were fixed and tested, but they didn&rsquo;t review the fixes. Left for later: a paid-off home with $0 for tax and insurance gets no note, and small green status text is slightly under the contrast guideline (both already in V20.3).
+
+**Tests:** 24 new checks.
+
 ## 20.3.0 &mdash; 2026-12-25
 
 Numbers you can trust: Compass says which numbers are still its examples, stops when it refuses one, and shows couples what happens when one of them dies.

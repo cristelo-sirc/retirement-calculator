@@ -107,7 +107,7 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
       </label>
       <div style={{ marginTop: 9, display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', border: `1px solid ${invalid ? cvu.clay : cvu.ink}`,
-          background: cvu.paper, padding: isMobile ? '9px 12px' : '10px 14px', flex: '0 0 auto' }}>
+          background: cvu.paper, padding: isMobile ? '9px 12px' : '10px 14px', flex: '0 1 auto', minWidth: 0 }}>
           {money && <span style={{ fontFamily: cvu.display, fontSize: isMobile ? 18 : 20,
             color: dark ? cvu.ink : cvu.ink50, marginRight: 2 }}>$</span>}
           <input
@@ -120,7 +120,7 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
             onFocus={e => { setInBox(true); e.target.select(); }}
             onChange={e => onChange(name, e.target.value)}
             onBlur={() => { setInBox(false); onBlur(name); }}
-            style={{ width: money ? (isMobile ? 118 : 140) : 62, border: 'none', background: 'transparent',
+            style={{ width: money ? (isMobile ? 118 : 140) : 62, minWidth: 0, flex: '0 1 auto', border: 'none', background: 'transparent',
               padding: 0, fontFamily: cvu.display, fontSize: isMobile ? 20 : 22,
               color: dark ? cvu.ink : cvu.ink50, fontVariantNumeric: 'tabular-nums', outline: 'none' }} />
         </div>
@@ -138,6 +138,9 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
       {/* V20.3: a monthly amount typed in this yearly box */}
       {(name === 'ssBenefit' || name === 'spouseSS') && status === 'changed' && !inBox && (
         <window.BoxAsk ask={window.cvAskMonthlySS({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
+      )}
+      {(name === 'pension' || name === 'spousePension') && status === 'changed' && !inBox && (
+        <window.BoxAsk ask={window.cvAskMonthlyPension({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
       )}
     </div>
   );
@@ -342,10 +345,13 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
           who&rsquo;s in the plan.
         </p>
         {/* V20.1: the boxes above never ask about costs, and a budget typed last year reads as this
-            year's dollars. A mortgage payment is the one housing cost the engine never inflates. */}
+            year's dollars. The loan is the one housing cost the engine never inflates. V20.4: with tax and insurance inside the
+            payment, raising only their yearly cost would shrink the loan. */}
         <p style={{ fontSize: isMobile ? 13.5 : 15, lineHeight: 1.65, color: cvu.ink70, margin: '0 0 22px' }}>
           Prices have moved too. Your budget, housing and health costs are in today&rsquo;s dollars, so
-          choose Yes and raise any you set last year. A fixed mortgage payment stays the same.
+          choose Yes and raise any you set last year. {params.housingType === 'own' && params.mortgagePayment > 0 && params.paymentIncludes === 'yes'
+            ? 'If your house payment went up because of property tax or insurance, raise both the payment and their yearly cost.'
+            : 'A fixed mortgage payment stays the same.'}
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 430 }}>
           <button style={{ ...btn(false), textAlign: 'left' }} onClick={() => answerLife(true)}>

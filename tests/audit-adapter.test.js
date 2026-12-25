@@ -255,6 +255,9 @@ test('V19.7: compute() exposes rough/strong legacy matching yearTables, correctl
 // V20.3 EXPECTATION CHANGE (approved by Cris 2026-12-24): 50 -> 44. The sample's partner is two years younger, and new
 // plans now run until the younger partner reaches the plan-to age: 39 years, not 37. With that switched off
 // the sample still scores 50 (tests/v20-2.test.js pins 50.16).
+// V20.4 EXPECTATION CHANGE (approved by Cris 2026-12-25): 44 -> 38. Only the sample's health cost after 65 moved, from the Part B
+// premium alone ($2,513) to what a typical person pays ($3,600). With the old figure the sample still scores 44.
 test('V19.7: DEFAULTS score unchanged (regression gate)', () => {
-  assert.equal(engine.compute(engine.DEFAULTS).successRate, 44);
+  assert.equal(engine.compute(engine.DEFAULTS).successRate, 38);
+  assert.equal(engine.compute({ ...engine.DEFAULTS, healthcare65: 2513 }).successRate, 44, 'no math moved');
 });

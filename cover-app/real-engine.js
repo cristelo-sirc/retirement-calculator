@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.3';
+      s.src = 'engine.js?v=20.4';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -33,6 +33,15 @@
   // V20.1: the standard Medicare Part B premium (CMS, 2027), the ONE place the sample plan and the
   // after-65 health note read it from. Must be for the same year as engine.js (tested).
   var PART_B = { year: 2027, monthly: 209.40, annual: 2513 };   // 209.40 x 12 = 2,512.80
+  // V20.4 (Cris, 2026-12-25): what a typical person pays a year from 65, in PART_B's year. Both are worked out the same way: the
+  // Part B premium (2,513) + average plan premiums at today's prices + 900 of copays, drugs and dental. That 900 is the MEDIAN,
+  // because a few very large bills pull an average up: $800 in 2024 dollars for both kinds of coverage (Wharton WP2025-10,
+  // Table 1), brought forward by our own estimate.
+  //   typical = Medicare Advantage, the commonest coverage: + 144 plan premium (CMS, $12 a month for 2027) = 3,557.
+  //   medigap = a Plan G supplement: + 2,966 (KFF, $194 a month in 2025, up 13% a year since) + 432 drug plan (CMS, $36) = 6,811.
+  // The study's own totals ($4,400 and $6,400 in 2024 dollars) rest on premiums people reported in 2020, so they aren't used.
+  // Yearly refresh: rework both, and see SAMPLE_MARK. plan-refresh.js holds the same numbers (tested).
+  var HEALTH65 = { typical: 3600, medigap: 6800 };
   var DEFAULTS = {
     hasPartner: true,
     currentAge: 55, retireAge: 65, endAge: 92, spouseAge: 53, spouseRetireAge: 65,
@@ -53,10 +62,9 @@
     salaryGrowth: 2.5, spouseSalaryGrowth: 2.5,
 
     spending: 115000, inflation: 2.5, legacyGoal: 0,
-    // V20.0 (S7, audit section 03): the sample's post-65 health cost is the standard Medicare
-    // Part B premium ALONE, per person (PART_B above; V20.1: 2027, was $2,435 for 2026), labeled as
-    // such in the inputs. It was $0, which the score accepted silently.
-    healthcare: 8000, healthcare65: PART_B.annual, healthcareInflation: 5.0,         // healthcare = pre-65, annual/person
+    // V20.4: health costs after 65 start at what a typical person pays, marked as an example. From V20.0 to V20.3 it was the
+    // Part B premium ALONE, and most people left it there.
+    healthcare: 8000, healthcare65: HEALTH65.typical, healthcareInflation: 5.0,         // healthcare = pre-65, annual/person
     enableSpendingReduction: false, spendingReductionAge: 75, spendingReductionPercent: 20,
 
     ssBenefit: 33600, ssClaimAge: 67, spouseSS: 22800, spouseClaimAge: 67,  // annual
@@ -87,7 +95,9 @@
     enableWindfall: false, windfallAmount: 0, windfallAge: 70,
     enableRothConversion: false, rothConversionAmount: 0, rothConversionStartAge: 65, rothConversionEndAge: 72,
 
-    housingType: 'own', mortgagePayment: 0, mortgageLastAge: 70, propertyTax: 0, monthlyRent: 0,  // mortgage/rent MONTHLY, propertyTax annual
+    // V20.4: mortgagePayment is the WHOLE house payment. paymentIncludes says whether property tax and insurance are inside
+    // it: 'yes' | 'no' | 'ask' (not answered yet, counted like 'no', and Results asks). See loanPart.
+    housingType: 'own', mortgagePayment: 0, paymentIncludes: 'ask', mortgageLastAge: 70, propertyTax: 0, monthlyRent: 0,  // mortgage/rent MONTHLY, propertyTax annual
 
     stockAllocation: 60, enableGlidePath: true, glidePathEndStock: 40,
     stockReturn: 7.0, bondReturn: 3.5, stockVol: 17, bondVol: 6.0,
@@ -131,7 +141,7 @@
   var ENUMS = {
     savingsDest: ['pretax', 'roth', 'split'], spouseSavingsDest: ['pretax', 'roth', 'split'],
     employerContributionDest: ['pretax', 'roth'], spouseEmployerContributionDest: ['pretax', 'roth'],
-    housingType: ['own', 'rent'],
+    housingType: ['own', 'rent'], paymentIncludes: ['yes', 'no', 'ask'],   // V20.4
     partTimeType: ['work', 'other'], spousePartTimeType: ['work', 'other'],   // V20.0 (S2)
     rule55: ['all', 'part', 'no', 'unsure'], spouseRule55: ['all', 'part', 'no', 'unsure']   // V20.0 (S4)
   };
@@ -142,7 +152,7 @@
   // old sample, and an explicit $0 post-65 health cost on it is the user's own value.
   // V20.3: settings added after a sample could already be stored. The sample checks below skip one that is missing; a
   // stored sample is still the sample, and normalizeParams gives it the new setting's sample value.
-  var LATER_KEYS = ['coverPartner'];
+  var LATER_KEYS = ['coverPartner', 'paymentIncludes'];
   function laterAndAbsent(raw, k) { return LATER_KEYS.indexOf(k) !== -1 && raw[k] === undefined; }
   // An untouched V20.1/V20.2 sample: every setting present and equal to the sample's, except those.
   function isStoredSample(raw) {
@@ -158,16 +168,18 @@
     }
     return true;
   }
-  // V20.1: changing the sample's Part B premium would relabel every stored sample as a personal plan.
+  // V20.1: changing the sample's after-65 health cost would relabel every stored sample as a personal plan.
   // An older sample nobody edited -- EVERY current setting present and equal to DEFAULTS except that
   // one figure, which holds an earlier sample's premium -- moves to this year's. A plan missing any
   // setting is not one (V19.22 with a typed $2,435 lacks the V20 keys), so it keeps the user's value.
   // Called ONCE per browser and year, by PlanRefresh.readStoredPlan. Never from normalizeParams: that
   // runs on every edit and again on every calculation, where the same amount can only have been typed.
-  // Yearly refresh: add the outgoing premium to this list.
-  var EARLIER_SAMPLE_PART_B = [2435];   // 2026
+  // When the sample's figure changes: add the outgoing one to this list AND change SAMPLE_MARK, which is what tells a browser
+  // that already did an earlier move that there is a new one. (Until V20.4 the mark was the Part B year alone.)
+  var EARLIER_SAMPLE_HEALTH65 = [2435, 2513];   // the Part B premium for 2026 and 2027
+  var SAMPLE_MARK = '2027-typical';
   function isUntouchedEarlierSample(raw) {
-    if (EARLIER_SAMPLE_PART_B.indexOf(raw.healthcare65) === -1) return false;
+    if (EARLIER_SAMPLE_HEALTH65.indexOf(raw.healthcare65) === -1) return false;
     var keys = Object.keys(DEFAULTS);
     for (var i = 0; i < keys.length; i++) {
       if (keys[i] !== 'healthcare65' && !laterAndAbsent(raw, keys[i]) && raw[keys[i]] !== DEFAULTS[keys[i]]) return false;
@@ -225,6 +237,9 @@
     // its length, unless it is the untouched sample. Idempotent: afterwards the key exists.
     // A plan for one person gets it on: it changes nothing until a partner is added, and then they are covered.
     if (raw.coverPartner === undefined) out.coverPartner = legacySample || isStoredSample(raw) || !out.hasPartner;
+    // V20.4: checked on RAW. Until V20.4 the box asked for principal and interest only, so a stored payment is the loan
+    // and scores exactly as it did. With no payment there is nothing to protect: one typed later gets the question.
+    if (raw.paymentIncludes === undefined) out.paymentIncludes = out.mortgagePayment > 0 ? 'no' : 'ask';
     // Cross-field rules: ages must strictly increase.
     if (out.retireAge <= out.currentAge) { out.retireAge = Math.min(101, out.currentAge + 1); notes.push('retireAge'); }
     if (out.endAge <= out.retireAge) { out.endAge = Math.min(110, out.retireAge + 1); notes.push('endAge'); }
@@ -299,6 +314,13 @@
     if (u / 2 > s) return { who: 'spouse', amount: u / 2 - s };
     if (s / 2 > u) return { who: 'user', amount: s / 2 - u };
     return null;
+  }
+
+  // V20.4: the part of the monthly house payment that is the loan. It is fixed and ends at the payoff age; property tax and
+  // insurance rise with inflation and never end, so when they are inside the payment they come out of it here.
+  function loanPart(m) {
+    var pay = (m && m.mortgagePayment) || 0;
+    return m && m.paymentIncludes === 'yes' ? Math.max(0, pay - (m.propertyTax || 0) / 12) : pay;
   }
 
   // ---- Map mockup params -> real engine params (collectInputs() shape) ----------
@@ -382,7 +404,7 @@
       guardrailMinSpending: (m.guardrailMinSpending != null ? m.guardrailMinSpending : 75) / 100,
 
       housingType: m.housingType || 'own',
-      mortgagePrincipal: (m.housingType === 'own') ? (m.mortgagePayment || 0) : 0,  // engine ×12 (monthly payment)
+      mortgagePrincipal: (m.housingType === 'own') ? loanPart(m) : 0,  // engine ×12 (monthly payment)
       mortgageLastAge: m.mortgageLastAge || 0,
       propertyTax: (m.housingType === 'own') ? (m.propertyTax || 0) : 0,            // annual
       monthlyRent: (m.housingType === 'rent') ? (m.monthlyRent || 0) : 0,           // engine ×12
@@ -1386,6 +1408,7 @@
     isCapped: isCapped, SPEND_CAP: SPEND_CAP, isCutYear: isCutYear,   // RC2 (RC1-04, RC1-06)
     scoreMovedExact: scoreMovedExact,                                 // RC2 (RC1-13)
     PART_B: PART_B, upgradeEarlierSample: upgradeEarlierSample,       // V20.1
+    loanPart: loanPart, HEALTH65: HEALTH65, SAMPLE_MARK: SAMPLE_MARK, EARLIER_SAMPLE_HEALTH65: EARLIER_SAMPLE_HEALTH65,   // V20.4
     planEndAge: planEndAge, lifelongIncome: lifelongIncome, spousalTopUp: spousalTopUp,               // V20.3
     SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases  // V20.3
   };

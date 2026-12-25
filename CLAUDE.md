@@ -5,8 +5,14 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.3 &mdash; released 2026-12-25
-**Resume point (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
+**Current Version:** 20.4 &mdash; released 2026-12-25 (Cris: "ship it")
+**Resume point (2026-12-25):** V20.4 is live. It holds items A, B and E of the
+UX assessment (https://claude.ai/artifact/HdPjP9qJu9SYqdMTzJ6Kq9), with item A at the figure Cris approved on 2026-12-25: **$3,600** a person a year
+after 65, marked as an example, an optional $6,800 Medigap button, and a guide to adjusting it for expected care. He turned down $7,000 (an
+average) and $4,800 (a median resting on 2020 premiums). C, D and F are later, as a mockup first (BACKLOG). Two independent
+reviewers (numbers; ease of use) found nothing blocking; their findings were fixed before release, and the fixes were tested but not reviewed again.
+Rollback = V20.3 (main `1ad7a81`). Not checked: Cris's own iPhone, his own plan. Left for later: the V20.4 list in BACKLOG.
+**Released before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
 rounds with two independent reviewers (math, ease of use). The last three fixes came after their final look and were checked only
 with their examples. Rollback = V20.2 (main `a5f838d`). Not checked yet: Cris's own iPhone, and his own plan's before/after score.
 Next, none of it approved: tell people state tax is assumed 0%; question a yearly rent typed in the monthly box; Update 2 (a shorter
@@ -28,7 +34,7 @@ Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR 
 in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -56,8 +62,10 @@ What's specific to THIS project:
   (`node --test tests/*.test.js`) once before you report. Don't re-run passing tests. For engine math,
   scoring or saved plans, check as much as you need.
 - **Zero-Trust Logic Protocol.** Role is Compliance Engineer / Legacy Maintainer, not Product
-  Architect. Goal is logic preservation, not feature optimization. The current engine (V20.3, checked
+  Architect. Goal is logic preservation, not feature optimization. The current engine (unchanged since V20.3, checked
   by the test suite) is the baseline. Preserve it, and change its math only with Cris's approval.
+- **Every question must earn its place (Cris, 2026-12-25).** A typical plan gets no new required questions. If a fix needs an extra
+  question, show Cris first.
 - **Version references show the number only** (e.g. "V18.1"), no descriptive names or subtitles.
 - **Use HTML entities** (`&mdash;` `&rarr;` `&middot;`) not Unicode, in app copy and docs, to prevent mojibake.
 
@@ -196,7 +204,7 @@ government/military pensions do.
 Pension (`params.pension`, `params.spousePension`) AND Social Security (`params.userSS`,
 `params.spouseSS`) inputs are annual. The engine applies no `* 12` anywhere; labels read "Annual SS
 Benefit," and `calculateSSBenefit` is called with `params.userSS` directly. **Adapter
-exception:** `mortgagePayment` and `monthlyRent` are entered MONTHLY and the adapter multiplies by 12.
+exception:** `mortgagePayment` and `monthlyRent` are entered MONTHLY and the engine multiplies by 12.
 (A 2026-06-10 doc error claiming SS was monthly caused a real mis-entry &mdash; verify against
 `collectInputs()` and the input labels, not historical docs.)
 
@@ -356,6 +364,31 @@ Deriving values instead of using actual simulation data causes mismatches.
   repeated the same households and made the count look bigger.) A future score change needs its own id here.
 - **Refused numbers:** `NumericEntry.noteRejection/takeRejection` stop the next move once. Any new way to leave a screen needs the check.
 
+### V20.4 contract (2026-12-25)
+- **`mortgagePayment` is the WHOLE house payment** and `paymentIncludes` ('yes' | 'no' | 'ask') says whether property tax and insurance are
+  inside it. Only `loanPart(m)` (adapter) turns that into the engine's fixed `mortgagePrincipal`; `propertyTax` stays yearly and goes on for life.
+- **A stored payment without the key reads as 'no'** (the old box asked for principal and interest only), so no saved plan moves. With no
+  payment it reads as 'ask'. 'ask' is counted like 'no', and `findConflicts` asks on Results.
+- **`compassPaymentAsk`** ('1' while the stored payment isn't answered 'no') lets V20.4 ask again after V20.3 has saved over the answer. Never in
+  the plan or a file. Back it up with the other keys before live testing.
+- With 'yes', a higher tax bill means raising BOTH the payment and the yearly cost; raising one shrinks the loan. Any copy about it must say so.
+- **`examplesLeft` marks `healthcare65` as `typical`.** `plan.left` leaves it out (no "isn't yours yet", no "nearly done"), `plan.isExample` keeps the
+  tag on its box. A new example that is a fair figure to leave alone gets the same mark; made-up household numbers never do.
+- **`keep: true` on a conflict** means a person can say the amount is right (`compassKeptAmounts`, `{ setting: amount }`, never in the plan or a file).
+  Screens use `openConflicts`. Only for questions, never for settings that can't be right.
+- A file of changes being tried is remembered under its own session key (`compassLastTriedJSON`), so the untouched plan doesn't read as unsaved.
+- `mortgageLastAge` is in `EXAMPLES`, shown only with a payment (kind 'mortgage').
+- **`HEALTH65` (typical 3,600, medigap 6,800)** lives in `real-engine.js`, with its sums and sources, and again in `plan-refresh.js` (a test compares
+  them). Out-of-pocket costs there are medians, never averages: a few very large bills skew them. Premiums are current averages (CMS, KFF). Build both
+  figures the same way; the study's own totals rest on 2020 premiums. `PART_B` is now only for the note about costs below the premium.
+- **Changing the sample's health cost needs three things:** the new figure, the outgoing one in `EARLIER_SAMPLE_HEALTH65`, and a new `SAMPLE_MARK`. The
+  mark used to be the Part B year, so a second change in one year would never have reached browsers that had done the first.
+- **Load asks through `CompassIO.replacesPlan`**, which needs `_own` and `_current` from the app shell on every render. Every Load goes through
+  `pickPlanFile`.
+- **A save message is tied to the plan AND to whether it was a draft.** Without that, "your plan here is still the old one" stayed up after Publish.
+- **`NumericStepper` measures its amount** (`cvAmountFit`). Check 195px and 260px (a phone at 200% and 150%) after any change to a box or a header.
+- **A mixed set of files:** the old `compass-cover.jsx` with new files needs one reload on a phone; the plan is kept.
+
 ### Yearly figures refresh (V20.1; repeat every fall)
 
 **When.** SSA publishes in October, the IRS and CMS (Medicare) in November. Ship before January 1 so the reminder and
@@ -364,9 +397,10 @@ the figures arrive together, then recheck for a late law change in early January
 **What to change, all to the same new year:**
 1. `engine.js` top block: `MODEL_BASE_YEAR`, deductions, brackets, capital-gains lines, plan limits, SS wage base and
    earnings limit; and the two threshold and surcharge tables in `calculateIRMAA` (surcharge = Part B + Part D adder).
-2. `real-engine.js`: `PART_B` (year, monthly, annual). **Add the outgoing annual premium to `EARLIER_SAMPLE_PART_B`**,
-   or every stored sample plan turns into a "personal" plan. `PlanRefresh.readStoredPlan` then moves an untouched
-   sample once per browser (`compassSampleYear` holds the year already applied); nothing else to change there.
+2. `real-engine.js`: `PART_B` (year, monthly, annual) and `HEALTH65` (rework its sums; copy it to `plan-refresh.js`). **Add the outgoing typical cost
+   to `EARLIER_SAMPLE_HEALTH65` and change `SAMPLE_MARK`**, or every stored sample plan turns into a "personal" plan.
+   `PlanRefresh.readStoredPlan` then moves an untouched sample once per browser (`compassSampleYear` holds the mark already applied).
+   The guide under the box (`HealthNeeds`) also types a drug-cost cap and its year.
 3. Typed years: three help entries in `retire-ui.jsx` (static text, checked by a test), and two issue labels (desktop page
    foot, phone Results header).
    The after-65 note, the opening-screen reminder and the falls-behind notice read the year themselves.
@@ -620,11 +654,11 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 
 - **Grade flows against executable invariants, not documentation.** When explaining a computed value,
   compare against the computed value itself, not the raw inputs feeding it.
-- **The untouched-DEFAULTS regression gate is 44/100** (V20.3, which covers the sample's younger partner; 50 in V20.0&ndash;V20.2, 64 before).
+- **The untouched-DEFAULTS regression gate is 38/100** (V20.4, health after 65 at $3,600; 44 in V20.3; 50 in V20.0&ndash;V20.2, 64 before).
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 425 checks (V20.3).
+  decide a migration before updating the pin. Suite: 449 checks (V20.4). It takes about 10 minutes on a two-core cloud machine.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

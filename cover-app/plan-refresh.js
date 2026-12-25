@@ -91,10 +91,13 @@
   // `movedYear` is the year already applied here (compassSampleYear). Once it matches, last year's
   // amount in that box is something a person typed, and it stays. Throws on unreadable text, as
   // JSON.parse always did here; the app shell falls back to the sample.
-  function readStoredPlan(text, movedYear, ME) {
+  // V20.4: `askAgain` = this browser held a V20.4 plan whose house payment wasn't the loan alone. If the answer is gone from the
+  // stored plan, V20.3 saved over it (a rollback, or an old tab), so ask again instead of taking the payment for the loan.
+  function readStoredPlan(text, movedYear, ME, askAgain) {
     if (!text) return null;
     var raw = JSON.parse(text);
-    if (movedYear !== String(ME.PART_B.year)) raw = ME.upgradeEarlierSample(raw);
+    if (askAgain && raw.paymentIncludes === undefined) raw.paymentIncludes = 'ask';
+    if (movedYear !== ME.SAMPLE_MARK) raw = ME.upgradeEarlierSample(raw);
     return ME.normalizeParams(raw).params;
   }
 
@@ -430,6 +433,21 @@
         text: 'Your mortgage is set to be paid off at ' + p.mortgageLastAge + ', but you’re ' + p.currentAge +
           ' now, so the plan leaves the payment out. Set the age of your last payment. If it’s already paid off, set the payment to $0.' });
     }
+    // V20.4: what the house payment covers. The loan ends; property tax and insurance don't. $890 a month entered as all loan
+    // scored 92 for a plan that is 72 with the $300 of tax and insurance split out. One note at a time.
+    if (p.housingType === 'own' && p.mortgagePayment > 0) {
+      var payment = usd(p.mortgagePayment), monthly = (p.propertyTax || 0) / 12;
+      // Past its payoff age the payment isn't counted at all, and the note above says so: ask once that is fixed.
+      var over = num(p.mortgageLastAge) && p.mortgageLastAge < p.currentAge;
+      if (p.paymentIncludes === 'ask') { if (!over) out.push({ id: 'paymentAsk', field: 'paymentIncludes',
+        text: 'Does your ' + payment + ' house payment include property tax and insurance? Until you say, Compass counts all of it as the loan, which ends at ' + p.mortgageLastAge + '.' }); }
+      else if (!(p.propertyTax > 0)) out.push({ id: 'homeCostZero', field: 'propertyTax',
+        text: p.paymentIncludes === 'yes'
+          ? 'Your ' + payment + ' payment includes property tax and insurance, but their yearly cost is still $0. Enter it, because they go on after the mortgage ends. Your mortgage statement lists them as escrow: multiply the monthly amount by 12.'
+          : 'This plan counts $0 for property tax and home insurance. If your ' + payment + ' house payment covers them, say so under the payment and enter their yearly cost, because they go on after the mortgage ends.' });
+      else if (p.paymentIncludes === 'yes' && monthly > p.mortgagePayment) out.push({ id: 'escrowTooBig', field: 'propertyTax',
+        text: usd(p.propertyTax) + ' a year is ' + usd(monthly) + ' a month, more than your whole ' + payment + ' payment. Check both amounts.' });
+    }
     // V20.2: a monthly figure in the yearly home-cost box (see homeCostNote). On Results only when it is far
     // too low to be likely; the box itself carries the note up to a higher figure.
     if (p.housingType === 'own' && p.propertyTax > 0 && p.propertyTax < VERY_LOW_HOME_COST) {
@@ -451,13 +469,33 @@
       }
     }
     // V20.3: a monthly Social Security amount in the yearly box (see monthlySSNote).
+    // `keep`: V20.4: the person can say the amount is right, once, and the note stays away until it changes (see keptAdd).
     [['ssBenefit', 'Your'], ['spouseSS', 'Your partner’s']].forEach(function (w) {
       if (w[0] === 'spouseSS' && !p.hasPartner) return;
       if (monthlySSNote(p[w[0]])) out.push({ id: w[0] + 'Monthly', field: w[0],
         text: w[1] + ' Social Security is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
-          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, ignore this.' });
+          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, say so under the box.', keep: true });
+    });
+    // V20.4: a plan still holding the after-65 figure Compass used to fill in, the Medicare premium alone. The plan keeps it.
+    if (OLD_HEALTH65.indexOf(p.healthcare65) !== -1) out.push({ id: 'health65Old', field: 'healthcare65',
+      text: 'Health costs after 65 are ' + usd(p.healthcare65) + ' a person a year. That’s the basic Medicare premium alone, which Compass used to fill in. A typical person pays about ' +
+        usd(HEALTH65.typical) + ' in all, or ' + usd(HEALTH65.medigap) + ' with a Medigap supplement.', keep: true });
+    // V20.4: the same for a pension.
+    [['pension', 'Your'], ['spousePension', 'Your partner’s']].forEach(function (w) {
+      if (w[0] === 'spousePension' && !p.hasPartner) return;
+      if (monthlyPensionNote(p[w[0]])) out.push({ id: w[0] + 'Monthly', field: w[0],
+        text: w[1] + ' pension is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
+          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, say so under the box.', keep: true });
     });
     return out;
+  }
+  // V20.4: amounts a person has said are right, as { setting: amount }. An amount that changes is asked about again. Kept in its
+  // own browser key, never in the plan or a file.
+  function readKept(text) {
+    try { var v = JSON.parse(text); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+  }
+  function openConflicts(p, kept) {
+    return findConflicts(p).filter(function (c) { return !(c.keep && kept && kept[c.field] === p[c.field]); });
   }
   function usd(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
 
@@ -478,6 +516,13 @@
     if (!num(value) || value < SS_MONTHLY_MIN || value > SS_MONTHLY_MAX) return null;
     return { yearly: value * 12, text: usd(value) + ' a year is only about ' + usd(value / 12) + ' a month. This box is yearly. Is ' + usd(value) + ' your monthly amount?' };
   }
+
+  // V20.4: the same figures as real-engine.js, which this file can't load (a test keeps them equal).
+  var HEALTH65 = { typical: 3600, medigap: 6800 }, OLD_HEALTH65 = [2435, 2513];
+
+  // V20.4: a pension is quoted by the month too, and $1,100 typed as a year's worth took a test plan from 90 to 39. Same
+  // range and same words. A small yearly pension is real, so this only ever asks.
+  function monthlyPensionNote(value) { return monthlySSNote(value); }
 
   // ---- V20.3: a pension that starts while everyone still works ------------------------
   // Compass doesn't model spending until someone retires: pay, and any income beside it, is taken to cover
@@ -504,9 +549,11 @@
     ['userPreTax', 'your pre-tax savings', 1], ['userRoth', 'your Roth savings', 1], ['taxable', 'taxable savings', 1],
     ['spousePreTax', 'partner’s pre-tax savings', 1, 'two'], ['spouseRoth', 'partner’s Roth savings', 1, 'two'],
     ['salary', 'your salary', 2], ['savingsRate', 'your contribution rate', 2], ['spouseSalary', 'partner’s salary', 2, 'two'], ['spouseSavingsRate', 'partner’s contribution rate', 2, 'two'],
-    ['spending', 'everyday spending', 3], ['ssBenefit', 'your Social Security', 4], ['spouseSS', 'partner’s Social Security', 4, 'two'],
+    ['spending', 'everyday spending', 3], ['healthcare65', 'health costs after 65', 3], ['ssBenefit', 'your Social Security', 4], ['spouseSS', 'partner’s Social Security', 4, 'two'],
+    ['mortgageLastAge', 'when your mortgage is paid off', 5, 'mortgage'],   // V20.4
     ['propertyTax', 'property tax and home insurance', 5, 'own'], ['monthlyRent', 'rent', 5, 'rent']];
   function shownBox(e, p) {
+    if (e[3] === 'mortgage') return p.housingType === 'own' && p.mortgagePayment > 0;
     return e[3] === 'two' ? !!p.hasPartner : (e[3] === 'own' || e[3] === 'rent') ? p.housingType === e[3] : true;
   }
   function examplesLeft(p, touched, defaults) {
@@ -518,7 +565,9 @@
       return touched.indexOf(e[0]) === -1 && p[e[0]] === defaults[e[0]];
     }).map(function (e) {
       var v = p[e[0]], text = /Rate$/.test(e[0]) ? v + '%' : /Age$/.test(e[0]) ? String(v) : usd(v);
-      return { key: e[0], label: e[1], chapter: e[2], value: text, added: e[3] || null };
+      // `typical`: a fair figure to leave alone, unlike the rest, which belong to a made-up household. The box still says Example,
+      // but it never makes a finished plan look unfinished (Cris's rule: a typical plan gets no new required questions).
+      return { key: e[0], label: e[1], chapter: e[2], value: text, added: e[3] || null, typical: e[0] === 'healthcare65' };
     });
   }
   // The boxes a write changed join the list. Returns the same array when nothing new was touched.
@@ -619,7 +668,7 @@
     'salaryGrowth', 'spouseSalaryGrowth', 'priorYearWages', 'spousePriorYearWages',
     'employerContributionRate', 'spouseEmployerContributionRate', 'employerContributionDest',
     'spouseEmployerContributionDest', 'spouseEnablePartTime', 'spousePartTimeIncome',
-    'spousePartTimeStartAge', 'spousePartTimeEndAge', 'numPaths', 'coverPartner'];
+    'spousePartTimeStartAge', 'spousePartTimeEndAge', 'numPaths', 'coverPartner', 'paymentIncludes'];
   var PLAN_REQUIRED = ['currentAge', 'retireAge', 'spending'];
   var PLAN_MONEY = ['userPreTax', 'userRoth', 'taxable', 'salary', 'spousePreTax', 'spouseRoth'];
   function checkPlanFile(raw, defaults) {
@@ -660,10 +709,11 @@
     retireMoveWarnings: retireMoveWarnings,
     adjustedFields: adjustedFields,
     updateHeadline: updateHeadline,
-    findConflicts: findConflicts,
+    findConflicts: findConflicts, openConflicts: openConflicts, readKept: readKept,
     conflictNote: conflictNote,
     homeCostNote: homeCostNote,              // V20.2
     planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3
+    monthlyPensionNote: monthlyPensionNote, HEALTH65: HEALTH65, OLD_HEALTH65: OLD_HEALTH65,   // V20.4
     earlyPensionNote: earlyPensionNote, examplesLeft: examplesLeft, touch: touch, readTouched: readTouched, touchedFromFile: touchedFromFile,
     whatChanged: whatChanged, changeText: changeText,
     checkPlanFile: checkPlanFile,

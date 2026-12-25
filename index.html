@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Compass &middot; The Retirement Issue &middot; V20.3</title>
+  <title>Compass &middot; The Retirement Issue &middot; V20.4</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -16,6 +16,7 @@
     /* V20.2: the resting "Auto-saved" line gives way to the tabs where the header is tight. */
     @media (max-width: 1080px) { .cv-quiet { display: none; } }
     @media (max-width: 360px) { .cv-quiet-phone { display: none; } }
+    @media (max-width: 300px) { .cv-roomy { display: none !important; } .cv-tiny-wrap { flex-wrap: wrap !important; } .cv-tiny-wrap > * { max-width: 100%; } }   /* V20.4: a phone page enlarged past 125% */
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-thumb { background: rgba(26,24,21,0.2); border-radius: 5px; }
   </style>
@@ -45,22 +46,22 @@
   </script>
 
   <!-- Real engine adapter: defines window.MockEngine and loads engine.js (math) after DOMContentLoaded -->
-  <script src="cover-app/real-engine.js?v=20.3"></script>
+  <script src="cover-app/real-engine.js?v=20.4"></script>
 </head>
 <body>
   <div id="root"></div>
 
   <!-- The mockup design components (the exact handoff UI) -->
-  <script src="cover-app/numeric-entry.js?v=20.3"></script>
+  <script src="cover-app/numeric-entry.js?v=20.4"></script>
   <!-- V19.19: pure staleness/field-write-back helpers (window.PlanRefresh). Plain JS, not
        Babel, so the node test suite can require() the same file the browser runs. -->
-  <script src="cover-app/plan-refresh.js?v=20.3"></script>
-  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.3"></script>
-  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.3"></script>
-  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.3"></script>
-  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.3"></script>
-  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.3"></script>
-  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.3"></script>
+  <script src="cover-app/plan-refresh.js?v=20.4"></script>
+  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.4"></script>
+  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.4"></script>
+  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.4"></script>
+  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.4"></script>
+  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.4"></script>
+  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.4"></script>
 
   <!-- App shell: one shared params state across all screens; nav switches screens -->
   <script type="text/babel">
@@ -91,13 +92,18 @@
     // (PlanRefresh.whatChanged). Neither is ever inside the plan or a file.
     const TOUCHED_KEY = 'compassTouched';
     const CHANGED_KEY = 'compassWhatChanged';
+    // V20.4: '1' while the stored plan's house payment isn't simply the loan (answered yes, or not answered). V20.3 drops the
+    // answer when it saves, and this is how the next V20.4 visit knows to ask again (PlanRefresh.readStoredPlan).
+    const PAYMENT_KEY = 'compassPaymentAsk';
+    // V20.4: amounts the person has said are right (PlanRefresh.openConflicts). Never in the plan or a file.
+    const KEPT_KEY = 'compassKeptAmounts';
     const storeOrDrop = (key, value) => { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch (e) {} };
     // V20.1: read the stored plan. If the one-time sample step can't run (a browser can hold one old file
     // for a moment during a release), open the plan the plain way V20.0 did. Without this the app fell
     // back to the sample and then saved the sample over the user's plan.
     const readStored = () => {
       const text = localStorage.getItem(SAVE_KEY);
-      try { return window.PlanRefresh.readStoredPlan(text, localStorage.getItem(SAMPLE_KEY), window.MockEngine); }
+      try { return window.PlanRefresh.readStoredPlan(text, localStorage.getItem(SAMPLE_KEY), window.MockEngine, localStorage.getItem(PAYMENT_KEY) === '1'); }
       catch (e) { return text ? window.MockEngine.normalizeParams(JSON.parse(text)).params : null; }
     };
     // V19.20 (F6): the wizard's chapter position belongs to ONE plan. Cleared whenever a
@@ -133,6 +139,7 @@
       const touchedRef = React.useRef(undefined);
       if (touchedRef.current === undefined) { try { touchedRef.current = window.PlanRefresh.readTouched(localStorage.getItem(TOUCHED_KEY)); } catch (e) { touchedRef.current = null; } }
       const [touched, setTouched] = useState(touchedRef.current);
+      const [kept, setKept] = useState(() => { try { return window.PlanRefresh.readKept(localStorage.getItem(KEPT_KEY)); } catch (e) { return {}; } });
       const storeTouched = (list) => { touchedRef.current = list; setTouched(list); storeOrDrop(TOUCHED_KEY, list); };
       const startingNew = React.useRef(false);
       const [saveOk, setSaveOk] = useState(true);
@@ -304,8 +311,9 @@
           try { localStorage.setItem(SAVE_KEY, text); } catch (err) { setSaveOk(false); throw err; }
           setSaveOk(true);
           lastText.current = text;     // only after a write that worked: with full storage the old text is still what's there
+          storeOrDrop(PAYMENT_KEY, params.mortgagePayment > 0 && params.paymentIncludes !== 'no' ? 1 : null);   // V20.4
           // V20.1: its own try, so full storage can't stop the edit date below from being saved.
-          if (firstPersist.current) { try { localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.PART_B.year)); } catch (e) {} }
+          if (firstPersist.current) { try { localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.SAMPLE_MARK)); } catch (e) {} }
           // A just-loaded file carries its own savedAt (set by CompassIO.parsePlan). It is
           // consumed once here so the clock reflects when those numbers were current, not
           // when the file was opened. Ordinary edits fall through to now; the mount write
@@ -340,7 +348,7 @@
         // and starting over would now replace it in both tabs.
         let holdsPlan = hasSession;
         try { holdsPlan = holdsPlan || isOwnPlan(readStored()); } catch (e) {}
-        if (holdsPlan && !window.confirm('Starting a new plan replaces the plan saved in this browser. You can Save it to a file first. Continue?')) return;
+        if (holdsPlan && !window.confirm('Starting a new plan replaces the plan saved in this browser. To keep a copy, choose Cancel, open your plan and tap Save. Continue?')) return;
         // V19.20 (F6, F1): a new plan starts at chapter 1 with nothing ticked and no
         // retirement-age record. Cleared BEFORE setParams so the boundary sees no record.
         clearWizardPosition();
@@ -361,14 +369,17 @@
 
       // V20.3: shared with every screen (retire-ui.jsx CvPlan). isSample: nothing has been changed yet, and the
       // screens already carry their own "Sample plan" label.
-      const left = window.PlanRefresh.examplesLeft(params, touched, window.MockEngine.DEFAULTS);
-      if (window.CompassIO) window.CompassIO._examples = left.map(x => x.key);   // goes into a saved file, beside the plan
+      const examples = window.PlanRefresh.examplesLeft(params, touched, window.MockEngine.DEFAULTS);
+      const left = examples.filter(x => !x.typical);      // V20.4: what still has to be theirs before the score is
+      if (window.CompassIO) { window.CompassIO._examples = examples.map(x => x.key);   // goes into a saved file, beside the plan
+        window.CompassIO._current = params; window.CompassIO._own = own; }           // V20.4: so Load can ask before replacing it
       const plan = {
         left, isSample: !own, saveOk, changed,
-        isExample: (k) => left.some(x => x.key === k),
+        isExample: (k) => examples.some(x => x.key === k),
+        kept, keep: (k, v) => { const next = { ...kept, [k]: v }; setKept(next); storeOrDrop(KEPT_KEY, next); },
         confirm: (k) => { if (touchedRef.current) storeTouched(touchedRef.current.concat([k])); },
         // The list is kept, not dropped: a partner added later still starts out as an example.
-        confirmAll: () => { if (touchedRef.current) storeTouched(touchedRef.current.concat(left.map(x => x.key))); },
+        confirmAll: () => { if (touchedRef.current) storeTouched(touchedRef.current.concat(examples.map(x => x.key))); },
         dismissChanged: () => storeChanged([]),
         swapChanged: (from, to) => storeChanged(changed.map(id => (id === from ? to : id)))
       };
