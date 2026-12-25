@@ -223,7 +223,8 @@
     if (legacySample) { out.healthcare65 = DEFAULTS.healthcare65; }
     // V20.3: checked on RAW (migration rule). A plan without the key was saved before V20.3, so it keeps
     // its length, unless it is the untouched sample. Idempotent: afterwards the key exists.
-    if (raw.coverPartner === undefined) out.coverPartner = legacySample || isStoredSample(raw);
+    // A plan for one person gets it on: it changes nothing until a partner is added, and then they are covered.
+    if (raw.coverPartner === undefined) out.coverPartner = legacySample || isStoredSample(raw) || !out.hasPartner;
     // Cross-field rules: ages must strictly increase.
     if (out.retireAge <= out.currentAge) { out.retireAge = Math.min(101, out.currentAge + 1); notes.push('retireAge'); }
     if (out.endAge <= out.retireAge) { out.endAge = Math.min(110, out.retireAge + 1); notes.push('endAge'); }
@@ -268,6 +269,15 @@
        (uPay && (m.employerContributionRate || 0) > 0 && m.employerContributionDest !== 'roth'));
   }
 
+  // V20.3: pension, annuity or rental income entered as lasting to the end of the plan lasts for life, so it goes on
+  // when a run is longer than the plan-to age (a younger partner is covered, or the "if one of you died" row).
+  // In a plan that ends at the plan-to age this changes nothing: the last year counted is the one before it.
+  var FOR_LIFE = 999;
+  function lifelongIncome(m, partner) {
+    if (partner) return m.spousePartTimeType === 'other' && m.spousePartTimeEndAge >= m.spouseAge + planEndAge(m) - m.currentAge - 1;
+    return m.partTimeType === 'other' && m.partTimeEndAge >= m.endAge - 1;
+  }
+
   // V20.3: the last age of the plan on YOUR timeline. With coverPartner on and a younger partner, the plan
   // runs until THEY reach the plan-to age, so it ends when you are older than that. Both are assumed to live
   // that long. plan-refresh.js holds the same rule for its checks (a test keeps the two equal).
@@ -307,7 +317,7 @@
       enablePartTime: !!m.enablePartTime,
       partTimeIncome: m.enablePartTime ? (m.partTimeIncome || 0) : 0,
       partTimeStartAge: m.partTimeStartAge || m.retireAge,
-      partTimeEndAge: m.partTimeEndAge || m.endAge,
+      partTimeEndAge: lifelongIncome(m, false) ? FOR_LIFE : (m.partTimeEndAge || m.endAge),   // V20.3
       spouseEnablePartTime: partner ? !!m.spouseEnablePartTime : false,
       spousePartTimeIncome: (partner && m.spouseEnablePartTime) ? (m.spousePartTimeIncome || 0) : 0,
       spousePartTimeStartAge: m.spousePartTimeStartAge || m.spouseRetireAge || m.retireAge,
@@ -898,8 +908,8 @@
       return null;
     }).filter(Boolean);
   }
-  function survivorReal(real, c) {
-    return Object.assign({}, real, { endAge: c.endAge, survivorWho: c.who, survivorAge: c.age, survivorSpending: SURVIVOR.spending / 100, survivorPension: SURVIVOR.pension / 100 });
+  function survivorReal(real, c, m) {
+    return Object.assign({}, real, lifelongIncome(m, true) ? { spousePartTimeEndAge: FOR_LIFE } : {}, { endAge: c.endAge, survivorWho: c.who, survivorAge: c.age, survivorSpending: SURVIVOR.spending / 100, survivorPension: SURVIVOR.pension / 100 });
   }
   function ssCutReal(real) { return Object.assign({}, real, { ssCutPercent: SS_CUT.percent / 100, ssCutYear: SS_CUT.year }); }
   function hasSocialSecurity(m) { return (m.ssBenefit || 0) > 0 || (!!m.hasPartner && (m.spouseSS || 0) > 0); }
@@ -1229,9 +1239,9 @@
       var whatIf = { base: base.successRate, survivor: null, ssCut: null };
       var cases = survivorCases(m);
       for (var ci = 0; ci < cases.length; ci++) {
-        var sRes = await runPathsAsync(survivorReal(real, cases[ci]), tok), sExact = successExactOf(sRes, goal);
+        var sRes = await runPathsAsync(survivorReal(real, cases[ci], m), tok), sExact = successExactOf(sRes, goal);
         if (!whatIf.survivor || sExact < whatIf.survivor.exact) {
-          whatIf.survivor = { who: cases[ci].who, age: cases[ci].age, otherAge: cases[ci].otherAge, rate: successOf(sRes, goal), exact: sExact,
+          whatIf.survivor = { who: cases[ci].who, age: cases[ci].age, otherAge: cases[ci].otherAge, endAge: cases[ci].endAge, rate: successOf(sRes, goal), exact: sExact,
             spending: SURVIVOR.spending, pension: SURVIVOR.pension };
         }
       }
@@ -1372,7 +1382,7 @@
     isCapped: isCapped, SPEND_CAP: SPEND_CAP, isCutYear: isCutYear,   // RC2 (RC1-04, RC1-06)
     scoreMovedExact: scoreMovedExact,                                 // RC2 (RC1-13)
     PART_B: PART_B, upgradeEarlierSample: upgradeEarlierSample,       // V20.1
-    planEndAge: planEndAge, spousalTopUp: spousalTopUp,               // V20.3
+    planEndAge: planEndAge, lifelongIncome: lifelongIncome, spousalTopUp: spousalTopUp,               // V20.3
     SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases  // V20.3
   };
 })();

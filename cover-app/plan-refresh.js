@@ -399,20 +399,22 @@
       else if (p.partTimeStartAge >= planEndAge(p)) out.push({ id: 'partTimeAfterEnd', field: 'partTimeEndAge',
         text: 'Your part-time / other income starts at ' + p.partTimeStartAge + ', but the plan ends at ' + planEndAge(p) +
           ', so the plan counts none of it.' });
-      // V20.3: income entered as lasting to the plan's end stops short once a younger partner is covered.
-      else if (p.partTimeType === 'other' && p.partTimeEndAge === p.endAge && planEndAge(p) > p.endAge) out.push({ id: 'incomeStopsShort', field: 'partTimeEndAge',
-        text: 'Your other income stops at ' + p.partTimeEndAge + ', but the plan now runs until you’re ' + planEndAge(p) +
-          '. If it lasts for life, set “To your age” to ' + planEndAge(p) + '.' });
     }
     if (p.hasPartner && p.spouseEnablePartTime && p.spousePartTimeIncome > 0 && num(p.spousePartTimeEndAge) &&
         p.spousePartTimeEndAge >= p.spousePartTimeStartAge) {
-      var partnerEnd = partnerAgeAtEnd(p);
+      var partnerEnd = partnerAgeAtEnd(p), oldEnd = p.spouseAge + p.endAge - p.currentAge;
       if (p.spousePartTimeEndAge < p.spouseAge) out.push({ id: 'spousePartTimePast', field: 'spousePartTimeEndAge',
         text: 'Your partner’s part-time income is set to stop at ' + p.spousePartTimeEndAge + ', but they’re ' + p.spouseAge +
           ' now, so the plan counts none of it. Set “To partner’s age” to the last age they expect it.' });
       else if (p.spousePartTimeStartAge >= partnerEnd) out.push({ id: 'spousePartTimeAfterEnd', field: 'spousePartTimeEndAge',
         text: 'Your partner’s part-time income starts at ' + p.spousePartTimeStartAge + ', but they’ll be ' + partnerEnd +
           ' when the plan ends, so the plan counts none of it.' });
+      // V20.3: a younger partner's income, entered as lasting to where the plan used to end, stops short once they
+      // are covered. (Your own needs no note: real-engine.js lifelongIncome carries it on.)
+      else if (p.coverPartner && p.spousePartTimeType === 'other' && partnerEnd === p.endAge && oldEnd < p.endAge &&
+        (p.spousePartTimeEndAge === oldEnd || p.spousePartTimeEndAge === oldEnd - 1)) out.push({ id: 'spouseIncomeStopsShort', field: 'spousePartTimeEndAge',
+        text: 'Your partner’s other income stops at ' + p.spousePartTimeEndAge + ', but the plan runs until they’re ' + p.endAge +
+          '. If it lasts for life, set “To partner’s age” to ' + p.endAge + '.' });
     }
     if (p.enableRothConversion && p.rothConversionAmount > 0 && num(p.rothConversionEndAge) &&
         p.rothConversionEndAge >= p.rothConversionStartAge) {
@@ -516,7 +518,7 @@
       return touched.indexOf(e[0]) === -1 && p[e[0]] === defaults[e[0]];
     }).map(function (e) {
       var v = p[e[0]], text = /Rate$/.test(e[0]) ? v + '%' : /Age$/.test(e[0]) ? String(v) : usd(v);
-      return { key: e[0], label: e[1], chapter: e[2], value: text };
+      return { key: e[0], label: e[1], chapter: e[2], value: text, added: e[3] || null };
     });
   }
   // The boxes a write changed join the list. Returns the same array when nothing new was touched.
@@ -528,12 +530,20 @@
       if (!defaults || !before || !after) return touched;
       if (Object.keys(defaults).every(function (k) { return before[k] === defaults[k]; })) touched = [];
       else {
-        var fresh = EXAMPLES.filter(function (e) { return shownBox(e, after) && !shownBox(e, before) && after[e[0]] === defaults[e[0]]; });
-        return fresh.length ? EXAMPLES.filter(function (e) { return fresh.indexOf(e) === -1; }).map(function (e) { return e[0]; }) : touched;
+        // Every box that was on screen is theirs, so "Just me" and back doesn't mark a real partner's numbers.
+        if (EXAMPLES.every(function (e) { return shownBox(e, after) === shownBox(e, before); })) return touched;
+        return EXAMPLES.filter(function (e) { return shownBox(e, before) || after[e[0]] !== defaults[e[0]]; }).map(function (e) { return e[0]; });
       }
     }
     var add = EXAMPLES.map(function (e) { return e[0]; }).filter(function (k) { return before[k] !== after[k] && touched.indexOf(k) === -1; });
     return add.length ? touched.concat(add) : touched;
+  }
+  // A plan file carries the boxes that still held examples (never inside the plan itself). Read back, everything else
+  // is the person's. null = nothing to track.
+  function touchedFromFile(list) {
+    if (!Array.isArray(list)) return null;
+    var keys = EXAMPLES.map(function (e) { return e[0]; }), open = keys.filter(function (k) { return list.indexOf(k) !== -1; });
+    return open.length ? keys.filter(function (k) { return open.indexOf(k) === -1; }) : null;
   }
   function readTouched(text) {
     try { var v = JSON.parse(text); return Array.isArray(v) ? v.filter(function (k) { return typeof k === 'string'; }) : null; } catch (e) { return null; }
@@ -546,7 +556,7 @@
   function whatChanged(raw, ME) {
     if (!raw || typeof raw !== 'object' || raw.coverPartner !== undefined) return [];
     var p = ME.normalizeParams(raw).params, ids = [];
-    if (p.coverPartner) return [];                                     // the untouched sample
+    if (p.hasPartner && p.coverPartner) return [];                     // the untouched sample
     if (p.hasPartner && !p.enableSpousalBenefit && ME.spousalTopUp(p)) ids.push('spousal');
     if (partnerCutShort(p)) ids.push('partner');
     if (worksPast75(p)) ids.push('withdrawals');
@@ -653,7 +663,7 @@
     conflictNote: conflictNote,
     homeCostNote: homeCostNote,              // V20.2
     planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3
-    earlyPensionNote: earlyPensionNote, examplesLeft: examplesLeft, touch: touch, readTouched: readTouched,
+    earlyPensionNote: earlyPensionNote, examplesLeft: examplesLeft, touch: touch, readTouched: readTouched, touchedFromFile: touchedFromFile,
     whatChanged: whatChanged, changeText: changeText,
     checkPlanFile: checkPlanFile,
     PLAN_KEYS_ADDED_LATER: PLAN_KEYS_ADDED_LATER

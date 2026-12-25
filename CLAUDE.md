@@ -327,7 +327,7 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Plan length has one rule:** `planEndAge(m)`, in `real-engine.js` and again in `plan-refresh.js` (which can't load the adapter);
   a test compares them. Anything that asks "when does the plan end" uses it, never `endAge`, which is only the plan-to age.
 - **`coverPartner`** is true in DEFAULTS. A stored plan without the key reads as FALSE, except an untouched sample, which
-  `normalizeParams` recognizes on the RAW object. Making it automatic for everyone was tried and rejected: people who had typed a
+  `normalizeParams` recognizes on the RAW object, and a plan for one person (so a partner added later is covered). Making it automatic for everyone was tried and rejected: people who had typed a
   later age themselves were extended twice.
 - **`enableSpousalBenefit` is retired but still in DEFAULTS** (so a rollback reads it). `mapToReal` ignores it and sends
   true for couples. It has no control; the coverage test lists it as retired.
@@ -341,10 +341,13 @@ Deriving values instead of using actual simulation data causes mismatches.
   against a separate calculation.
 - **`touch()` also starts tracking by itself** when someone edits the sample or adds a partner (or switches rent/own) in a plan that
   isn't tracked. "They're right" stores the list, never null, or a partner added later counts as real.
+- **`lifelongIncome`:** pension-type ("other") income that reaches the plan's last counted year is sent to the engine without an end, so it
+  lasts through a longer run. It never changes a plan that ends at `endAge`.
 - **Show an age past `endAge` with the partner's** (`cvAgeBoth`).
 - **The "wait until 70" move carries `claim`**: the exact ages it scored. Buttons and dials must use it, not assume "both".
 - **`userJobDraw` / `spouseJobDraw` are display only.** Blocking that money was tried and gave perverse scores.
-- **Example tags** come from `compassTouched` (a list of keys, new plans only; null = not tracked), never from the plan. A new
+- **Example tags** come from `compassTouched` (a list of keys; null = not tracked), never from the plan. A saved file carries the open ones as
+  top-level `examples`, beside `params`, and `touchedFromFile` reads them back. A new
   box holding a personal figure needs `ex="key"` on both layouts and an entry in `plan-refresh.js`.
 - **`compassWhatChanged`** holds the "New in this version" notes for a plan saved before V20.3. `whatChanged` returns nothing when no
   score rule applies, and two sweeps of 500 random saved plans found no unannounced change. A future score change needs its own id here.

@@ -178,7 +178,7 @@
           let rec = retireMoveRef.current;
           if (io._justLoaded) {
             io._justLoaded = false; rec = null; clearWizardPosition();
-            storeTouched(null); storeChanged(io._pendingChanged || []); io._pendingChanged = null;   // V20.3
+            storeTouched(io._pendingTouched || null); storeChanged(io._pendingChanged || []); io._pendingChanged = io._pendingTouched = null;   // V20.3
           } else if (startingNew.current) { startingNew.current = false; storeTouched([]); storeChanged([]); }
           else {
             const list = window.PlanRefresh.touch(touchedRef.current, prev, norm.params, window.MockEngine.DEFAULTS);
@@ -362,6 +362,7 @@
       // V20.3: shared with every screen (retire-ui.jsx CvPlan). isSample: nothing has been changed yet, and the
       // screens already carry their own "Sample plan" label.
       const left = window.PlanRefresh.examplesLeft(params, touched, window.MockEngine.DEFAULTS);
+      if (window.CompassIO) window.CompassIO._examples = left.map(x => x.key);   // goes into a saved file, beside the plan
       const plan = {
         left, isSample: !own, saveOk, changed,
         isExample: (k) => left.some(x => x.key === k),

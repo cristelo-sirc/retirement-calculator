@@ -31,7 +31,7 @@ function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 
   const plan = React.useContext(window.CvPlan);
   const example = !!(ex && plan && plan.isExample(ex));
   return (
-    <div data-ex={ex}>
+    <div data-ex={ex} data-box="">
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
         <span style={{ fontFamily: cvi.body, fontSize: 12, letterSpacing: '0.1em',
           textTransform: 'uppercase', color: cvi.ink70 }}>{label}</span>
@@ -474,7 +474,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                 {params.enablePartTime && params.partTimeIncome > 0 && <CSelect field="partTimeType" label="What kind of income?" value={params.partTimeType} onChange={v => update('partTimeType', v)} theme={theme}
                   options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
                 {params.enablePartTime && <CField field="partTimeStartAge" label="From your age" value={params.partTimeStartAge} min={params.currentAge} max={lastAge} onChange={v => update('partTimeStartAge', v)} theme={theme} />}
-                {params.enablePartTime && <CField field="partTimeEndAge" label="To your age" value={params.partTimeEndAge} min={params.partTimeStartAge} max={lastAge} onChange={v => update('partTimeEndAge', v)} theme={theme} note={noteFor('partTimeEndAge')} />}
+                {params.enablePartTime && <CField field="partTimeEndAge" label="To your age" value={params.partTimeEndAge} min={params.partTimeStartAge} max={lastAge} onChange={v => update('partTimeEndAge', v)} theme={theme} note={noteFor('partTimeEndAge')} hint={window.cvLifelongHint(params)} />}
               </CSub>
               {partner && (
                 <CSub title="Partner's part-time income">

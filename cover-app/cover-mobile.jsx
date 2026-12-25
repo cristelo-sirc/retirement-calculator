@@ -52,7 +52,7 @@
     const plan = React.useContext(window.CvPlan);
     const example = !!(ex && plan && plan.isExample(ex));
     return (
-      <div data-ex={ex} style={{ marginBottom: 22 }}>
+      <div data-ex={ex} data-box="" style={{ marginBottom: 22 }}>
         <FieldHead field={field} label={label} ex={ex} />
         <window.NumericStepper label={label} value={value} onChange={onChange} min={min} max={max}
           onSame={example ? () => plan.confirm(ex) : undefined}
@@ -232,6 +232,7 @@
 
   // ── Results view ──────────────────────────────────────────────────────────
   function CoverView({ results, vc, partner, dirty, goQuiz, params, setParams, retireWarnings }) {
+    const plan = React.useContext(window.CvPlan);   // V20.3
     // V19.3: exact move deltas at the FULL path count, from the same computeMoves
     // source the desktop Results cards and Try Changes bars read.
     const moves = React.useMemo(() => ME.computeMoves(params, results.successRate), [params, results]);
@@ -259,7 +260,7 @@
             {window.InfoTip && window.CV_CHANCE_TOOLTIP && <window.InfoTip text={window.cvChanceTooltip ? window.cvChanceTooltip(params) : window.CV_CHANCE_TOOLTIP} label="how the score counts" theme={cm} />}
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
-            <span style={{ fontFamily: cm.display, fontSize: 150, lineHeight: 0.84, color: cm.ink,
+            <span data-score="" style={{ fontFamily: cm.display, fontSize: 150, lineHeight: 0.84, color: cm.ink,
               letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', transition: 'color 300ms' }}>{results.successRate}</span>
             <span style={{ fontFamily: cm.display, fontSize: 30, color: cm.ink50, marginTop: 14 }}>/100</span>
           </div>
@@ -281,7 +282,7 @@
           {window.CoverConflictNote && <window.CoverConflictNote params={params} compact />}
           {window.CoverScoreDetails && <window.CoverScoreDetails results={results} compact />}
           <p style={{ fontSize: 14, lineHeight: 1.55, color: cm.ink70, margin: '0 auto', maxWidth: 300,
-            textWrap: 'pretty' }}>{dirty ? results.verdictBlurb : 'These are example numbers, not yours yet. Enter your data and this fills in with your real plan.'}</p>
+            textWrap: 'pretty' }}>{dirty ? window.cvBlurb(plan, results) : 'These are example numbers, not yours yet. Enter your data and this fills in with your real plan.'}</p>
           {!dirty && (
             <button onClick={goQuiz} style={{ marginTop: 16, padding: '13px 22px', background: cm.ink,
               color: cm.paper, border: 'none', cursor: 'pointer', fontFamily: cm.body, fontSize: 11.5,
@@ -601,7 +602,7 @@
               {params.enablePartTime && params.partTimeIncome > 0 && <MSelect field="partTimeType" label="What kind of income?" value={params.partTimeType} onChange={v => update('partTimeType', v)}
                 options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
               {params.enablePartTime && <MStep field="partTimeStartAge" label="From your age" value={params.partTimeStartAge} min={params.currentAge} max={lastAge} onChange={v => update('partTimeStartAge', v)} />}
-              {params.enablePartTime && <MStep field="partTimeEndAge" label="To your age" value={params.partTimeEndAge} min={params.partTimeStartAge} max={lastAge} onChange={v => update('partTimeEndAge', v)} note={noteFor('partTimeEndAge')} />}
+              {params.enablePartTime && <MStep field="partTimeEndAge" label="To your age" value={params.partTimeEndAge} min={params.partTimeStartAge} max={lastAge} onChange={v => update('partTimeEndAge', v)} note={noteFor('partTimeEndAge')} hint={window.cvLifelongHint(params)} />}
             </MSub>
             {partner && (
               <MSub title="Partner's part-time income">

@@ -147,12 +147,18 @@ function BoxHint({ text }) {
   if (!text) return null;
   return <div style={{ marginTop: 8, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.45, color: 'rgba(26,24,21,0.7)', textWrap: 'pretty' }}>{text}</div>;
 }
+// After a tap that removes its own button, keyboard and screen-reader users land here instead of at the top of the page.
+function cvFocus(el) {
+  if (!el) return;
+  el.tabIndex = -1; el.style.outline = 'none'; el.focus({ preventScroll: true });
+}
+window.cvFocus = cvFocus;
 function BoxAsk({ ask }) {
   if (!ask) return null;
   return (
     <div role="note" style={{ marginTop: 8, borderLeft: '2px solid #9c4b3e', paddingLeft: 9, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.45, color: '#1a1815' }}>
       {ask.text}
-      <button type="button" onClick={ask.apply} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: '0 14px', cursor: 'pointer',
+      <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); ask.apply(); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: '0 14px', cursor: 'pointer',
         border: '1px solid #1a1815', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}>{ask.button}</button>
     </div>
   );
@@ -315,6 +321,9 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
     if (reason === 'precision') return (precision === 0 ? 'Use a whole number.'
       : `Use no more than ${precision} decimal place${precision === 1 ? '' : 's'}.`) + kept;
     if (reason === 'number') return 'Use digits only' + (max >= 10000 ? ', like 72000.' : '.') + kept;
+    // A box says what it wants: "$2,150" typed as monthly spending gets "a yearly amount", not just a range.
+    const per = /\/ ?yr\b/i.test(label) ? 'yearly amount' : /\/ ?mo\b/i.test(label) ? 'monthly amount' : null;
+    if (per && format) return `Enter a ${per} from ${format(min)} to ${format(max)}.` + kept;
     return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}.` + kept;
   };
 

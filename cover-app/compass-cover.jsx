@@ -775,11 +775,15 @@ function cvWhatIfRows(results) {
     // The finished row names who dies, how old the other is then, and how long the money has to last. A score that
     // doesn't fall is explained, so it can't read as "better off alone".
     var s = w && w.survivor, one = s || (cases.length === 1 ? cases[0] : null), you = one && one.who === 'spouse', less = 100 - ME.SURVIVOR.spending;
+    var longer = one && one.who === 'user' ? one.endAge - ME.planEndAge(p) : 0;
     rows.push(Object.assign({ key: 'survivor', label: !one ? 'If one of you died at ' + Math.min.apply(null, cases.map(function (c) { return c.age; })) : (you ? 'If your partner died at ' : 'If you died at ') + one.age,
       body: (!one ? 'The other keeps the bigger Social Security check and half of any pension, and spends ' + less + '% less.'
         : (you ? 'You, then ' : 'Your partner, then ') + one.otherAge + (you ? ', keep' : ', keeps') + ' the bigger Social Security check and half of any pension, ' +
           (you ? 'spend ' : 'spends ') + less + '% less, and ' + (you ? 'need' : 'needs') + ' the money to last to ' + p.endAge + '.') +
-        (s && cases.length > 1 ? ' This is the harder of the two cases.' : '') + (s && s.rate >= w.base ? ' The score isn\u2019t lower because one person spends less.' : '') }, side(s)));
+        (s && cases.length > 1 ? ' This is the harder of the two cases.' : '') +
+        // Years the main score leaves out would read as the cost of the death, so that comparison isn't made.
+        (one && longer > 0 ? ' Your main score stops ' + longer + (longer === 1 ? ' year' : ' years') + ' sooner, when your partner is ' + (p.endAge - longer) + ', so the two don\u2019t compare.' : '') +
+        (s && longer === 0 && s.rate > w.base ? ' It\u2019s higher because one person spends less.' : '') }, s && longer > 0 ? { value: String(s.rate), vs: 'to age ' + p.endAge } : side(s)));
   }
   if (hasSS && !(w && !w.ssCut)) {
     rows.push(Object.assign({ key: 'ssCut', label: 'If Social Security is cut',
@@ -820,7 +824,7 @@ window.CoverWhatIf = CoverWhatIf;
 // what this release changed for a plan saved before it. Both read the shell's shared state (CvPlan).
 function CvTopNote({ kicker, compact, children }) {
   return (
-    <div role="note" style={{ borderLeft: `3px solid ${cvStyles.clay}`, background: cvStyles.paperWarm, padding: compact ? '12px 14px' : '14px 18px',
+    <div role="note" data-note="" style={{ borderLeft: `3px solid ${cvStyles.clay}`, background: cvStyles.paperWarm, padding: compact ? '12px 14px' : '14px 18px',
       textAlign: 'left', margin: compact ? '0 0 14px' : '20px auto 0', maxWidth: compact ? 'none' : 520,
       fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink }}>
       <div style={{ fontSize: 13, color: cvStyles.clay, fontWeight: 600, marginBottom: 4 }}>{kicker}</div>
@@ -836,6 +840,17 @@ function cvExamplesText(left) {
   return 'This score still uses our example for ' + (shown.length > 1 ? shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1] : shown[0]) + '.';
 }
 window.cvExamplesText = cvExamplesText;
+// The verdict sentence, held back while the score still leans on examples ("You can likely retire as planned").
+function cvBlurb(plan, results) {
+  return plan && plan.left.length && !plan.isSample ? 'Part of this plan is still our example, so don\u2019t lean on the score yet.' : results.verdictBlurb;
+}
+window.cvBlurb = cvBlurb;
+// Under "To your age" for pension-type income that lasts to the end: a longer plan carries it on.
+function cvLifelongHint(p) {
+  var end = window.MockEngine.planEndAge(p);
+  return window.MockEngine.lifelongIncome(p, false) && end > p.endAge ? 'Counted for life: it goes on to the end of the plan, when you\u2019re ' + end + '.' : null;
+}
+window.cvLifelongHint = cvLifelongHint;
 function CoverExamplesNote({ compact, onFill }) {
   const plan = React.useContext(window.CvPlan), left = plan ? plan.left : [];
   if (!left.length || plan.isSample) return null;
@@ -848,7 +863,7 @@ function CoverExamplesNote({ compact, onFill }) {
       {cvExamplesText(left)}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
         <button type="button" onClick={fill} style={cvNoteBtn(true)}>Enter mine</button>
-        <button type="button" onClick={plan.confirmAll} style={cvNoteBtn(false)}>{left.length === 1 ? 'It\u2019s right for me' : 'They\u2019re right for me'}</button>
+        <button type="button" onClick={() => { window.cvFocus(document.querySelector('[data-score]')); plan.confirmAll(); }} style={cvNoteBtn(false)}>{left.length === 1 ? 'It\u2019s right for me' : 'They\u2019re right for me'}</button>
       </div>
     </CvTopNote>
   );
@@ -859,16 +874,16 @@ function CoverChangedNote({ params, setParams, compact }) {
   const items = plan ? plan.changed.map(id => ({ id: id, text: window.PlanRefresh.changeText(id, params, window.MockEngine) })).filter(x => x.text) : [];
   if (!items.length) return null;
   // The note says what the button did and offers the way back; it used to vanish while the score fell.
-  const cover = (on) => { setParams(p => ({ ...p, coverPartner: on })); plan.swapChanged(on ? 'partner' : 'partnerOn', on ? 'partnerOn' : 'partner'); };
+  const cover = (on, e) => { window.cvFocus(e.currentTarget.closest('[data-note]')); setParams(p => ({ ...p, coverPartner: on })); plan.swapChanged(on ? 'partner' : 'partnerOn', on ? 'partnerOn' : 'partner'); };
   return (
     <CvTopNote compact={compact} kicker={'New in this version of Compass'}>
       {items.map(x => (
         <div key={x.id} style={{ marginBottom: 8 }}>{x.text}
-          {x.id === 'partner' && <button type="button" onClick={() => cover(true)} style={{ ...cvNoteBtn(true), display: 'block', marginTop: 6 }}>Cover my partner to {params.endAge}</button>}
-          {x.id === 'partnerOn' && <button type="button" onClick={() => cover(false)} style={{ ...cvNoteBtn(false), display: 'block', marginTop: 6 }}>Undo</button>}
+          {x.id === 'partner' && <button type="button" onClick={(e) => cover(true, e)} style={{ ...cvNoteBtn(true), display: 'block', marginTop: 6 }}>Cover my partner to {params.endAge}</button>}
+          {x.id === 'partnerOn' && <button type="button" onClick={(e) => cover(false, e)} style={{ ...cvNoteBtn(false), display: 'block', marginTop: 6 }}>Undo</button>}
         </div>
       ))}
-      <button type="button" onClick={plan.dismissChanged} style={cvNoteBtn(!items.some(x => x.id === 'partner'))}>Got it</button>
+      <button type="button" onClick={() => { window.cvFocus(document.querySelector('[data-score]')); plan.dismissChanged(); }} style={cvNoteBtn(!items.some(x => x.id === 'partner'))}>Got it</button>
     </CvTopNote>
   );
 }
@@ -952,6 +967,8 @@ window.CompassIO = {
     return JSON.stringify({
       schema: this.SCHEMA, version: '20.3',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
+      // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
+      examples: this._examples && this._examples.length ? this._examples : undefined,
       params: params || {}
     }, null, 2);
   },
@@ -1009,6 +1026,7 @@ window.CompassIO = {
     res.commit = function () {
       self._pendingSavedAt = window.PlanRefresh.fileEditStamp(obj);
       self._pendingChanged = window.PlanRefresh.whatChanged(raw, ME);   // V20.3: a file from before it
+      self._pendingTouched = window.PlanRefresh.touchedFromFile(obj.examples);
       // V19.20 (F1, F6): tells the app shell's setParams boundary that the next write is a
       // DIFFERENT plan, so the old plan's retirement-age record and wizard position are dropped.
       self._justLoaded = true;
@@ -1240,6 +1258,7 @@ function CoverDesktop(props) {
   const fmt = window.MockEngine.formatCurrency;
   const vc = cvVerdictColor(results.verdict);
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
+  const plan = React.useContext(window.CvPlan);   // V20.3
   // V19.1: Cover is read-only — tapping a move card opens Try Changes with that exact
   // move staged as an unpublished draft (props.onOpenRework, wired in the app shell).
   // Falls back to a plain nav if the shell didn't wire staging.
@@ -1265,7 +1284,7 @@ function CoverDesktop(props) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 34 }}>
             <CoverLine kicker={dirty ? 'The Verdict' : 'Sample Verdict'}
               title={`${dirty ? 'Your plan' : 'This sample plan'} is ${results.verdictWord.toLowerCase()}${cvCutsMeaningful(results) ? ', with spending cuts' : ''}.`}
-              body={dirty ? results.verdictBlurb : 'These are example numbers, not yours yet. Enter your data and these results fill in with your real plan.'}
+              body={dirty ? cvBlurb(plan, results) : 'These are example numbers, not yours yet. Enter your data and these results fill in with your real plan.'}
               accent={vc} big />
             <CoverGlance params={params} results={results} />
             {/* V19.13 (Release 2a): the teaser hides entirely when no move clears the
@@ -1300,7 +1319,7 @@ function CoverDesktop(props) {
               {/* V19.9 (A6): clamp the giant score so it scales down toward the 769px breakpoint
                   (where a fixed 360px dominated the two-column layout) but still reads 360px on a
                   wide desktop. */}
-              <div style={{ fontFamily: cvStyles.display, fontSize: 'clamp(200px, 26vw, 360px)', lineHeight: 0.82,
+              <div data-score="" style={{ fontFamily: cvStyles.display, fontSize: 'clamp(200px, 26vw, 360px)', lineHeight: 0.82,
                 color: cvStyles.ink, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums',
                 transition: 'color 300ms' }}>{results.successRate}</div>
               <div style={{ fontFamily: cvStyles.display, fontSize: 'clamp(40px, 5vw, 64px)', color: cvStyles.ink50,
@@ -1975,7 +1994,9 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
   // V20.3: a plan someone began and left. Greeting it with a score and "as you last saved it" passed Compass's
   // example numbers off as theirs.
   const plan = React.useContext(window.CvPlan), left = plan ? plan.left : [];
-  const unfinished = hasSession && left.length > 0 && (!resultsReady || left.length > 3);
+  const unfinished = hasSession && left.length > 0;
+  // Nearly there: a few boxes, or only the ones a new partner (or rent/own) brought. The rest is a real plan.
+  const partnerOnly = left.length > 0 && left.every(e => e.added === 'two'), nearly = left.length < 4 || left.every(e => e.added);
   const ME = window.MockEngine;
   const fmt = ME.formatCurrency;
   const [err, setErr] = React.useState('');
@@ -2098,15 +2119,19 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <div style={{ flex: 1, marginTop: 'clamp(28px,6vw,52px)' }}>
         <div style={{ ...cvKicker, marginBottom: 14 }}>Welcome back</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 'clamp(34px,8vw,54px)', lineHeight: 1.05,
-          letterSpacing: '-0.01em', margin: '0 0 16px' }}>You&rsquo;ve started a plan.</h1>
+          letterSpacing: '-0.01em', margin: '0 0 16px' }}>{nearly ? 'Your plan is nearly done.' : 'You\u2019ve started a plan.'}</h1>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 430, margin: '0 0 32px' }}>
-          {left.length === 1 ? 'One number is still our example.' : left.length + ' numbers are still our examples.'} Add yours and the score will be about you.
+          {partnerOnly && left.length > 3 ? left.length + ' of your partner\u2019s numbers are still our examples.'
+            : left.length === 1 ? 'One number is still our example: ' + left[0].label + '.'
+            : left.length + ' numbers are still our examples' + (left.length < 4 ? ': ' + left.map(e => e.label).join(', ') + '.' : '.')}
+          {nearly ? ' Everything else is as you left it.' : ' Add yours and the score will be about you.'}
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 430 }}>
           <ActionButton primary onClick={onResume} title="Keep going" note={'Next: ' + left[0].label} glyph="&rarr;" />
           <ActionButton primary={false} onClick={onContinue} title="See results anyway" note="Uses our examples for the rest" glyph="&rarr;" />
         </div>
         <div style={{ marginTop: 16, display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+          {nearly && resultsReady && <button onClick={onUpdate} style={cvWelcomeLink}>Update my numbers</button>}
           <button onClick={doLoad} style={cvWelcomeLink}>Load a saved file</button>
           <button onClick={onStartNew} style={cvWelcomeLink}>Start over</button>
         </div>

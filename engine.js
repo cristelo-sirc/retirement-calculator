@@ -2218,7 +2218,9 @@
                         const goneClaim = userGone ? params.userClaimAge : params.spouseClaimAge;
                         const liveAge = userGone ? spouseCurrentAge : currentYearAge;
                         const ownCheck = userGone ? spouseSSBenefit : userSSBenefit;
-                        const goneCheck = calculateOwnBenefitAtClaiming(gonePIA, goneClaim, FRA);
+                        // Months the earnings test held back were restored to that person at 67, and count here too.
+                        const goneCheck = calculateSSBenefit(gonePIA, goneClaim, Math.max(FRA, params.survivorAge), FRA, SS_COLA, 0, Infinity, inflation,
+                            userGone ? userSSCreditMonths : spouseSSCreditMonths);
                         const liveEarnings = userGone ? spouseTestEarnings : userTestEarnings;
                         if (survivorFactor === null && (liveAge >= FRA || (liveAge >= 60 && liveEarnings <= ssLimitNominal))) {
                             survivorFactor = 1 - 0.285 * Math.max(0, FRA - liveAge) / 7;

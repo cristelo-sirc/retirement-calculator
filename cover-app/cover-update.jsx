@@ -101,7 +101,7 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
   const msgId = 'cvu-' + name + '-msg';
   const [inBox, setInBox] = React.useState(false);   // V20.3: don't question a number that is still being typed
   return (
-    <div style={{ padding: isMobile ? '13px 0' : '16px 0', borderBottom: `1px solid ${cvu.rule}` }}>
+    <div data-box="" style={{ padding: isMobile ? '13px 0' : '16px 0', borderBottom: `1px solid ${cvu.rule}` }}>
       <label htmlFor={'cvu-' + name} style={{ fontSize: isMobile ? 13.5 : 14.5, fontWeight: 500, display: 'block' }}>
         {meta.label}
       </label>
@@ -150,6 +150,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
   const PR = window.PlanRefresh;
   const ME = window.MockEngine;
   const fmt = ME.formatCurrency;
+  const plan = React.useContext(window.CvPlan), left = plan ? plan.left.length : 0;   // V20.3
 
   const [isMobile, setIsMobile] = React.useState(window.innerWidth < 769);
   React.useEffect(() => {
@@ -401,6 +402,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
               (changedList.length
                 ? 'You changed ' + changedList.length + (changedList.length === 1 ? ' figure' : ' figures') + '; the rest you confirmed unchanged.'
                 : 'You confirmed every figure unchanged.') +
+              (left ? (left === 1 ? ' One number is' : ' ' + left + ' numbers are') + ' still our example' + (left === 1 ? '.' : 's.') : '') +
               (adjustedList.length ? ' Compass also adjusted ' + adjustedList.length +
                 (adjustedList.length === 1 ? ' figure' : ' figures') + ' to keep your plan in order — see below.' : '')
             : ''}
