@@ -209,7 +209,7 @@ test('V20.1: the falls-behind notice shows only when the calendar passes the fig
 
 test('V20.1: a help bubble always fits the screen, wherever its icon sits', () => {
   const Babel = require('../vendor/babel.min.js');
-  const ctx = { window: {}, React: {}, console };
+  const ctx = { window: {}, React: { createContext: () => ({}) }, console };
   vm.createContext(ctx);
   vm.runInContext(Babel.transform(read('cover-app', 'retire-ui.jsx'), { presets: ['react'] }).code, ctx);
   const shift = ctx.window.infoTipShift, WIDE = 232;
@@ -246,7 +246,7 @@ test('V20.1: the app shell connects the reminder, and opening the plan does not 
   // A stored plan that can't be opened is never replaced by the sample: the read falls back to the plain
   // V20.0 way, and if even that fails the first write is skipped.
   assert.match(shell, /catch \(e\) \{ return text \? window\.MockEngine\.normalizeParams\(JSON\.parse\(text\)\)\.params : null; \}/);
-  assert.match(shell, /if \(firstPersist\.current && unreadable\.current\) \{ firstPersist\.current = false; return; \}[^\n]*\n\s*const text = JSON\.stringify\(params\);[\s\S]{0,260}?localStorage\.setItem\(SAVE_KEY, text\);/);
+  assert.match(shell, /if \(firstPersist\.current && unreadable\.current\) \{ firstPersist\.current = false; return; \}[^\n]*\n\s*const text = JSON\.stringify\(params\);[\s\S]{0,400}?localStorage\.setItem\(SAVE_KEY, text\);/);
   // Never inside the plan or a saved file.
   assert.ok(!Object.keys(D).some(k => /year/i.test(k) && /done/i.test(k)));
   assert.doesNotMatch(W.CompassIO.buildPlanJSON(D), /yearly/i);

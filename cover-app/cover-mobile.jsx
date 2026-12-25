@@ -25,7 +25,7 @@
     textTransform: 'uppercase', color: cm.ink70 };
 
   // ── Field primitives (full-width, 44px touch targets per the V19.15 handoff) ──
-  function FieldHead({ field, label }) {
+  function FieldHead({ field, label, ex }) {
     const info = field && FIELD_INFO[field];
     return (
       <div style={{ marginBottom: 7 }}>
@@ -33,6 +33,7 @@
           <span style={{ fontFamily: cm.body, fontSize: 12, letterSpacing: '0.1em',
             textTransform: 'uppercase', color: cm.ink70 }}>{label}</span>
           {info && <InfoTip field={field} label={label} theme={cm} />}
+          <window.ExampleTag k={ex} />
         </div>
         {info && <div style={{ fontSize: 12, lineHeight: 1.4, color: cm.ink70, marginTop: 3,
           textWrap: 'pretty' }}>{info.help}</div>}
@@ -46,25 +47,31 @@
     alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: '0 0 auto', fontFamily: cm.body };
 
   // V19.22 (F9): `note` is a linked-settings conflict from PlanRefresh.findConflicts, shown under the box.
-  function MStep({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, format, suffix, note }) {
+  // V20.3: `ex`, `hint` and `ask` as on desktop (CField).
+  function MStep({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, format, suffix, note, hint, ask, ex }) {
+    const plan = React.useContext(window.CvPlan);
+    const example = !!(ex && plan && plan.isExample(ex));
     return (
       <div style={{ marginBottom: 22 }}>
-        <FieldHead field={field} label={label} />
+        <FieldHead field={field} label={label} ex={ex} />
         <window.NumericStepper label={label} value={value} onChange={onChange} min={min} max={max}
+          onSame={example ? () => plan.confirm(ex) : undefined}
           step={step} precision={precision} suffix={suffix} format={format} buttonStyle={mStepBtn}
           rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             borderBottom: `1px solid ${cm.ink}`, paddingBottom: 8 }}
           inputStyle={{ width: '100%', minWidth: 0, margin: '0 10px', padding: '3px 4px', border: 'none',
-            borderRadius: 2, textAlign: 'center', fontFamily: cm.display, fontSize: 28, color: cm.ink,
+            borderRadius: 2, textAlign: 'center', fontFamily: cm.display, fontSize: 28, color: example ? cm.ink50 : cm.ink,
             fontVariantNumeric: 'tabular-nums', cursor: 'text' }}
           errorStyle={{ marginTop: 7, color: cm.clay, fontSize: 11, lineHeight: 1.35 }} />
         {note && <div role="note" style={{ marginTop: 8, borderLeft: `2px solid ${cm.clay}`, paddingLeft: 9,
           color: cm.ink, fontSize: 13, lineHeight: 1.45 }}>{note}</div>}
+        <window.BoxAsk ask={ask} />
+        <window.BoxHint text={hint} />
       </div>
     );
   }
 
-  function MToggle({ field, label, value, onChange }) {
+  function MToggle({ field, label, value, onChange, hint }) {
     return (
       <div style={{ marginBottom: 22 }}>
         <FieldHead field={field} label={label} />
@@ -78,6 +85,7 @@
           </span>
           <span style={{ fontFamily: cm.display, fontSize: 19, color: cm.ink }}>{value ? 'On' : 'Off'}</span>
         </button>
+        <window.BoxHint text={hint} />
       </div>
     );
   }
@@ -266,6 +274,8 @@
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
               {window.cvGuardrailLine(results)}</p>
           )}
+          <window.CoverExamplesNote compact onFill={goQuiz} />
+          <window.CoverChangedNote params={params} setParams={setParams} compact />
           {window.CoverScoreAlert && <window.CoverScoreAlert results={results} compact />}
           {window.CoverRetireNote && <window.CoverRetireNote warnings={retireWarnings} compact />}
           {window.CoverConflictNote && <window.CoverConflictNote params={params} compact />}
@@ -299,6 +309,7 @@
         </section>
 
         <MOutcomes results={results} />
+        <window.CoverWhatIf results={results} compact />
 
         <section>
           {/* V19.13 (Release 2a): dynamic count + honest empty state, matching desktop. */}
@@ -370,13 +381,15 @@
     const conflicts = window.PlanRefresh.findConflicts(params);
     const noteFor = k => window.PlanRefresh.conflictNote(conflicts, k);
     // V20.2: see cover-inputs.jsx.
-    const partnerLastAge = Math.min(110, Math.max(params.endAge, params.spouseAge + (params.endAge - params.currentAge)));
+    const lastAge = window.PlanRefresh.planEndAge(params);   // V20.3: see cover-inputs.jsx
+    const partnerLastAge = Math.max(params.endAge, window.PlanRefresh.partnerAgeAtEnd(params));
     const [chapter, setChapter] = React.useState(loadChapter);
     const [visited, setVisited] = React.useState(loadVisited);
     const [sheet, setSheet] = React.useState(false);
     const scrollRef = React.useRef(null);
 
     const goTo = (i) => {
+    if (window.NumericEntry.takeRejection()) return;   // V20.3: let them read why the number wasn't kept
       const next = Math.max(0, Math.min(chapters.length - 1, i));
       setVisited(prev => {
         const v = prev.includes(chapter) ? prev : [...prev, chapter];
@@ -390,6 +403,7 @@
     React.useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [chapter]);
 
     const finish = () => {
+    if (window.NumericEntry.takeRejection()) return;   // V20.3: let them read why the number wasn't kept
       setVisited(prev => {
         const v = prev.includes(chapter) ? prev : [...prev, chapter];
         storeChapter(chapter, v);
@@ -468,21 +482,23 @@
 
           {/* ── Chapter 1 · The people (flat) ── */}
           {chapter === 0 && (<React.Fragment>
-            <MStep field="currentAge" label="Your age" value={params.currentAge} onChange={v => update('currentAge', v)} min={20} max={85} />
-            <MStep field="retireAge" label="You retire at" value={params.retireAge} onChange={v => update('retireAge', v)} note={noteFor('retireAge')} min={params.currentAge + 1} max={80} />
+            <MStep ex="currentAge" field="currentAge" label="Your age" value={params.currentAge} onChange={v => update('currentAge', v)} min={20} max={85} />
+            <MStep ex="retireAge" field="retireAge" label="You retire at" value={params.retireAge} onChange={v => update('retireAge', v)} note={noteFor('retireAge')} min={params.currentAge + 1} max={80} />
             <MStep field="endAge" label="Plan to age" value={params.endAge} onChange={v => update('endAge', v)} min={params.retireAge + 1} max={110} />
-            {partner && <MStep field="spouseAge" label="Partner's age" value={params.spouseAge} onChange={v => update('spouseAge', v)} min={20} max={85} />}
-            {partner && <MStep field="spouseRetireAge" label="Partner retires at" value={params.spouseRetireAge} onChange={v => update('spouseRetireAge', v)} note={noteFor('spouseRetireAge')} min={params.spouseAge + 1} max={80} />}
+            {partner && <MStep ex="spouseAge" field="spouseAge" label="Partner's age" value={params.spouseAge} onChange={v => update('spouseAge', v)} min={20} max={85} />}
+            {partner && <MStep ex="spouseRetireAge" field="spouseRetireAge" label="Partner retires at" value={params.spouseRetireAge} onChange={v => update('spouseRetireAge', v)} note={noteFor('spouseRetireAge')} min={params.spouseAge + 1} max={80} />}
+            {partner && params.spouseAge < params.currentAge && <MToggle field="coverPartner" label={'Cover your partner to ' + params.endAge + ' too'} value={params.coverPartner} onChange={v => update('coverPartner', v)}
+              hint={params.coverPartner ? 'The plan runs until you\u2019re ' + lastAge + ' and your partner is ' + params.endAge + '.' : 'The plan ends when your partner is ' + window.PlanRefresh.partnerAgeAtEnd(params) + '.'} />}
           </React.Fragment>)}
 
           {/* ── Chapter 2 · What you've saved ── */}
           {chapter === 1 && (<React.Fragment>
             <MSub title="Accounts">
-              <MStep field="preTax" label={partner ? 'Your pre-tax (401k/IRA)' : 'Pre-tax (401k/IRA)'} value={params.userPreTax} step={10000} min={0} max={20000000} onChange={v => update('userPreTax', v)} format={money} />
-              <MStep field="roth" label={partner ? 'Your Roth' : 'Roth'} value={params.userRoth} step={10000} min={0} max={20000000} onChange={v => update('userRoth', v)} format={money} />
-              <MStep field="taxable" label={partner ? 'Taxable (joint)' : 'Taxable'} value={params.taxable} step={10000} min={0} max={20000000} onChange={v => update('taxable', v)} format={money} />
-              {partner && <MStep field="spousePreTax" label="Partner's pre-tax" value={params.spousePreTax} step={10000} min={0} max={20000000} onChange={v => update('spousePreTax', v)} format={money} />}
-              {partner && <MStep field="spouseRoth" label="Partner's Roth" value={params.spouseRoth} step={10000} min={0} max={20000000} onChange={v => update('spouseRoth', v)} format={money} />}
+              <MStep ex="userPreTax" field="preTax" label={partner ? 'Your pre-tax (401k/IRA)' : 'Pre-tax (401k/IRA)'} value={params.userPreTax} step={10000} min={0} max={20000000} onChange={v => update('userPreTax', v)} format={money} />
+              <MStep ex="userRoth" field="roth" label={partner ? 'Your Roth' : 'Roth'} value={params.userRoth} step={10000} min={0} max={20000000} onChange={v => update('userRoth', v)} format={money} />
+              <MStep ex="taxable" field="taxable" label={partner ? 'Taxable (joint)' : 'Taxable'} value={params.taxable} step={10000} min={0} max={20000000} onChange={v => update('taxable', v)} format={money} />
+              {partner && <MStep ex="spousePreTax" field="spousePreTax" label="Partner's pre-tax" value={params.spousePreTax} step={10000} min={0} max={20000000} onChange={v => update('spousePreTax', v)} format={money} />}
+              {partner && <MStep ex="spouseRoth" field="spouseRoth" label="Partner's Roth" value={params.spouseRoth} step={10000} min={0} max={20000000} onChange={v => update('spouseRoth', v)} format={money} />}
             </MSub>
             {/* V20.0 (S4): Rule of 55, shown only to someone retiring at 54-59 with pre-tax savings. */}
             {((window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'user')) || (window.MockEngine.rule55Relevant && window.MockEngine.rule55Relevant(params, 'spouse'))) && (
@@ -498,17 +514,17 @@
             <MSub title="One-time windfall">
               <MToggle field="windfall" label="One-time windfall" value={params.enableWindfall} onChange={v => update('enableWindfall', v)} />
               {params.enableWindfall && <MStep field="windfallAmount" label="Amount" value={params.windfallAmount} step={10000} min={0} max={5000000} onChange={v => update('windfallAmount', v)} format={money} />}
-              {params.enableWindfall && <MStep field="windfallAge" label="At age" value={params.windfallAge} min={params.currentAge} max={params.endAge - 1} onChange={v => update('windfallAge', v)} note={noteFor('windfallAge')} />}
+              {params.enableWindfall && <MStep field="windfallAge" label="At age" value={params.windfallAge} min={params.currentAge} max={lastAge - 1} onChange={v => update('windfallAge', v)} note={noteFor('windfallAge')} />}
             </MSub>
           </React.Fragment>)}
 
           {/* ── Chapter 3 · Salary & contributions ── */}
           {chapter === 2 && (<React.Fragment>
             <MSub title="You">
-              <MStep field="salary" label={partner ? 'Your salary' : 'Salary'} value={params.salary} step={5000} min={0} max={1000000} onChange={v => update('salary', v)} note={!(params.salary > 0) ? noteFor('retireAge') : undefined} format={money} />
+              <MStep ex="salary" field="salary" label={partner ? 'Your salary' : 'Salary'} value={params.salary} step={5000} min={0} max={1000000} onChange={v => update('salary', v)} note={!(params.salary > 0) ? noteFor('retireAge') : undefined} format={money} />
               {params.salary > 0 && <MToggle field="jobNoSS" label="This job doesn't pay into Social Security" value={params.jobNoSS} onChange={v => update('jobNoSS', v)} />}
               <MStep field="salaryGrowth" label={partner ? 'Your expected annual pay increase' : 'Expected annual pay increase'} value={params.salaryGrowth} step={0.1} min={0} max={10} onChange={v => update('salaryGrowth', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
-              <MStep field="savingsRate" label="Your contribution rate" value={params.savingsRate} min={0} max={60} precision={2} onChange={v => update('savingsRate', v)} suffix="%" />
+              <MStep ex="savingsRate" field="savingsRate" label="Your contribution rate" value={params.savingsRate} min={0} max={60} precision={2} onChange={v => update('savingsRate', v)} suffix="%" />
               {params.currentAge >= 50 && <MStep field="priorYearWages" label="Your prior-year W-2 wages" value={params.priorYearWages} step={5000} min={0} max={1000000} onChange={v => update('priorYearWages', v)} format={money} />}
               <MStep field="employerContributionRate" label="Your employer adds" value={params.employerContributionRate} min={0} max={60} precision={2} onChange={v => update('employerContributionRate', v)} suffix="%" />
               <MSelect field="savingsDest" label="Your contributions go to" value={params.savingsDest} onChange={v => update('savingsDest', v)}
@@ -518,10 +534,10 @@
             </MSub>
             {partner && (
               <MSub title="Your partner">
-                <MStep field="spouseSalary" label="Partner's salary" value={params.spouseSalary} step={5000} min={0} max={1000000} onChange={v => update('spouseSalary', v)} note={!(params.spouseSalary > 0) ? noteFor('spouseRetireAge') : undefined} format={money} />
+                <MStep ex="spouseSalary" field="spouseSalary" label="Partner's salary" value={params.spouseSalary} step={5000} min={0} max={1000000} onChange={v => update('spouseSalary', v)} note={!(params.spouseSalary > 0) ? noteFor('spouseRetireAge') : undefined} format={money} />
                 {params.spouseSalary > 0 && <MToggle field="jobNoSS" label="Partner's job doesn't pay into Social Security" value={params.spouseJobNoSS} onChange={v => update('spouseJobNoSS', v)} />}
                 <MStep field="spouseSalaryGrowth" label="Partner's expected annual pay increase" value={params.spouseSalaryGrowth} step={0.1} min={0} max={10} onChange={v => update('spouseSalaryGrowth', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
-                <MStep field="spouseSavingsRate" label="Partner's contribution rate" value={params.spouseSavingsRate} min={0} max={60} precision={2} onChange={v => update('spouseSavingsRate', v)} suffix="%" />
+                <MStep ex="spouseSavingsRate" field="spouseSavingsRate" label="Partner's contribution rate" value={params.spouseSavingsRate} min={0} max={60} precision={2} onChange={v => update('spouseSavingsRate', v)} suffix="%" />
                 {params.spouseAge >= 50 && <MStep field="spousePriorYearWages" label="Partner's prior-year W-2 wages" value={params.spousePriorYearWages} step={5000} min={0} max={1000000} onChange={v => update('spousePriorYearWages', v)} format={money} />}
                 <MStep field="spouseEmployerContributionRate" label="Partner's employer adds" value={params.spouseEmployerContributionRate} min={0} max={60} precision={2} onChange={v => update('spouseEmployerContributionRate', v)} suffix="%" />
                 <MSelect field="spouseSavingsDest" label="Partner's contributions go to" value={params.spouseSavingsDest} onChange={v => update('spouseSavingsDest', v)}
@@ -535,7 +551,7 @@
           {/* ── Chapter 4 · Spending ── */}
           {chapter === 3 && (<React.Fragment>
             <MSub title="Everyday spending">
-              <MStep field="spending" label="Other spending / yr" value={params.spending} step={5000} min={40000} max={250000} onChange={v => update('spending', v)} format={money} />
+              <MStep ex="spending" field="spending" label="Other spending / yr" value={params.spending} step={5000} min={10000} max={250000} onChange={v => update('spending', v)} format={money} />
             </MSub>
             <MSub title="Healthcare">
               <MStep field="healthcare" label="Healthcare / yr to 65" value={params.healthcare} step={1000} min={0} max={60000} onChange={v => update('healthcare', v)} format={money} />
@@ -545,7 +561,7 @@
             </MSub>
             <MSub title="Later-life changes">
               <MToggle field="spendingReduction" label="Spend less later in life" value={params.enableSpendingReduction} onChange={v => update('enableSpendingReduction', v)} />
-              {params.enableSpendingReduction && <MStep field="spendingReductionAge" label="Slow-down age" value={params.spendingReductionAge} min={params.retireAge} max={params.endAge} onChange={v => update('spendingReductionAge', v)} note={noteFor('spendingReductionAge')} />}
+              {params.enableSpendingReduction && <MStep field="spendingReductionAge" label="Slow-down age" value={params.spendingReductionAge} min={params.retireAge} max={lastAge} onChange={v => update('spendingReductionAge', v)} note={noteFor('spendingReductionAge')} />}
               {params.enableSpendingReduction && <MStep field="spendingReductionPercent" label="Cut spending by" value={params.spendingReductionPercent} min={0} max={60} onChange={v => update('spendingReductionPercent', v)} suffix="%" />}
             </MSub>
             <MSub title="Legacy goal & inflation">
@@ -557,21 +573,22 @@
           {/* ── Chapter 5 · Guaranteed income ── */}
           {chapter === 4 && (<React.Fragment>
             <MSub title="Social Security">
-              <MStep field="ssBenefit" label={partner ? 'Your SS / yr (at 67)' : 'SS / yr (at 67)'} value={params.ssBenefit} step={1000} min={0} max={80000} onChange={v => update('ssBenefit', v)} format={v => '$' + v.toLocaleString()} />
+              <MStep ex="ssBenefit" field="ssBenefit" label={partner ? 'Your SS / yr (at 67)' : 'SS / yr (at 67)'} value={params.ssBenefit} step={1000} min={0} max={80000} onChange={v => update('ssBenefit', v)} format={v => '$' + v.toLocaleString()}
+                  ask={window.cvAskMonthlySS(params, 'ssBenefit', v => update('ssBenefit', v))} hint={window.cvTopUpHint(params, 'ssBenefit')} />
               <MStep field="ssClaimAge" label="You claim SS at" value={params.ssClaimAge} min={62} max={70} onChange={v => update('ssClaimAge', v)} />
-              {partner && <MStep field="spouseSS" label="Partner's SS / yr" value={params.spouseSS} step={1000} min={0} max={80000} onChange={v => update('spouseSS', v)} format={v => '$' + v.toLocaleString()} />}
+              {partner && <MStep ex="spouseSS" field="spouseSS" label="Partner's SS / yr" value={params.spouseSS} step={1000} min={0} max={80000} onChange={v => update('spouseSS', v)} format={v => '$' + v.toLocaleString()}
+                  ask={window.cvAskMonthlySS(params, 'spouseSS', v => update('spouseSS', v))} hint={window.cvTopUpHint(params, 'spouseSS')} />}
               {partner && <MStep field="spouseClaimAge" label="Partner claims at" value={params.spouseClaimAge} min={62} max={70} onChange={v => update('spouseClaimAge', v)} />}
-              {partner && <MToggle field="enableSpousalBenefit" label="Apply SS spousal benefit" value={params.enableSpousalBenefit} onChange={v => update('enableSpousalBenefit', v)} />}
             </MSub>
             <MSub title="Your pension">
               <MStep field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} />
-              {params.pension > 0 && <MStep field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} />}
+              {params.pension > 0 && <MStep field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
               {params.pension > 0 && <MToggle field="pensionCOLA" label="Your pension has COLA" value={params.enablePensionCOLA} onChange={v => update('enablePensionCOLA', v)} />}
             </MSub>
             {partner && (
               <MSub title="Partner's pension">
                 <MStep field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} />
-                {params.spousePension > 0 && <MStep field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} />}
+                {params.spousePension > 0 && <MStep field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
                 {params.spousePension > 0 && <MToggle field="pensionCOLA" label="Partner's pension has COLA" value={params.enableSpousePensionCOLA} onChange={v => update('enableSpousePensionCOLA', v)} />}
               </MSub>
             )}
@@ -580,8 +597,8 @@
               {params.enablePartTime && <MStep field="partTimeIncome" label="Your amount / yr" value={params.partTimeIncome} step={1000} min={0} max={200000} onChange={v => update('partTimeIncome', v)} format={v => '$' + v.toLocaleString()} />}
               {params.enablePartTime && params.partTimeIncome > 0 && <MSelect field="partTimeType" label="What kind of income?" value={params.partTimeType} onChange={v => update('partTimeType', v)}
                 options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
-              {params.enablePartTime && <MStep field="partTimeStartAge" label="From your age" value={params.partTimeStartAge} min={params.currentAge} max={params.endAge} onChange={v => update('partTimeStartAge', v)} />}
-              {params.enablePartTime && <MStep field="partTimeEndAge" label="To your age" value={params.partTimeEndAge} min={params.partTimeStartAge} max={params.endAge} onChange={v => update('partTimeEndAge', v)} note={noteFor('partTimeEndAge')} />}
+              {params.enablePartTime && <MStep field="partTimeStartAge" label="From your age" value={params.partTimeStartAge} min={params.currentAge} max={lastAge} onChange={v => update('partTimeStartAge', v)} />}
+              {params.enablePartTime && <MStep field="partTimeEndAge" label="To your age" value={params.partTimeEndAge} min={params.partTimeStartAge} max={lastAge} onChange={v => update('partTimeEndAge', v)} note={noteFor('partTimeEndAge')} />}
             </MSub>
             {partner && (
               <MSub title="Partner's part-time income">
@@ -600,9 +617,9 @@
             <MSelect field="housingType" label="Own or rent" value={params.housingType} onChange={v => update('housingType', v)}
               options={[{ v: 'own', label: 'Own your home' }, { v: 'rent', label: 'Rent' }]} />
             {params.housingType === 'own' && <MStep field="mortgagePayment" label="Mortgage P&I / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} />}
-            {params.housingType === 'own' && params.mortgagePayment > 0 && <MStep field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={params.endAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} />}
-            {params.housingType === 'own' && <MStep field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} format={v => '$' + v.toLocaleString()} />}
-            {params.housingType === 'rent' && <MStep field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} />}
+            {params.housingType === 'own' && params.mortgagePayment > 0 && <MStep field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={lastAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} />}
+            {params.housingType === 'own' && <MStep ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} format={v => '$' + v.toLocaleString()} />}
+            {params.housingType === 'rent' && <MStep ex="monthlyRent" field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} />}
           </React.Fragment>)}
 
           {/* ── Chapter 7 · Investments ── */}
@@ -617,8 +634,8 @@
             <MSub title="Roth conversions">
               <MToggle field="rothConversion" label="Roth conversions" value={params.enableRothConversion} onChange={v => update('enableRothConversion', v)} />
               {params.enableRothConversion && <MStep field="rothConversionAmount" label="Amount / yr" value={params.rothConversionAmount} step={5000} min={0} max={500000} onChange={v => update('rothConversionAmount', v)} format={v => '$' + v.toLocaleString()} />}
-              {params.enableRothConversion && <MStep field="rothConversionStartAge" label="From age" value={params.rothConversionStartAge} min={params.currentAge} max={params.endAge} onChange={v => update('rothConversionStartAge', v)} />}
-              {params.enableRothConversion && <MStep field="rothConversionEndAge" label="To age" value={params.rothConversionEndAge} min={params.rothConversionStartAge} max={params.endAge} onChange={v => update('rothConversionEndAge', v)} note={noteFor('rothConversionEndAge')} />}
+              {params.enableRothConversion && <MStep field="rothConversionStartAge" label="From age" value={params.rothConversionStartAge} min={params.currentAge} max={lastAge} onChange={v => update('rothConversionStartAge', v)} />}
+              {params.enableRothConversion && <MStep field="rothConversionEndAge" label="To age" value={params.rothConversionEndAge} min={params.rothConversionStartAge} max={lastAge} onChange={v => update('rothConversionEndAge', v)} note={noteFor('rothConversionEndAge')} />}
             </MSub>
           </React.Fragment>)}
 

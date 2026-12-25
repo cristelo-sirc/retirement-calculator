@@ -5,12 +5,15 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.2 &mdash; released 2026-12-24
-**Resume point (2026-12-24):** V20.2 fixes two pieces of math (tax on working-year Roth conversions, spousal benefits claimed
+**Current Version:** 20.2 is live. **20.3 is built on branch `v20.3`, not released** (needs Cris's "ship it").
+**Resume point (2026-12-24):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24. Rollback = V20.2 (main `a5f838d`). Update 2
+(a shorter first path, about 28 questions) is NOT approved. Left out on purpose: when in the year spending happens, and an
+"already retired" mode.
+**Previous release (2026-12-24):** V20.2 fixes two pieces of math (tax on working-year Roth conversions, spousal benefits claimed
 after 67), adds the My numbers / Results tabs, and closes a 15-item bug hunt. An independent reviewer found a wrong
 leftover-pay change before release; Cris's final "ship it" covered the corrected build. Rollback = V20.1 (main `f621376`).
 Next: the "Still open" lists in CHANGELOG 20.2.0. Not checked yet: Cris's own iPhone, and his own plan's before/after score.
-**Previous release (2026-12-21):** V20.1 is the yearly figures refresh: 2027 statutory figures (no formula changes), the
+**Earlier (2026-12-21):** V20.1 is the yearly figures refresh: 2027 statutory figures (no formula changes), the
 yearly update reminder, and three wording additions. Cris approved the plan and said "Build it, test it, ship it" on
 2026-12-21. Rollback = V20.0 (main `6c6755a`).
 **Still due: early January 2027**, recheck the official pages for any late law change to 2027 figures (see "Yearly
@@ -23,7 +26,7 @@ Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR 
 in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -31,8 +34,8 @@ V19.9&ndash;V19.18 detailed releases (Part III, archived 2026-08-06). Every stan
 releases produced has been promoted into this file &mdash; read the archive only when you need
 forensics on a specific release. `BACKLOG.md` and audit reports are local working records, not published.
 
-Eight releases intentionally changed `engine.js` math: **V18.11**, **V19.5**, **V19.6**, **V19.9**,
-**V19.10**, **V19.18**, **V19.21**, **V20.0**, **V20.2**. **V20.1** changed only its yearly figures. Everything else is
+Ten releases intentionally changed `engine.js` math: **V18.11**, **V19.5**, **V19.6**, **V19.9**,
+**V19.10**, **V19.18**, **V19.21**, **V20.0**, **V20.2**, **V20.3**. **V20.1** changed only its yearly figures. Everything else is
 display-layer.
 
 ---
@@ -320,6 +323,26 @@ Deriving values instead of using actual simulation data causes mismatches.
 - `CVI_GRID` gives each box 190px or drops a column. Check 820px and 844px as well as 375px and 1680px.
 - File status is recorded inside `CompassIO`, so any Save or Load button counts.
 
+### V20.3 contract (2026-12-24)
+- **Plan length has one rule:** `planEndAge(m)`, in `real-engine.js` and again in `plan-refresh.js` (which can't load the adapter);
+  a test compares them. Anything that asks "when does the plan end" uses it, never `endAge`, which is only the plan-to age.
+- **`coverPartner`** is true in DEFAULTS. A stored plan without the key reads as FALSE, except an untouched sample, which
+  `normalizeParams` recognizes on the RAW object. Making it automatic for everyone was tried and rejected: people who had typed a
+  later age themselves were extended twice.
+- **`enableSpousalBenefit` is retired but still in DEFAULTS** (so a rollback reads it). `mapToReal` ignores it and sends
+  true for couples. It has no control; the coverage test lists it as retired.
+- **Required withdrawals in a year someone still works** are banked after the tax they cause (`kept`), capped by `cashLeft`, so
+  bills come first. Never bank them before tax: a $12,000 job then scored worse than quitting it. Leftover PAY is still never banked.
+- **What-ifs are ordinary runs with extra engine inputs** (`survivorWho/Age/Spending/Pension`, `ssCutPercent/Year`). They exist only in
+  `survivorReal` / `ssCutReal`, run in `extrasAsync` after safe-to-spend, and are never stored or scored.
+- **The "wait until 70" move carries `claim`**: the exact ages it scored. Buttons and dials must use it, not assume "both".
+- **`userJobDraw` / `spouseJobDraw` are display only.** Blocking that money was tried and gave perverse scores.
+- **Example tags** come from `compassTouched` (a list of keys, new plans only; null = not tracked), never from the plan. A new
+  box holding a personal figure needs `ex="key"` on both layouts and an entry in `plan-refresh.js`.
+- **`compassWhatChanged`** holds the "New in this version" notes for a plan saved before V20.3. `whatChanged` returns nothing when no
+  score rule applies, and a sweep of 500 random plans found no unannounced change. A future score change needs its own id here.
+- **Refused numbers:** `NumericEntry.noteRejection/takeRejection` stop the next move once. Any new way to leave a screen needs the check.
+
 ### Yearly figures refresh (V20.1; repeat every fall)
 
 **When.** SSA publishes in October, the IRS and CMS (Medicare) in November. Ship before January 1 so the reminder and
@@ -336,8 +359,10 @@ the figures arrive together, then recheck for a late law change in early January
    The after-65 note, the opening-screen reminder and the falls-behind notice read the year themselves.
 4. Leave alone unless the law changes: NIIT, Additional Medicare Tax, taxable-SS lines, senior deduction (ends after
    2028), RMD table. The top IRMAA line is fixed by law until 2028, then starts rising.
-5. Not refreshed by this list: the `*_PRE_TCJA` tables behind "Assume higher future tax rates" are 2018 dollars, so that
-   stress test overstates tax (README, BACKLOG).
+5. `OLD_LAW_GROWTH` in `engine.js` (V20.3): its numerator is the new 35% joint line. That moves every `*_PRE_TCJA` table; a
+   test fails if it is missed.
+6. `SS_CUT` in `real-engine.js`: the cut and first year come from the Trustees Report (each spring). The 2026 report says 78%
+   payable from late 2032. The row's sentence reads the values itself.
 
 **How to prove it.**
 - **Swap-back gate:** put the old figures back into the finished build (engine, `PART_B`). The PREVIOUS release's own

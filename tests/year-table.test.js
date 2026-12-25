@@ -74,7 +74,7 @@ test('Average view: every solvent row reconciles to within $1 (DEFAULTS plan)', 
   const res = engine.compute(m);
   assert.ok(res.yearTables, 'yearTables missing from compute()');
   const avg = res.yearTables.average;
-  assert.equal(avg.rows.length, m.endAge - m.currentAge, 'one row per elapsed year');
+  assert.equal(avg.rows.length, engine.planEndAge(m) - m.currentAge, 'one row per elapsed year');   // V20.3
   assert.ok(reconcile(avg, real, m) <= 1, `worst reconciliation error ${reconcile(avg, real, m)} > $1`);
 });
 

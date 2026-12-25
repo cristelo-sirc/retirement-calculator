@@ -72,8 +72,8 @@ function BalanceFanChart({ results, theme: th, width = 860, height = 320 }) {
             </g>
           );
         })}
-        {[minAge, results.params.retireAge, results.params.endAge].map(a => (
-          <text key={a} x={xs(a)} y={H - 13} textAnchor={a === results.params.endAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
+        {[minAge, results.params.retireAge, results.planEndAge].map(a => (
+          <text key={a} x={xs(a)} y={H - 13} textAnchor={a === results.planEndAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
             fontFamily={th.body}>Age {a}</text>
         ))}
       </svg>

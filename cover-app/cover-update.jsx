@@ -134,6 +134,10 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
           {window.PlanRefresh.entryMessage(meta.kind, check.reason)}
         </div>
       )}
+      {/* V20.3: a monthly amount typed in this yearly box */}
+      {(name === 'ssBenefit' || name === 'spouseSS') && status === 'changed' && (
+        <window.BoxAsk ask={window.cvAskMonthlySS({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
+      )}
     </div>
   );
 }

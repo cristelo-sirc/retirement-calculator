@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.2';
+      s.src = 'engine.js?v=20.3';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -36,6 +36,10 @@
   var DEFAULTS = {
     hasPartner: true,
     currentAge: 55, retireAge: 65, endAge: 92, spouseAge: 53, spouseRetireAge: 65,
+    // V20.3: a plan for two runs until the YOUNGER partner reaches the plan-to age (planEndAge). On for
+    // new plans. A plan saved before V20.3 has no such key and reads as off (normalizeParams), so its
+    // length never changes by itself; Results offers to turn it on.
+    coverPartner: true,
 
     userPreTax: 520000, userRoth: 120000, spousePreTax: 180000, spouseRoth: 40000, taxable: 90000,
 
@@ -56,6 +60,8 @@
     enableSpendingReduction: false, spendingReductionAge: 75, spendingReductionPercent: 20,
 
     ssBenefit: 33600, ssClaimAge: 67, spouseSS: 22800, spouseClaimAge: 67,  // annual
+    // V20.3: RETIRED. The spousal top-up is Social Security's rule, not a choice, so every couple gets it
+    // (mapToReal) and nothing reads this. The key stays so that a V20.2 rollback finds the old setting.
     enableSpousalBenefit: false,
 
     pension: 0, pensionStartAge: 65, enablePensionCOLA: false,              // annual
@@ -134,12 +140,20 @@
   // RC2 (RC1-03): only a POSITIVELY identified V19.22 sample migrates. V19.22 never wrote any of the
   // V20-added keys, so a plan that has even one of them (a 20.x save, file or stored plan) is not an
   // old sample, and an explicit $0 post-65 health cost on it is the user's own value.
+  // V20.3: settings added after a sample could already be stored. The sample checks below skip one that is missing; a
+  // stored sample is still the sample, and normalizeParams gives it the new setting's sample value.
+  var LATER_KEYS = ['coverPartner'];
+  function laterAndAbsent(raw, k) { return LATER_KEYS.indexOf(k) !== -1 && raw[k] === undefined; }
+  // An untouched V20.1/V20.2 sample: every setting present and equal to the sample's, except those.
+  function isStoredSample(raw) {
+    return Object.keys(DEFAULTS).every(function (k) { return laterAndAbsent(raw, k) || raw[k] === DEFAULTS[k]; });
+  }
   function isLegacySampleV1922(raw) {
     for (var a = 0; a < V20_ADDED_KEYS.length; a++) if (raw[V20_ADDED_KEYS[a]] !== undefined) return false;
     var keys = Object.keys(DEFAULTS);
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      if (k === 'healthcare65' || V20_ADDED_KEYS.indexOf(k) !== -1) continue;
+      if (k === 'healthcare65' || V20_ADDED_KEYS.indexOf(k) !== -1 || laterAndAbsent(raw, k)) continue;
       if (raw[k] !== DEFAULTS[k]) return false;
     }
     return true;
@@ -156,7 +170,7 @@
     if (EARLIER_SAMPLE_PART_B.indexOf(raw.healthcare65) === -1) return false;
     var keys = Object.keys(DEFAULTS);
     for (var i = 0; i < keys.length; i++) {
-      if (keys[i] !== 'healthcare65' && raw[keys[i]] !== DEFAULTS[keys[i]]) return false;
+      if (keys[i] !== 'healthcare65' && !laterAndAbsent(raw, keys[i]) && raw[keys[i]] !== DEFAULTS[keys[i]]) return false;
     }
     return true;
   }
@@ -205,7 +219,11 @@
     // V20.0 (S7): an UNTOUCHED V19.22 sample (every pre-V20 setting equal to the old sample, with
     // the old $0 post-65 health cost) is upgraded to the new sample, so it is still recognized as the
     // sample rather than relabeled as a personal plan. Checked on RAW (migration rule). Idempotent.
-    if (raw.healthcare65 === 0 && isLegacySampleV1922(raw)) { out.healthcare65 = DEFAULTS.healthcare65; }
+    var legacySample = raw.healthcare65 === 0 && isLegacySampleV1922(raw);
+    if (legacySample) { out.healthcare65 = DEFAULTS.healthcare65; }
+    // V20.3: checked on RAW (migration rule). A plan without the key was saved before V20.3, so it keeps
+    // its length, unless it is the untouched sample. Idempotent: afterwards the key exists.
+    if (raw.coverPartner === undefined) out.coverPartner = legacySample || isStoredSample(raw);
     // Cross-field rules: ages must strictly increase.
     if (out.retireAge <= out.currentAge) { out.retireAge = Math.min(101, out.currentAge + 1); notes.push('retireAge'); }
     if (out.endAge <= out.retireAge) { out.endAge = Math.min(110, out.retireAge + 1); notes.push('endAge'); }
@@ -250,6 +268,25 @@
        (uPay && (m.employerContributionRate || 0) > 0 && m.employerContributionDest !== 'roth'));
   }
 
+  // V20.3: the last age of the plan on YOUR timeline. With coverPartner on and a younger partner, the plan
+  // runs until THEY reach the plan-to age, so it ends when you are older than that. Both are assumed to live
+  // that long. plan-refresh.js holds the same rule for its checks (a test keeps the two equal).
+  function planEndAge(m) {
+    var gap = m.hasPartner && m.coverPartner ? (m.currentAge || 0) - (m.spouseAge || 0) : 0;
+    return m.endAge + Math.max(0, gap);
+  }
+
+  // V20.3: the spousal top-up in words' terms, for the inputs and the note on saved plans. Same rule as
+  // engine.js determineSpousalBenefitRecipient: half the higher earner's benefit at 67, minus the lower
+  // earner's own. In today's dollars, before any cut for starting early. null when there is none.
+  function spousalTopUp(m) {
+    if (!m || !m.hasPartner) return null;
+    var u = m.ssBenefit || 0, s = m.spouseSS || 0;
+    if (u / 2 > s) return { who: 'spouse', amount: u / 2 - s };
+    if (s / 2 > u) return { who: 'user', amount: s / 2 - u };
+    return null;
+  }
+
   // ---- Map mockup params -> real engine params (collectInputs() shape) ----------
   // Real engine stores rates/allocations as FRACTIONS and income as ANNUAL dollars.
   function mapToReal(m, numPaths) {
@@ -257,13 +294,13 @@
     var inflFrac = (m.inflation || 0) / 100;
     return {
       numPaths: numPaths,
-      currentAge: m.currentAge, retireAge: m.retireAge, endAge: m.endAge,
+      currentAge: m.currentAge, retireAge: m.retireAge, endAge: planEndAge(m),   // V20.3
       spouseAge: partner ? m.spouseAge : 0,
       spouseRetireAge: partner ? m.spouseRetireAge : 0,
 
       userSS: m.ssBenefit || 0, userClaimAge: m.ssClaimAge || 67,
       spouseSS: partner ? (m.spouseSS || 0) : 0, spouseClaimAge: m.spouseClaimAge || 67,
-      enableSpousalBenefit: partner ? !!m.enableSpousalBenefit : false,
+      enableSpousalBenefit: partner,   // V20.3: automatic, as Social Security pays it
 
       // Part-time / other steady income — V19.10: one channel PER PARTNER. Each gates on its
       // earner's age and the SS earnings test hits only that person's benefit.
@@ -578,7 +615,7 @@
         detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge + (endMoved ? ' (also extends the plan to age ' + mDelay.endAge + ')' : ''),
         note: 'at ' + delayedRet, rate: r1, delta: r1 - base, endAgeMovedTo: endMoved ? mDelay.endAge : null });
       combinedPatch.retireAge = delayedRet;
-      if (endMoved) combinedPatch.endAge = mDelay.endAge;
+      if (endMoved) combinedPatch.endAge = planEndAge(mDelay);   // V20.3
     }
 
     // Cut spending 10% (always available)
@@ -590,21 +627,29 @@
     combinedPatch.lifestyleSpending = newSpend;
 
     // Wait until 70 for SS — eligible if EITHER existing partner claims before 70 AND isn't collecting
-    // yet (V20.2: ssWaitable). The scored
-    // patch moves ONLY the partner(s) who can still wait, and the card wording names them, so
-    // tapping the card stages exactly what was scored and "all together" matches the cards.
+    // yet (V20.2: ssWaitable).
+    // V20.3: when both can wait, test you alone, your partner alone, and both, and suggest whichever helps
+    // most. Someone whose check is mostly a spousal top-up gains nothing after 67, so "both of you" could
+    // cost a couple points it called a gain. A quick sample picks; the card's number is a full run. A tie
+    // goes to one person waiting. `claim` is what the card stages on Try Changes.
     var wait = ssWaitable(m), userEarly = wait.user, spouseEarly = wait.spouse;
     if (userEarly || spouseEarly) {
-      var ssPatch = {};
-      if (userEarly) ssPatch.userClaimAge = 70;
-      if (spouseEarly) ssPatch.spouseClaimAge = 70;
+      var you = { userClaimAge: 70 }, them = { spouseClaimAge: 70 }, both = { userClaimAge: 70, spouseClaimAge: 70 };
+      var ssPatch = userEarly ? you : them;
+      if (userEarly && spouseEarly) {
+        var quick = function (patch) { return successExactOf(runPaths(Object.assign({}, real, patch, { numPaths: Math.min(real.numPaths, 400) })), goal); };
+        var qYou = quick(you), qThem = quick(them), qBoth = quick(both);
+        ssPatch = qBoth > Math.max(qYou, qThem) ? both : (qThem > qYou ? them : you);
+      }
+      var youWait = !!ssPatch.userClaimAge, themWait = !!ssPatch.spouseClaimAge;
       var r3 = successOf(runPaths(Object.assign({}, real, ssPatch)), goal);
       var ssDetail;
-      if (userEarly && spouseEarly) ssDetail = 'Claim at 70 instead of ' + m.ssClaimAge + '/' + m.spouseClaimAge + ' (both of you)';
-      else if (userEarly) ssDetail = 'You claim at 70 instead of ' + m.ssClaimAge;
-      else ssDetail = 'Spouse claims at 70 instead of ' + m.spouseClaimAge;
+      if (youWait && themWait) ssDetail = 'Claim at 70 instead of ' + m.ssClaimAge + '/' + m.spouseClaimAge + ' (both of you)';
+      else if (youWait) ssDetail = 'You claim at 70 instead of ' + m.ssClaimAge + (spouseEarly ? '; your partner stays at ' + m.spouseClaimAge : '');
+      else ssDetail = 'Spouse claims at 70 instead of ' + m.spouseClaimAge + (userEarly ? '; you stay at ' + m.ssClaimAge : '');
       moves.push({ id: 'ss', title: 'Wait until 70 for Social Security',
-        detail: ssDetail, note: 'delayed', rate: r3, delta: r3 - base });
+        detail: ssDetail, note: 'delayed', rate: r3, delta: r3 - base,
+        claim: Object.assign({}, youWait ? { ssClaimAge: 70 } : {}, themWait ? { spouseClaimAge: 70 } : {}) });
       Object.assign(combinedPatch, ssPatch);
     }
 
@@ -814,6 +859,47 @@
     return function () { cancelled = true; };
   }
 
+  // V20.3: how often, how much and when a plan takes pre-tax money before 59 1/2 from someone who still has a
+  // paying job. The money is real, but a current employer's 401(k) usually can't pay it out, and Compass
+  // can't tell which account it is in. Disclosure only. Ages are that person's own.
+  function jobDrawOf(results, m) {
+    var hits = [];
+    for (var i = 0; i < results.length; i++) {
+      var log = results[i].log, u = 0, s = 0, from = null, to = null;
+      for (var j = 0; j < log.length; j++) {
+        var a = log[j].userJobDraw || 0, b = log[j].spouseJobDraw || 0;
+        if (a > 1 || b > 1) { u += a; s += b; if (from === null) from = j; to = j; }
+      }
+      if (from !== null) hits.push({ total: u + s, user: u, spouse: s, from: from, to: to });
+    }
+    if (!hits.length) return null;
+    hits.sort(function (x, y) { return x.total - y.total; });
+    var mid = hits[Math.floor((hits.length - 1) / 2)], mine = mid.user >= mid.spouse;
+    var age0 = mine ? m.currentAge : m.spouseAge;
+    return { paths: hits.length, n: results.length, median: mid.total, who: mine ? 'user' : 'spouse', fromAge: age0 + mid.from, toAge: age0 + mid.to };
+  }
+
+  // V20.3: the two "what if" checks on Results. Each changes one thing and never touches the main score.
+  // Social Security: the 2026 Trustees Report projects the retirement fund running out in late 2032, with
+  // income covering 78% of benefits. Recheck when a new report comes out (each spring or summer).
+  var SS_CUT = { percent: 22, year: 2033 };
+  // One of you dies: at 80, or at the next step up for someone already near it. The one left keeps the
+  // bigger Social Security check, spends 20% less, and gets half of the other's pension.
+  var SURVIVOR = { age: 80, spending: 80, pension: 50 };
+  function survivorCases(m) {
+    if (!m.hasPartner) return [];
+    var years = planEndAge(m) - m.currentAge;
+    return [['user', m.currentAge], ['spouse', m.spouseAge]].map(function (w) {
+      for (var a = SURVIVOR.age; a < w[1] + years; a += 5) if (a > w[1] + 1) return { who: w[0], age: a };
+      return null;
+    }).filter(Boolean);
+  }
+  function survivorReal(real, c) {
+    return Object.assign({}, real, { survivorWho: c.who, survivorAge: c.age, survivorSpending: SURVIVOR.spending / 100, survivorPension: SURVIVOR.pension / 100 });
+  }
+  function ssCutReal(real) { return Object.assign({}, real, { ssCutPercent: SS_CUT.percent / 100, ssCutYear: SS_CUT.year }); }
+  function hasSocialSecurity(m) { return (m.ssBenefit || 0) > 0 || (!!m.hasPartner && (m.spouseSS || 0) > 0); }
+
   function compute(params) {
     var m = normalizeParams(params).params;   // validate + clamp every entry point (incl. numPaths)
     if (!window.simulatePath) {            // engine not loaded yet — safe placeholder
@@ -822,7 +908,8 @@
         paycheck: { total: 0, ss: 0, pension: 0, portfolio: 0 },
         path: [], incomeByYear: [], allocByYear: [], paths: [], totalSavings: 0, yearTables: null,
         depletionSummary: { everDepletedShare: 0, firstDepletionMedianAge: null },
-        medianDepletion: { everDepleted: false, firstDepletionAge: null, recovered: false, endAge: m.endAge } };
+        planEndAge: planEndAge(m),
+        medianDepletion: { everDepleted: false, firstDepletionAge: null, recovered: false, endAge: planEndAge(m) } };
     }
     var real = mapToReal(m, m.numPaths || 5000);
     var goal = m.legacyGoal || 0;            // flat future-dollar target the plan must end at/above
@@ -903,7 +990,7 @@
     // median path ran dry, and carry a recovered flag so displays can state both facts.
     var mFirstDep = failedOf(p50) ? firstFailAgeOf(p50) : null;   // V20.0 (S1): $0 or unpaid bills
     var mRunwayEndAge = (mFirstDep != null) ? mFirstDep
-      : (p50.depletionAge !== null ? p50.depletionAge : m.endAge);
+      : (p50.depletionAge !== null ? p50.depletionAge : real.endAge);
     // V20.2: never below 0. When a partner retires first, bills can go unpaid before YOUR retirement age, and
     // the subtraction alone put "-16 yrs" on Charts.
     var runwayYears = Math.max(0, mRunwayEndAge - m.retireAge);
@@ -911,7 +998,7 @@
       everDepleted: failedOf(p50),
       firstDepletionAge: mFirstDep,
       recovered: !!(failedOf(p50) && p50.depletionAge === null && p50.finalBalance >= 1),
-      endAge: m.endAge
+      endAge: real.endAge   // V20.3: planEndAge
     };
 
     // Sustainable spending (V19.9, B2): the highest everyday-spending level whose success stays
@@ -963,7 +1050,7 @@
     });
     if (allocByYear.length) {
       var endStock = m.enableGlidePath ? Math.round(m.glidePathEndStock) : allocByYear[allocByYear.length - 1].stock;
-      allocByYear.push({ age: m.endAge, stock: endStock, bond: 100 - endStock });
+      allocByYear.push({ age: real.endAge, stock: endStock, bond: 100 - endStock });
     }
     var paths = results.map(function (r) { return { path: buildBalancePath(r.log, m) }; });
 
@@ -984,6 +1071,7 @@
 
     var v = vBase;
     return Object.assign({
+      planEndAge: real.endAge, jobDraw: jobDrawOf(results, m), whatIf: null,   // V20.3 (whatIf: filled by extrasAsync)
       conversionTax: conversionTax,
       params: m, successRate: successRate, successExact: successExact, numPaths: real.numPaths,
       sustainableSpending: sustainableSpending, runwayYears: runwayYears, medianLegacy: medianLegacy,
@@ -1132,6 +1220,22 @@
         var cNo = outcomeCountsOf(noAdj, goal);
         out.noAdjust = { n: cNo.n, funded: cNo.funded, success: cNo.success };
       } else out.noAdjust = null;
+      if (progressive && !tok.cancelled) onDone(Object.assign({}, out, { sensitivity: null, whatIf: null, partial: true }));
+      // V20.3: the "what if" rows, on the same market paths as the score. The harder of the two deaths shows.
+      var whatIf = { base: base.successRate, survivor: null, ssCut: null };
+      var cases = survivorCases(m);
+      for (var ci = 0; ci < cases.length; ci++) {
+        var sRes = await runPathsAsync(survivorReal(real, cases[ci]), tok), sExact = successExactOf(sRes, goal);
+        if (!whatIf.survivor || sExact < whatIf.survivor.exact) {
+          whatIf.survivor = { who: cases[ci].who, age: cases[ci].age, rate: successOf(sRes, goal), exact: sExact,
+            spending: SURVIVOR.spending, pension: SURVIVOR.pension };
+        }
+      }
+      if (hasSocialSecurity(m)) {
+        var cRes = await runPathsAsync(ssCutReal(real), tok);
+        whatIf.ssCut = { percent: SS_CUT.percent, year: SS_CUT.year, rate: successOf(cRes, goal), exact: successExactOf(cRes, goal) };
+      }
+      out.whatIf = whatIf;
       if (progressive && !tok.cancelled) onDone(Object.assign({}, out, { sensitivity: null, partial: true }));
       // RC1 (F2a, F2c): each "what if" changes ONE assumption from the current plan. Material when the
       // score moves 3+ points, the verdict changes (exact rates), OR the confirmed safe-to-spend moves
@@ -1263,6 +1367,8 @@
     safeChangeOf: safeChangeOf, sortSensitivity: sortSensitivity,   // RC1 (F2a, F2c)
     isCapped: isCapped, SPEND_CAP: SPEND_CAP, isCutYear: isCutYear,   // RC2 (RC1-04, RC1-06)
     scoreMovedExact: scoreMovedExact,                                 // RC2 (RC1-13)
-    PART_B: PART_B, upgradeEarlierSample: upgradeEarlierSample        // V20.1
+    PART_B: PART_B, upgradeEarlierSample: upgradeEarlierSample,       // V20.1
+    planEndAge: planEndAge, spousalTopUp: spousalTopUp,               // V20.3
+    SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases  // V20.3
   };
 })();

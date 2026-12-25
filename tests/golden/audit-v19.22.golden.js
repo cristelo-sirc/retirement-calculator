@@ -176,11 +176,11 @@ module.exports = {
  "16-default.json": {
   "sha256": "18a51f7d138fa10d385e3e94ea3fbfef1c828cb8abaeb742288ef975074bb699",
   "n": 5000,
-  "success": 2508,
-  "funded": 2508,
-  "depleted": 2492,
-  "shortfall": 2492,
-  "score": 50,
+  "success": 2211,
+  "funded": 2211,
+  "depleted": 2789,
+  "shortfall": 2789,
+  "score": 44,
   "verdictExact": "At Risk",
   "cutPaths": 0
  },
@@ -571,6 +571,16 @@ module.exports = {
     { date: '2026-12-21', stage: 'V20.1 (2027 figures)', plan: '27-income-type.json', field: 'shortfall', from: 3010, to: 2978,
       reason: 'Figures only: 2027 tax, plan-limit, Social Security and Medicare amounts replaced 2026. No formula changed.' },
     { date: '2026-12-21', stage: 'V20.1 (2027 figures)', plan: '27-income-type.json', field: 'score', from: 39, to: 40,
-      reason: 'Figures only: 2027 tax, plan-limit, Social Security and Medicare amounts replaced 2026. No formula changed.' }
+      reason: 'Figures only: 2027 tax, plan-limit, Social Security and Medicare amounts replaced 2026. No formula changed.' },
+    { date: '2026-12-24', stage: 'V20.3 (younger partner)', plan: '16-default.json', field: 'success', from: 2508, to: 2211,
+      reason: 'V20.3 (approved by Cris 2026-12-24): the untouched sample now covers the younger partner to the plan-to age, 39 years instead of 37. No formula behind this plan changed.' },
+    { date: '2026-12-24', stage: 'V20.3 (younger partner)', plan: '16-default.json', field: 'funded', from: 2508, to: 2211,
+      reason: 'V20.3 (approved by Cris 2026-12-24): the untouched sample now covers the younger partner to the plan-to age, 39 years instead of 37. No formula behind this plan changed.' },
+    { date: '2026-12-24', stage: 'V20.3 (younger partner)', plan: '16-default.json', field: 'depleted', from: 2492, to: 2789,
+      reason: 'V20.3 (approved by Cris 2026-12-24): the untouched sample now covers the younger partner to the plan-to age, 39 years instead of 37. No formula behind this plan changed.' },
+    { date: '2026-12-24', stage: 'V20.3 (younger partner)', plan: '16-default.json', field: 'shortfall', from: 2492, to: 2789,
+      reason: 'V20.3 (approved by Cris 2026-12-24): the untouched sample now covers the younger partner to the plan-to age, 39 years instead of 37. No formula behind this plan changed.' },
+    { date: '2026-12-24', stage: 'V20.3 (younger partner)', plan: '16-default.json', field: 'score', from: 50, to: 44,
+      reason: 'V20.3 (approved by Cris 2026-12-24): the untouched sample now covers the younger partner to the plan-to age, 39 years instead of 37. No formula behind this plan changed.' }
   ]
 };

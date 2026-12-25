@@ -252,6 +252,9 @@ test('V19.7: compute() exposes rough/strong legacy matching yearTables, correctl
 // input scores 51; the remaining point is the V20 accuracy fixes (payroll tax in the staggered years,
 // etc.). The gate still pins the sample exactly.
 // V20.1: still 50 with 2027 figures and the 2027 premium ($2,513): 2,508 of 5,000, was 2,517.
+// V20.3 EXPECTATION CHANGE (approved by Cris 2026-12-24): 50 -> 44. The sample's partner is two years younger, and new
+// plans now run until the younger partner reaches the plan-to age: 39 years, not 37. With that switched off
+// the sample still scores 50 (tests/v20-2.test.js pins 50.16).
 test('V19.7: DEFAULTS score unchanged (regression gate)', () => {
-  assert.equal(engine.compute(engine.DEFAULTS).successRate, 50);
+  assert.equal(engine.compute(engine.DEFAULTS).successRate, 44);
 });

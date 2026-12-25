@@ -88,7 +88,8 @@ test('F9: rules 8-9 (sensible engine readings) are NOT flagged', () => {
 // modeled year is endAge - 1, so a windfall at endAge or later is now flagged.
 test('V20 S6: a windfall at or after the plan end age is flagged; one year before is fine', () => {
   assert.deepEqual(ids(plan({ enableWindfall: true, windfallAge: 100 })), ['windfallAfterEnd']);
-  const endAge = plan({}).endAge;
+  // V20.3: the plan's real end, which is later than the plan-to age when a younger partner is covered.
+  const endAge = require('../cover-app/plan-refresh.js').planEndAge(plan({}));
   assert.deepEqual(ids(plan({ enableWindfall: true, windfallAge: endAge })), ['windfallAfterEnd']);
   assert.deepEqual(ids(plan({ enableWindfall: true, windfallAge: endAge - 1 })), []);
 });

@@ -8,6 +8,10 @@ projection with a plain-English verdict.
 
 ## Current release
 
+**V20.3** (not released yet) marks the numbers that are still examples, stops when it refuses one, covers a younger partner in new
+plans, counts the Social Security spousal benefit automatically, and shows two "what if" results: one of a couple
+dying at 80, and a Social Security cut. See `CHANGELOG.md`.
+
 **V20.2** (2026-12-24) corrects two pieces of math (tax on Roth conversions before retirement and spousal benefits claimed after 67),
 stops advice nobody could follow, warns about settings that were
 silently ignored, and replaces the "Step 1 / Step 2" labels with real tabs. See `CHANGELOG.md`.
@@ -85,13 +89,16 @@ Additional disclosed limitations:
   lines that trigger them do rise. A household that pays them for many years reads slightly better than
   it should. Growing the amounts too changed no test plan's score, but few futures in those plans pay
   one (6% at most).
-- **"Assume higher future tax rates" uses the pre-2017 brackets in 2018 dollars**, so that stress test
-  (off by default) overstates the tax.
+- **"Assume higher future tax rates" is an estimate.** No official table exists for the pre-2017 law today, so Compass
+  raises the 2018 one by the growth of the 35% joint bracket line. It is off by default.
+- **The score assumes both partners live to the plan's end.** The "One of you dies at 80" row tests one age, not the odds.
+- **Compass can't tell a 401(k) at a current job from an IRA**, so it warns, and doesn't block, when a plan spends pre-tax
+  savings while their owner is still working before 60.
 - The flat state-tax rate does not honor state-specific Social Security or pension exemptions.
 
 ## Verification
 
-The automated checks (356 tests) cover timeline boundaries, contribution growth and limits, tax and
+The automated checks (408 tests) cover timeline boundaries, contribution growth and limits, tax and
 Medicare baselines, Social Security, housing, healthcare, saved-plan compatibility, exact numerical
 entry, and complete input/help coverage. V19.9 adds permanent invariants for the household-cash
 identity (every retired year is funded), the sustainable-spending solver, shared parameter
