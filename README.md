@@ -8,7 +8,7 @@ projection with a plain-English verdict.
 
 ## Current release
 
-**V20.2** corrects two pieces of math (tax on Roth conversions before retirement and spousal benefits claimed after 67),
+**V20.2** (2026-12-24) corrects two pieces of math (tax on Roth conversions before retirement and spousal benefits claimed after 67),
 stops advice nobody could follow, warns about settings that were
 silently ignored, and replaces the "Step 1 / Step 2" labels with real tabs. See `CHANGELOG.md`.
 

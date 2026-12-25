@@ -1,6 +1,6 @@
 # Change log
 
-## 20.2.0 &mdash; not released (preview built 2026-12-24)
+## 20.2.0 &mdash; 2026-12-24
 
 Two corrections to the math, advice that can always be followed, and tabs that look like tabs. Built from the December 15 audit&rsquo;s open findings and a December 24 bug hunt.
 

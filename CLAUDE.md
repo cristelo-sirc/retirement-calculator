@@ -5,10 +5,12 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.1 &mdash; released 2026-12-21 through PR #8
-**In progress: 20.2**, on branch `v20.2`, NOT released. Cris approved the build on 2026-12-24; it waits for his "ship it",
-which must cover the build AFTER the release review (his first "ship it" came before that review changed the math and three screens).
-**Resume point (2026-12-21):** V20.1 is the yearly figures refresh: 2027 statutory figures (no formula changes), the
+**Current Version:** 20.2 &mdash; released 2026-12-24
+**Resume point (2026-12-24):** V20.2 fixes two pieces of math (tax on working-year Roth conversions, spousal benefits claimed
+after 67), adds the My numbers / Results tabs, and closes a 15-item bug hunt. An independent reviewer found a wrong
+leftover-pay change before release; Cris's final "ship it" covered the corrected build. Rollback = V20.1 (main `f621376`).
+Next: the "Still open" lists in CHANGELOG 20.2.0. Not checked yet: Cris's own iPhone, and his own plan's before/after score.
+**Previous release (2026-12-21):** V20.1 is the yearly figures refresh: 2027 statutory figures (no formula changes), the
 yearly update reminder, and three wording additions. Cris approved the plan and said "Build it, test it, ship it" on
 2026-12-21. Rollback = V20.0 (main `6c6755a`).
 **Still due: early January 2027**, recheck the official pages for any late law change to 2027 figures (see "Yearly
