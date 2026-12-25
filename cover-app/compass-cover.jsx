@@ -1519,7 +1519,13 @@ function CoverAdjust(props) {
   const delta = proposed.successRate - base.successRate;
   const vc = cvVerdictColor(proposed.verdict);
   const theme = cvTheme(vc);
-  const setField = (k, v) => setDraft(d => ({ ...d, [k]: v }));
+  // A dial put back where the plan has it is no draft at all.
+  const stage = (patch) => setDraft(d => {
+    const n = { ...d, ...patch };
+    Object.keys(patch).forEach(k => { if (n[k] === params[k]) delete n[k]; });
+    return n;
+  });
+  const setField = (k, v) => stage({ [k]: v });
   const resetField = (k) => setDraft(d => { const n = { ...d }; delete n[k]; return n; });
   const resetAll = () => setDraft({});
   const commit = () => { const mine = draft; setParams(p => ({ ...p, ...mine })); setDraft({}); };
@@ -1555,7 +1561,7 @@ function CoverAdjust(props) {
       apply: () => setField('retireAge', _delayedRet), active: sc.retireAge === _delayedRet }] : []),
     { id: 'spend', title: 'Spend 10% less', apply: () => setField('spending', Math.round(params.spending * 0.9 / 1000) * 1000), active: sc.spending === Math.round(params.spending * 0.9 / 1000) * 1000 },
     ...((_userEarly || _spouseEarly) ? [{ id: 'ss', title: _ssTitle,
-      apply: () => setDraft(d => ({ ...d, ...(_userEarly ? { ssClaimAge: 70 } : {}), ...(_spouseEarly ? { spouseClaimAge: 70 } : {}) })),
+      apply: () => stage({ ...(_userEarly ? { ssClaimAge: 70 } : {}), ...(_spouseEarly ? { spouseClaimAge: 70 } : {}) }),
       active: (!_userEarly || sc.ssClaimAge === 70) && (!_spouseEarly || sc.spouseClaimAge === 70) }] : []),
   ];
   // V19.13 (Release 2a): "possible" isn't the same bar as "worth showing" — a lever that's
@@ -1635,7 +1641,7 @@ function CoverAdjust(props) {
                 min={40000} max={250000} step={5000} display={fmt(sc.spending)} accent={vc} kind="money" />
               <Chip k="spending" fromTxt={fmt(params.spending)} toTxt={fmt(sc.spending)} />
               <div style={{ height: 16 }} />
-              {_wait.userCollecting ? collecting(params.hasPartner ? 'Your Social Security' : 'Social Security', params.ssClaimAge, params.ssBenefit) : <CoverSlider label={params.hasPartner ? 'You claim SS at' : 'Claim SS at'} value={sc.ssClaimAge} onChange={v => setField('ssClaimAge', v)}
+              {_wait.userCollecting ? collecting(params.hasPartner ? 'Your Social Security' : 'Social Security', params.ssClaimAge, (params.ssBenefit || 0) + (params.hasPartner && params.enableSpousalBenefit ? params.spouseSS || 0 : 0)) : <CoverSlider label={params.hasPartner ? 'You claim SS at' : 'Claim SS at'} value={sc.ssClaimAge} onChange={v => setField('ssClaimAge', v)}
                 min={62} max={70} display={sc.ssClaimAge} accent={vc} last={!params.hasPartner} kind="ss" />}
               <Chip k="ssClaimAge" fromTxt={params.ssClaimAge} toTxt={sc.ssClaimAge} />
               {params.hasPartner && <>

@@ -84,6 +84,8 @@ test('V20.2 leftover pay: the year table explains it instead of flagging those y
   rows.forEach(r => assert.ok(ctx.f(r).ok || ctx.g(r) > 0, 'age ' + r.age));
   const odd = { ...left[0], wages: 0 };
   assert.equal(ctx.g(odd), 0, 'without pay, a gap is still a gap'); assert.equal(ctx.f(odd).ok, false);
+  const drew = { ...left[0], grossWithdrawals: left[0].grossWithdrawals + 5000, growth: left[0].growth + 5000 };
+  assert.equal(ctx.g(drew), 0, 'a year that sold investments has no pay to spare'); assert.equal(ctx.f(drew).ok, false);
   assert.match(cs, /isn’t added to savings, so if you’d save it/);
 });
 test('V20.2: the sample plan scores exactly as before', () => { assert.equal(ME.compute(D).successExact, 50.16); });
@@ -208,6 +210,7 @@ test('V20.2 Try Changes: a draft holds only the dials moved there, and a loaded 
   const cs = read('cover-app', 'compass-cover.jsx');
   assert.match(cs, /const \[draft, setDraft\] = React\.useState\(\{\}\);/);
   assert.match(cs, /setParams\(p => \(\{ \.\.\.p, \.\.\.mine \}\)\); setDraft\(\{\}\);/);
+  assert.match(cs, /if \(n\[k\] === params\[k\]\) delete n\[k\];/, 'a dial put back is no draft');
   assert.match(cs, /const loadPlan = \(next\) => \{ setDraft\(\{\}\); setParams\(next\); \};/);
   assert.match(cs, /active="rework"[^\n]*setParams=\{loadPlan\}/);
 });

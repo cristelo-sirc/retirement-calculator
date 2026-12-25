@@ -300,7 +300,9 @@ function rcRowChecks(r) {
 // pay out of savings on purpose, so it is explained with a mark of its own instead of "Does not reconcile".
 function rcPayLeft(r) {
   const c = rcRowChecks(r);
-  return r.retired && r.wages > 0 && Math.abs(c.bal) <= 2 && c.cash > 2 && c.cash <= r.wages + 2 ? c.cash : 0;
+  // Pay can only be left over in a year that sold nothing beyond required withdrawals and left no bill unpaid.
+  const needed = r.grossWithdrawals - (r.rmd || 0) > 2 || r.unpaid > 0.5;
+  return r.retired && r.wages > 0 && !needed && Math.abs(c.bal) <= 2 && c.cash > 2 && c.cash <= r.wages + 2 ? c.cash : 0;
 }
 function YearByYearTable({ results, theme: th }) {
   const focus = React.useRef(window.__cvYearFocus || null);
@@ -466,7 +468,7 @@ function YearByYearTable({ results, theme: th }) {
         or windfall deposited into savings. Every row adds up: money in equals money out, and Start balance
         plus market growth, contributions and savings deposits, minus withdrawals, equals End balance.
         Before retirement, take-home pay left after taxes covers living costs Compass doesn't model.
-        {rows.some(r => rcPayLeft(r)) && ' * One of you still works that year and earns more than the year’s bills. That leftover pay isn’t added to savings, so if you’d save it, your real odds are a little better than the score.'}
+        {rows.some(r => rcPayLeft(r)) && ' * One of you still works that year and earns more than the year’s bills. That leftover pay isn’t added to savings, so if you’d save it, your real odds may be better than the score.'}
         {view === 'average' && (' The Average view usually finishes above the projection chart’s median line: '
           + 'a steady ride beats a bumpy one with the same average return when you’re withdrawing.')}
         {todays && (' Today’s dollars remove assumed inflation so amounts are comparable to your budget now. '

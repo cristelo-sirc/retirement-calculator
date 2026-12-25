@@ -730,6 +730,7 @@
         // payrollTax is its own column and is NOT inside taxes (counted once).
         retired: !!y.retired,
         grossWithdrawals: (y.totalWithdrawal || 0) + (y.rmd || 0),
+        rmd: y.rmd || 0,                               // V20.2: tells a required withdrawal from a needed one
         windfallToBills: y.windfallToBills || 0,
         payrollTax: y.payrollTax || 0,
         unpaid: y.unfundedNeed || 0,

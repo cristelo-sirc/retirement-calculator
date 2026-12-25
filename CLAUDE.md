@@ -6,7 +6,8 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 &mdash; only its DOM init is bypassed.
 
 **Current Version:** 20.1 &mdash; released 2026-12-21 through PR #8
-**In progress: 20.2**, on branch `v20.2`, NOT released. Cris approved the build on 2026-12-24; it waits for his "ship it".
+**In progress: 20.2**, on branch `v20.2`, NOT released. Cris approved the build on 2026-12-24; it waits for his "ship it",
+which must cover the build AFTER the release review (his first "ship it" came before that review changed the math and three screens).
 **Resume point (2026-12-21):** V20.1 is the yearly figures refresh: 2027 statutory figures (no formula changes), the
 yearly update reminder, and three wording additions. Cris approved the plan and said "Build it, test it, ship it" on
 2026-12-21. Rollback = V20.0 (main `6c6755a`).
