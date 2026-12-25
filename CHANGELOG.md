@@ -11,7 +11,7 @@ Numbers you can trust: Compass says which numbers are still its examples, stops 
 - **Required withdrawals while someone still works.** If the bills don&rsquo;t need the money, it now goes back into savings, less the tax it caused. It used to vanish.
 - **&ldquo;Assume higher future tax rates&rdquo;** uses the official 2018 table brought up to today&rsquo;s dollars, with its personal exemptions. It was overcharging: $24,883 on a $150,000 joint income, now $18,958.
 - **The built-in sample goes from 50 to 44**, only because it now covers the partner two more years.
-- Every other plan scores exactly as in V20.2: 34 of the 35 test plans (the other is the sample), and 644 of 644 random plans that none of the above applies to. A saved plan that is affected gets a note on Results, once.
+- Every other plan scores exactly as in V20.2: 34 of the 35 test plans (the other is the sample), and 423 of 423 random plans that none of the above applies to. A saved plan that is affected gets a note on Results, once.
 
 **Results**
 - **What if&hellip;** Two rows that never change the score. If one of you died at 80: the harder case is shown, and the other keeps the bigger Social Security check and half of any pension, spends 20% less, and is followed to the plan-to age. When that covers more or fewer years than the main score, the row says so instead of comparing them. If Social Security is cut: every check is 22% smaller from 2033, about what its trustees expect if Congress does nothing.
@@ -34,7 +34,7 @@ Numbers you can trust: Compass says which numbers are still its examples, stops 
 
 **Found by two independent reviews of the finished build, and fixed before release:** the &ldquo;one of you died&rdquo; row overpaid a survivor under 67, underpaid the survivor of someone who claimed while still working, stopped following a younger survivor too early (98 where 82 was right), and dropped rental or annuity income to $0; some saved plans changed score without a note; a new partner&rsquo;s example numbers counted as real; Next could seem to do nothing; moving a half-finished plan by file dropped its example marks.
 
-**Known limits:** spousal and survivor benefits assume you&rsquo;re married. If V20.2 is ever restored, couples who started their plan in V20.3 would need its spousal switch turned on. The &ldquo;died at 80&rdquo; row uses age 80, not your odds of dying then. The trustees expect deeper cuts later in the century than the 22% tested. Quitting work in your 70s still scored more than a point better than staying in 2 of 200 random couples (6 in V20.2).
+**Known limits:** spousal and survivor benefits assume you&rsquo;re married. If V20.2 is ever restored, couples who started their plan in V20.3 would need its spousal switch turned on. The &ldquo;died at 80&rdquo; row uses age 80, not your odds of dying then. The trustees expect deeper cuts later in the century than the 22% tested. Quitting work in your 70s still scored more than a point better than staying in 1 of 200 random couples (4 in V20.2), by up to 3 points.
 
 **Tests:** 43 new checks. Expected dollars are worked out by hand from published rules.
 

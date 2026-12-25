@@ -16,7 +16,7 @@ const calm = (p, extra) => A.simulatePath(Object.assign(real(p), { stockVol: 0, 
 const pct = (p, n, extra) => { const m = norm({ ...D, ...p }); return A.successExactOf(A.runPaths(Object.assign(A.mapToReal(m, n || 400), extra)), m.legacyGoal || 0); };
 const near = (got, want, tol, msg) => assert.ok(Math.abs(got - want) <= tol, `${msg}: got ${got}, want ${want}`);
 const OLD = (() => { const o = plain(D); delete o.coverPartner; return o; })();      // the sample as V20.2 stored it
-function rng(seed) { let a = seed; const r = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; }; return { r, U: (x, y) => Math.round(x + (y - x) * r()) }; }
+function rng(seed) { const r = E.mulberry32(seed); return { r, U: (x, y) => Math.round(x + (y - x) * r()) }; }   // the engine's own generator: a simpler one repeated itself
 
 // ---- 1. Spousal benefit ----------------------------------------------------------------------------
 const ONE = { currentAge: 60, spouseAge: 60, retireAge: 65, spouseRetireAge: 65, spouseSalary: 0, spousePriorYearWages: 0, spousePreTax: 0, spouseRoth: 0, ssBenefit: 36000, spouseSS: 0, ssClaimAge: 67, spouseClaimAge: 67 };

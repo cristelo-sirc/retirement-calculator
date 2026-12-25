@@ -350,7 +350,8 @@ Deriving values instead of using actual simulation data causes mismatches.
   top-level `examples`, beside `params`, and `touchedFromFile` reads them back. A new
   box holding a personal figure needs `ex="key"` on both layouts and an entry in `plan-refresh.js`.
 - **`compassWhatChanged`** holds the "New in this version" notes for a plan saved before V20.3. `whatChanged` returns nothing when no
-  score rule applies, and two sweeps of 500 random saved plans found no unannounced change. A future score change needs its own id here.
+  score rule applies, and a sweep of 1,100 random saved plans found no unannounced change. (Use `mulberry32` for sweeps: a simpler generator
+  repeated the same households and made the count look bigger.) A future score change needs its own id here.
 - **Refused numbers:** `NumericEntry.noteRejection/takeRejection` stop the next move once. Any new way to leave a screen needs the check.
 
 ### Yearly figures refresh (V20.1; repeat every fall)
