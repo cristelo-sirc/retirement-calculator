@@ -1,6 +1,6 @@
 # Change log
 
-## 20.4.0 &mdash; not released (test branch `v20.4`)
+## 20.4.0 &mdash; 2026-12-25
 
 A realistic health cost after 65, the house payment the way people know it, and small fixes from the December 25 assessment. No saved plan changes score.
 
@@ -35,7 +35,7 @@ A realistic health cost after 65, the house payment the way people know it, and 
 
 **Known limits:** a typical year is not a bad one: about 1 in 10 people pay $9,000 or more, so $3,600 can run low over a long retirement, and it is too low for someone with a supplement. The $900 part is an estimate. If V20.3 is ever restored, a V20.4 plan whose payment includes tax and insurance would count them twice until the mortgage ends, which lowers its score, and V20.3 drops the answer when it saves; back in V20.4, Results asks the question again. A real yearly pension under $5,500 gets the question too, once; a monthly amount above $5,500 doesn&rsquo;t. Right after a release, a phone holding one old file may need a reload; the plan is kept.
 
-**Reviewed** before release by two independent reviewers (numbers and saved plans; ease of use). Neither found anything that had to stop it. Left for later: a paid-off home with $0 for tax and insurance gets no note, and small green status text is slightly under the contrast guideline (both already in V20.3).
+**Reviewed** before release by two independent reviewers (numbers and saved plans; ease of use). Neither found anything that had to stop it. Their findings were fixed and tested, but they didn&rsquo;t review the fixes. Left for later: a paid-off home with $0 for tax and insurance gets no note, and small green status text is slightly under the contrast guideline (both already in V20.3).
 
 **Tests:** 24 new checks.
 

@@ -5,12 +5,13 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.3 &mdash; released 2026-12-25
-**Resume point (2026-12-25, later):** V20.4 is on GitHub branch `v20.4`, NOT released; it needs Cris's "ship it". It holds items A, B and E of the
+**Current Version:** 20.4 &mdash; released 2026-12-25 (Cris: "ship it")
+**Resume point (2026-12-25):** V20.4 is live. It holds items A, B and E of the
 UX assessment (https://claude.ai/artifact/HdPjP9qJu9SYqdMTzJ6Kq9), with item A at the figure Cris approved on 2026-12-25: **$3,600** a person a year
 after 65, marked as an example, an optional $6,800 Medigap button, and a guide to adjusting it for expected care. He turned down $7,000 (an
 average) and $4,800 (a median resting on 2020 premiums). C, D and F are later, as a mockup first (BACKLOG). Two independent
-reviewers (numbers; ease of use) found nothing blocking; their findings are fixed on the branch. Not checked: Cris's own iPhone, his own plan.
+reviewers (numbers; ease of use) found nothing blocking; their findings were fixed before release, and the fixes were tested but not reviewed again.
+Rollback = V20.3 (main `1ad7a81`). Not checked: Cris's own iPhone, his own plan. Left for later: the V20.4 list in BACKLOG.
 **Released before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
 rounds with two independent reviewers (math, ease of use). The last three fixes came after their final look and were checked only
 with their examples. Rollback = V20.2 (main `a5f838d`). Not checked yet: Cris's own iPhone, and his own plan's before/after score.
@@ -61,7 +62,7 @@ What's specific to THIS project:
   (`node --test tests/*.test.js`) once before you report. Don't re-run passing tests. For engine math,
   scoring or saved plans, check as much as you need.
 - **Zero-Trust Logic Protocol.** Role is Compliance Engineer / Legacy Maintainer, not Product
-  Architect. Goal is logic preservation, not feature optimization. The current engine (V20.3, checked
+  Architect. Goal is logic preservation, not feature optimization. The current engine (unchanged since V20.3, checked
   by the test suite) is the baseline. Preserve it, and change its math only with Cris's approval.
 - **Every question must earn its place (Cris, 2026-12-25).** A typical plan gets no new required questions. If a fix needs an extra
   question, show Cris first.
