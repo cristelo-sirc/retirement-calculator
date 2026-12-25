@@ -33,10 +33,13 @@
   // V20.1: the standard Medicare Part B premium (CMS, 2027), the ONE place the sample plan and the
   // after-65 health note read it from. Must be for the same year as engine.js (tested).
   var PART_B = { year: 2027, monthly: 209.40, annual: 2513 };   // 209.40 x 12 = 2,512.80
-  // V20.4 (Cris, 2026-12-25): what a typical person pays a year from 65, in PART_B's year. MEDIANS, not averages: a few very
-  // large bills pull an average up. typical = Medicare Advantage, the commonest coverage: the Part B premium 2,513 + plan premium 180
-  // (KFF, $15 a month) + about 900 of copays, drugs and dental ($800 median in 2024 dollars, Wharton WP2025-10 Table 1, brought
-  // forward) = 3,593. medigap = the same study's $6,400 with a supplement + the 416 Part B rise since 2024 = 6,816.
+  // V20.4 (Cris, 2026-12-25): what a typical person pays a year from 65, in PART_B's year. Both are worked out the same way: the
+  // Part B premium (2,513) + average plan premiums at today's prices + 900 of copays, drugs and dental. That 900 is the MEDIAN,
+  // because a few very large bills pull an average up: $800 in 2024 dollars for both kinds of coverage (Wharton WP2025-10,
+  // Table 1), brought forward by our own estimate.
+  //   typical = Medicare Advantage, the commonest coverage: + 144 plan premium (CMS, $12 a month for 2027) = 3,557.
+  //   medigap = a Plan G supplement: + 2,966 (KFF, $194 a month in 2025, up 13% a year since) + 432 drug plan (CMS, $36) = 6,811.
+  // The study's own totals ($4,400 and $6,400 in 2024 dollars) rest on premiums people reported in 2020, so they aren't used.
   // Yearly refresh: rework both, and see SAMPLE_MARK. plan-refresh.js holds the same numbers (tested).
   var HEALTH65 = { typical: 3600, medigap: 6800 };
   var DEFAULTS = {

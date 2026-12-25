@@ -246,7 +246,7 @@ function HealthNeeds({ value, onUse }) {
           <li>A nursing home or long-term help at home. This figure doesn&rsquo;t cover either, and they can cost far more.</li>
         </ul>
         <p style={{ margin: '10px 0 0' }}>If you and a partner expect different costs, enter the average of the two. About 1 in 10 people pay $9,000 or more in a year, so try a higher number too and see if your plan still holds up.</p>
-        <p style={{ margin: '8px 0 0', color: 'rgba(26,24,21,0.7)' }}>Based on Medicare&rsquo;s 2027 premium, KFF, and a Wharton study of what retirees pay. Rounded and brought up to 2027.</p>
+        <p style={{ margin: '8px 0 0', color: 'rgba(26,24,21,0.7)' }}>Both amounts are rounded estimates for 2027: Medicare&rsquo;s premium, average plan premiums (Medicare and KFF), and about $900 for copays, drugs and dental, based on what a Wharton study found people typically pay.</p>
       </details>
     </div>
   );

@@ -156,7 +156,7 @@ test('V20.2 past ages: a setting whose window is already behind you gets a note'
   assert.deepEqual(ids({}), [], 'the sample has none'); assert.deepEqual(ids(AT_72), []);
   // V20.4: a payment now also needs its question answered and a tax and insurance figure, so these plans have both.
   const HOME = { paymentIncludes: 'no', propertyTax: 6000 };
-  assert.deepEqual(ids({ ...AT_72, ...HOME, mortgagePayment: 3000 }), ['mortgagePast']);
+  assert.deepEqual(ids({ ...AT_72, mortgagePayment: 3000 }), ['mortgagePast']); assert.deepEqual(ids({ ...AT_72, ...HOME, mortgagePayment: 3000 }), ['mortgagePast']);
   assert.deepEqual(ids({ ...AT_72, ...HOME, mortgagePayment: 3000, mortgageLastAge: 80 }), []);
   assert.deepEqual(ids({ ...AT_72, mortgagePayment: 3000, housingType: 'rent' }), [], 'renters have no mortgage');
   assert.deepEqual(ids({ ...AT_72, enablePartTime: true, partTimeIncome: 30000 }), ['partTimePast']);

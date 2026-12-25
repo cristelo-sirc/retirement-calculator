@@ -5,9 +5,9 @@
 A realistic health cost after 65, the house payment the way people know it, and small fixes from the December 25 assessment. No saved plan changes score.
 
 **Health costs after 65**
-- **The starting figure is $3,600 a person a year, not $2,513.** The old one was the basic Medicare premium alone. The new one is about what a typical person on Medicare Advantage pays: that premium ($2,513), a plan premium ($180, KFF), and about $900 of copays, drugs and dental (a Wharton study&rsquo;s $800 median in 2024 dollars, brought forward). It is a median, because a few very large bills pull an average up.
+- **The starting figure is $3,600 a person a year, not $2,513.** The old one was the basic Medicare premium alone. The new one is about what a typical person on Medicare Advantage pays: that premium ($2,513), the average plan premium for 2027 ($144, Medicare), and about $900 of copays, drugs and dental (a Wharton study&rsquo;s $800 median in 2024 dollars, brought forward). The $900 comes from a median, because a few very large bills pull an average up.
 - It&rsquo;s marked as an example, and Results lists it until it&rsquo;s yours.
-- One optional tap sets $6,800, about what a typical person with a Medigap supplement pays.
+- One optional tap sets $6,800, about what a typical person with a Medigap supplement pays, worked out the same way: $2,513, about $2,970 for a Plan G supplement (KFF), $432 for a drug plan (Medicare) and the same $900. The study&rsquo;s own totals, $4,400 and $6,400 in 2024 dollars, use premiums from 2020.
 - &ldquo;Adjust it for the care you expect&rdquo; opens a short guide: what to add for a supplement, an ongoing condition, costly medicines or dental and hearing, when to go lower, and what to leave out. It asks nothing.
 - A saved plan still holding $2,513 or $2,435 keeps it, and Results says what it leaves out.
 
@@ -20,7 +20,7 @@ A realistic health cost after 65, the house payment the way people know it, and 
 
 **Saving and loading**
 - Save on Try Changes saves the changes on screen and says the plan here is still the old one. It used to save the old plan while showing the new score.
-- Load asks before it replaces a plan of your own, and offers to save yours first. A plan identical to yours, or the untouched sample, needs no question.
+- Load asks before it replaces a plan of your own, and offers to save yours first. A plan identical to yours, or the untouched sample, needs no question. While changes are being tried, the plan and the changes can each be saved first.
 
 **Reading results**
 - &ldquo;Safe to spend&rdquo; says it doesn&rsquo;t count housing and health costs.
@@ -28,9 +28,9 @@ A realistic health cost after 65, the house payment the way people know it, and 
 
 **Scores that can change:** the built-in sample goes from 44 to 38, only because of its health cost. No saved plan of your own changes by itself; it changes only when you answer the new house question or change an amount. Checked with 20,035 plans (9,065 with a mortgage): identical inputs to the math in V20.3 and V20.4, except the sample. Of the 35 test plans, only the sample moved. `engine.js` is unchanged.
 
-**Known limits:** a typical year is not a bad one: about 1 in 10 people pay $9,000 or more, so $3,600 can run low over a long retirement, and it is too low for someone with a supplement. The $900 part is an estimate. If V20.3 is ever restored, a V20.4 plan whose payment includes tax and insurance would count them twice until the mortgage ends, which lowers its score. A real yearly pension under $5,500 gets the question too. Right after a release, a phone holding one old file may need a reload; the plan is kept.
+**Known limits:** a typical year is not a bad one: about 1 in 10 people pay $9,000 or more, so $3,600 can run low over a long retirement, and it is too low for someone with a supplement. The $900 part is an estimate. If V20.3 is ever restored, a V20.4 plan whose payment includes tax and insurance would count them twice until the mortgage ends, which lowers its score, and V20.3 drops the answer when it saves; back in V20.4, Results asks the question again. A real yearly pension under $5,500 gets the question too. Right after a release, a phone holding one old file may need a reload; the plan is kept.
 
-**Tests:** 16 new checks.
+**Tests:** 21 new checks.
 
 ## 20.3.0 &mdash; 2026-12-25
 

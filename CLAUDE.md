@@ -33,7 +33,7 @@ Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR 
 in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -368,9 +368,13 @@ Deriving values instead of using actual simulation data causes mismatches.
   inside it. Only `loanPart(m)` (adapter) turns that into the engine's fixed `mortgagePrincipal`; `propertyTax` stays yearly and goes on for life.
 - **A stored payment without the key reads as 'no'** (the old box asked for principal and interest only), so no saved plan moves. With no
   payment it reads as 'ask'. 'ask' is counted like 'no', and `findConflicts` asks on Results.
+- **`compassPaymentAsk`** ('1' while the stored payment isn't answered 'no') lets V20.4 ask again after V20.3 has saved over the answer. Never in
+  the plan or a file. Back it up with the other keys before live testing.
+- With 'yes', a higher tax bill means raising BOTH the payment and the yearly cost; raising one shrinks the loan. Any copy about it must say so.
 - `mortgageLastAge` is in `EXAMPLES`, shown only with a payment (kind 'mortgage').
 - **`HEALTH65` (typical 3,600, medigap 6,800)** lives in `real-engine.js`, with its sums and sources, and again in `plan-refresh.js` (a test compares
-  them). Use medians there, never averages: a few very large bills skew them. `PART_B` is now only for the note about costs below the premium.
+  them). Out-of-pocket costs there are medians, never averages: a few very large bills skew them. Premiums are current averages (CMS, KFF). Build both
+  figures the same way; the study's own totals rest on 2020 premiums. `PART_B` is now only for the note about costs below the premium.
 - **Changing the sample's health cost needs three things:** the new figure, the outgoing one in `EARLIER_SAMPLE_HEALTH65`, and a new `SAMPLE_MARK`. The
   mark used to be the Part B year, so a second change in one year would never have reached browsers that had done the first.
 - **Load asks through `CompassIO.replacesPlan`**, which needs `_own` and `_current` from the app shell on every render. Every Load goes through

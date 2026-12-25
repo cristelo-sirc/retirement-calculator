@@ -984,7 +984,7 @@ window.CompassIO = {
       var stamp = d.getFullYear() + '-' +
         String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
       var a = document.createElement('a');
-      a.href = url; a.download = 'compass-plan-' + stamp + '.json';
+      a.href = url; a.download = 'compass-plan-' + (editedNow ? 'with-changes-' : '') + stamp + '.json';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       cvRememberFile(params);   // V20.2: every Save button, not only the one on Results
@@ -1041,6 +1041,7 @@ window.CompassIO = {
   // V20.4: would loading this replace a plan of the person's own? The app shell keeps _current and _own up to date
   // (index.html). The same plan again, or the untouched sample, needs no question.
   replacesPlan: function (next) { return !!this._own && JSON.stringify(this._current) !== JSON.stringify(next); },
+  // `draft`: the plan with the changes being tried (Try Changes), or null.
   pickPlanFile: function (onResult, draft) {
     try {
       var self = this;
@@ -1058,7 +1059,7 @@ window.CompassIO = {
           var replaces = self.replacesPlan(res.params);
           if ((res.preview || replaces || draft) && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
             window.dispatchEvent(new CustomEvent('compass-load-preview', { detail: {
-              preview: Object.assign({ missing: [], adjusted: [] }, res.preview, { replaces: replaces, draft: !!draft }),
+              preview: Object.assign({ missing: [], adjusted: [] }, res.preview, { replaces: replaces, draft: draft || null }),
               confirm: function () { res.commit(); onResult(res); },
               cancel: function () { onResult({ ok: false, cancelled: true, error: 'Load cancelled. Your current plan is unchanged.' }); }
             } }));
@@ -1093,7 +1094,7 @@ function cvLoadPreviewText(preview) {
       '. Compass would fill those with its sample values, which are not yours.');
   }
   if ((preview.adjusted || []).length) lines.push('Some values were outside Compass’s limits and would be adjusted.');
-  if (preview.replaces !== false) lines.push('Loading replaces the plan in this browser' + (preview.draft ? ' and clears the changes you\u2019re trying' : '') + '. Want to keep yours? Save it to a file first.');
+  if (preview.replaces !== false) lines.push('Loading replaces the plan in this browser' + (preview.draft ? ' and clears the changes you\u2019re trying' : '') + '. ' + (preview.draft ? 'Want to keep either one? Save it to a file first.' : 'Want to keep yours? Save it to a file first.'));
   else if (preview.draft) lines.push('Loading clears the changes you\u2019re trying on this screen.');
   return lines;
 }
@@ -1112,7 +1113,10 @@ function PlanLoadPreview() {
   if (!req) return null;
   const close = (fn) => { setReq(null); setSaved(''); fn(); };
   // The opening screen has no Save button, so the way to keep the current plan is right here.
-  const saveMine = () => { const r = window.CompassIO.savePlan(window.CompassIO._current); setSaved(r.ok ? 'Your current plan is in your downloads.' : (r.error || 'Could not save.')); };
+  // With changes being tried there are two things to lose, so each has its own button and its own file name.
+  const keep = (plan, tried) => { const r = window.CompassIO.savePlan(plan, tried); setSaved(!r.ok ? (r.error || 'Could not save.')
+    : tried ? 'Your plan with the changes is in your downloads.' : 'Your current plan is in your downloads.'); };
+  const draft = req.preview.draft;
   const gaps = req.preview.missing.length > 0 || req.preview.adjusted.length > 0;
   const title = gaps ? 'Check this file before loading' : req.preview.replaces ? 'Replace your current plan?' : 'Clear your changes?';
   const btn = (primary) => ({ padding: '12px 18px', cursor: 'pointer', fontFamily: cvStyles.body, fontSize: 12,
@@ -1130,7 +1134,8 @@ function PlanLoadPreview() {
         ))}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
           <button ref={keepRef} onClick={() => close(req.cancel)} style={btn(true)}>Keep my current plan</button>
-          {req.preview.replaces && <button onClick={saveMine} style={btn(false)}>Save mine to a file</button>}
+          {req.preview.replaces && <button onClick={() => keep(window.CompassIO._current)} style={btn(false)}>{draft ? 'Save my plan' : 'Save mine to a file'}</button>}
+          {draft && <button onClick={() => keep(draft, true)} style={btn(false)}>{req.preview.replaces ? 'Save it with my changes' : 'Save my changes to a file'}</button>}
           <button onClick={() => close(req.confirm)} style={btn(false)}>{gaps ? 'Load it anyway' : 'Load the file'}</button>
         </div>
         <div role="status" style={{ fontFamily: cvStyles.body, fontSize: 13, fontWeight: 600, color: cvStyles.sage, marginTop: saved ? 10 : 0 }}>{saved}</div>
@@ -1233,7 +1238,7 @@ function CoverSaveCompact({ params: filed, setParams, compact, saveOnly, draft }
   const load = () => { setNote(null); window.CompassIO.pickPlanFile(r => {
     if (r && r.ok) { setParams(r.params); say(r.note || 'Plan loaded.', true, r.params); }
     else say((r && r.error) || 'Could not load that file.', false, params, draft);
-  }, !!draft); };
+  }, draft ? params : null); };
   const plan = React.useContext(window.CvPlan);
   const st = draft ? { text: 'Trying changes. Save keeps them in a file.', warn: true } : cvFileStatus(params, plan ? plan.saveOk : true);
   const btn = (filled) => ({ minHeight: 44, padding: compact ? '0 12px' : '0 16px', cursor: 'pointer',

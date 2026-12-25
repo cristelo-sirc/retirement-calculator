@@ -92,13 +92,16 @@
     // (PlanRefresh.whatChanged). Neither is ever inside the plan or a file.
     const TOUCHED_KEY = 'compassTouched';
     const CHANGED_KEY = 'compassWhatChanged';
+    // V20.4: '1' while the stored plan's house payment isn't simply the loan (answered yes, or not answered). V20.3 drops the
+    // answer when it saves, and this is how the next V20.4 visit knows to ask again (PlanRefresh.readStoredPlan).
+    const PAYMENT_KEY = 'compassPaymentAsk';
     const storeOrDrop = (key, value) => { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch (e) {} };
     // V20.1: read the stored plan. If the one-time sample step can't run (a browser can hold one old file
     // for a moment during a release), open the plan the plain way V20.0 did. Without this the app fell
     // back to the sample and then saved the sample over the user's plan.
     const readStored = () => {
       const text = localStorage.getItem(SAVE_KEY);
-      try { return window.PlanRefresh.readStoredPlan(text, localStorage.getItem(SAMPLE_KEY), window.MockEngine); }
+      try { return window.PlanRefresh.readStoredPlan(text, localStorage.getItem(SAMPLE_KEY), window.MockEngine, localStorage.getItem(PAYMENT_KEY) === '1'); }
       catch (e) { return text ? window.MockEngine.normalizeParams(JSON.parse(text)).params : null; }
     };
     // V19.20 (F6): the wizard's chapter position belongs to ONE plan. Cleared whenever a
@@ -305,6 +308,7 @@
           try { localStorage.setItem(SAVE_KEY, text); } catch (err) { setSaveOk(false); throw err; }
           setSaveOk(true);
           lastText.current = text;     // only after a write that worked: with full storage the old text is still what's there
+          storeOrDrop(PAYMENT_KEY, params.mortgagePayment > 0 && params.paymentIncludes !== 'no' ? 1 : null);   // V20.4
           // V20.1: its own try, so full storage can't stop the edit date below from being saved.
           if (firstPersist.current) { try { localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.SAMPLE_MARK)); } catch (e) {} }
           // A just-loaded file carries its own savedAt (set by CompassIO.parsePlan). It is

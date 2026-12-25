@@ -91,9 +91,12 @@
   // `movedYear` is the year already applied here (compassSampleYear). Once it matches, last year's
   // amount in that box is something a person typed, and it stays. Throws on unreadable text, as
   // JSON.parse always did here; the app shell falls back to the sample.
-  function readStoredPlan(text, movedYear, ME) {
+  // V20.4: `askAgain` = this browser held a V20.4 plan whose house payment wasn't the loan alone. If the answer is gone from the
+  // stored plan, V20.3 saved over it (a rollback, or an old tab), so ask again instead of taking the payment for the loan.
+  function readStoredPlan(text, movedYear, ME, askAgain) {
     if (!text) return null;
     var raw = JSON.parse(text);
+    if (askAgain && raw.paymentIncludes === undefined) raw.paymentIncludes = 'ask';
     if (movedYear !== ME.SAMPLE_MARK) raw = ME.upgradeEarlierSample(raw);
     return ME.normalizeParams(raw).params;
   }
@@ -434,8 +437,10 @@
     // scored 92 for a plan that is 72 with the $300 of tax and insurance split out. One note at a time.
     if (p.housingType === 'own' && p.mortgagePayment > 0) {
       var payment = usd(p.mortgagePayment), monthly = (p.propertyTax || 0) / 12;
-      if (p.paymentIncludes === 'ask') out.push({ id: 'paymentAsk', field: 'paymentIncludes',
-        text: 'Does your ' + payment + ' house payment include property tax and insurance? Until you say, Compass counts all of it as the loan, which ends at ' + p.mortgageLastAge + '.' });
+      // Past its payoff age the payment isn't counted at all, and the note above says so: ask once that is fixed.
+      var over = num(p.mortgageLastAge) && p.mortgageLastAge < p.currentAge;
+      if (p.paymentIncludes === 'ask') { if (!over) out.push({ id: 'paymentAsk', field: 'paymentIncludes',
+        text: 'Does your ' + payment + ' house payment include property tax and insurance? Until you say, Compass counts all of it as the loan, which ends at ' + p.mortgageLastAge + '.' }); }
       else if (!(p.propertyTax > 0)) out.push({ id: 'homeCostZero', field: 'propertyTax',
         text: p.paymentIncludes === 'yes'
           ? 'Your ' + payment + ' payment includes property tax and insurance, but their yearly cost is still $0. Enter it, because they go on after the mortgage ends. Your mortgage statement lists them as escrow: multiply the monthly amount by 12.'

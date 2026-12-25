@@ -75,6 +75,27 @@ test('V20.4 house: the payoff age is an example until it is set, only when there
   for (const f of ['cover-inputs.jsx', 'cover-mobile.jsx']) assert.ok(read('cover-app', f).includes('ex="mortgageLastAge"'), f);
 });
 
+test('V20.4 house: not answered is counted exactly like no', () => {
+  const as = (v) => plain(A.mapToReal(norm({ ...D, ...HOUSE, paymentIncludes: v }), 1));
+  assert.deepEqual(as('ask'), as('no')); assert.equal(as('ask').mortgagePrincipal, 890); assert.equal(as('yes').mortgagePrincipal, 590);
+});
+test('V20.4 house: past the payoff age, only the note that says the payment is left out', () => {
+  const at72 = { currentAge: 72, retireAge: 73, spouseAge: 70, spouseRetireAge: 71, mortgagePayment: 3000 };      // payoff age still 70
+  assert.deepEqual(ids(at72), ['mortgagePast']); assert.deepEqual(ids({ ...at72, mortgageLastAge: 80 }), ['paymentAsk'], 'asked once that is fixed');
+});
+test('V20.4 house: an answer V20.3 saved over is asked for again, never taken for no', () => {
+  const v203 = { ...plain(D), spending: 60000, mortgagePayment: 2400, propertyTax: 9600 }; delete v203.paymentIncludes;
+  const open = (raw, again) => PR.readStoredPlan(JSON.stringify(raw), ME.SAMPLE_MARK, ME, again).paymentIncludes;
+  assert.equal(open(v203, false), 'no', 'a plan V20.4 never saw'); assert.equal(open(v203, true), 'ask');
+  assert.equal(open({ ...v203, paymentIncludes: 'yes' }, true), 'yes'); assert.equal(open({ ...v203, paymentIncludes: 'no' }, true), 'no');
+  assert.match(read('index.html'), /storeOrDrop\(PAYMENT_KEY, params\.mortgagePayment > 0 && params\.paymentIncludes !== 'no' \? 1 : null\)/);
+});
+test('V20.4 house: the yearly update says to raise both amounts when tax and insurance are inside the payment', () => {
+  // $2,400 with $9,600 inside is a $1,600 loan. Raising only the $9,600 to $12,600 would make it $1,350.
+  assert.equal(ME.loanPart({ mortgagePayment: 2400, propertyTax: 9600, paymentIncludes: 'yes' }), 1600); assert.equal(ME.loanPart({ mortgagePayment: 2400, propertyTax: 12600, paymentIncludes: 'yes' }), 1350);
+  assert.match(read('cover-app', 'cover-update.jsx'), /paymentIncludes === 'yes'\s*\? 'If your house payment went up because of property tax or insurance, raise both the payment and their yearly cost\.'/);
+});
+
 // ---- 2. Pensions by the month -------------------------------------------------------------------------
 test('V20.4 pension: a monthly amount is questioned in both places, a yearly one is not', () => {
   assert.equal(PR.monthlyPensionNote(1100).yearly, 13200);                  // 1,100 x 12
@@ -101,6 +122,31 @@ test('V20.4 load: asks before replacing a plan of your own, and only then', () =
   assert.match(say({ replaces: true }), /replaces the plan in this browser\. Want to keep yours/); assert.match(say({ replaces: true, draft: true }), /clears the changes you\u2019re trying/);
   assert.match(say({ replaces: false, draft: true }), /^Loading clears the changes/);
 });
+test('V20.4 load: the question comes before anything changes, and carries the changes being tried', () => {
+  // compass-cover.jsx with a file picker, a file reader and an event bus small enough to follow.
+  const Babel = require('../vendor/babel.min.js'), store = {}, seen = [];
+  const ss = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  let input, saved = [];
+  const React = { createElement: (type, props, ...kids) => ({ type, props: props || {}, kids: kids.flat(9) }), createContext: () => ({}), useContext: () => null, useState: (v) => [v, () => {}], useEffect() {}, useRef: (v) => ({ current: v }), Fragment: 'f' };
+  const window = { MockEngine: ME, PlanRefresh: PR, innerWidth: 1280, dispatchEvent: (e) => seen.push(e.detail) };
+  vm.runInNewContext(Babel.transform(read('cover-app', 'compass-cover.jsx'), { presets: ['react'] }).code, { window, React, console, Math, JSON, Date, Intl, Object, setTimeout,
+    sessionStorage: ss, localStorage: ss, document: { addEventListener() {}, createElement: () => (input = { click() {} }) },
+    CustomEvent: function (type, o) { this.detail = o.detail; }, FileReader: function () { this.readAsText = (t) => { this.result = t; this.onload(); }; } });
+  const io = window.CompassIO, mine = norm({ ...D, spending: 60000 }), other = JSON.stringify({ params: { ...plain(D), spending: 70000 } });
+  io._own = true; io._current = mine;
+  const pick = (draft) => { const got = []; io.pickPlanFile(r => got.push(r), draft); input.onchange({ target: { files: [other] } }); return got; };
+  let got = pick(null); assert.equal(seen.length, 1, 'asked'); assert.equal(got.length, 0, 'nothing loaded yet'); assert.ok(!io._justLoaded);
+  seen[0].cancel(); assert.equal(got[0].ok, false); assert.ok(!io._justLoaded, 'keeping changes nothing');
+  got = pick(null); seen[1].confirm(); assert.equal(got[0].params.spending, 70000);
+  const tried = norm({ ...mine, retireAge: 70 }); pick(tried); assert.equal(seen[2].preview.draft.retireAge, 70, 'so the dialog can save them');
+  io._own = false; got = pick(null); assert.equal(seen.length, 3, 'the sample: no question'); assert.equal(got[0].ok, true);
+  // Save on Try Changes writes what is on screen.
+  io.savePlan = (p, edited) => { saved.push([p.retireAge, !!edited]); return { ok: true }; };
+  const button = (n, re) => (n && n.kids ? (n.type === 'button' && re.test(n.kids.join('')) ? n : n.kids.map(k => button(k, re)).find(Boolean)) : null);
+  button(window.CoverSaveCompact({ params: mine, setParams() {}, draft: { ...mine, retireAge: 70 } }), /Save/).props.onClick();
+  button(window.CoverSaveCompact({ params: mine, setParams() {}, draft: null }), /Save/).props.onClick();
+  assert.deepEqual(saved, [[70, true], [mine.retireAge, false]]);
+});
 test('V20.4 save: a file made while trying changes is dated today, the plan\u2019s own file keeps its date', () => {
   B.sessionStorage.setItem('compassParamsSavedAt', '2025-03-01T00:00:00.000Z');       // the helper shares one store
   const io = UI.CompassIO, tried = norm({ ...D, retireAge: 70 });
@@ -124,10 +170,11 @@ test('V20.4 retired: said on the first screen, and by the box that refuses the a
 
 // ---- 4. Health costs after 65 ---------------------------------------------------------------------------
 test('V20.4 health: the example is a typical year, worked out from its sources', () => {
-  // Medicare Advantage: Part B 209.40 x 12 = 2,512.80; plan premium $15 x 12 = 180; copays, drugs and dental about 900. Together 3,593.
-  assert.equal(D.healthcare65, 3600); assert.ok(Math.abs(209.40 * 12 + 15 * 12 + 900 - ME.HEALTH65.typical) < 50);
-  // With Medigap: the study's $6,400 in 2024 dollars, plus (209.40 - 174.70) x 12 = 416.40 of Part B since. Together 6,816.
-  assert.ok(Math.abs(6400 + (209.40 - 174.70) * 12 - ME.HEALTH65.medigap) < 50);
+  // One method for both: Part B 209.40 x 12 = 2,512.80, today's average plan premiums, and about 900 of copays, drugs and dental.
+  // Medicare Advantage: CMS's 2027 average of $12 x 12 = 144. Together 3,557.
+  assert.equal(D.healthcare65, 3600); assert.ok(Math.abs(209.40 * 12 + 12 * 12 + 900 - ME.HEALTH65.typical) < 50);
+  // Medigap: Plan G at $194 a month in 2025 (KFF), up 13% a year to 2027 = 2,973; a drug plan at $36 x 12 = 432 (CMS). Together 6,818.
+  assert.ok(Math.abs(209.40 * 12 + 194 * 12 * 1.13 * 1.13 + 36 * 12 + 900 - ME.HEALTH65.medigap) < 50);
   assert.deepEqual(plain(PR.HEALTH65), plain(ME.HEALTH65), 'the screens and the notes use one pair of figures');
   assert.deepEqual(plain(PR.OLD_HEALTH65), plain(ME.EARLIER_SAMPLE_HEALTH65)); assert.ok(!PR.OLD_HEALTH65.includes(D.healthcare65));
   assert.equal(ME.PART_B.annual, 2513, 'still last year\u2019s sample, so it is on the list'); assert.ok(PR.OLD_HEALTH65.includes(ME.PART_B.annual));
