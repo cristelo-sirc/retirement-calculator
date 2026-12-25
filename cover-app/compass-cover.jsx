@@ -1814,7 +1814,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
     if (!hasSession || score) return;
     const cancel = ME.scoreAsync(params, (r) => { if (r) onScore(r); });
     return cancel;
-  }, [hasSession]);
+  }, [hasSession, params]);   // V20.2: params too, for a plan picked up from another tab while this screen is open
 
   const doLoad = () => {
     setErr('');

@@ -43,7 +43,7 @@ const HELP_ALIASES = {
   enableWindfall: 'windfall',
   enableSpendingReduction: 'spendingReduction',
   enablePensionCOLA: 'pensionCOLA',
-  spousePensionStartAge: 'pensionStartAge',
+  // V20.2: spousePensionStartAge has its own entry -- the shared one told people to enter YOUR age.
   enableSpousePensionCOLA: 'pensionCOLA',
   enablePartTime: 'partTime',
   // V19.10: partner's part-time channel shares the user channel's help entries.

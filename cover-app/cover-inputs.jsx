@@ -550,7 +550,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               <button type="button" onClick={() => goTo(chapter - 1)}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: cvi.body,
                   fontSize: 11.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: cvi.ink70,
-                  padding: 0, visibility: chapter === 0 ? 'hidden' : 'visible' }}>← Back</button>
+                  padding: 0, whiteSpace: 'nowrap', flex: '0 0 auto', visibility: chapter === 0 ? 'hidden' : 'visible' }}>← Back</button>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 {/* V20.2: once a plan has been finished, Results is one tap from any chapter. Before that, only
                     "Next", so a first-time visitor isn't invited to read a half-entered plan. Save is in the header. */}

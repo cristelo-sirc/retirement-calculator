@@ -466,6 +466,7 @@ function YearByYearTable({ results, theme: th }) {
         {todays && (' Today’s dollars remove assumed inflation so amounts are comparable to your budget now. '
           + 'The Adds up check is done in future dollars. In this view each figure is divided by its own year’s inflation, '
           + 'and End balance uses the next birthday’s, so the shown numbers can be off by thousands. That gap is inflation, not missing money.')}
+        {params.enableRothConversion && ' While everyone still works, Withdrawals also include the savings used to pay the extra tax on a Roth conversion.'}
         {params.enableWindfall && ` A windfall of ${fmt$(params.windfallAmount)} arrives at age ${params.windfallAge} (it appears in the balance, not as income).`}
       </div>
     </div>

@@ -265,9 +265,11 @@
       useEffect(() => {
         try {
           if (firstPersist.current && unreadable.current) { firstPersist.current = false; return; }   // V20.1
-          if (fromOtherTab.current) { fromOtherTab.current = false; return; }                          // V20.2
-          lastText.current = JSON.stringify(params);
-          localStorage.setItem(SAVE_KEY, lastText.current);
+          const text = JSON.stringify(params);
+          // V20.2: a plan just taken from another tab is already stored, exactly like this.
+          if (fromOtherTab.current) { fromOtherTab.current = false; if (text === lastText.current) return; }
+          localStorage.setItem(SAVE_KEY, text);
+          lastText.current = text;     // only after a write that worked: with full storage the old text is still what's there
           // V20.1: its own try, so full storage can't stop the edit date below from being saved.
           if (firstPersist.current) { try { localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.PART_B.year)); } catch (e) {} }
           // A just-loaded file carries its own savedAt (set by CompassIO.parsePlan). It is
