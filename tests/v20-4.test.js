@@ -1,0 +1,123 @@
+// tests/v20-4.test.js -- V20.4: the house payment the way people know it, pensions typed by the month, and the small fixes.
+// Expected dollars are worked out by hand in the comments, never read from the app.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { loadAdapter } = require('./audit-helpers.js');
+const PR = require('../cover-app/plan-refresh.js');
+const { loadBuilders } = require('./ui-builders-helper.js');
+const A = loadAdapter(), ME = A.engine, D = A.DEFAULTS, B = loadBuilders(ME), UI = B.window;
+UI.PlanRefresh = PR;
+const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
+const norm = (p) => A.normalizeParams(p).params, plain = (o) => JSON.parse(JSON.stringify(o));
+const ids = (p) => PR.findConflicts(norm({ ...D, ...p })).map(c => c.id);
+const near = (got, want, tol, msg) => assert.ok(Math.abs(got - want) <= tol, `${msg}: got ${got}, want ${want}`);
+const calm = (p) => A.simulatePath(Object.assign(A.mapToReal(norm({ ...D, ...p }), 1), { stockVol: 0, bondVol: 0 }), 0).log;
+const BOX = (() => {                                                     // retire-ui.jsx, run without a browser
+  const Babel = require('../vendor/babel.min.js');
+  const window = { MockEngine: ME, PlanRefresh: PR };
+  const React = { createElement: () => null, createContext: () => ({}), Fragment: 'f' };
+  vm.runInNewContext(Babel.transform(read('cover-app', 'retire-ui.jsx'), { presets: ['react'] }).code, { window, React, console, Math, JSON, sessionStorage: {} });
+  return window;
+})();
+
+// ---- 1. House payment ---------------------------------------------------------------------------------
+// One person of 64 retiring at 65, no inflation, no health cost, $20,000 of everyday spending.
+const HOUSE = { hasPartner: false, currentAge: 64, retireAge: 65, endAge: 90, salary: 0, priorYearWages: 0, savingsRate: 0, userPreTax: 0, userRoth: 2000000, taxable: 0,
+  ssBenefit: 0, spending: 20000, healthcare: 0, healthcare65: 0, inflation: 0, mortgagePayment: 890, mortgageLastAge: 70, propertyTax: 3600 };
+test('V20.4 house: one payment is split into the loan, which ends, and tax and insurance, which don\u2019t', () => {
+  // $890 x 12 = $10,680 a year while the mortgage lasts, all in. After 70 only the $3,600 goes on.
+  const all = calm({ ...HOUSE, paymentIncludes: 'yes' }), at = (log, age) => log.find(y => y.age === age).spending;
+  near(at(all, 66), 20000 + 10680, 0.01, 'the whole payment, once');
+  near(at(all, 75), 20000 + 3600, 0.01, 'tax and insurance after payoff');
+  // Paid separately: $890 x 12 + $3,600 = $14,280.
+  const apart = calm({ ...HOUSE, paymentIncludes: 'no' });
+  near(at(apart, 66), 20000 + 14280, 0.01, 'on top'); near(at(apart, 75), 20000 + 3600, 0.01, 'after payoff');
+  // The report's two rows are now the same plan: $890 all in, or $590 of loan with $300 a month entered apart.
+  assert.deepEqual(plain(A.mapToReal(norm({ ...D, ...HOUSE, paymentIncludes: 'yes' }), 1)), plain(A.mapToReal(norm({ ...D, ...HOUSE, mortgagePayment: 590, paymentIncludes: 'no' }), 1)));
+});
+test('V20.4 house: the loan is never negative, and rent ignores all of it', () => {
+  assert.equal(ME.loanPart({ mortgagePayment: 200, propertyTax: 6000, paymentIncludes: 'yes' }), 0);
+  assert.equal(A.mapToReal(norm({ ...D, ...HOUSE, paymentIncludes: 'yes', housingType: 'rent', monthlyRent: 1500 }), 1).mortgagePrincipal, 0);
+});
+test('V20.4 house: a saved payment is still the loan alone; no payment yet means the question is asked', () => {
+  const old = plain(D); delete old.paymentIncludes; delete old.coverPartner;
+  const saved = norm({ ...old, spending: 60000, mortgagePayment: 1500, propertyTax: 6000 });
+  assert.equal(saved.paymentIncludes, 'no'); assert.equal(A.mapToReal(saved, 1).mortgagePrincipal, 1500);
+  assert.equal(norm({ ...old, spending: 60000 }).paymentIncludes, 'ask');
+  assert.equal(JSON.stringify(norm(saved)), JSON.stringify(saved), 'idempotent');
+  assert.deepEqual(plain(norm(old)), plain(D), 'the untouched sample is still the sample');
+  const v203 = plain(D); delete v203.paymentIncludes; assert.deepEqual(plain(norm(v203)), plain(D), 'and so is V20.3\u2019s');
+  assert.deepEqual(PR.whatChanged({ ...v203, mortgagePayment: 1500 }, ME), [], 'nothing moved, so no note');
+});
+test('V20.4 house: what is missing is asked for, one note at a time', () => {
+  const h = { mortgagePayment: 890, mortgageLastAge: 75 };
+  assert.deepEqual(ids(h), ['paymentAsk']); assert.deepEqual(ids({ ...h, propertyTax: 3600 }), ['paymentAsk'], 'unanswered');
+  assert.deepEqual(ids({ ...h, paymentIncludes: 'yes' }), ['homeCostZero']); assert.deepEqual(ids({ ...h, paymentIncludes: 'no' }), ['homeCostZero'], 'the saved plan that scored 92');
+  assert.deepEqual(ids({ ...h, paymentIncludes: 'yes', propertyTax: 3600 }), []); assert.deepEqual(ids({ ...h, paymentIncludes: 'no', propertyTax: 3600 }), []);
+  assert.deepEqual(ids({ ...h, paymentIncludes: 'yes', propertyTax: 12000 }), ['escrowTooBig']);
+  assert.deepEqual(ids({}), [], 'no mortgage, no questions'); assert.deepEqual(ids({ ...h, housingType: 'rent' }), []);
+});
+test('V20.4 house: the line under the box adds up to the payment', () => {
+  const h = { ...D, mortgagePayment: 890, propertyTax: 3600 };
+  assert.equal(BOX.cvHousingHint({ ...h, paymentIncludes: 'yes' }), 'Of your $890 payment, about $590 is the loan, which ends at 70. The other $300 goes on.');
+  assert.match(BOX.cvHousingHint({ ...h, paymentIncludes: 'no' }), /on top of your \$890 payment: about \$300 a month/);
+  for (const none of [{ paymentIncludes: 'ask' }, { paymentIncludes: 'yes', propertyTax: 0 }, { paymentIncludes: 'yes', propertyTax: 12000 }, { housingType: 'rent' }, { mortgagePayment: 0 }]) assert.equal(BOX.cvHousingHint({ ...h, ...none }), null);
+});
+test('V20.4 house: the payoff age is an example until it is set, only when there is a mortgage', () => {
+  const left = (p, t) => PR.examplesLeft({ ...D, ...p }, t, D).map(e => e.key);
+  assert.ok(!left({}, []).includes('mortgageLastAge')); assert.ok(left({ mortgagePayment: 890 }, []).includes('mortgageLastAge'));
+  assert.ok(!left({ mortgagePayment: 890, mortgageLastAge: 68 }, []).includes('mortgageLastAge')); assert.ok(!left({ mortgagePayment: 890 }, ['mortgageLastAge']).includes('mortgageLastAge'));
+  const mine = { ...D, spending: 60000 }, now = { ...mine, mortgagePayment: 890 };
+  assert.deepEqual(left(now, PR.touch(null, mine, now, D)), ['mortgageLastAge'], 'a mortgage added to a saved plan');
+  for (const f of ['cover-inputs.jsx', 'cover-mobile.jsx']) assert.ok(read('cover-app', f).includes('ex="mortgageLastAge"'), f);
+});
+
+// ---- 2. Pensions by the month -------------------------------------------------------------------------
+test('V20.4 pension: a monthly amount is questioned in both places, a yearly one is not', () => {
+  assert.equal(PR.monthlyPensionNote(1100).yearly, 13200);                  // 1,100 x 12
+  for (const v of [0, 150, 5501, 13200, 60000]) assert.equal(PR.monthlyPensionNote(v), null, String(v));
+  assert.deepEqual(ids({ pension: 1100 }), ['pensionMonthly']); assert.deepEqual(ids({ spousePension: 900 }), ['spousePensionMonthly']);
+  assert.deepEqual(ids({ spousePension: 900, hasPartner: false }), []); assert.deepEqual(ids({ pension: 13200 }), []);
+  for (const f of ['cover-inputs.jsx', 'cover-mobile.jsx']) for (const k of ['pension', 'spousePension']) assert.ok(read('cover-app', f).includes(`cvAskMonthlyPension(params, '${k}'`), f + k);
+  assert.ok(read('cover-app', 'cover-update.jsx').includes('cvAskMonthlyPension'), 'and in Update my numbers');
+});
+
+// ---- 3. Small fixes -----------------------------------------------------------------------------------
+test('V20.4 safe to spend: always says it leaves out housing and health', () => {
+  const p = norm(D);
+  for (const r of [{ sustainableChecked: false }, { sustainableChecked: true, sustainableSpending: 21000 }, { sustainableChecked: true, sustainableSpending: 2000000, sustainableCapped: true }])
+    assert.match(UI.cvSafeFact(p, r).sub, /not counting housing and health costs/);
+  assert.match(read('cover-app', 'compass-cover.jsx'), /label=\{'Safe to spend \/ yr, not counting housing and health'/);
+});
+test('V20.4 load: asks before replacing a plan of your own, and only then', () => {
+  const io = UI.CompassIO, mine = norm({ ...D, spending: 60000 });
+  io._own = true; io._current = mine;
+  assert.equal(io.replacesPlan(norm({ ...D, spending: 70000 })), true); assert.equal(io.replacesPlan(mine), false, 'the same plan');
+  io._own = false; assert.equal(io.replacesPlan(norm({ ...D, spending: 70000 })), false, 'only the sample');
+  const say = (o) => UI.cvLoadPreviewText({ missing: [], adjusted: [], ...o }).join(' ');
+  assert.match(say({ replaces: true }), /replaces the plan in this browser\. Want to keep yours/); assert.match(say({ replaces: true, draft: true }), /clears the changes you\u2019re trying/);
+  assert.match(say({ replaces: false, draft: true }), /^Loading clears the changes/);
+});
+test('V20.4 save: a file made while trying changes is dated today, the plan\u2019s own file keeps its date', () => {
+  B.sessionStorage.setItem('compassParamsSavedAt', '2025-03-01T00:00:00.000Z');       // the helper shares one store
+  const io = UI.CompassIO, tried = norm({ ...D, retireAge: 70 });
+  assert.equal(JSON.parse(io.buildPlanJSON(tried)).savedAt, '2025-03-01T00:00:00.000Z');
+  const f = JSON.parse(io.buildPlanJSON(tried, true)); assert.equal(f.savedAt.slice(0, 4), String(new Date().getUTCFullYear())); assert.equal(f.params.retireAge, 70);
+  B.sessionStorage.removeItem('compassParamsSavedAt');
+});
+test('V20.4 amounts: shrink a little, then take the whole row; never wider than the room', () => {
+  const fit = BOX.cvAmountFit;
+  assert.deepEqual(plain(fit(100, 200, 300, 28)), { size: 28, stacked: false }, 'fits as it is');
+  assert.deepEqual(plain(fit(100, 80, 180, 28)), { size: 22, stacked: false }, '28 x 80/100');
+  assert.deepEqual(plain(fit(109, 39, 143, 28)), { size: 28, stacked: true }, '$520,000 on a phone enlarged to 200%');
+  for (let t = 10; t < 400; t += 7) for (let r = 60; r < 400; r += 13) { const f = fit(t, r - 108, r, 28); assert.ok(t * f.size / 28 <= (f.stacked ? r : r - 108) + 0.01 || f.size === 9, `${t} in ${r}`); }
+});
+test('V20.4 retired: said on the first screen, and by the box that refuses the age', () => {
+  assert.match(UI.CV_RETIRED_NOTE, /Already retired\? Compass can\u2019t model that yet/);
+  const cover = read('cover-app', 'compass-cover.jsx'), first = cover.slice(cover.indexOf('// ---- First visit'), cover.indexOf('// ---- Started, not finished'));
+  assert.ok(first.includes('{CV_RETIRED_NOTE}'));
+  for (const f of ['cover-inputs.jsx', 'cover-mobile.jsx']) assert.ok(/ex="retireAge" belowMin="Already retired\?/.test(read('cover-app', f)), f);
+});

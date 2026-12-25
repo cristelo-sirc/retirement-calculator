@@ -204,7 +204,7 @@ function cvScoreDetails(results) {
   // V20.2: the extra tax on conversions made while everyone still works comes out of savings. Say how much.
   var ct = results.conversionTax;
   if (ct && ct.years > 0) sec.rows.push({ label: 'Tax on Roth conversions before you retire', value: 'About ' + fmt(ct.total / ct.years, { compact: true }) + ' a year, paid from savings (average markets, ' + ct.years + (ct.years === 1 ? ' year)' : ' years)') });
-  if (!p.enableGuardrails) sec.rows.push({ label: 'Highest spending passing the 90% test', value: limit(results.sustainableSpending, results.sustainableCapped) });
+  if (!p.enableGuardrails) sec.rows.push({ label: 'Highest everyday spending passing the 90% test (housing and health are on top)', value: limit(results.sustainableSpending, results.sustainableCapped) });
   var jd = cvJobDraw(results);   // V20.3
   if (jd) sec.rows.push({ label: jd.label, value: jd.text, warn: true });
   // RC3 (RC1-08): no "savings build" claim -- an ending balance doesn't show savings grew (a windfall
@@ -222,7 +222,7 @@ function cvScoreDetails(results) {
     flex.rows.push({ label: 'Your ' + fmt(p.spending) + ' budget, same markets', value: na
       ? 'Covered in ' + of(c.funded) + ' (' + pct2(c.funded) + ') with adjustments \u00b7 ' + na.funded.toLocaleString() + ' (' + pct2(na.funded) + ') without'
       : ((results.sustainableChecked || failed) ? 'Not available' : 'Calculating\u2026') });
-    flex.rows.push({ label: 'Highest spending passing the 90% test', value: confirming ? pendingWord : limit(results.sustainableSpending, results.sustainableCapped) + ' with adjustments \u00b7 ' + limit(results.sustainableSpendingNoCuts, results.sustainableNoCutsCapped) + ' without' });
+    flex.rows.push({ label: 'Highest everyday spending passing the 90% test (housing and health are on top)', value: confirming ? pendingWord : limit(results.sustainableSpending, results.sustainableCapped) + ' with adjustments \u00b7 ' + limit(results.sustainableSpendingNoCuts, results.sustainableNoCutsCapped) + ' without' });
     if (p.enableSpendingReduction && p.spendingReductionPercent > 0) flex.note = 'Your planned ' + Math.round(p.spendingReductionPercent) + '% reduction at ' + p.spendingReductionAge + ' happens in every simulation and is not counted as a cut. ';
     flex.note = (flex.note || '') + 'The gap between the two limits is not the size of a typical cut.';
     groups.push(flex);
@@ -565,7 +565,9 @@ function cvSafeFact(p, r) {
   var fmt = window.MockEngine.formatCurrency, g = (p && p.legacyGoal) || 0;
   // RC2 (RC1-05): with a legacy goal the 90% test also requires the goal, so say so.
   var goalPart = g > 0 ? ' and leave ' + fmt(g, { compact: true }) : '';
-  var plain = 'most you can spend each year and still cover every expense' + goalPart + ' in at least 9 of 10 simulations';
+  // V20.4: it is everyday spending only. $21,000 read as the whole budget and scared people.
+  var leaves = 'not counting housing and health costs, which are on top \u00b7 ';
+  var plain = leaves + 'most you can spend each year and still cover every expense' + goalPart + ' in at least 9 of 10 simulations';
   // RC2 (RC1-10): a figure confirmed before a later check failed still shows.
   if (!r.sustainableChecked) {
     if (r.extrasError) return { label: 'Safe to spend', value: 'Not confirmed', sub: 'the check didn\u2019t finish \u00b7 change any input or reload to try again' };
@@ -577,7 +579,7 @@ function cvSafeFact(p, r) {
   var none = g > 0 ? 'no spending level covers every expense and leaves ' + fmt(g, { compact: true }) + ' in 9 of 10 simulations' : 'no spending level passes the 90% test';
   // RC3 (RC1-04): a figure at the cap is a lower bound, not "the most you can spend".
   var anyCap = r.sustainableCapped || (p.enableGuardrails && r.sustainableNoCutsCapped);
-  if (anyCap) plain = 'still covers every expense' + goalPart + ' in at least 9 of 10 simulations; ' + cvCapNote() + ', so an \u201cat least\u201d figure may go higher';
+  if (anyCap) plain = leaves + 'still covers every expense' + goalPart + ' in at least 9 of 10 simulations; ' + cvCapNote() + ', so an \u201cat least\u201d figure may go higher';
   return { label: 'Safe to spend', value: v, sub: alt + (r.sustainableSpending == null ? none : plain) };
 }
 window.cvSafeFact = cvSafeFact;
@@ -961,21 +963,22 @@ window.CompassIO = {
   // V19.20 (F8): savedAt is when the plan's numbers were last EDITED (the stored stamp, or
   // null if nobody knows); exportedAt is when this file was made. Before V19.20 savedAt was the
   // save time, so save → load — the advertised way to move devices — reset the clock to today.
-  buildPlanJSON: function (params) {
+  // V20.4: `editedNow` is for changes still being tried (Try Changes): the file's numbers are from today, not the stored date.
+  buildPlanJSON: function (params, editedNow) {
     var stored = null;
-    try { stored = localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
+    try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.3',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.4',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
       params: params || {}
     }, null, 2);
   },
-  savePlan: function (params) {
+  savePlan: function (params, editedNow) {
     try {
-      var blob = new Blob([this.buildPlanJSON(params)], { type: 'application/json' });
+      var blob = new Blob([this.buildPlanJSON(params, editedNow)], { type: 'application/json' });
       var url = URL.createObjectURL(blob);
       var d = new Date();
       var stamp = d.getFullYear() + '-' +
@@ -1035,7 +1038,10 @@ window.CompassIO = {
     };
     return res;
   },
-  pickPlanFile: function (onResult) {
+  // V20.4: would loading this replace a plan of the person's own? The app shell keeps _current and _own up to date
+  // (index.html). The same plan again, or the untouched sample, needs no question.
+  replacesPlan: function (next) { return !!this._own && JSON.stringify(this._current) !== JSON.stringify(next); },
+  pickPlanFile: function (onResult, draft) {
     try {
       var self = this;
       var input = document.createElement('input');
@@ -1048,9 +1054,11 @@ window.CompassIO = {
           var res = self.parsePlan(String(reader.result));
           if (!res.ok) { onResult(res); return; }
           // V20.0 (S7): gaps or adjusted values -> show what will change and ask first.
-          if (res.preview && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+          // V20.4: and always ask before a plan of the person's own is replaced. It used to go without a word.
+          var replaces = self.replacesPlan(res.params);
+          if ((res.preview || replaces || draft) && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
             window.dispatchEvent(new CustomEvent('compass-load-preview', { detail: {
-              preview: res.preview,
+              preview: Object.assign({ missing: [], adjusted: [] }, res.preview, { replaces: replaces, draft: !!draft }),
               confirm: function () { res.commit(); onResult(res); },
               cancel: function () { onResult({ ok: false, cancelled: true, error: 'Load cancelled. Your current plan is unchanged.' }); }
             } }));
@@ -1074,7 +1082,7 @@ var CV_PLAN_LABELS = { hasPartner: 'whether you have a partner', spouseAge: 'par
   savingsRate: 'your savings rate', spouseSavingsRate: 'partner’s savings rate', ssBenefit: 'your Social Security',
   spouseSS: 'partner’s Social Security', ssClaimAge: 'your Social Security age', spouseClaimAge: 'partner’s Social Security age',
   pension: 'your pension', spousePension: 'partner’s pension', healthcare: 'health costs before 65', healthcare65: 'health costs after 65',
-  inflation: 'inflation', stockReturn: 'stock returns', bondReturn: 'bond returns', mortgagePayment: 'mortgage payment', propertyTax: 'property tax' };
+  inflation: 'inflation', stockReturn: 'stock returns', bondReturn: 'bond returns', mortgagePayment: 'house payment', propertyTax: 'property tax' };
 function cvLoadPreviewText(preview) {
   var miss = (preview.missing || []).map(function (k) { return CV_PLAN_LABELS[k] || null; }).filter(Boolean);
   var otherMissing = (preview.missing || []).length - miss.length;
@@ -1085,7 +1093,8 @@ function cvLoadPreviewText(preview) {
       '. Compass would fill those with its sample values, which are not yours.');
   }
   if ((preview.adjusted || []).length) lines.push('Some values were outside Compass’s limits and would be adjusted.');
-  lines.push('Loading replaces the plan in this browser. Save your current plan to a file first if you want to keep it.');
+  if (preview.replaces !== false) lines.push('Loading replaces the plan in this browser' + (preview.draft ? ' and clears the changes you\u2019re trying' : '') + '. Want to keep yours? Save it to a file first.');
+  else if (preview.draft) lines.push('Loading clears the changes you\u2019re trying on this screen.');
   return lines;
 }
 window.cvLoadPreviewText = cvLoadPreviewText;
@@ -1096,25 +1105,35 @@ function PlanLoadPreview() {
     window.addEventListener('compass-load-preview', on);
     return () => window.removeEventListener('compass-load-preview', on);
   }, []);
+  // V20.4: people now meet this on every load, so the keyboard starts on the safe answer and Escape means the same.
+  const keepRef = React.useRef(null);
+  const [saved, setSaved] = React.useState('');
+  React.useEffect(() => { if (req && keepRef.current) keepRef.current.focus(); }, [req]);
   if (!req) return null;
-  const close = (fn) => { setReq(null); fn(); };
+  const close = (fn) => { setReq(null); setSaved(''); fn(); };
+  // The opening screen has no Save button, so the way to keep the current plan is right here.
+  const saveMine = () => { const r = window.CompassIO.savePlan(window.CompassIO._current); setSaved(r.ok ? 'Your current plan is in your downloads.' : (r.error || 'Could not save.')); };
+  const gaps = req.preview.missing.length > 0 || req.preview.adjusted.length > 0;
+  const title = gaps ? 'Check this file before loading' : req.preview.replaces ? 'Replace your current plan?' : 'Clear your changes?';
   const btn = (primary) => ({ padding: '12px 18px', cursor: 'pointer', fontFamily: cvStyles.body, fontSize: 12,
     letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600, border: `1px solid ${cvStyles.ink}`,
     background: primary ? cvStyles.ink : 'transparent', color: primary ? cvStyles.paper : cvStyles.ink });
   return (
-    <div role="dialog" aria-modal="true" aria-label="Check this file before loading" style={{ position: 'fixed', inset: 0, zIndex: 1000,
+    <div role="dialog" aria-modal="true" aria-label={title} onKeyDown={e => { if (e.key === 'Escape') close(req.cancel); }} style={{ position: 'fixed', inset: 0, zIndex: 1000,
       background: 'rgba(26,24,21,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div style={{ background: cvStyles.paper, maxWidth: 460, width: '100%', padding: '22px 22px 18px', boxSizing: 'border-box',
         borderLeft: `3px solid ${cvStyles.clay}` }}>
         <div style={{ fontFamily: cvStyles.body, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase',
-          color: cvStyles.clay, fontWeight: 600, marginBottom: 8 }}>Check this file before loading</div>
+          color: cvStyles.clay, fontWeight: 600, marginBottom: 8 }}>{title}</div>
         {cvLoadPreviewText(req.preview).map((t, i) => (
           <p key={i} style={{ fontFamily: cvStyles.body, fontSize: 14, lineHeight: 1.55, color: cvStyles.ink, margin: '0 0 10px' }}>{t}</p>
         ))}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
-          <button onClick={() => close(req.cancel)} style={btn(true)}>Keep my current plan</button>
-          <button onClick={() => close(req.confirm)} style={btn(false)}>Load it anyway</button>
+          <button ref={keepRef} onClick={() => close(req.cancel)} style={btn(true)}>Keep my current plan</button>
+          {req.preview.replaces && <button onClick={saveMine} style={btn(false)}>Save mine to a file</button>}
+          <button onClick={() => close(req.confirm)} style={btn(false)}>{gaps ? 'Load it anyway' : 'Load the file'}</button>
         </div>
+        <div role="status" style={{ fontFamily: cvStyles.body, fontSize: 13, fontWeight: 600, color: cvStyles.sage, marginTop: saved ? 10 : 0 }}>{saved}</div>
       </div>
     </div>
   );
@@ -1201,18 +1220,22 @@ function cvFileStatus(params, saveOk) {
 }
 window.cvFileStatus = cvFileStatus;
 // V20.2: `saveOnly` is the version in the questionnaire's header (its first chapter has its own Load).
-function CoverSaveCompact({ params, setParams, compact, saveOnly }) {
+// V20.4: `draft` is the plan with the changes on screen (Try Changes), or null. Save keeps what is on screen. It used to
+// write the old plan while the page showed the new score.
+function CoverSaveCompact({ params: filed, setParams, compact, saveOnly, draft }) {
+  const params = draft ? window.MockEngine.normalizeParams(draft).params : filed;
   const [note, setNote] = React.useState(null);
   // A message belongs to the plan it was about, so the next edit goes back to the live status.
-  const say = (text, ok, plan) => setNote({ text: text, ok: ok, plan: JSON.stringify(plan) });
-  const msg = note && note.plan === JSON.stringify(params) ? note : null;
-  const save = () => { const r = window.CompassIO.savePlan(params); say(r.ok ? 'Saved to your downloads.' : (r.error || 'Could not save.'), r.ok, params); };
+  // V20.4: and to whether it was still being tried, or "your plan here is still the old one" would stay up after Publish.
+  const say = (text, ok, plan, trying) => setNote({ text: text, ok: ok, plan: JSON.stringify(plan), trying: !!trying });
+  const msg = note && note.plan === JSON.stringify(params) && note.trying === !!draft ? note : null;
+  const save = () => { const r = window.CompassIO.savePlan(params, !!draft); say(r.ok ? (draft ? 'Saved with these changes. Your plan here is still the old one.' : 'Saved to your downloads.') : (r.error || 'Could not save.'), r.ok, params, draft); };
   const load = () => { setNote(null); window.CompassIO.pickPlanFile(r => {
     if (r && r.ok) { setParams(r.params); say(r.note || 'Plan loaded.', true, r.params); }
-    else say((r && r.error) || 'Could not load that file.', false, params);
-  }); };
+    else say((r && r.error) || 'Could not load that file.', false, params, draft);
+  }, !!draft); };
   const plan = React.useContext(window.CvPlan);
-  const st = cvFileStatus(params, plan ? plan.saveOk : true);
+  const st = draft ? { text: 'Trying changes. Save keeps them in a file.', warn: true } : cvFileStatus(params, plan ? plan.saveOk : true);
   const btn = (filled) => ({ minHeight: 44, padding: compact ? '0 12px' : '0 16px', cursor: 'pointer',
     border: `1px solid ${cvStyles.ink}`, background: filled ? cvStyles.ink : 'transparent', color: filled ? cvStyles.paper : cvStyles.ink,
     fontFamily: cvStyles.body, fontSize: 11.5, letterSpacing: '0.12em', textTransform: 'uppercase', fontWeight: 600, whiteSpace: 'nowrap' });
@@ -1454,7 +1477,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.3</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.4</div>
         </div>
       </section>
     </div>
@@ -1473,6 +1496,12 @@ function CoverLine({ kicker, title, body, accent, big }) {
   );
 }
 
+// V20.4: an amount inside a bar shows whole or not at all ("$3,7" read as a real figure). The full-height strut fills the
+// first line; an amount that doesn't fit beside it wraps onto a second line, which the bar hides. The key below has them all.
+function CvBarAmount({ text, pad }) {
+  return <React.Fragment><span style={{ width: pad, height: '100%' }} /><span data-bar-amount="">{text}</span></React.Fragment>;
+}
+window.CvBarAmount = CvBarAmount;
 function CoverPaycheck({ paycheck, uses }) {
   const fmt = window.MockEngine.formatCurrency;
   const total = cvPaid(paycheck) || 1;
@@ -1489,13 +1518,13 @@ function CoverPaycheck({ paycheck, uses }) {
         {segs.map((s, i) => (
           <div key={s.key} style={{ width: `${(s.val / total) * 100}%`, background: s.bg, color: s.fg,
             borderLeft: i ? `1px solid ${cvStyles.ink}` : 'none', display: 'flex', alignItems: 'center',
-            paddingLeft: 12, fontFamily: cvStyles.display, fontSize: 18, overflow: 'hidden',
-            whiteSpace: 'nowrap' }}>{fmt(s.val)}</div>
+            flexWrap: 'wrap', fontFamily: cvStyles.display, fontSize: 18, overflow: 'hidden',
+            whiteSpace: 'nowrap' }}><CvBarAmount text={fmt(s.val)} pad={12} /></div>
         ))}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 11.5,
         letterSpacing: '0.06em', textTransform: 'uppercase', color: cvStyles.ink70, flexWrap: 'wrap', gap: 8 }}>
-        {segs.map(s => <span key={s.key}>{s.label} {Math.round((s.val / total) * 100)}%</span>)}
+        {segs.map(s => <span key={s.key}>{s.label} {fmt(s.val)} &middot; {Math.round((s.val / total) * 100)}%</span>)}
       </div>
       {uses && <div style={{ fontSize: 12, color: cvStyles.ink70, marginTop: 8 }}>{uses}</div>}
     </div>
@@ -1625,9 +1654,9 @@ function CoverTabs({ tabs, active, onSelect, stretch }) {
         const on = active === t.id;
         return (
           <button key={t.id} type="button" onClick={() => { if (!window.NumericEntry.takeRejection()) onSelect(t.id); }} aria-current={on ? 'page' : undefined}
-            style={{ flex: stretch ? '1 1 0' : '0 0 auto', minHeight: 44, padding: stretch ? '0 8px' : '0 clamp(12px, 1.6vw, 22px)',
+            style={{ flex: stretch ? '1 1 0' : '0 0 auto', minHeight: 44, minWidth: 0, padding: stretch ? '0 4px' : '0 clamp(12px, 1.6vw, 22px)',
               cursor: 'pointer', border: 'none', borderLeft: i ? `1px solid ${cvStyles.ink}` : 'none', borderRadius: 0,
-              fontFamily: cvStyles.body, fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap',
+              fontFamily: cvStyles.body, fontSize: stretch ? 'min(15px, 5.8vw)' : 15, fontWeight: 600, whiteSpace: 'nowrap',
               background: on ? cvStyles.ink : 'transparent', color: on ? cvStyles.paper : cvStyles.ink }}>{t.label}</button>
         );
       })}
@@ -1764,7 +1793,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.3" right={<CoverSaveCompact params={params} setParams={loadPlan} />}>
+    <CoverChrome active="rework" tag="V20.4" right={<CoverSaveCompact params={params} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -1888,7 +1917,7 @@ function CoverCharts(props) {
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   return (
-    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.3" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
+    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.4" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
         {!dirty && (
@@ -1947,7 +1976,7 @@ function CoverCharts(props) {
           <CoverBigStat big={fmt(results.medianLegacy, { compact: true })} label={`Median legacy at ${results.planEndAge}` + (results.planEndAge > params.endAge ? ` (partner ${params.endAge})` : '')} />
           {/* RC1 (F2b): confirmed figure only; "Confirming..." holds the space until then */}
           <CoverBigStat big={!results.sustainableChecked ? (results.extrasError ? 'Not confirmed' : 'Confirming…') : (results.sustainableSpending != null ? cvSafeAmt(results.sustainableSpending, results.sustainableCapped) : 'None')}
-            label={params.enableGuardrails ? 'Safe to spend / yr (with automatic adjustments)' : 'Safe to spend / yr'} />
+            label={'Safe to spend / yr, not counting housing and health' + (params.enableGuardrails ? ' (with automatic adjustments)' : '')} />
           <CoverBigStat big={`${results.runwayYears}`} unit="yrs" label="Runway in retirement" />
         </div>
 
@@ -1989,6 +2018,10 @@ function CoverBigStat({ big, unit, label }) {
 // WELCOME — launch screen shown on every load (Continue / Start new / Load).
 // Responsive: same component renders at desktop and 375px.
 // ============================================================================
+// V20.4: said before anyone answers a question. It used to come after all of them, under a green 99. (A couple with one
+// of them still working can be modeled, so this is for people with no paycheck left in the plan.)
+var CV_RETIRED_NOTE = 'Already retired? Compass can\u2019t model that yet. It needs a retirement that\u2019s still ahead, for you or your partner.';
+window.CV_RETIRED_NOTE = CV_RETIRED_NOTE;
 function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone, onYearlyDone,
                         onContinue, onUpdate, onStartNew, onLoaded, onResume, resultsReady }) {
   const PR = window.PlanRefresh;
@@ -2101,6 +2134,8 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 430, margin: '0 0 32px' }}>
           Answer a few questions and your results fill in with your real numbers &mdash; about 3&ndash;5 minutes.
         </p>
+        <div role="note" style={{ borderLeft: `3px solid ${cvStyles.clay}`, paddingLeft: 12, fontSize: 15, lineHeight: 1.55,
+          maxWidth: 430, margin: '-12px 0 28px' }}>{CV_RETIRED_NOTE}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 430 }}>
           <ActionButton primary onClick={onStartNew}
             title="Start a new plan" note="Enter your details from scratch" glyph="&rarr;" />
@@ -2109,7 +2144,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.3</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.4</div>
       </div>
     );
   }
@@ -2138,7 +2173,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.3</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.4</div>
       </div>
     );
   }
@@ -2244,7 +2279,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.3</span>
+        <span style={{ ...cvKicker }}>V20.4</span>
       </div>
     </div>
   );

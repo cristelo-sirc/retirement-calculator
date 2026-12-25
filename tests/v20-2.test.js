@@ -154,14 +154,16 @@ const ids = (p) => PR.findConflicts({ ...D, ...p }).map(c => c.id);
 const AT_72 = { currentAge: 72, retireAge: 73, spouseAge: 70, spouseRetireAge: 71 };
 test('V20.2 past ages: a setting whose window is already behind you gets a note', () => {
   assert.deepEqual(ids({}), [], 'the sample has none'); assert.deepEqual(ids(AT_72), []);
-  assert.deepEqual(ids({ ...AT_72, mortgagePayment: 3000 }), ['mortgagePast']);
-  assert.deepEqual(ids({ ...AT_72, mortgagePayment: 3000, mortgageLastAge: 80 }), []);
+  // V20.4: a payment now also needs its question answered and a tax and insurance figure, so these plans have both.
+  const HOME = { paymentIncludes: 'no', propertyTax: 6000 };
+  assert.deepEqual(ids({ ...AT_72, ...HOME, mortgagePayment: 3000 }), ['mortgagePast']);
+  assert.deepEqual(ids({ ...AT_72, ...HOME, mortgagePayment: 3000, mortgageLastAge: 80 }), []);
   assert.deepEqual(ids({ ...AT_72, mortgagePayment: 3000, housingType: 'rent' }), [], 'renters have no mortgage');
   assert.deepEqual(ids({ ...AT_72, enablePartTime: true, partTimeIncome: 30000 }), ['partTimePast']);
   assert.deepEqual(ids({ ...AT_72, spouseAge: 73, spouseRetireAge: 74, spouseEnablePartTime: true, spousePartTimeIncome: 9000 }), ['spousePartTimePast']);
   assert.deepEqual(ids({ ...AT_72, currentAge: 73, retireAge: 74, enableRothConversion: true, rothConversionAmount: 5000 }), ['rothPast']);
   assert.deepEqual(ids({ enableRothConversion: true, rothConversionAmount: 5000, rothConversionStartAge: 95, rothConversionEndAge: 96 }), ['rothAfterEnd']);
-  assert.deepEqual(ids({ mortgagePayment: 2000, mortgageLastAge: 60 }), [], 'paid off before retiring is a real answer');
+  assert.deepEqual(ids({ ...HOME, mortgagePayment: 2000, mortgageLastAge: 60 }), [], 'paid off before retiring is a real answer');
 });
 test('V20.2 home costs: a monthly figure in the yearly box is questioned, a normal one is not', () => {
   assert.match(PR.homeCostNote(1400), /\$117 a month.*enter \$16,800/); assert.equal(PR.homeCostNote(0), null); assert.equal(PR.homeCostNote(3000), null); assert.equal(PR.homeCostNote(16800), null);

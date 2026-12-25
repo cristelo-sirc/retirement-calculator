@@ -6,7 +6,14 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 &mdash; only its DOM init is bypassed.
 
 **Current Version:** 20.3 &mdash; released 2026-12-25
-**Resume point (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
+**Resume point (2026-12-25, later):** V20.4 is on GitHub branch `v20.4`, NOT released; it needs Cris's "ship it". It holds items B and E of the
+UX assessment (https://claude.ai/artifact/HdPjP9qJu9SYqdMTzJ6Kq9). **Item A is approved but NOT built: the after-65 health figure waits for
+Cris's OK.** He rejected $7,000 (an average, KFF 2023 plus the Part B rise) as too high for everyone and asked for a median, a state or a health
+question. Put to him: **$4,800**, the median for Medicare Advantage or Original Medicare with a drug plan ($4,400 and $4,300 in 2024 dollars, Wharton
+working paper WP2025-10, Table 1, plus the $416 Part B rise to 2027); $6,800 with a Medigap supplement, as an optional one-tap choice. State
+and health move a typical year by a few hundred dollars, so no new question was recommended. Building A changes DEFAULTS: move untouched stored
+samples (like `upgradeEarlierSample`), mark the box as an example, and list it on Results. C, D and F are later, as a mockup first (BACKLOG).
+**Released before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
 rounds with two independent reviewers (math, ease of use). The last three fixes came after their final look and were checked only
 with their examples. Rollback = V20.2 (main `a5f838d`). Not checked yet: Cris's own iPhone, and his own plan's before/after score.
 Next, none of it approved: tell people state tax is assumed 0%; question a yearly rent typed in the monthly box; Update 2 (a shorter
@@ -58,6 +65,8 @@ What's specific to THIS project:
 - **Zero-Trust Logic Protocol.** Role is Compliance Engineer / Legacy Maintainer, not Product
   Architect. Goal is logic preservation, not feature optimization. The current engine (V20.3, checked
   by the test suite) is the baseline. Preserve it, and change its math only with Cris's approval.
+- **Every question must earn its place (Cris, 2026-12-25).** A typical plan gets no new required questions. If a fix needs an extra
+  question, show Cris first.
 - **Version references show the number only** (e.g. "V18.1"), no descriptive names or subtitles.
 - **Use HTML entities** (`&mdash;` `&rarr;` `&middot;`) not Unicode, in app copy and docs, to prevent mojibake.
 
@@ -196,7 +205,7 @@ government/military pensions do.
 Pension (`params.pension`, `params.spousePension`) AND Social Security (`params.userSS`,
 `params.spouseSS`) inputs are annual. The engine applies no `* 12` anywhere; labels read "Annual SS
 Benefit," and `calculateSSBenefit` is called with `params.userSS` directly. **Adapter
-exception:** `mortgagePayment` and `monthlyRent` are entered MONTHLY and the adapter multiplies by 12.
+exception:** `mortgagePayment` and `monthlyRent` are entered MONTHLY and the engine multiplies by 12.
 (A 2026-06-10 doc error claiming SS was monthly caused a real mis-entry &mdash; verify against
 `collectInputs()` and the input labels, not historical docs.)
 
@@ -355,6 +364,18 @@ Deriving values instead of using actual simulation data causes mismatches.
   score rule applies, and a sweep of 1,100 random saved plans found no unannounced change. (Use `mulberry32` for sweeps: a simpler generator
   repeated the same households and made the count look bigger.) A future score change needs its own id here.
 - **Refused numbers:** `NumericEntry.noteRejection/takeRejection` stop the next move once. Any new way to leave a screen needs the check.
+
+### V20.4 contract (2026-12-25)
+- **`mortgagePayment` is the WHOLE house payment** and `paymentIncludes` ('yes' | 'no' | 'ask') says whether property tax and insurance are
+  inside it. Only `loanPart(m)` (adapter) turns that into the engine's fixed `mortgagePrincipal`; `propertyTax` stays yearly and goes on for life.
+- **A stored payment without the key reads as 'no'** (the old box asked for principal and interest only), so no saved plan moves. With no
+  payment it reads as 'ask'. 'ask' is counted like 'no', and `findConflicts` asks on Results.
+- `mortgageLastAge` is in `EXAMPLES`, shown only with a payment (kind 'mortgage').
+- **Load asks through `CompassIO.replacesPlan`**, which needs `_own` and `_current` from the app shell on every render. Every Load goes through
+  `pickPlanFile`.
+- **A save message is tied to the plan AND to whether it was a draft.** Without that, "your plan here is still the old one" stayed up after Publish.
+- **`NumericStepper` measures its amount** (`cvAmountFit`). Check 195px and 260px (a phone at 200% and 150%) after any change to a box or a header.
+- **A mixed set of files:** the old `compass-cover.jsx` with new files needs one reload on a phone; the plan is kept.
 
 ### Yearly figures refresh (V20.1; repeat every fall)
 
@@ -624,7 +645,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 425 checks (V20.3).
+  decide a migration before updating the pin. Suite: 437 checks (V20.4). It takes about 10 minutes on a two-core cloud machine.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

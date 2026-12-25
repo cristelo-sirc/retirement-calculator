@@ -26,7 +26,7 @@ const CVI_GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minm
 // V19.22 (F9): `note` is a linked-settings conflict from PlanRefresh.findConflicts, shown under the box.
 // V20.3: `ex` is the plan setting's name when the box can hold an example number (see PlanRefresh.examplesLeft);
 // `hint` is plain information under the box; `ask` is a question with a one-tap answer.
-function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, suffix, format, theme, note, hint, ask, ex }) {
+function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, suffix, format, theme, note, hint, ask, ex, belowMin }) {
   const info = field && window.FIELD_INFO[field];
   const plan = React.useContext(window.CvPlan);
   const example = !!(ex && plan && plan.isExample(ex));
@@ -40,7 +40,7 @@ function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 
       </div>
       {info && <div style={{ fontSize: 11.5, lineHeight: 1.4, color: cvi.ink70, marginBottom: 8,
         textWrap: 'pretty' }}>{info.help}</div>}
-      <window.NumericStepper label={label} value={value} onChange={onChange} min={min} max={max}
+      <window.NumericStepper label={label} belowMin={belowMin} value={value} onChange={onChange} min={min} max={max}
         onSame={example ? () => plan.confirm(ex) : undefined}
         step={step} precision={precision} suffix={suffix} format={format} buttonStyle={cviStepBtn}
         rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -105,7 +105,7 @@ function CSegment({ value, onChange, theme }) {
 }
 
 // Dropdown field — same label + helper + info treatment as CField.
-function CSelect({ field, label, value, onChange, options, theme }) {
+function CSelect({ field, label, value, onChange, options, theme, note }) {
   const info = field && window.FIELD_INFO[field];
   return (
     <div>
@@ -128,6 +128,8 @@ function CSelect({ field, label, value, onChange, options, theme }) {
         <span aria-hidden="true" style={{ marginLeft: 6, pointerEvents: 'none',
           fontSize: 11, color: cvi.ink50 }}>▾</span>
       </div>
+      {note && <div role="note" style={{ marginTop: 8, borderLeft: `2px solid ${cvi.clay}`, paddingLeft: 8,
+        color: cvi.ink, fontSize: 11.5, lineHeight: 1.45, textWrap: 'pretty' }}>{note}</div>}
     </div>
   );
 }
@@ -172,7 +174,7 @@ const CV_CHAPTERS = [
     why: 'Social Security is inflation-protected income for life, and each year you wait past 62 permanently raises the check — about 8% a year. Your statement at ssa.gov is the place to start; it assumes you work until 67.' },
   { title: 'Your home',
     blurb: 'Where you’ll live in retirement, and what it costs.',
-    why: 'A mortgage is a big cost with an end date; rent is a smaller cost that never ends and rises with inflation. The plan treats them differently, so this one answer reshapes your whole spending curve.' },
+    why: 'A mortgage is a big cost with an end date, but property tax and insurance go on after it; rent is a smaller cost that never ends and rises with inflation. The plan treats them differently, so this one answer reshapes your whole spending curve.' },
   { title: 'Investments',
     blurb: 'How your savings are positioned.',
     why: 'More stocks means a higher typical outcome but a wider spread of possibilities; more bonds narrows the range. There’s no right answer — the simulation shows you the consequences of yours.' },
@@ -292,7 +294,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
           </div>
           {/* On-screen version stamp (lives here since fill-mode chrome has no footer tag). */}
           <div style={{ marginTop: 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
-            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.3</div>
+            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.4</div>
         </div>
 
         {/* Chapter content + pinned footer */}
@@ -344,10 +346,10 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             {chapter === 0 && (
               <div style={grid3}>
                 <CField ex="currentAge" field="currentAge" label="Your age" value={params.currentAge} onChange={v => update('currentAge', v)} min={20} max={85} theme={theme} />
-                <CField ex="retireAge" field="retireAge" label="You retire at" value={params.retireAge} onChange={v => update('retireAge', v)} note={noteFor('retireAge')} min={params.currentAge + 1} max={80} theme={theme} />
+                <CField ex="retireAge" belowMin="Already retired? Compass can’t model that yet." field="retireAge" label="You retire at" value={params.retireAge} onChange={v => update('retireAge', v)} note={noteFor('retireAge')} min={params.currentAge + 1} max={80} theme={theme} />
                 <CField field="endAge" label="Plan to age" value={params.endAge} onChange={v => update('endAge', v)} min={params.retireAge + 1} max={110} theme={theme} />
                 {partner && <CField ex="spouseAge" field="spouseAge" label="Partner's age" value={params.spouseAge} onChange={v => update('spouseAge', v)} min={20} max={85} theme={theme} />}
-                {partner && <CField ex="spouseRetireAge" field="spouseRetireAge" label="Partner retires at" value={params.spouseRetireAge} onChange={v => update('spouseRetireAge', v)} note={noteFor('spouseRetireAge')} min={params.spouseAge + 1} max={80} theme={theme} />}
+                {partner && <CField ex="spouseRetireAge" belowMin="Already retired? Use their age the year you retire." field="spouseRetireAge" label="Partner retires at" value={params.spouseRetireAge} onChange={v => update('spouseRetireAge', v)} note={noteFor('spouseRetireAge')} min={params.spouseAge + 1} max={80} theme={theme} />}
                 {partner && params.spouseAge < params.currentAge && <CToggle field="coverPartner" label={'Cover your partner to ' + params.endAge + ' too'} value={params.coverPartner} onChange={v => update('coverPartner', v)} theme={theme}
                   hint={params.coverPartner ? 'The plan runs until you\u2019re ' + lastAge + ' and your partner is ' + params.endAge + '.' : 'The plan ends when your partner is ' + window.PlanRefresh.partnerAgeAtEnd(params) + '.'} />}
               </div>
@@ -455,13 +457,13 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                 {partner && <CField field="spouseClaimAge" label="Partner claims at" value={params.spouseClaimAge} min={62} max={70} onChange={v => update('spouseClaimAge', v)} theme={theme} />}
               </CSub>
               <CSub title="Your pension">
-                <CField field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} theme={theme} />
+                <CField field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'pension', v => update('pension', v))} theme={theme} />
                 {params.pension > 0 && <CField field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
                 {params.pension > 0 && <CToggle field="pensionCOLA" label="Your pension has COLA" value={params.enablePensionCOLA} onChange={v => update('enablePensionCOLA', v)} theme={theme} />}
               </CSub>
               {partner && (
                 <CSub title="Partner's pension">
-                  <CField field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} theme={theme} />
+                  <CField field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'spousePension', v => update('spousePension', v))} theme={theme} />
                   {params.spousePension > 0 && <CField field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
                   {params.spousePension > 0 && <CToggle field="pensionCOLA" label="Partner's pension has COLA" value={params.enableSpousePensionCOLA} onChange={v => update('enableSpousePensionCOLA', v)} theme={theme} />}
                 </CSub>
@@ -493,9 +495,10 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               <div style={grid3}>
                 <CSelect field="housingType" label="Own or rent" value={params.housingType} onChange={v => update('housingType', v)} theme={theme}
                   options={[{ v: 'own', label: 'Own your home' }, { v: 'rent', label: 'Rent' }]} />
-                {params.housingType === 'own' && <CField field="mortgagePayment" label="Mortgage P&I / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
-                {params.housingType === 'own' && params.mortgagePayment > 0 && <CField field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={lastAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} theme={theme} />}
-                {params.housingType === 'own' && <CField ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} format={v => '$' + v.toLocaleString()} theme={theme} />}
+                {params.housingType === 'own' && <CField field="mortgagePayment" label="House payment / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
+                {params.housingType === 'own' && params.mortgagePayment > 0 && <CSelect field="paymentIncludes" label="Does it include property tax and insurance?" value={params.paymentIncludes} onChange={v => update('paymentIncludes', v)} note={noteFor('paymentIncludes')} options={window.CV_PAYMENT_OPTIONS} theme={theme} />}
+                {params.housingType === 'own' && params.mortgagePayment > 0 && <CField ex="mortgageLastAge" field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={lastAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} theme={theme} />}
+                {params.housingType === 'own' && <CField ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={noteFor('propertyTax') || window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} hint={window.cvHousingHint(params)} format={v => '$' + v.toLocaleString()} theme={theme} />}
                 {params.housingType === 'rent' && <CField ex="monthlyRent" field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
               </div>
             )}

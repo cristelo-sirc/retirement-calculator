@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Compass &middot; The Retirement Issue &middot; V20.3</title>
+  <title>Compass &middot; The Retirement Issue &middot; V20.4</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -16,6 +16,7 @@
     /* V20.2: the resting "Auto-saved" line gives way to the tabs where the header is tight. */
     @media (max-width: 1080px) { .cv-quiet { display: none; } }
     @media (max-width: 360px) { .cv-quiet-phone { display: none; } }
+    @media (max-width: 300px) { .cv-roomy { display: none !important; } }   /* V20.4: a phone page enlarged past 125% */
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-thumb { background: rgba(26,24,21,0.2); border-radius: 5px; }
   </style>
@@ -45,22 +46,22 @@
   </script>
 
   <!-- Real engine adapter: defines window.MockEngine and loads engine.js (math) after DOMContentLoaded -->
-  <script src="cover-app/real-engine.js?v=20.3"></script>
+  <script src="cover-app/real-engine.js?v=20.4"></script>
 </head>
 <body>
   <div id="root"></div>
 
   <!-- The mockup design components (the exact handoff UI) -->
-  <script src="cover-app/numeric-entry.js?v=20.3"></script>
+  <script src="cover-app/numeric-entry.js?v=20.4"></script>
   <!-- V19.19: pure staleness/field-write-back helpers (window.PlanRefresh). Plain JS, not
        Babel, so the node test suite can require() the same file the browser runs. -->
-  <script src="cover-app/plan-refresh.js?v=20.3"></script>
-  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.3"></script>
-  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.3"></script>
-  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.3"></script>
-  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.3"></script>
-  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.3"></script>
-  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.3"></script>
+  <script src="cover-app/plan-refresh.js?v=20.4"></script>
+  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.4"></script>
+  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.4"></script>
+  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.4"></script>
+  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.4"></script>
+  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.4"></script>
+  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.4"></script>
 
   <!-- App shell: one shared params state across all screens; nav switches screens -->
   <script type="text/babel">
@@ -362,7 +363,8 @@
       // V20.3: shared with every screen (retire-ui.jsx CvPlan). isSample: nothing has been changed yet, and the
       // screens already carry their own "Sample plan" label.
       const left = window.PlanRefresh.examplesLeft(params, touched, window.MockEngine.DEFAULTS);
-      if (window.CompassIO) window.CompassIO._examples = left.map(x => x.key);   // goes into a saved file, beside the plan
+      if (window.CompassIO) { window.CompassIO._examples = left.map(x => x.key);   // goes into a saved file, beside the plan
+        window.CompassIO._current = params; window.CompassIO._own = own; }           // V20.4: so Load can ask before replacing it
       const plan = {
         left, isSample: !own, saveOk, changed,
         isExample: (k) => left.some(x => x.key === k),

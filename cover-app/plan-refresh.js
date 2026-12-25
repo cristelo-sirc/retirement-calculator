@@ -430,6 +430,19 @@
         text: 'Your mortgage is set to be paid off at ' + p.mortgageLastAge + ', but you’re ' + p.currentAge +
           ' now, so the plan leaves the payment out. Set the age of your last payment. If it’s already paid off, set the payment to $0.' });
     }
+    // V20.4: what the house payment covers. The loan ends; property tax and insurance don't. $890 a month entered as all loan
+    // scored 92 for a plan that is 72 with the $300 of tax and insurance split out. One note at a time.
+    if (p.housingType === 'own' && p.mortgagePayment > 0) {
+      var payment = usd(p.mortgagePayment), monthly = (p.propertyTax || 0) / 12;
+      if (p.paymentIncludes === 'ask') out.push({ id: 'paymentAsk', field: 'paymentIncludes',
+        text: 'Does your ' + payment + ' house payment include property tax and insurance? Until you say, Compass counts all of it as the loan, which ends at ' + p.mortgageLastAge + '.' });
+      else if (!(p.propertyTax > 0)) out.push({ id: 'homeCostZero', field: 'propertyTax',
+        text: p.paymentIncludes === 'yes'
+          ? 'Your ' + payment + ' payment includes property tax and insurance, but their yearly cost is still $0. Enter it, because they go on after the mortgage ends. Your mortgage statement lists them as escrow: multiply the monthly amount by 12.'
+          : 'This plan counts $0 for property tax and home insurance. If your ' + payment + ' house payment covers them, say so under the payment and enter their yearly cost, because they go on after the mortgage ends.' });
+      else if (p.paymentIncludes === 'yes' && monthly > p.mortgagePayment) out.push({ id: 'escrowTooBig', field: 'propertyTax',
+        text: usd(p.propertyTax) + ' a year is ' + usd(monthly) + ' a month, more than your whole ' + payment + ' payment. Check both amounts.' });
+    }
     // V20.2: a monthly figure in the yearly home-cost box (see homeCostNote). On Results only when it is far
     // too low to be likely; the box itself carries the note up to a higher figure.
     if (p.housingType === 'own' && p.propertyTax > 0 && p.propertyTax < VERY_LOW_HOME_COST) {
@@ -457,6 +470,13 @@
         text: w[1] + ' Social Security is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
           usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, ignore this.' });
     });
+    // V20.4: the same for a pension.
+    [['pension', 'Your'], ['spousePension', 'Your partner’s']].forEach(function (w) {
+      if (w[0] === 'spousePension' && !p.hasPartner) return;
+      if (monthlyPensionNote(p[w[0]])) out.push({ id: w[0] + 'Monthly', field: w[0],
+        text: w[1] + ' pension is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
+          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, ignore this.' });
+    });
     return out;
   }
   function usd(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
@@ -478,6 +498,10 @@
     if (!num(value) || value < SS_MONTHLY_MIN || value > SS_MONTHLY_MAX) return null;
     return { yearly: value * 12, text: usd(value) + ' a year is only about ' + usd(value / 12) + ' a month. This box is yearly. Is ' + usd(value) + ' your monthly amount?' };
   }
+
+  // V20.4: a pension is quoted by the month too, and $1,100 typed as a year's worth took a test plan from 90 to 39. Same
+  // range and same words. A small yearly pension is real, so this only ever asks.
+  function monthlyPensionNote(value) { return monthlySSNote(value); }
 
   // ---- V20.3: a pension that starts while everyone still works ------------------------
   // Compass doesn't model spending until someone retires: pay, and any income beside it, is taken to cover
@@ -505,8 +529,10 @@
     ['spousePreTax', 'partner’s pre-tax savings', 1, 'two'], ['spouseRoth', 'partner’s Roth savings', 1, 'two'],
     ['salary', 'your salary', 2], ['savingsRate', 'your contribution rate', 2], ['spouseSalary', 'partner’s salary', 2, 'two'], ['spouseSavingsRate', 'partner’s contribution rate', 2, 'two'],
     ['spending', 'everyday spending', 3], ['ssBenefit', 'your Social Security', 4], ['spouseSS', 'partner’s Social Security', 4, 'two'],
+    ['mortgageLastAge', 'when your mortgage is paid off', 5, 'mortgage'],   // V20.4
     ['propertyTax', 'property tax and home insurance', 5, 'own'], ['monthlyRent', 'rent', 5, 'rent']];
   function shownBox(e, p) {
+    if (e[3] === 'mortgage') return p.housingType === 'own' && p.mortgagePayment > 0;
     return e[3] === 'two' ? !!p.hasPartner : (e[3] === 'own' || e[3] === 'rent') ? p.housingType === e[3] : true;
   }
   function examplesLeft(p, touched, defaults) {
@@ -619,7 +645,7 @@
     'salaryGrowth', 'spouseSalaryGrowth', 'priorYearWages', 'spousePriorYearWages',
     'employerContributionRate', 'spouseEmployerContributionRate', 'employerContributionDest',
     'spouseEmployerContributionDest', 'spouseEnablePartTime', 'spousePartTimeIncome',
-    'spousePartTimeStartAge', 'spousePartTimeEndAge', 'numPaths', 'coverPartner'];
+    'spousePartTimeStartAge', 'spousePartTimeEndAge', 'numPaths', 'coverPartner', 'paymentIncludes'];
   var PLAN_REQUIRED = ['currentAge', 'retireAge', 'spending'];
   var PLAN_MONEY = ['userPreTax', 'userRoth', 'taxable', 'salary', 'spousePreTax', 'spouseRoth'];
   function checkPlanFile(raw, defaults) {
@@ -664,6 +690,7 @@
     conflictNote: conflictNote,
     homeCostNote: homeCostNote,              // V20.2
     planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3
+    monthlyPensionNote: monthlyPensionNote,   // V20.4
     earlyPensionNote: earlyPensionNote, examplesLeft: examplesLeft, touch: touch, readTouched: readTouched, touchedFromFile: touchedFromFile,
     whatChanged: whatChanged, changeText: changeText,
     checkPlanFile: checkPlanFile,

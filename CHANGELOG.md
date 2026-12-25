@@ -1,5 +1,30 @@
 # Change log
 
+## 20.4.0 &mdash; not released (test branch `v20.4`)
+
+The house payment the way people know it, and small fixes from the December 25 assessment. No saved plan changes score.
+
+**Entering numbers**
+- **House payment.** The box asks for the full monthly payment, then whether it includes property tax and insurance. If it does, Compass takes them out, because the loan ends and they don&rsquo;t, and a line under the box shows the split. The second question appears only when there is a payment.
+- Results asks when that question is unanswered, when a home with a mortgage has $0 for tax and insurance (saved plans too), or when they come to more than the whole payment.
+- The age the mortgage is paid off is marked as an example until it&rsquo;s set.
+- A pension that looks monthly is questioned, with one tap to fix it, in My numbers, in Update my numbers and on Results. Same range as Social Security: $200 to $5,500.
+- People who have already retired are told on the opening screen that Compass can&rsquo;t model them yet, and again if a retirement age is refused for being in the past.
+
+**Saving and loading**
+- Save on Try Changes saves the changes on screen and says the plan here is still the old one. It used to save the old plan while showing the new score.
+- Load asks before it replaces a plan of your own, and offers to save yours first. A plan identical to yours, or the untouched sample, needs no question.
+
+**Reading results**
+- &ldquo;Safe to spend&rdquo; says it doesn&rsquo;t count housing and health costs.
+- Amounts are no longer cut off when the page is enlarged: at 200% on a phone, $520,000 read &ldquo;$5&rdquo;. The number shrinks a little, then moves above its buttons. An amount in the paycheck bar shows whole or not at all, and the key lists them all.
+
+**Scores that can change:** none by itself. A plan changes only when someone answers the new question or adds an amount. Checked with 20,035 plans (9,065 with a mortgage): identical inputs to the math in V20.3 and V20.4. `engine.js` is unchanged.
+
+**Known limits:** if V20.3 is ever restored, a V20.4 plan whose payment includes tax and insurance would count them twice until the mortgage ends, which lowers its score. A real yearly pension under $5,500 gets the question too. Right after a release, a phone holding one old file may need a reload; the plan is kept.
+
+**Tests:** 12 new checks.
+
 ## 20.3.0 &mdash; 2026-12-25
 
 Numbers you can trust: Compass says which numbers are still its examples, stops when it refuses one, and shows couples what happens when one of them dies.

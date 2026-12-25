@@ -48,13 +48,13 @@
 
   // V19.22 (F9): `note` is a linked-settings conflict from PlanRefresh.findConflicts, shown under the box.
   // V20.3: `ex`, `hint` and `ask` as on desktop (CField).
-  function MStep({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, format, suffix, note, hint, ask, ex }) {
+  function MStep({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, format, suffix, note, hint, ask, ex, belowMin }) {
     const plan = React.useContext(window.CvPlan);
     const example = !!(ex && plan && plan.isExample(ex));
     return (
       <div data-ex={ex} data-box="" style={{ marginBottom: 22 }}>
         <FieldHead field={field} label={label} ex={ex} />
-        <window.NumericStepper label={label} value={value} onChange={onChange} min={min} max={max}
+        <window.NumericStepper label={label} belowMin={belowMin} value={value} onChange={onChange} min={min} max={max}
           onSame={example ? () => plan.confirm(ex) : undefined}
           step={step} precision={precision} suffix={suffix} format={format} buttonStyle={mStepBtn}
           rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -90,7 +90,7 @@
     );
   }
 
-  function MSelect({ field, label, value, onChange, options }) {
+  function MSelect({ field, label, value, onChange, options, note }) {
     return (
       <div style={{ marginBottom: 22 }}>
         <FieldHead field={field} label={label} />
@@ -105,6 +105,8 @@
           <span aria-hidden="true" style={{ marginLeft: 8, pointerEvents: 'none',
             fontSize: 12, color: cm.ink50 }}>▾</span>
         </div>
+        {note && <div role="note" style={{ marginTop: 8, borderLeft: `2px solid ${cm.clay}`, paddingLeft: 9,
+          color: cm.ink, fontSize: 13, lineHeight: 1.45 }}>{note}</div>}
       </div>
     );
   }
@@ -154,13 +156,13 @@
           {segs.map((s, i) => (
             <div key={s.key} style={{ width: `${(s.val / total) * 100}%`, background: s.bg, color: s.fg,
               borderLeft: i ? `1px solid ${cm.ink}` : 'none', display: 'flex', alignItems: 'center',
-              paddingLeft: 9, fontFamily: cm.display, fontSize: 14, overflow: 'hidden', whiteSpace: 'nowrap' }}>
-              {ME.formatCurrency(s.val)}</div>
+              flexWrap: 'wrap', fontFamily: cm.display, fontSize: 14, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+              <window.CvBarAmount text={ME.formatCurrency(s.val)} pad={9} /></div>
           ))}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginTop: 8, fontSize: 10,
           letterSpacing: '0.06em', textTransform: 'uppercase', color: cm.ink70 }}>
-          {segs.map(s => <span key={s.key}>{s.label} {Math.round((s.val / total) * 100)}%</span>)}
+          {segs.map(s => <span key={s.key}>{s.label} {ME.formatCurrency(s.val)} &middot; {Math.round((s.val / total) * 100)}%</span>)}
         </div>
         {uses && <div style={{ fontSize: 11.5, color: cm.ink70, marginTop: 7, lineHeight: 1.4 }}>{uses}</div>}
         {paycheck.fullyRetired === false && (
@@ -260,7 +262,7 @@
             {window.InfoTip && window.CV_CHANCE_TOOLTIP && <window.InfoTip text={window.cvChanceTooltip ? window.cvChanceTooltip(params) : window.CV_CHANCE_TOOLTIP} label="how the score counts" theme={cm} />}
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
-            <span data-score="" style={{ fontFamily: cm.display, fontSize: 150, lineHeight: 0.84, color: cm.ink,
+            <span data-score="" style={{ fontFamily: cm.display, fontSize: 'min(150px, 42vw)', lineHeight: 0.84, color: cm.ink,
               letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', transition: 'color 300ms' }}>{results.successRate}</span>
             <span style={{ fontFamily: cm.display, fontSize: 30, color: cm.ink50, marginTop: 14 }}>/100</span>
           </div>
@@ -487,10 +489,10 @@
           {/* ── Chapter 1 · The people (flat) ── */}
           {chapter === 0 && (<React.Fragment>
             <MStep ex="currentAge" field="currentAge" label="Your age" value={params.currentAge} onChange={v => update('currentAge', v)} min={20} max={85} />
-            <MStep ex="retireAge" field="retireAge" label="You retire at" value={params.retireAge} onChange={v => update('retireAge', v)} note={noteFor('retireAge')} min={params.currentAge + 1} max={80} />
+            <MStep ex="retireAge" belowMin="Already retired? Compass can’t model that yet." field="retireAge" label="You retire at" value={params.retireAge} onChange={v => update('retireAge', v)} note={noteFor('retireAge')} min={params.currentAge + 1} max={80} />
             <MStep field="endAge" label="Plan to age" value={params.endAge} onChange={v => update('endAge', v)} min={params.retireAge + 1} max={110} />
             {partner && <MStep ex="spouseAge" field="spouseAge" label="Partner's age" value={params.spouseAge} onChange={v => update('spouseAge', v)} min={20} max={85} />}
-            {partner && <MStep ex="spouseRetireAge" field="spouseRetireAge" label="Partner retires at" value={params.spouseRetireAge} onChange={v => update('spouseRetireAge', v)} note={noteFor('spouseRetireAge')} min={params.spouseAge + 1} max={80} />}
+            {partner && <MStep ex="spouseRetireAge" belowMin="Already retired? Use their age the year you retire." field="spouseRetireAge" label="Partner retires at" value={params.spouseRetireAge} onChange={v => update('spouseRetireAge', v)} note={noteFor('spouseRetireAge')} min={params.spouseAge + 1} max={80} />}
             {partner && params.spouseAge < params.currentAge && <MToggle field="coverPartner" label={'Cover your partner to ' + params.endAge + ' too'} value={params.coverPartner} onChange={v => update('coverPartner', v)}
               hint={params.coverPartner ? 'The plan runs until you\u2019re ' + lastAge + ' and your partner is ' + params.endAge + '.' : 'The plan ends when your partner is ' + window.PlanRefresh.partnerAgeAtEnd(params) + '.'} />}
           </React.Fragment>)}
@@ -585,13 +587,13 @@
               {partner && <MStep field="spouseClaimAge" label="Partner claims at" value={params.spouseClaimAge} min={62} max={70} onChange={v => update('spouseClaimAge', v)} />}
             </MSub>
             <MSub title="Your pension">
-              <MStep field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} />
+              <MStep field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'pension', v => update('pension', v))} />
               {params.pension > 0 && <MStep field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
               {params.pension > 0 && <MToggle field="pensionCOLA" label="Your pension has COLA" value={params.enablePensionCOLA} onChange={v => update('enablePensionCOLA', v)} />}
             </MSub>
             {partner && (
               <MSub title="Partner's pension">
-                <MStep field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} />
+                <MStep field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'spousePension', v => update('spousePension', v))} />
                 {params.spousePension > 0 && <MStep field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
                 {params.spousePension > 0 && <MToggle field="pensionCOLA" label="Partner's pension has COLA" value={params.enableSpousePensionCOLA} onChange={v => update('enableSpousePensionCOLA', v)} />}
               </MSub>
@@ -620,9 +622,10 @@
           {chapter === 5 && (<React.Fragment>
             <MSelect field="housingType" label="Own or rent" value={params.housingType} onChange={v => update('housingType', v)}
               options={[{ v: 'own', label: 'Own your home' }, { v: 'rent', label: 'Rent' }]} />
-            {params.housingType === 'own' && <MStep field="mortgagePayment" label="Mortgage P&I / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} />}
-            {params.housingType === 'own' && params.mortgagePayment > 0 && <MStep field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={lastAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} />}
-            {params.housingType === 'own' && <MStep ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} format={v => '$' + v.toLocaleString()} />}
+            {params.housingType === 'own' && <MStep field="mortgagePayment" label="House payment / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} />}
+            {params.housingType === 'own' && params.mortgagePayment > 0 && <MSelect field="paymentIncludes" label="Does it include property tax and insurance?" value={params.paymentIncludes} onChange={v => update('paymentIncludes', v)} note={noteFor('paymentIncludes')} options={window.CV_PAYMENT_OPTIONS} />}
+            {params.housingType === 'own' && params.mortgagePayment > 0 && <MStep ex="mortgageLastAge" field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={lastAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} />}
+            {params.housingType === 'own' && <MStep ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={noteFor('propertyTax') || window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} hint={window.cvHousingHint(params)} format={v => '$' + v.toLocaleString()} />}
             {params.housingType === 'rent' && <MStep ex="monthlyRent" field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} />}
           </React.Fragment>)}
 
@@ -683,7 +686,8 @@
                 padding: 0, minHeight: 44, flex: '0 0 auto',
                 visibility: chapter === 0 ? 'hidden' : 'visible' }}>← Back</button>
             {/* V20.2: once a plan has been finished, Results is one tap from any chapter. Save is in the header. */}
-            {resultsReady && !last && <button type="button" onClick={finish}
+            {/* V20.4: on a much-enlarged page it steps aside (index.html); the Results tab above does the same. */}
+            {resultsReady && !last && <button type="button" onClick={finish} className="cv-roomy"
               style={{ flex: '1 1 0', minHeight: 48, padding: '0 10px', background: 'transparent', color: cm.ink,
                 border: `1px solid ${cm.ink}`, cursor: 'pointer', fontFamily: cm.body, fontSize: 11,
                 letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600, whiteSpace: 'nowrap' }}>See results</button>}
@@ -767,7 +771,7 @@
         {/* V20.2: the same two names and the same outlined switch as desktop (window.CoverTabs), full width and
             44px tall. The old "Step 1 / Step 2" row was 10px text that read as a caption. */}
         <header style={{ padding: '8px 20px 12px', borderBottom: `1px solid ${cm.ink}`, flex: '0 0 auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, marginBottom: 4 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '4px 12px', minHeight: 44, marginBottom: 4 }}>
             <div style={{ fontFamily: cm.display, fontSize: 22, lineHeight: 1 }}>Compass</div>
             {tab === 'quiz'
               ? <window.CoverSaveCompact params={params} setParams={setParams} compact saveOnly />

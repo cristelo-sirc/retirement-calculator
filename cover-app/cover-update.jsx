@@ -107,7 +107,7 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
       </label>
       <div style={{ marginTop: 9, display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', border: `1px solid ${invalid ? cvu.clay : cvu.ink}`,
-          background: cvu.paper, padding: isMobile ? '9px 12px' : '10px 14px', flex: '0 0 auto' }}>
+          background: cvu.paper, padding: isMobile ? '9px 12px' : '10px 14px', flex: '0 1 auto', minWidth: 0 }}>
           {money && <span style={{ fontFamily: cvu.display, fontSize: isMobile ? 18 : 20,
             color: dark ? cvu.ink : cvu.ink50, marginRight: 2 }}>$</span>}
           <input
@@ -120,7 +120,7 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
             onFocus={e => { setInBox(true); e.target.select(); }}
             onChange={e => onChange(name, e.target.value)}
             onBlur={() => { setInBox(false); onBlur(name); }}
-            style={{ width: money ? (isMobile ? 118 : 140) : 62, border: 'none', background: 'transparent',
+            style={{ width: money ? (isMobile ? 118 : 140) : 62, minWidth: 0, flex: '0 1 auto', border: 'none', background: 'transparent',
               padding: 0, fontFamily: cvu.display, fontSize: isMobile ? 20 : 22,
               color: dark ? cvu.ink : cvu.ink50, fontVariantNumeric: 'tabular-nums', outline: 'none' }} />
         </div>
@@ -138,6 +138,9 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
       {/* V20.3: a monthly amount typed in this yearly box */}
       {(name === 'ssBenefit' || name === 'spouseSS') && status === 'changed' && !inBox && (
         <window.BoxAsk ask={window.cvAskMonthlySS({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
+      )}
+      {(name === 'pension' || name === 'spousePension') && status === 'changed' && !inBox && (
+        <window.BoxAsk ask={window.cvAskMonthlyPension({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
       )}
     </div>
   );

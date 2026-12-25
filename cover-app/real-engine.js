@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.3';
+      s.src = 'engine.js?v=20.4';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -87,7 +87,9 @@
     enableWindfall: false, windfallAmount: 0, windfallAge: 70,
     enableRothConversion: false, rothConversionAmount: 0, rothConversionStartAge: 65, rothConversionEndAge: 72,
 
-    housingType: 'own', mortgagePayment: 0, mortgageLastAge: 70, propertyTax: 0, monthlyRent: 0,  // mortgage/rent MONTHLY, propertyTax annual
+    // V20.4: mortgagePayment is the WHOLE house payment. paymentIncludes says whether property tax and insurance are inside
+    // it: 'yes' | 'no' | 'ask' (not answered yet, counted like 'no', and Results asks). See loanPart.
+    housingType: 'own', mortgagePayment: 0, paymentIncludes: 'ask', mortgageLastAge: 70, propertyTax: 0, monthlyRent: 0,  // mortgage/rent MONTHLY, propertyTax annual
 
     stockAllocation: 60, enableGlidePath: true, glidePathEndStock: 40,
     stockReturn: 7.0, bondReturn: 3.5, stockVol: 17, bondVol: 6.0,
@@ -131,7 +133,7 @@
   var ENUMS = {
     savingsDest: ['pretax', 'roth', 'split'], spouseSavingsDest: ['pretax', 'roth', 'split'],
     employerContributionDest: ['pretax', 'roth'], spouseEmployerContributionDest: ['pretax', 'roth'],
-    housingType: ['own', 'rent'],
+    housingType: ['own', 'rent'], paymentIncludes: ['yes', 'no', 'ask'],   // V20.4
     partTimeType: ['work', 'other'], spousePartTimeType: ['work', 'other'],   // V20.0 (S2)
     rule55: ['all', 'part', 'no', 'unsure'], spouseRule55: ['all', 'part', 'no', 'unsure']   // V20.0 (S4)
   };
@@ -142,7 +144,7 @@
   // old sample, and an explicit $0 post-65 health cost on it is the user's own value.
   // V20.3: settings added after a sample could already be stored. The sample checks below skip one that is missing; a
   // stored sample is still the sample, and normalizeParams gives it the new setting's sample value.
-  var LATER_KEYS = ['coverPartner'];
+  var LATER_KEYS = ['coverPartner', 'paymentIncludes'];
   function laterAndAbsent(raw, k) { return LATER_KEYS.indexOf(k) !== -1 && raw[k] === undefined; }
   // An untouched V20.1/V20.2 sample: every setting present and equal to the sample's, except those.
   function isStoredSample(raw) {
@@ -225,6 +227,9 @@
     // its length, unless it is the untouched sample. Idempotent: afterwards the key exists.
     // A plan for one person gets it on: it changes nothing until a partner is added, and then they are covered.
     if (raw.coverPartner === undefined) out.coverPartner = legacySample || isStoredSample(raw) || !out.hasPartner;
+    // V20.4: checked on RAW. Until V20.4 the box asked for principal and interest only, so a stored payment is the loan
+    // and scores exactly as it did. With no payment there is nothing to protect: one typed later gets the question.
+    if (raw.paymentIncludes === undefined) out.paymentIncludes = out.mortgagePayment > 0 ? 'no' : 'ask';
     // Cross-field rules: ages must strictly increase.
     if (out.retireAge <= out.currentAge) { out.retireAge = Math.min(101, out.currentAge + 1); notes.push('retireAge'); }
     if (out.endAge <= out.retireAge) { out.endAge = Math.min(110, out.retireAge + 1); notes.push('endAge'); }
@@ -299,6 +304,13 @@
     if (u / 2 > s) return { who: 'spouse', amount: u / 2 - s };
     if (s / 2 > u) return { who: 'user', amount: s / 2 - u };
     return null;
+  }
+
+  // V20.4: the part of the monthly house payment that is the loan. It is fixed and ends at the payoff age; property tax and
+  // insurance rise with inflation and never end, so when they are inside the payment they come out of it here.
+  function loanPart(m) {
+    var pay = (m && m.mortgagePayment) || 0;
+    return m && m.paymentIncludes === 'yes' ? Math.max(0, pay - (m.propertyTax || 0) / 12) : pay;
   }
 
   // ---- Map mockup params -> real engine params (collectInputs() shape) ----------
@@ -382,7 +394,7 @@
       guardrailMinSpending: (m.guardrailMinSpending != null ? m.guardrailMinSpending : 75) / 100,
 
       housingType: m.housingType || 'own',
-      mortgagePrincipal: (m.housingType === 'own') ? (m.mortgagePayment || 0) : 0,  // engine ×12 (monthly payment)
+      mortgagePrincipal: (m.housingType === 'own') ? loanPart(m) : 0,  // engine ×12 (monthly payment)
       mortgageLastAge: m.mortgageLastAge || 0,
       propertyTax: (m.housingType === 'own') ? (m.propertyTax || 0) : 0,            // annual
       monthlyRent: (m.housingType === 'rent') ? (m.monthlyRent || 0) : 0,           // engine ×12
@@ -1386,6 +1398,7 @@
     isCapped: isCapped, SPEND_CAP: SPEND_CAP, isCutYear: isCutYear,   // RC2 (RC1-04, RC1-06)
     scoreMovedExact: scoreMovedExact,                                 // RC2 (RC1-13)
     PART_B: PART_B, upgradeEarlierSample: upgradeEarlierSample,       // V20.1
+    loanPart: loanPart,                                               // V20.4
     planEndAge: planEndAge, lifelongIncome: lifelongIncome, spousalTopUp: spousalTopUp,               // V20.3
     SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases  // V20.3
   };
