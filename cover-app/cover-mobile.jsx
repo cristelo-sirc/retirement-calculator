@@ -52,7 +52,7 @@
     const plan = React.useContext(window.CvPlan);
     const example = !!(ex && plan && plan.isExample(ex));
     return (
-      <div style={{ marginBottom: 22 }}>
+      <div data-ex={ex} style={{ marginBottom: 22 }}>
         <FieldHead field={field} label={label} ex={ex} />
         <window.NumericStepper label={label} value={value} onChange={onChange} min={min} max={max}
           onSame={example ? () => plan.confirm(ex) : undefined}
@@ -401,6 +401,8 @@
     };
     // Scroll position resets to top on chapter change (handoff spec).
     React.useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [chapter]);
+    window.useAimedBox(scrollRef);   // V20.3
+    const plan = React.useContext(window.CvPlan);
 
     const finish = () => {
     if (window.NumericEntry.takeRejection()) return;   // V20.3: let them read why the number wasn't kept
@@ -480,6 +482,7 @@
             </div>
           )}
 
+          {chapter === 0 && <window.ExampleLegend />}
           {/* ── Chapter 1 · The people (flat) ── */}
           {chapter === 0 && (<React.Fragment>
             <MStep ex="currentAge" field="currentAge" label="Your age" value={params.currentAge} onChange={v => update('currentAge', v)} min={20} max={85} />
@@ -711,7 +714,7 @@
               <div style={{ overflowY: 'auto', paddingBottom: 20 }}>
                 {chapters.map((c, i) => {
                   const current = i === chapter;
-                  const done = visited.includes(i) && !current;
+                  const seen = visited.includes(i) && !current, toGo = seen ? window.cvChapterLeft(plan, i) : 0, done = seen && !toGo;   // V20.3
                   return (
                     <button key={c.title} onClick={() => goTo(i)}
                       aria-current={current ? 'step' : undefined}
@@ -723,6 +726,7 @@
                         color: done ? cm.sage : cm.ink50 }}>{done ? '✓' : String(i + 1).padStart(2, '0')}</span>
                       <span style={{ fontFamily: cm.display, fontSize: 18,
                         color: current ? cm.ink : cm.ink70 }}>{c.title}</span>
+                      {toGo > 0 && <span style={{ marginLeft: 'auto', fontSize: 13, color: cm.clay, whiteSpace: 'nowrap' }}>{toGo} left</span>}
                     </button>
                   );
                 })}

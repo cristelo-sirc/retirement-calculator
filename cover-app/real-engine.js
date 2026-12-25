@@ -612,7 +612,7 @@
       var delayYrs = delayedRet - m.retireAge;
       var endMoved = mDelay.endAge !== m.endAge;
       moves.push({ id: 'delay', title: 'Delay retirement ' + delayYrs + (delayYrs === 1 ? ' year' : ' years'),
-        detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge + (endMoved ? ' (also extends the plan to age ' + mDelay.endAge + ')' : ''),
+        detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge + (endMoved ? ' (also extends the plan to age ' + planEndAge(mDelay) + ')' : ''),
         note: 'at ' + delayedRet, rate: r1, delta: r1 - base, endAgeMovedTo: endMoved ? mDelay.endAge : null });
       combinedPatch.retireAge = delayedRet;
       if (endMoved) combinedPatch.endAge = planEndAge(mDelay);   // V20.3
@@ -650,7 +650,7 @@
       moves.push({ id: 'ss', title: 'Wait until 70 for Social Security',
         detail: ssDetail, note: 'delayed', rate: r3, delta: r3 - base,
         claim: Object.assign({}, youWait ? { ssClaimAge: 70 } : {}, themWait ? { spouseClaimAge: 70 } : {}) });
-      Object.assign(combinedPatch, ssPatch);
+      if (r3 >= base) Object.assign(combinedPatch, ssPatch);   // V20.3: "All together" leaves out a wait that would cost points
     }
 
     var combined = null;
@@ -884,18 +884,22 @@
   // income covering 78% of benefits. Recheck when a new report comes out (each spring or summer).
   var SS_CUT = { percent: 22, year: 2033 };
   // One of you dies: at 80, or at the next step up for someone already near it. The one left keeps the
-  // bigger Social Security check, spends 20% less, and gets half of the other's pension.
+  // bigger Social Security check, spends 20% less, and gets half of the other's pension. The check follows
+  // that person to the plan-to age, whatever the main score covers: ending it with the couple's plan left a
+  // younger widow's last 12 years out, and ran an older widower past 100.
   var SURVIVOR = { age: 80, spending: 80, pension: 50 };
   function survivorCases(m) {
     if (!m.hasPartner) return [];
-    var years = planEndAge(m) - m.currentAge;
-    return [['user', m.currentAge], ['spouse', m.spouseAge]].map(function (w) {
-      for (var a = SURVIVOR.age; a < w[1] + years; a += 5) if (a > w[1] + 1) return { who: w[0], age: a };
+    return [['user', m.currentAge, m.spouseAge], ['spouse', m.spouseAge, m.currentAge]].map(function (w) {
+      for (var a = SURVIVOR.age; a < 111; a += 5) if (a > w[1] + 1) {
+        var other = w[2] + a - w[1];              // the age of the one left, that year
+        return other < m.endAge ? { who: w[0], age: a, otherAge: other, endAge: m.endAge + (w[0] === 'user' ? m.currentAge - m.spouseAge : 0) } : null;
+      }
       return null;
     }).filter(Boolean);
   }
   function survivorReal(real, c) {
-    return Object.assign({}, real, { survivorWho: c.who, survivorAge: c.age, survivorSpending: SURVIVOR.spending / 100, survivorPension: SURVIVOR.pension / 100 });
+    return Object.assign({}, real, { endAge: c.endAge, survivorWho: c.who, survivorAge: c.age, survivorSpending: SURVIVOR.spending / 100, survivorPension: SURVIVOR.pension / 100 });
   }
   function ssCutReal(real) { return Object.assign({}, real, { ssCutPercent: SS_CUT.percent / 100, ssCutYear: SS_CUT.year }); }
   function hasSocialSecurity(m) { return (m.ssBenefit || 0) > 0 || (!!m.hasPartner && (m.spouseSS || 0) > 0); }
@@ -1227,7 +1231,7 @@
       for (var ci = 0; ci < cases.length; ci++) {
         var sRes = await runPathsAsync(survivorReal(real, cases[ci]), tok), sExact = successExactOf(sRes, goal);
         if (!whatIf.survivor || sExact < whatIf.survivor.exact) {
-          whatIf.survivor = { who: cases[ci].who, age: cases[ci].age, rate: successOf(sRes, goal), exact: sExact,
+          whatIf.survivor = { who: cases[ci].who, age: cases[ci].age, otherAge: cases[ci].otherAge, rate: successOf(sRes, goal), exact: sExact,
             spending: SURVIVOR.spending, pension: SURVIVOR.pension };
         }
       }

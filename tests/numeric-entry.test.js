@@ -13,7 +13,7 @@ test('accepts a percentage with the field precision', () => {
 });
 
 test('rejects blank, nonnumeric, over-precise, and out-of-range entries', () => {
-  assert.equal(entry.validateDraft('', { min: 0, max: 100, precision: 0 }).reason, 'number');
+  assert.equal(entry.validateDraft('', { min: 0, max: 100, precision: 0 }).reason, 'empty');   // V20.3: its own message, not "digits only"
   assert.equal(entry.validateDraft('salary', { min: 0, max: 100, precision: 0 }).reason, 'number');
   assert.equal(entry.validateDraft('65.5', { min: 20, max: 85, precision: 0 }).reason, 'precision');
   assert.equal(entry.validateDraft('101', { min: 0, max: 100, precision: 0 }).reason, 'range');

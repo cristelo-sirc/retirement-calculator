@@ -31,7 +31,7 @@ function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 
   const plan = React.useContext(window.CvPlan);
   const example = !!(ex && plan && plan.isExample(ex));
   return (
-    <div>
+    <div data-ex={ex}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
         <span style={{ fontFamily: cvi.body, fontSize: 12, letterSpacing: '0.1em',
           textTransform: 'uppercase', color: cvi.ink70 }}>{label}</span>
@@ -239,6 +239,8 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
     setChapter(next);
   };
   React.useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [chapter]);
+  window.useAimedBox(scrollRef);   // V20.3
+  const plan = React.useContext(window.CvPlan);
 
   const finish = () => {
     if (window.NumericEntry.takeRejection()) return;   // V20.3: let them read why the number wasn't kept
@@ -271,7 +273,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {CV_CHAPTERS.map((c, i) => {
               const current = i === chapter;
-              const done = visited.includes(i) && !current;
+              const seen = visited.includes(i) && !current, toGo = seen ? window.cvChapterLeft(plan, i) : 0, done = seen && !toGo;   // V20.3
               return (
                 <button key={c.title} type="button" onClick={() => goTo(i)}
                   aria-current={current ? 'step' : undefined}
@@ -283,6 +285,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                     color: done ? cvi.sage : cvi.ink50 }}>{done ? '✓' : String(i + 1).padStart(2, '0')}</span>
                   <span style={{ fontFamily: cvi.display, fontSize: 16.5,
                     color: current ? cvi.ink : cvi.ink70 }}>{c.title}</span>
+                  {toGo > 0 && <span style={{ marginLeft: 'auto', fontSize: 12, color: cvi.clay, whiteSpace: 'nowrap' }}>{toGo} left</span>}
                 </button>
               );
             })}
@@ -336,6 +339,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               </div>
             )}
 
+            {chapter === 0 && <window.ExampleLegend />}
             {/* ── Chapter 1 · The people (flat) ── */}
             {chapter === 0 && (
               <div style={grid3}>

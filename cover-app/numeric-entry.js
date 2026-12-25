@@ -7,11 +7,18 @@
   // V20.3: a number a box refused. Tapping Next used to move on at once, so the message vanished with the
   // screen and the old number stayed ($32,000 typed, $115,000 kept, no word). A box notes the refusal;
   // whatever is about to change the screen asks takeRejection() first and stays put once when it is true.
-  // A second tap goes on, with the previous number, which the message has said is still there.
-  var rejected = false;
-  function noteRejection() { rejected = true; }
-  function clearRejection() { rejected = false; }
-  function takeRejection() { var was = rejected; rejected = false; return was; }
+  // A second tap goes on, with the previous number, which the message has said is still there. The box is
+  // brought back into view when someone is held, and nobody is held for a box that is no longer on the page.
+  var rejected = false, rejectedBox = null;
+  function noteRejection(box) { rejected = true; rejectedBox = box || null; }
+  function clearRejection() { rejected = false; rejectedBox = null; }
+  function takeRejection() {
+    var was = rejected, box = rejectedBox;
+    clearRejection();
+    if (was && box && box.isConnected === false) return false;
+    if (was && box && box.scrollIntoView) box.scrollIntoView({ block: 'center' });
+    return was;
+  }
 
   function stepPrecision(step) {
     var text = String(step == null ? 1 : step).toLowerCase();
@@ -31,7 +38,8 @@
       .replace(/\u2212/g, '-')
       .replace(/[$,%\s]/g, '');
 
-    if (!cleaned || !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(cleaned)) {
+    if (!cleaned) return { ok: false, reason: 'empty' };
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(cleaned)) {
       return { ok: false, reason: 'number' };
     }
     if (precision != null && decimalPlaces(cleaned) > precision) {

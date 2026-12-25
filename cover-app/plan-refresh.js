@@ -399,6 +399,10 @@
       else if (p.partTimeStartAge >= planEndAge(p)) out.push({ id: 'partTimeAfterEnd', field: 'partTimeEndAge',
         text: 'Your part-time / other income starts at ' + p.partTimeStartAge + ', but the plan ends at ' + planEndAge(p) +
           ', so the plan counts none of it.' });
+      // V20.3: income entered as lasting to the plan's end stops short once a younger partner is covered.
+      else if (p.partTimeType === 'other' && p.partTimeEndAge === p.endAge && planEndAge(p) > p.endAge) out.push({ id: 'incomeStopsShort', field: 'partTimeEndAge',
+        text: 'Your other income stops at ' + p.partTimeEndAge + ', but the plan now runs until you’re ' + planEndAge(p) +
+          '. If it lasts for life, set “To your age” to ' + planEndAge(p) + '.' });
     }
     if (p.hasPartner && p.spouseEnablePartTime && p.spousePartTimeIncome > 0 && num(p.spousePartTimeEndAge) &&
         p.spousePartTimeEndAge >= p.spousePartTimeStartAge) {
@@ -500,11 +504,15 @@
     ['salary', 'your salary', 2], ['savingsRate', 'your contribution rate', 2], ['spouseSalary', 'partner’s salary', 2, 'two'], ['spouseSavingsRate', 'partner’s contribution rate', 2, 'two'],
     ['spending', 'everyday spending', 3], ['ssBenefit', 'your Social Security', 4], ['spouseSS', 'partner’s Social Security', 4, 'two'],
     ['propertyTax', 'property tax and home insurance', 5, 'own'], ['monthlyRent', 'rent', 5, 'rent']];
+  function shownBox(e, p) {
+    return e[3] === 'two' ? !!p.hasPartner : (e[3] === 'own' || e[3] === 'rent') ? p.housingType === e[3] : true;
+  }
   function examplesLeft(p, touched, defaults) {
     if (!Array.isArray(touched) || !p || !defaults) return [];
     return EXAMPLES.filter(function (e) {
-      if (e[3] === 'two' && !p.hasPartner) return false;
-      if ((e[3] === 'own' || e[3] === 'rent') && p.housingType !== e[3]) return false;
+      if (!shownBox(e, p)) return false;
+      // A contribution rate means nothing without pay.
+      if ((e[0] === 'savingsRate' && !(p.salary > 0)) || (e[0] === 'spouseSavingsRate' && !(p.spouseSalary > 0))) return false;
       return touched.indexOf(e[0]) === -1 && p[e[0]] === defaults[e[0]];
     }).map(function (e) {
       var v = p[e[0]], text = /Rate$/.test(e[0]) ? v + '%' : /Age$/.test(e[0]) ? String(v) : usd(v);
@@ -512,8 +520,18 @@
     });
   }
   // The boxes a write changed join the list. Returns the same array when nothing new was touched.
-  function touch(touched, before, after) {
-    if (!Array.isArray(touched)) return touched;
+  // Tracking also starts by itself in two cases, because boxes appear that hold numbers nobody typed: someone
+  // edits the built-in sample, and someone adds a partner (or switches to rent or own) in a plan that isn't
+  // tracked. A saved plan scoring 14 went to 99 on the example partner's savings, pay and Social Security.
+  function touch(touched, before, after, defaults) {
+    if (!Array.isArray(touched)) {
+      if (!defaults || !before || !after) return touched;
+      if (Object.keys(defaults).every(function (k) { return before[k] === defaults[k]; })) touched = [];
+      else {
+        var fresh = EXAMPLES.filter(function (e) { return shownBox(e, after) && !shownBox(e, before) && after[e[0]] === defaults[e[0]]; });
+        return fresh.length ? EXAMPLES.filter(function (e) { return fresh.indexOf(e) === -1; }).map(function (e) { return e[0]; }) : touched;
+      }
+    }
     var add = EXAMPLES.map(function (e) { return e[0]; }).filter(function (k) { return before[k] !== after[k] && touched.indexOf(k) === -1; });
     return add.length ? touched.concat(add) : touched;
   }
@@ -541,12 +559,19 @@
   }
   function worksPast75(p) {
     var last = Math.max(p.retireAge - p.currentAge, p.hasPartner ? p.spouseRetireAge - p.spouseAge : 0);   // years until nobody works
-    return (p.userPreTax > 0 && p.currentAge + last > 75) || (!!p.hasPartner && p.spousePreTax > 0 && p.spouseAge + last > 75);
+    return (hasPreTax(p, false) && p.currentAge + last > 75) || (!!p.hasPartner && hasPreTax(p, true) && p.spouseAge + last > 75);
+  }
+  // Pre-tax savings now, or on the way from a paycheck.
+  function hasPreTax(p, partner) {
+    var k = partner ? ['spousePreTax', 'spouseSalary', 'spouseSavingsRate', 'spouseSavingsDest', 'spouseEmployerContributionRate', 'spouseEmployerContributionDest']
+      : ['userPreTax', 'salary', 'savingsRate', 'savingsDest', 'employerContributionRate', 'employerContributionDest'];
+    return p[k[0]] > 0 || (p[k[1]] > 0 && ((p[k[2]] > 0 && p[k[3]] !== 'roth') || (p[k[4]] > 0 && p[k[5]] !== 'roth')));
   }
   function changeText(id, p, ME) {
     var t = p.hasPartner ? ME.spousalTopUp(p) : null;
-    if (id === 'spousal') return t ? 'Social Security’s spousal benefit is now counted automatically: up to ' + usd(t.amount) + ' a year more for ' + (t.who === 'user' ? 'you' : 'your partner') + '.' : null;
+    if (id === 'spousal') return t ? 'Social Security’s spousal benefit is now counted automatically: up to ' + usd(t.amount) + ' a year more for ' + (t.who === 'user' ? 'you' : 'your partner') + ', if you’re married. That can raise the score.' : null;
     if (id === 'partner') return partnerCutShort(p) ? 'Your plan ends when your partner is ' + partnerAgeAtEnd(p) + '. It can keep going until they’re ' + p.endAge + '. That usually lowers the score.' : null;
+    if (id === 'partnerOn') return p.hasPartner && p.coverPartner && planEndAge(p) > p.endAge ? 'Your plan now runs until your partner is ' + p.endAge + ', ' + (planEndAge(p) - p.endAge) + (planEndAge(p) - p.endAge === 1 ? ' year' : ' years') + ' longer.' : null;
     if (id === 'withdrawals') return 'Required withdrawals you don’t need while someone still works now go back into savings.';
     if (id === 'taxes') return '“Assume higher future tax rates” now uses up-to-date figures. It was charging too much.';
     return null;

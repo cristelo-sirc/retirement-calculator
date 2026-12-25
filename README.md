@@ -91,14 +91,14 @@ Additional disclosed limitations:
   one (6% at most).
 - **"Assume higher future tax rates" is an estimate.** No official table exists for the pre-2017 law today, so Compass
   raises the 2018 one by the growth of the 35% joint bracket line. It is off by default.
-- **The score assumes both partners live to the plan's end.** The "One of you dies at 80" row tests one age, not the odds.
+- **The score assumes both partners live to the plan's end.** The "If you died at 80" row tests one age, not the odds.
 - **Compass can't tell a 401(k) at a current job from an IRA**, so it warns, and doesn't block, when a plan spends pre-tax
   savings while their owner is still working before 60.
 - The flat state-tax rate does not honor state-specific Social Security or pension exemptions.
 
 ## Verification
 
-The automated checks (408 tests) cover timeline boundaries, contribution growth and limits, tax and
+The automated checks (421 tests) cover timeline boundaries, contribution growth and limits, tax and
 Medicare baselines, Social Security, housing, healthcare, saved-plan compatibility, exact numerical
 entry, and complete input/help coverage. V19.9 adds permanent invariants for the household-cash
 identity (every retired year is funded), the sustainable-spending solver, shared parameter

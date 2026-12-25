@@ -99,6 +99,7 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
   const dark = status !== 'unchanged';
   const invalid = status === 'invalid';
   const msgId = 'cvu-' + name + '-msg';
+  const [inBox, setInBox] = React.useState(false);   // V20.3: don't question a number that is still being typed
   return (
     <div style={{ padding: isMobile ? '13px 0' : '16px 0', borderBottom: `1px solid ${cvu.rule}` }}>
       <label htmlFor={'cvu-' + name} style={{ fontSize: isMobile ? 13.5 : 14.5, fontWeight: 500, display: 'block' }}>
@@ -116,9 +117,9 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
             value={raw}
             aria-invalid={invalid ? 'true' : undefined}
             aria-describedby={msgId}
-            onFocus={e => e.target.select()}
+            onFocus={e => { setInBox(true); e.target.select(); }}
             onChange={e => onChange(name, e.target.value)}
-            onBlur={() => onBlur(name)}
+            onBlur={() => { setInBox(false); onBlur(name); }}
             style={{ width: money ? (isMobile ? 118 : 140) : 62, border: 'none', background: 'transparent',
               padding: 0, fontFamily: cvu.display, fontSize: isMobile ? 20 : 22,
               color: dark ? cvu.ink : cvu.ink50, fontVariantNumeric: 'tabular-nums', outline: 'none' }} />
@@ -135,7 +136,7 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
         </div>
       )}
       {/* V20.3: a monthly amount typed in this yearly box */}
-      {(name === 'ssBenefit' || name === 'spouseSS') && status === 'changed' && (
+      {(name === 'ssBenefit' || name === 'spouseSS') && status === 'changed' && !inBox && (
         <window.BoxAsk ask={window.cvAskMonthlySS({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
       )}
     </div>

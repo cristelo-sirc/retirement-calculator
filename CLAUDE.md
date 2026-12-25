@@ -335,12 +335,19 @@ Deriving values instead of using actual simulation data causes mismatches.
   bills come first. Never bank them before tax: a $12,000 job then scored worse than quitting it. Leftover PAY is still never banked.
 - **What-ifs are ordinary runs with extra engine inputs** (`survivorWho/Age/Spending/Pension`, `ssCutPercent/Year`). They exist only in
   `survivorReal` / `ssCutReal`, run in `extrasAsync` after safe-to-spend, and are never stored or scored.
+- **The survivor row has its own end age** (`survivorCases` returns `endAge`): the year the one left reaches the plan-to age, whatever
+  `coverPartner` says. A survivor check starts at 60 at the earliest, waits while pay is over the earnings limit, and its age
+  cut is fixed for life when it starts; the 82.5% cap comes after that cut (POMS RS 00615.320). `tests/v20-3.test.js` checks it
+  against a separate calculation.
+- **`touch()` also starts tracking by itself** when someone edits the sample or adds a partner (or switches rent/own) in a plan that
+  isn't tracked. "They're right" stores the list, never null, or a partner added later counts as real.
+- **Show an age past `endAge` with the partner's** (`cvAgeBoth`).
 - **The "wait until 70" move carries `claim`**: the exact ages it scored. Buttons and dials must use it, not assume "both".
 - **`userJobDraw` / `spouseJobDraw` are display only.** Blocking that money was tried and gave perverse scores.
 - **Example tags** come from `compassTouched` (a list of keys, new plans only; null = not tracked), never from the plan. A new
   box holding a personal figure needs `ex="key"` on both layouts and an entry in `plan-refresh.js`.
 - **`compassWhatChanged`** holds the "New in this version" notes for a plan saved before V20.3. `whatChanged` returns nothing when no
-  score rule applies, and a sweep of 500 random plans found no unannounced change. A future score change needs its own id here.
+  score rule applies, and two sweeps of 500 random saved plans found no unannounced change. A future score change needs its own id here.
 - **Refused numbers:** `NumericEntry.noteRejection/takeRejection` stop the next move once. Any new way to leave a screen needs the check.
 
 ### Yearly figures refresh (V20.1; repeat every fall)

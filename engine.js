@@ -1524,9 +1524,11 @@
                 return ssIncome * taxablePercent;
             }
 
-            function calculateCapGainsTax(taxableGains, ordinaryIncome, filingStatus, bracketMult, sdMult) {
+            function calculateCapGainsTax(taxableGains, ordinaryIncome, filingStatus, bracketMult, sdMult, useOldLaw = false) {
                 if (taxableGains <= 0) return 0;
-                const SD = (filingStatus === 'MFJ' ? STD_DEDUCTION_MFJ : STD_DEDUCTION_SINGLE) * sdMult;
+                // V20.3: the same deduction the ordinary tax used, so "higher future tax rates" is one law throughout.
+                const SD = (filingStatus === 'MFJ' ? (useOldLaw ? STD_DEDUCTION_MFJ_PRE_TCJA : STD_DEDUCTION_MFJ)
+                    : (useOldLaw ? STD_DEDUCTION_SINGLE_PRE_TCJA : STD_DEDUCTION_SINGLE)) * sdMult;
                 // V19.5 (F-CG-SD fix): do NOT floor this at 0. Real law stacks gains on top
                 // of (ordinary income - SD) as a single taxable-income number, so when
                 // ordinary income is below the SD the *leftover* deduction must still reduce
@@ -1598,7 +1600,7 @@
                 let ageDeduction = 0;
                 if (age65Count > 0) {
                     ageDeduction += age65Count * (filingStatus === 'MFJ' ? ADDL_SD_65_MFJ : ADDL_SD_65_SINGLE) * bracketMult;
-                    if (calendarYear <= SENIOR_DEDUCTION_LAST_YEAR) {
+                    if (calendarYear <= SENIOR_DEDUCTION_LAST_YEAR && !useTCJASunset) {   // V20.3: a 2025 law, not part of the old one
                         const magi = ordIncome + taxableGains;
                         const over = Math.max(0, magi - (filingStatus === 'MFJ' ? SENIOR_PHASEOUT_MFJ : SENIOR_PHASEOUT_SINGLE));
                         ageDeduction += age65Count * Math.max(0, SENIOR_DEDUCTION - SENIOR_PHASEOUT_RATE * over);
@@ -1606,7 +1608,7 @@
                 }
                 const ordinaryAfterAgeDeduction = ordIncome - ageDeduction;
                 const federalOrdinaryTax = calculateFederalOrdinaryTax(ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult, useTCJASunset);
-                const capGainsTax = calculateCapGainsTax(taxableGains, ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult);
+                const capGainsTax = calculateCapGainsTax(taxableGains, ordinaryAfterAgeDeduction, filingStatus, bracketMult, bracketMult, useTCJASunset);
                 const niitTax = calculateNIIT(ordIncome, taxableGains, filingStatus);
                 const stateTax = calculateStateTax(ordIncome, taxableGains, stateTaxRate, filingStatus, bracketMult);
                 return { ordIncome: ordIncome, tax: federalOrdinaryTax + capGainsTax + niitTax + stateTax };
@@ -1970,11 +1972,14 @@
                 // params.survivorWho is 'user' or 'spouse', that person is gone from the year they reach
                 // params.survivorAge and the other lives to the plan's end: the bigger Social Security
                 // check, one person's taxes and health costs, survivorSpending of everyday spending, and
-                // survivorPension of the pension of the person who died. Absent = both live, as always.
+                // survivorPension of the pension and pension-type income of the person who died. Absent = both live.
                 const survivorWho = params.spouseAge > 0 && (params.survivorWho === 'user' || params.survivorWho === 'spouse') ? params.survivorWho : null;
                 const survivorSpending = Number.isFinite(params.survivorSpending) ? params.survivorSpending : 1;
                 const survivorPension = Number.isFinite(params.survivorPension) ? params.survivorPension : 0;
                 let accountsMerged = false;
+                let survivorFactor = null;        // the survivor check's age factor, set for good when it starts
+                const statusHistory = [];         // each year's tax filing status, for the two-year Medicare lookback
+                const jobTally = { user: { pulled: 0, told: 0 }, spouse: { pulled: 0, told: 0 } };   // see lockedDraw
                 const FRA = 67; // Full Retirement Age (SSA)
                 // DESIGN DECISION (2026-06-27, per Cris): FRA is fixed at 67 for everyone (and for
                 // both spouses) and intentionally NOT derived from birth year (pre-1960 cohorts have
@@ -2126,10 +2131,12 @@
                     // earner's age window, and — critically — the SS earnings test reduces only THAT
                     // person's benefit. Household cash and ordinary income use the sum, exactly as
                     // the single channel did, so downstream tax/cash-flow logic is unchanged.
+                    // V20.3: when someone dies their pay stops; pension, annuity or rental income goes on in part.
+                    const goneShare = (type) => (type || 'work') === 'work' ? 0 : survivorPension;
                     let userPtEarnings = 0;
-                    if (!userGone && params.enablePartTime && currentYearAge >= params.partTimeStartAge && currentYearAge <= params.partTimeEndAge) userPtEarnings = params.partTimeIncome * inflation;
+                    if (params.enablePartTime && currentYearAge >= params.partTimeStartAge && currentYearAge <= params.partTimeEndAge) userPtEarnings = params.partTimeIncome * inflation * (userGone ? goneShare(params.partTimeType) : 1);
                     let spousePtEarnings = 0;
-                    if (!spouseGone && params.spouseAge > 0 && params.spouseEnablePartTime && spouseCurrentAge >= params.spousePartTimeStartAge && spouseCurrentAge <= params.spousePartTimeEndAge) spousePtEarnings = params.spousePartTimeIncome * inflation;
+                    if (params.spouseAge > 0 && params.spouseEnablePartTime && spouseCurrentAge >= params.spousePartTimeStartAge && spouseCurrentAge <= params.spousePartTimeEndAge) spousePtEarnings = params.spousePartTimeIncome * inflation * (spouseGone ? goneShare(params.spousePartTimeType) : 1);
                     const ptIncome = userPtEarnings + spousePtEarnings;
 
                     // V20.0 (S3): employee payroll tax. Gross wages (pre-tax 401k contributions do NOT
@@ -2201,16 +2208,24 @@
                     spouseSSBenefit -= spouseWithheld;
 
                     if (oneLeft) {
-                        // V20.3: a survivor keeps the larger of their own check and the one the person who died
-                        // was getting (or would have started). If that person claimed early, the survivor's
-                        // amount is at least 82.5% of their full benefit; a survivor under 67 gets a
-                        // reduced amount, down to 71.5% at 60, and nothing on that record before 60.
+                        // V20.3: a survivor gets the larger of their own check and the survivor check on the record of
+                        // the person who died (by 80 that person has always claimed). The survivor check starts
+                        // at 60 at the earliest and is cut for life by the age it starts: 28.5% at 60, nothing at 67.
+                        // Someone still earning over the limit waits, because the earnings test would take it back.
+                        // If the person who died had claimed early, the reduced amount is then capped at the
+                        // larger of what they were getting and 82.5% of their full benefit (POMS RS 00615.320).
                         const gonePIA = userGone ? params.userSS : params.spouseSS;
                         const goneClaim = userGone ? params.userClaimAge : params.spouseClaimAge;
                         const liveAge = userGone ? spouseCurrentAge : currentYearAge;
                         const ownCheck = userGone ? spouseSSBenefit : userSSBenefit;
-                        const goneCheck = Math.max(calculateOwnBenefitAtClaiming(gonePIA, goneClaim, FRA), 0.825 * gonePIA);
-                        const survivorCheck = liveAge < 60 ? 0 : goneCheck * (liveAge >= FRA ? 1 : 1 - 0.285 * (FRA - liveAge) / 7);
+                        const goneCheck = calculateOwnBenefitAtClaiming(gonePIA, goneClaim, FRA);
+                        const liveEarnings = userGone ? spouseTestEarnings : userTestEarnings;
+                        if (survivorFactor === null && (liveAge >= FRA || (liveAge >= 60 && liveEarnings <= ssLimitNominal))) {
+                            survivorFactor = 1 - 0.285 * Math.max(0, FRA - liveAge) / 7;
+                        }
+                        let survivorCheck = survivorFactor === null ? 0 : goneClaim < FRA
+                            ? Math.min(gonePIA * survivorFactor, Math.max(goneCheck, 0.825 * gonePIA)) : goneCheck * survivorFactor;
+                        if (liveAge < FRA && liveEarnings > ssLimitNominal) survivorCheck = Math.max(0, survivorCheck - (liveEarnings - ssLimitNominal) / 2 / inflation);
                         userSSBenefit = userGone ? 0 : Math.max(ownCheck, survivorCheck);
                         spouseSSBenefit = userGone ? Math.max(ownCheck, survivorCheck) : 0;
                     }
@@ -2294,7 +2309,7 @@
                         // IRMAA is known exactly once there's a 2-year MAGI lookback (the real Medicare rule, as the
                         // tax loop below applies it); before that, last year's surcharge under the same rule as tax.
                         const guardrailIrmaaEstimate = (medicareCount > 0 && i >= 2 && magiHistory[i - 2] != null)
-                            ? calculateIRMAA(magiHistory[i - 2], filingStatus, bracketMult) * medicareCount
+                            ? calculateIRMAA(magiHistory[i - 2], statusHistory[i - 2] || filingStatus, bracketMult) * medicareCount
                             : (guardrailTaxUsable ? guardrailPrevIrmaa * (1 + params.lifestyleInflation) : 0);
                         const guardrailIncome = userNetSalary + spouseNetSalary + otherIncome + ptIncome + ssIncome - payrollTax;   // V20.0 (S3): net of payroll tax
                         const guardrailPortfolioNeed = Math.max(0, baseLifestyle * inflation * guardrailSpendingMultiplier + housing + health + guardrailTaxEstimate + guardrailIrmaaEstimate - guardrailIncome);
@@ -2479,7 +2494,8 @@
                             const lookbackMAGI = (i >= 2 && magiHistory[i - 2] != null)
                                 ? magiHistory[i - 2]
                                 : (currentOrdIncome + taxableGains_this_pass);
-                            irmaa = calculateIRMAA(lookbackMAGI, filingStatus, bracketMult) * medicareCount;
+                            // V20.3: judged by the filing status of the year the income is from (20 CFR 418.1120).
+                            irmaa = calculateIRMAA(lookbackMAGI, (i >= 2 && statusHistory[i - 2]) || filingStatus, bracketMult) * medicareCount;
                         }
 
                         // V19.5 (F-IRMAA-SKIP fix): refresh totalNeed with THIS pass's IRMAA
@@ -2515,6 +2531,7 @@
 
                     // V18.11 (item 4): record this year's converged MAGI so a future year can look it back.
                     magiHistory[i] = finalOrdIncome + finalTaxableGains;
+                    statusHistory[i] = filingStatus;
 
                     // 6. Update Permanent Balances based on converged withdrawals
                     // V18.11: add this year's contributions back so they PERSIST. The start-of-year
@@ -2533,9 +2550,18 @@
                     rothEarlyTotal += rothEarly_converged;
                     earlyPenaltyTotal += earlyPenalty_converged;
                     // V20.3 (display only): pre-tax money taken before 59 1/2 from a person who still has a paying
-                    // job. If it sits in that employer's 401(k), most plans won't pay it out. Results says so.
-                    const userJobDraw = userWorking && userSalary > 0 && earlyShare(currentYearAge) > 0 ? withdrawals_converged.userPreTax : 0;
-                    const spouseJobDraw = spouseWorking && spouseSalary > 0 && earlyShare(spouseCurrentAge) > 0 ? withdrawals_converged.spousePreTax : 0;
+                    // job. If it sits in that employer's 401(k), most plans won't pay it out. Results says so. Money a
+                    // partner who has stopped work could have used instead doesn't count: it costs the same.
+                    const lockedDraw = (tally, pulled, spare) => {
+                        tally.pulled += pulled;
+                        const add = pulled > 0 ? Math.max(0, tally.pulled - spare - tally.told) : 0;
+                        tally.told += add;
+                        return add;
+                    };
+                    const userJobDraw = lockedDraw(jobTally.user, userWorking && userSalary > 0 && earlyShare(currentYearAge) > 0 ? withdrawals_converged.userPreTax : 0,
+                        params.spouseAge > 0 && !spouseWorking ? spousePreTax : 0);
+                    const spouseJobDraw = lockedDraw(jobTally.spouse, spouseWorking && spouseSalary > 0 && earlyShare(spouseCurrentAge) > 0 ? withdrawals_converged.spousePreTax : 0,
+                        !userWorking ? userPreTax : 0);
                     spouseRoth = spouseRoth_startOfYear - withdrawals_converged.spouseRoth + spouseRothContrib;
 
                     // V19.5 (F-SURPLUS fix): guaranteed RETIREMENT income (SS + pension +

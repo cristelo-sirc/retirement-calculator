@@ -154,21 +154,21 @@ const extras = (p) => new Promise(res => { const m = norm({ ...D, numPaths: 500,
 test('V20.3 what if: the rows match separate runs, show the harder death, and never move the score', async () => {
   const q = { currentAge: 66, spouseAge: 66, retireAge: 67, spouseRetireAge: 67, salary: 0, spouseSalary: 0, savingsRate: 0, spouseSavingsRate: 0, userPreTax: 300000, userRoth: 0, spousePreTax: 0, spouseRoth: 0, taxable: 0, ssBenefit: 30000, spouseSS: 30000, spending: 66000 };
   const r = await extras(q), S = { survivorAge: 80, survivorSpending: 0.8, survivorPension: 0.5 };
-  const you = pct(q, 500, { survivorWho: 'user', ...S }), them = pct(q, 500, { survivorWho: 'spouse', ...S });
+  const you = pct(q, 500, { survivorWho: 'user', ...S }), them = pct(q, 500, { survivorWho: 'spouse', ...S });   // same ages: both end at 92
   assert.equal(r.whatIf.survivor.exact, Math.min(you, them)); assert.ok(r.successExact - r.whatIf.survivor.exact > 30, 'two similar checks: losing one matters');
   assert.equal(r.whatIf.ssCut.exact, pct(q, 500, { ssCutPercent: 0.22, ssCutYear: 2033 }));
   assert.equal(r.successRate, ME.compute(norm({ ...D, numPaths: 500, ...q })).successRate);
   const rows = UI.cvWhatIfRows(r);
-  assert.deepEqual(plain(rows.map(x => [x.label, x.value, x.vs])), [['One of you dies at 80', String(r.whatIf.survivor.rate), 'instead of ' + r.successRate], ['Social Security is cut', String(r.whatIf.ssCut.rate), 'instead of ' + r.successRate]]);
+  assert.deepEqual(plain(rows.map(x => [x.label, x.value, x.vs])), [[r.whatIf.survivor.who === 'user' ? 'If you died at 80' : 'If your partner died at 80', String(r.whatIf.survivor.rate), 'instead of ' + r.successRate], ['If Social Security is cut', String(r.whatIf.ssCut.rate), 'instead of ' + r.successRate]]);
 });
 test('V20.3 what if: rows that don\u2019t apply are left out, and a failed check ends', async () => {
   const labels = (r) => plain(UI.cvWhatIfRows(r).map(x => x.label + ':' + x.value));
   const base = (p) => ({ params: norm({ ...D, ...p }), successRate: 50 });
   assert.deepEqual(labels(base({ hasPartner: false, ssBenefit: 0 })), []);
-  assert.deepEqual(labels(base({ hasPartner: false })), ['Social Security is cut:Checking\u2026']);
-  assert.deepEqual(labels({ ...base({}), extrasError: true }), ['One of you dies at 80:Not available', 'Social Security is cut:Not available']);
+  assert.deepEqual(labels(base({ hasPartner: false })), ['If Social Security is cut:Checking\u2026']);
+  assert.deepEqual(labels({ ...base({}), extrasError: true }), ['If one of you died at 80:Not available', 'If Social Security is cut:Not available']);
   // Someone already near 80 gets the next step up; when nobody can reach one before the plan ends, no row.
-  assert.deepEqual(plain(ME.survivorCases(norm({ ...D, currentAge: 81, retireAge: 82, spouseAge: 60, spouseRetireAge: 61, coverPartner: false }))), [{ who: 'user', age: 85 }]);
+  assert.deepEqual(plain(ME.survivorCases(norm({ ...D, currentAge: 81, retireAge: 82, spouseAge: 60, spouseRetireAge: 61, coverPartner: false }))), [{ who: 'user', age: 85, otherAge: 64, endAge: 113 }]);
   assert.deepEqual(plain(ME.survivorCases(norm({ ...D, currentAge: 60, retireAge: 65, endAge: 78, spouseAge: 60 }))), []);
   assert.equal((await extras({ hasPartner: false, ssBenefit: 0 })).whatIf.ssCut, null);
 });
@@ -256,7 +256,7 @@ test('V20.3 saved plans: told once what changed, and only what changed', () => {
   assert.deepEqual(ids({ currentAge: 70, retireAge: 77, spouseAge: 70, spouseRetireAge: 71 }), ['withdrawals']); assert.deepEqual(ids({ currentAge: 70, retireAge: 75, spouseAge: 70, spouseRetireAge: 71 }), []);
   assert.deepEqual(PR.whatChanged({ ...D, spouseSS: 0 }, ME), [], 'a V20.3 plan or file');
   const p = norm({ ...OLD, spouseSS: 0, spouseAge: 43 });
-  assert.equal(PR.changeText('spousal', p, ME), 'Social Security\u2019s spousal benefit is now counted automatically: up to $16,800 a year more for your partner.');
+  assert.equal(PR.changeText('spousal', p, ME), 'Social Security\u2019s spousal benefit is now counted automatically: up to $16,800 a year more for your partner, if you\u2019re married. That can raise the score.');
   assert.match(PR.changeText('partner', p, ME), /^Your plan ends when your partner is 80\. It can keep going until they\u2019re 92\./);
   assert.equal(PR.changeText('partner', { ...p, coverPartner: true }, ME), null, 'gone once covered');
 });
@@ -266,4 +266,131 @@ test('V20.3 saved plans: nothing else moves. Every audit plan scores as in V20.2
     const raw = JSON.parse(fs.readFileSync(path.join(dir, d, f))).params; if (f === '16-default.json') continue;   // the sample
     assert.deepEqual(PR.whatChanged(raw, ME), [], f); assert.equal(norm(raw).coverPartner, false, f);
   }
+});
+
+// ---- 10. What the two independent reviews of this build found (2026-12-24) ------------------------------------
+// The survivor's yearly check, worked out here from SSA's rules (POMS RS 00615.301, .320), in today's dollars. b =
+// person who died, s = survivor, `works(age)` = the survivor's earnings that year.
+function ssaSurvivor({ pia, claim, own, ownClaim, ageAtDeath, works, limit }) {
+  const early = (c) => { const m = (67 - c) * 12; return c >= 67 ? 1 + 0.08 * (Math.min(c, 70) - 67) : 1 - Math.min(m, 36) * 5 / 900 - Math.max(0, m - 36) * 5 / 1200; };
+  let start = null; const out = {};
+  for (let a = ageAtDeath; a <= 95; a++) {
+    if (start === null && (a >= 67 || (a >= 60 && works(a) <= limit))) start = a;
+    const mine = a >= ownClaim ? own * early(ownClaim) : 0; let theirs = 0;
+    if (start !== null) {
+      const cut = 1 - 0.285 * Math.max(0, 67 - start) / 7;
+      theirs = claim >= 67 ? pia * early(claim) * cut : Math.min(pia * cut, Math.max(pia * early(claim), 0.825 * pia));
+    }
+    out[a] = Math.max(mine, theirs);
+  }
+  return out;
+}
+test('V20.3 review: a survivor under 67 gets the check SSA would pay, for life', () => {
+  // By hand: $35,000 at 67, widow of 63. Filing at 63 costs 28.5% x 4/7 = 16.29%: $29,300 every year, never climbing.
+  const gap = { currentAge: 69, spouseAge: 52, retireAge: 70, spouseRetireAge: 53, salary: 0, spouseSalary: 0, savingsRate: 0, spouseSavingsRate: 0, ssBenefit: 35000, ssClaimAge: 67, spouseSS: 11000, spouseClaimAge: 67, userPreTax: 4000000, coverPartner: true };
+  const die = { survivorWho: 'user', survivorAge: 80, survivorSpending: 0.8, survivorPension: 0.5 };
+  const y = calm(gap, die).log.filter(x => x.age >= 80);
+  for (const r of y) near(r.ssIncome / r.inflation, 29300, 0.01, `widow of ${52 + r.age - 69}`);
+  // The cap comes after the age cut: $40,000 claimed at 62 pays 28,000; a widow of 63 gets min(33,486, max(28,000, 33,000)).
+  const cap = calm({ ...gap, ssBenefit: 40000, ssClaimAge: 62 }, die).log.find(x => x.age === 82);
+  near(cap.ssIncome / cap.inflation, 33000, 0.01, 'limited to 82.5%');
+  // Random couples, against the calculation above. Earning survivors wait until they stop or reach 67.
+  const { r, U } = rng(77);
+  for (let i = 0; i < 300; i++) {
+    const ca = U(62, 78), sa = ca - U(0, 26), stop = U(54, 70), pay = r() < 0.5 ? U(40, 150) * 1000 : 0;
+    const q = { currentAge: ca, spouseAge: Math.max(35, sa), retireAge: ca + 1, spouseRetireAge: Math.max(Math.max(35, sa) + 1, stop), salary: 0, spouseSalary: pay, spousePriorYearWages: pay, savingsRate: 0, spouseSavingsRate: 0,
+      spouseSalaryGrowth: 2.5, ssBenefit: U(10, 55) * 1000, spouseSS: U(0, 30) * 1000, ssClaimAge: U(62, 70), spouseClaimAge: U(62, 70), userPreTax: 5000000, spending: 40000, coverPartner: true };
+    const log = calm(q, die).log, at = 80 - ca + q.spouseAge;
+    const want = ssaSurvivor({ pia: q.ssBenefit, claim: q.ssClaimAge, own: q.spouseSS, ownClaim: q.spouseClaimAge, ageAtDeath: at, limit: 25560, works: (a) => a < q.spouseRetireAge ? pay : 0 });
+    for (const l of log.filter(x => x.age >= 80)) {
+      const a = q.spouseAge + l.age - ca; if (a > 95 || (a < 67 && a < q.spouseRetireAge && pay > 0)) continue;   // own check in a working year: the earnings test has its own tests
+      if (a >= q.spouseClaimAge && q.spouseClaimAge < Math.min(67, q.spouseRetireAge) && pay > 0) continue;        // withheld months credited back at 67
+      near(l.ssIncome / l.inflation, want[a], 0.5, `#${i} survivor ${a}`);
+    }
+  }
+});
+test('V20.3 review: the one left is followed to the plan-to age, whatever the main score covers', () => {
+  const c = (p) => plain(ME.survivorCases(norm({ ...D, ...p })));
+  for (const coverPartner of [true, false]) {
+    const [you, them] = c({ currentAge: 66, retireAge: 68, spouseAge: 54, spouseRetireAge: 62, coverPartner });
+    assert.deepEqual(you, { who: 'user', age: 80, otherAge: 68, endAge: 104 }); assert.equal(them, undefined, 'you would be 92 when your partner is 80');
+  }
+  assert.deepEqual(c({ currentAge: 69, retireAge: 70, spouseAge: 58, spouseRetireAge: 59 })[1], { who: 'spouse', age: 80, otherAge: 91, endAge: 92 });
+  assert.deepEqual(c({ currentAge: 60, retireAge: 65, spouseAge: 66, spouseRetireAge: 67 })[0], { who: 'user', age: 80, otherAge: 86, endAge: 86 });
+});
+test('V20.3 review: pension-type income goes on in part after a death; pay stops', () => {
+  const q = { currentAge: 66, spouseAge: 66, retireAge: 67, spouseRetireAge: 67, salary: 0, spouseSalary: 0, savingsRate: 0, spouseSavingsRate: 0, ssBenefit: 0, spouseSS: 0, userPreTax: 2000000, enablePartTime: true, partTimeIncome: 24000, partTimeStartAge: 67, partTimeEndAge: 92 };
+  for (const [type, left] of [['other', 12000], ['work', 0]]) {
+    const l = calm({ ...q, partTimeType: type }, { survivorWho: 'user', survivorAge: 80, survivorSpending: 0.8, survivorPension: 0.5 }).log;
+    near(l.find(y => y.age === 79).partTimeIncome / l.find(y => y.age === 79).inflation, 24000, 0.01, type); near(l.find(y => y.age === 80).partTimeIncome / l.find(y => y.age === 80).inflation, left, 0.01, type);
+  }
+});
+test('V20.3 review: the what-if row says who, how old the other is, and explains a score that doesn\u2019t fall', () => {
+  const row = (who, rate, base, cases) => { const p = norm({ ...D, currentAge: 66, spouseAge: cases === 1 ? 54 : 66, retireAge: 68, spouseRetireAge: 68 }), s = ME.survivorCases(p).find(c => c.who === who); return UI.cvWhatIfRows({ params: p, whatIf: { base, survivor: { ...s, rate }, ssCut: null } })[0]; };
+  assert.equal(row('user', 40, 60, 1).label, 'If you died at 80');
+  assert.equal(row('user', 40, 60, 1).body, 'Your partner, then 68, keeps the bigger Social Security check and half of any pension, spends 20% less, and needs the money to last to 92.');
+  assert.match(row('spouse', 74, 68, 2).body, /^You, then 80, keep .* spend 20% less, and need .* This is the harder of the two cases\. The score isn\u2019t lower because one person spends less\.$/);
+});
+test('V20.3 review: Medicare judges income by the filing status of the year it came from', () => {
+  // About $200,000 as a couple: under the joint line ($224,000), over the single one ($112,000) once it is judged as single.
+  const q = { currentAge: 78, spouseAge: 78, retireAge: 79, spouseRetireAge: 79, salary: 0, spouseSalary: 0, savingsRate: 0, spouseSavingsRate: 0, ssBenefit: 40000, spouseSS: 40000, ssClaimAge: 70, spouseClaimAge: 70,
+    pension: 120000, pensionStartAge: 70, enablePensionCOLA: true, userPreTax: 0, spousePreTax: 0, userRoth: 2000000, taxable: 0, spending: 60000, healthcare65: 0, mortgagePayment: 0, propertyTax: 0 };
+  const run = (p) => calm(p, { survivorWho: 'spouse', survivorAge: 80, survivorSpending: 1, survivorPension: 0.5 }).log;
+  const l = run(q), low = run({ ...q, pension: 0 });      // the same bills with an income too small for any surcharge
+  const extra = (a) => { const y = l.find(x => x.age === a); return (y.spending - low.find(x => x.age === a).spending) / y.inflation; };
+  near(extra(79), 0, 1, 'both alive'); near(extra(80), 0, 1, 'first year alone: income from two years ago was joint'); near(extra(81), 0, 1, 'second year alone');
+  assert.ok(extra(82) > 1000, 'then the single line applies: ' + extra(82));
+});
+test('V20.3 review: higher future taxes use one law throughout', () => {
+  const T = (o, g, old, extra) => E.calculateYearIncomeTax(o, g, 0, { filingStatus: 'MFJ', bracketMult: 1, age65Count: 0, calendarYear: 2027, enableTCJASunset: old, stateTaxRate: 0, ...extra }).tax;
+  // $60,000 plus $80,000 of gains, old law: 60,000 - 28,174.58 = 31,825.42 of ordinary income, 2,519.84 + 15% x 6,627.03 = 3,513.89.
+  // The gains stack on it: the 0% line less 31,825.42 is free, the rest is taxed at 15%.
+  const free = +read('engine.js').match(/const CAP_GAINS_0_MFJ = (\d+)/)[1];
+  near(T(60000, 80000, true), 3513.89 + (80000 - (free - 31825.42)) * 0.15, 0.05, 'ordinary plus gains');
+  assert.ok(T(90000, 0, true, { age65Count: 2 }) - T(90000, 0, true, { age65Count: 2, calendarYear: 2030 }) === 0, 'no 2025-law senior deduction under the old law');
+  assert.ok(T(90000, 0, false, { age65Count: 2 }) < T(90000, 0, false, { age65Count: 2, calendarYear: 2030 }), 'today\u2019s law has it through 2028');
+});
+test('V20.3 review: the current-job warning leaves out money a retired partner could have used', () => {
+  const q = { currentAge: 57, retireAge: 62, spouseAge: 57, spouseRetireAge: 58, salary: 60000, spouseSalary: 0, savingsRate: 0, userPreTax: 600000, userRoth: 0, spouseRoth: 0, taxable: 0, spending: 90000, numPaths: 300 };
+  assert.equal(ME.compute(norm({ ...D, ...q, spousePreTax: 900000 })).jobDraw, null); assert.ok(ME.compute(norm({ ...D, ...q, spousePreTax: 0 })).jobDraw);
+});
+test('V20.3 review: "All together" never includes a wait that costs points', () => {
+  const { r, U } = rng(12);
+  for (let i = 0; i < 12; i++) {
+    const m = norm({ ...D, numPaths: 400, currentAge: U(58, 64), spouseAge: U(52, 64), retireAge: 65, spouseRetireAge: 65, userPreTax: U(100, 500) * 1000, spending: U(50, 90) * 1000, ssBenefit: U(24, 44) * 1000, spouseSS: U(0, 20) * 1000 });
+    const x = ME.computeMoves(m, { includeCombined: true }); if (!x.combined) continue;
+    const s = x.moves.find(v => v.id === 'ss'), noWait = ME.computeMoves({ ...m, ssClaimAge: m.ssClaimAge }, { includeCombined: true });
+    if (s && s.delta < 0) assert.ok(x.combined.rate >= Math.max(...x.moves.filter(v => v.id !== 'ss').map(v => v.rate)) - 1, `#${i}`);
+    assert.equal(noWait.combined.rate, x.combined.rate);
+  }
+});
+test('V20.3 review: no saved plan changes score without a note', () => {
+  // $0 of pre-tax savings today, but pre-tax contributions, and work past 75.
+  const q = { ...OLD, hasPartner: false, currentAge: 58, retireAge: 80, endAge: 95, userPreTax: 0, userRoth: 0, taxable: 20000, salary: 90000, savingsRate: 20, employerContributionRate: 5, spending: 62000, ssBenefit: 26000, ssClaimAge: 70 };
+  assert.deepEqual(PR.whatChanged(q, ME), ['withdrawals']);
+  assert.deepEqual(PR.whatChanged({ ...q, savingsDest: 'roth', employerContributionDest: 'roth' }, ME), [], 'nothing pre-tax, nothing changes');
+  assert.deepEqual(PR.whatChanged({ ...q, savingsRate: 0, employerContributionRate: 0 }, ME), []);
+});
+test('V20.3 review: income that lasted to the plan\u2019s end is questioned once the plan runs longer', () => {
+  const p = { ...D, currentAge: 66, retireAge: 68, spouseAge: 54, spouseRetireAge: 62, enablePartTime: true, partTimeType: 'other', partTimeIncome: 30000, partTimeStartAge: 68, partTimeEndAge: 92 };
+  const ids = (x) => PR.findConflicts(norm({ ...p, ...x })).map(c => c.id);
+  assert.deepEqual(ids({}), ['incomeStopsShort']); assert.deepEqual(ids({ partTimeEndAge: 104 }), []); assert.deepEqual(ids({ coverPartner: false }), []); assert.deepEqual(ids({ partTimeType: 'work' }), []);
+});
+test('V20.3 review: a partner added later starts out as an example', () => {
+  const single = { ...D, hasPartner: false, currentAge: 58, userPreTax: 310000, spending: 32000 }, both = { ...single, hasPartner: true };
+  const t = PR.touch(null, single, both, D);
+  assert.deepEqual(PR.examplesLeft(both, t, D).map(e => e.key), ['spouseAge', 'spouseRetireAge', 'spousePreTax', 'spouseRoth', 'spouseSalary', 'spouseSavingsRate', 'spouseSS']);
+  assert.equal(PR.touch(null, single, { ...single, spending: 40000 }, D), null, 'an ordinary edit starts nothing');
+  assert.equal(PR.touch(null, { ...single, spouseAge: 60, spouseRetireAge: 66, spousePreTax: 1, spouseRoth: 1, spouseSalary: 1, spouseSavingsRate: 1, spouseSS: 1 }, { ...both, spouseAge: 60, spouseRetireAge: 66, spousePreTax: 1, spouseRoth: 1, spouseSalary: 1, spouseSavingsRate: 1, spouseSS: 1 }, D), null, 'their own numbers from before');
+  assert.deepEqual(PR.examplesLeft({ ...single, housingType: 'rent' }, PR.touch(null, single, { ...single, housingType: 'rent' }, D), D).map(e => e.key), ['monthlyRent']);
+  assert.equal(PR.examplesLeft({ ...D, spending: 70000 }, PR.touch(null, D, { ...D, spending: 70000 }, D), D).length, 16, 'editing the sample itself');
+  assert.ok(!PR.examplesLeft({ ...both, spouseSalary: 0 }, ['spouseSalary'], D).some(e => e.key === 'spouseSavingsRate'), 'no pay: the rate can\u2019t matter');
+});
+test('V20.3 review: ages past the plan-to age come with the partner\u2019s', () => {
+  const p = norm({ ...D, currentAge: 63, spouseAge: 51, retireAge: 65, spouseRetireAge: 53 });
+  assert.equal(UI.cvAgeBoth(101, p), '101, when your partner is 89'); assert.equal(UI.cvAgeBoth(92, p), '92'); assert.equal(UI.cvAgeBoth(101, { ...p, hasPartner: false }), '101');
+});
+test('V20.3 review: nobody is held on a page for a box that is gone, and a held box is shown', () => {
+  let shown = 0; NE.noteRejection({ isConnected: false }); assert.equal(NE.takeRejection(), false);
+  NE.noteRejection({ isConnected: true, scrollIntoView: () => { shown++; } }); assert.equal(NE.takeRejection(), true); assert.equal(shown, 1); assert.equal(NE.takeRejection(), false);
 });

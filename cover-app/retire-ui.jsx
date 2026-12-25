@@ -158,6 +158,33 @@ function BoxAsk({ ask }) {
   );
 }
 window.BoxHint = BoxHint; window.BoxAsk = BoxAsk;
+// "Enter mine" on Results and "Keep going" on the opening screen: open the questions at the first box that
+// still holds an example, with the cursor in it. The chapter page picks the box up when it appears.
+const CV_FOCUS_KEY = 'compassFocusBox';
+function cvAimAtExample(left) {
+  try { sessionStorage.setItem('compassChapter', String(left[0].chapter)); sessionStorage.setItem(CV_FOCUS_KEY, left[0].key); } catch (e) {}
+}
+function useAimedBox(ref) {
+  React.useEffect(() => {
+    let key = null;
+    try { key = sessionStorage.getItem(CV_FOCUS_KEY); sessionStorage.removeItem(CV_FOCUS_KEY); } catch (e) {}
+    const box = key && ref.current && ref.current.querySelector(`[data-ex="${key}"]`);
+    if (!box) return;
+    box.scrollIntoView({ block: 'center' });
+    const input = box.querySelector('input');
+    if (input) input.focus({ preventScroll: true });
+  }, []);
+}
+// One line at the top of the questions, only while something is marked.
+function ExampleLegend({ style }) {
+  const plan = React.useContext(CvPlan);
+  if (!plan || !plan.left.length) return null;
+  return <p style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.5, margin: '0 0 20px', color: '#1a1815', ...style }}>
+    Boxes marked <span style={{ color: '#9c4b3e', fontWeight: 600 }}>Example</span> hold made-up numbers. Type yours over them.</p>;
+}
+// How many examples a chapter still holds, for the chapter list: a tick on a chapter nobody filled in was wrong.
+function cvChapterLeft(plan, i) { return plan ? plan.left.filter(e => e.chapter === i).length : 0; }
+Object.assign(window, { cvAimAtExample, useAimedBox, ExampleLegend, cvChapterLeft });
 // The question for one Social Security box, or null. `set` writes that box.
 function cvAskMonthlySS(params, key, set) {
   const n = window.PlanRefresh.monthlySSNote(params[key]);
@@ -168,7 +195,7 @@ function cvTopUpHint(params, key) {
   const t = window.MockEngine.spousalTopUp(params);
   if (!t || (t.who === 'user' ? 'ssBenefit' : 'spouseSS') !== key || window.PlanRefresh.monthlySSNote(params[key])) return null;
   return 'Compass adds up to $' + Math.round(t.amount).toLocaleString('en-US') + ' a year in spousal benefits, because half of ' +
-    (t.who === 'user' ? 'your partner\u2019s benefit is more than yours' : 'your benefit is more than theirs') + '. It\u2019s less if ' + (t.who === 'user' ? 'you claim' : 'they claim') + ' before 67.';
+    (t.who === 'user' ? 'your partner\u2019s benefit is more than yours' : 'your benefit is more than theirs') + '. It\u2019s less if ' + (t.who === 'user' ? 'you claim' : 'they claim') + ' before 67. This assumes you\u2019re married.';
 }
 window.cvAskMonthlySS = cvAskMonthlySS; window.cvTopUpHint = cvTopUpHint;
 
@@ -279,13 +306,16 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
   const errorId = React.useId();
   const typedRef = React.useRef(false);      // V20.3: the person typed in the box, even if it's the same number
   const errorRef = React.useRef(null);
+  const boxRef = React.useRef(null);
   React.useEffect(() => { if (error && errorRef.current && errorRef.current.scrollIntoView) errorRef.current.scrollIntoView({ block: 'nearest' }); }, [error]);
 
   const errorMessage = (reason) => {
-    if (reason === 'precision') return precision === 0
-      ? 'Use a whole number. Your previous value was kept.'
-      : `Use no more than ${precision} decimal place${precision === 1 ? '' : 's'}. Your previous value was kept.`;
-    return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}. Your previous value was kept.`;
+    // V20.3: onSame is only passed while the box still holds Compass's example.
+    const kept = onSame ? ` Our example (${format ? format(value) : value}${suffix || ''}) is still here.` : ' Your previous value was kept.';
+    if (reason === 'precision') return (precision === 0 ? 'Use a whole number.'
+      : `Use no more than ${precision} decimal place${precision === 1 ? '' : 's'}.`) + kept;
+    if (reason === 'number') return 'Use digits only' + (max >= 10000 ? ', like 72000.' : '.') + kept;
+    return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}.` + kept;
   };
 
   const commit = () => {
@@ -294,7 +324,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
     if (!parsed.ok) {
       setDraft(String(value));
       setError(errorMessage(parsed.reason));
-      window.NumericEntry.noteRejection();           // V20.3: Next stops once instead of hiding this message
+      window.NumericEntry.noteRejection(boxRef.current);           // V20.3: Next stops once instead of hiding this message
       typedRef.current = false;
       return;
     }
@@ -336,13 +366,13 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
   const baseSize = (inputStyle && inputStyle.fontSize) || 26;
   const fontSize = shown.length > 9 ? Math.max(16, Math.round(baseSize * 9 / shown.length)) : baseSize;
   return (
-    <div>
+    <div ref={boxRef}>
       <div style={rowStyle}>
         <button type="button" aria-label={`Decrease ${label}`} onClick={() => adjust(-1)} style={buttonStyle}>−</button>
         <input
           type="text"
           inputMode={precision > 0 ? 'decimal' : 'numeric'}
-          aria-label={`${label}, type an exact value`}
+          aria-label={`${label}${onSame ? ', example number' : ''}, type an exact value`}
           aria-invalid={!!error}
           aria-describedby={error ? errorId : undefined}
           title="Click or tap to type an exact value"

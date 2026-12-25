@@ -181,7 +181,7 @@
             storeTouched(null); storeChanged(io._pendingChanged || []); io._pendingChanged = null;   // V20.3
           } else if (startingNew.current) { startingNew.current = false; storeTouched([]); storeChanged([]); }
           else {
-            const list = window.PlanRefresh.touch(touchedRef.current, prev, norm.params);
+            const list = window.PlanRefresh.touch(touchedRef.current, prev, norm.params, window.MockEngine.DEFAULTS);
             if (list !== touchedRef.current) storeTouched(list);
           }
           const nextRec = window.PlanRefresh.trackRetireMove(rec, prev, next, norm.params);
@@ -334,6 +334,7 @@
       const beginContinue = () => setStarted(true);
       const beginLoad = (loaded) => { setParams(loaded); storeReady(true); setScreen('cover'); setStarted(true); };
       const beginUpdate = () => { setScreen('update'); setStarted(true); };
+      const beginResume = () => { window.cvAimAtExample(left); setScreen('quiz'); setFreshStart(true); setStarted(true); };   // V20.3
       const beginNew = () => {
         // V20.2: ask storage at the moment of the tap. Another tab may have saved a plan since this page opened,
         // and starting over would now replace it in both tabs.
@@ -365,8 +366,10 @@
         left, isSample: !own, saveOk, changed,
         isExample: (k) => left.some(x => x.key === k),
         confirm: (k) => { if (touchedRef.current) storeTouched(touchedRef.current.concat([k])); },
-        confirmAll: () => storeTouched(null),
-        dismissChanged: () => storeChanged([])
+        // The list is kept, not dropped: a partner added later still starts out as an example.
+        confirmAll: () => { if (touchedRef.current) storeTouched(touchedRef.current.concat(left.map(x => x.key))); },
+        dismissChanged: () => storeChanged([]),
+        swapChanged: (from, to) => storeChanged(changed.map(id => (id === from ? to : id)))
       };
       return <window.CvPlan.Provider value={plan}>{screenNow()}</window.CvPlan.Provider>;
 
@@ -374,7 +377,7 @@
       if (!started) return <CoverWelcome params={params} savedAt={savedAt} hasSession={hasSession}
         score={welcomeScore} onScore={setWelcomeScore}
         yearlyDone={yearlyDone} onYearlyDone={markYearDone}
-        onContinue={beginContinue} onUpdate={beginUpdate} onStartNew={beginNew} onLoaded={beginLoad} />;
+        onContinue={beginContinue} onUpdate={beginUpdate} onStartNew={beginNew} onLoaded={beginLoad} onResume={beginResume} resultsReady={resultsReady} />;
 
       if (screen === 'update') return <CoverUpdate params={params} setParams={setParams}
         beforeScore={welcomeScore}
