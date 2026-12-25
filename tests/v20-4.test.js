@@ -121,3 +121,34 @@ test('V20.4 retired: said on the first screen, and by the box that refuses the a
   assert.ok(first.includes('{CV_RETIRED_NOTE}'));
   for (const f of ['cover-inputs.jsx', 'cover-mobile.jsx']) assert.ok(/ex="retireAge" belowMin="Already retired\?/.test(read('cover-app', f)), f);
 });
+
+// ---- 4. Health costs after 65 ---------------------------------------------------------------------------
+test('V20.4 health: the example is a typical year, worked out from its sources', () => {
+  // Medicare Advantage: Part B 209.40 x 12 = 2,512.80; plan premium $15 x 12 = 180; copays, drugs and dental about 900. Together 3,593.
+  assert.equal(D.healthcare65, 3600); assert.ok(Math.abs(209.40 * 12 + 15 * 12 + 900 - ME.HEALTH65.typical) < 50);
+  // With Medigap: the study's $6,400 in 2024 dollars, plus (209.40 - 174.70) x 12 = 416.40 of Part B since. Together 6,816.
+  assert.ok(Math.abs(6400 + (209.40 - 174.70) * 12 - ME.HEALTH65.medigap) < 50);
+  assert.deepEqual(plain(PR.HEALTH65), plain(ME.HEALTH65), 'the screens and the notes use one pair of figures');
+  assert.deepEqual(plain(PR.OLD_HEALTH65), plain(ME.EARLIER_SAMPLE_HEALTH65)); assert.ok(!PR.OLD_HEALTH65.includes(D.healthcare65));
+  assert.equal(ME.PART_B.annual, 2513, 'still last year\u2019s sample, so it is on the list'); assert.ok(PR.OLD_HEALTH65.includes(ME.PART_B.annual));
+});
+test('V20.4 health: an untouched stored sample moves once; everyone else\u2019s number stays', () => {
+  const v203 = { ...plain(D), healthcare65: 2513 }; delete v203.paymentIncludes;
+  const open = (raw, mark) => plain(PR.readStoredPlan(JSON.stringify(raw), mark, ME));
+  for (const mark of [null, '2026', '2027']) assert.deepEqual(open(v203, mark), plain(D), 'a browser that already did the 2027 move, or not: ' + mark);
+  assert.equal(open({ ...plain(D), healthcare65: 2513 }, ME.SAMPLE_MARK).healthcare65, 2513, 'typed afterwards: theirs');
+  assert.equal(open({ ...v203, spending: 90000 }, '2027').healthcare65, 2513, 'a personal plan');
+  assert.ok(read('index.html').includes('localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.SAMPLE_MARK))'));
+});
+test('V20.4 health: Results points out the old figure, and only that', () => {
+  for (const v of [2435, 2513]) assert.deepEqual(ids({ healthcare65: v }), ['health65Old']);
+  for (const v of [0, 1200, 3000, 3600, 6800, 12000]) assert.deepEqual(ids({ healthcare65: v }), [], String(v));
+  assert.match(PR.findConflicts(norm({ ...D, healthcare65: 2513 }))[0].text, /\$2,513 a person a year.*about \$3,600 in all, or \$6,800 with a Medigap/);
+});
+test('V20.4 health: the guide is on both layouts and asks nothing', () => {
+  for (const f of ['cover-inputs.jsx', 'cover-mobile.jsx']) assert.match(read('cover-app', f), /ex="healthcare65"[^\n]*\n[^\n]*<window\.HealthNeeds value=\{params\.healthcare65\}/, f);
+  const guide = read('cover-app', 'retire-ui.jsx').split('function HealthNeeds')[1].split('window.HealthNeeds')[0];
+  assert.ok(guide.includes('<details') && !/<input|<select/.test(guide), 'optional reading, no new question');
+  // Compass adds the higher-income premium itself, so the guide may say to leave it out: single, $150,000, about $1,400 more a year.
+  assert.ok(require('./audit-helpers.js').loadFinancialEngine().calculateIRMAA(150000, 'Single', 1) > 1000);
+});

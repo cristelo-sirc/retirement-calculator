@@ -33,6 +33,12 @@
   // V20.1: the standard Medicare Part B premium (CMS, 2027), the ONE place the sample plan and the
   // after-65 health note read it from. Must be for the same year as engine.js (tested).
   var PART_B = { year: 2027, monthly: 209.40, annual: 2513 };   // 209.40 x 12 = 2,512.80
+  // V20.4 (Cris, 2026-12-25): what a typical person pays a year from 65, in PART_B's year. MEDIANS, not averages: a few very
+  // large bills pull an average up. typical = Medicare Advantage, the commonest coverage: the Part B premium 2,513 + plan premium 180
+  // (KFF, $15 a month) + about 900 of copays, drugs and dental ($800 median in 2024 dollars, Wharton WP2025-10 Table 1, brought
+  // forward) = 3,593. medigap = the same study's $6,400 with a supplement + the 416 Part B rise since 2024 = 6,816.
+  // Yearly refresh: rework both, and see SAMPLE_MARK. plan-refresh.js holds the same numbers (tested).
+  var HEALTH65 = { typical: 3600, medigap: 6800 };
   var DEFAULTS = {
     hasPartner: true,
     currentAge: 55, retireAge: 65, endAge: 92, spouseAge: 53, spouseRetireAge: 65,
@@ -53,10 +59,9 @@
     salaryGrowth: 2.5, spouseSalaryGrowth: 2.5,
 
     spending: 115000, inflation: 2.5, legacyGoal: 0,
-    // V20.0 (S7, audit section 03): the sample's post-65 health cost is the standard Medicare
-    // Part B premium ALONE, per person (PART_B above; V20.1: 2027, was $2,435 for 2026), labeled as
-    // such in the inputs. It was $0, which the score accepted silently.
-    healthcare: 8000, healthcare65: PART_B.annual, healthcareInflation: 5.0,         // healthcare = pre-65, annual/person
+    // V20.4: health costs after 65 start at what a typical person pays, marked as an example. From V20.0 to V20.3 it was the
+    // Part B premium ALONE, and most people left it there.
+    healthcare: 8000, healthcare65: HEALTH65.typical, healthcareInflation: 5.0,         // healthcare = pre-65, annual/person
     enableSpendingReduction: false, spendingReductionAge: 75, spendingReductionPercent: 20,
 
     ssBenefit: 33600, ssClaimAge: 67, spouseSS: 22800, spouseClaimAge: 67,  // annual
@@ -160,16 +165,18 @@
     }
     return true;
   }
-  // V20.1: changing the sample's Part B premium would relabel every stored sample as a personal plan.
+  // V20.1: changing the sample's after-65 health cost would relabel every stored sample as a personal plan.
   // An older sample nobody edited -- EVERY current setting present and equal to DEFAULTS except that
   // one figure, which holds an earlier sample's premium -- moves to this year's. A plan missing any
   // setting is not one (V19.22 with a typed $2,435 lacks the V20 keys), so it keeps the user's value.
   // Called ONCE per browser and year, by PlanRefresh.readStoredPlan. Never from normalizeParams: that
   // runs on every edit and again on every calculation, where the same amount can only have been typed.
-  // Yearly refresh: add the outgoing premium to this list.
-  var EARLIER_SAMPLE_PART_B = [2435];   // 2026
+  // When the sample's figure changes: add the outgoing one to this list AND change SAMPLE_MARK, which is what tells a browser
+  // that already did an earlier move that there is a new one. (Until V20.4 the mark was the Part B year alone.)
+  var EARLIER_SAMPLE_HEALTH65 = [2435, 2513];   // the Part B premium for 2026 and 2027
+  var SAMPLE_MARK = '2027-typical';
   function isUntouchedEarlierSample(raw) {
-    if (EARLIER_SAMPLE_PART_B.indexOf(raw.healthcare65) === -1) return false;
+    if (EARLIER_SAMPLE_HEALTH65.indexOf(raw.healthcare65) === -1) return false;
     var keys = Object.keys(DEFAULTS);
     for (var i = 0; i < keys.length; i++) {
       if (keys[i] !== 'healthcare65' && !laterAndAbsent(raw, keys[i]) && raw[keys[i]] !== DEFAULTS[keys[i]]) return false;
@@ -1398,7 +1405,7 @@
     isCapped: isCapped, SPEND_CAP: SPEND_CAP, isCutYear: isCutYear,   // RC2 (RC1-04, RC1-06)
     scoreMovedExact: scoreMovedExact,                                 // RC2 (RC1-13)
     PART_B: PART_B, upgradeEarlierSample: upgradeEarlierSample,       // V20.1
-    loanPart: loanPart,                                               // V20.4
+    loanPart: loanPart, HEALTH65: HEALTH65, SAMPLE_MARK: SAMPLE_MARK, EARLIER_SAMPLE_HEALTH65: EARLIER_SAMPLE_HEALTH65,   // V20.4
     planEndAge: planEndAge, lifelongIncome: lifelongIncome, spousalTopUp: spousalTopUp,               // V20.3
     SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases  // V20.3
   };

@@ -29,7 +29,7 @@
     const info = field && FIELD_INFO[field];
     return (
       <div style={{ marginBottom: 7 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
           <span style={{ fontFamily: cm.body, fontSize: 12, letterSpacing: '0.1em',
             textTransform: 'uppercase', color: cm.ink70 }}>{label}</span>
           {info && <InfoTip field={field} label={label} theme={cm} />}
@@ -48,7 +48,7 @@
 
   // V19.22 (F9): `note` is a linked-settings conflict from PlanRefresh.findConflicts, shown under the box.
   // V20.3: `ex`, `hint` and `ask` as on desktop (CField).
-  function MStep({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, format, suffix, note, hint, ask, ex, belowMin }) {
+  function MStep({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, format, suffix, note, hint, ask, ex, belowMin, extra }) {
     const plan = React.useContext(window.CvPlan);
     const example = !!(ex && plan && plan.isExample(ex));
     return (
@@ -67,6 +67,7 @@
           color: cm.ink, fontSize: 13, lineHeight: 1.45 }}>{note}</div>}
         <window.BoxAsk ask={ask} />
         <window.BoxHint text={hint} />
+        {extra}
       </div>
     );
   }
@@ -561,8 +562,8 @@
             </MSub>
             <MSub title="Healthcare">
               <MStep field="healthcare" label="Healthcare / yr to 65" value={params.healthcare} step={1000} min={0} max={60000} onChange={v => update('healthcare', v)} format={money} />
-              <MStep field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money}
-                note={window.cvHealth65Note(params.healthcare65)} />
+              <MStep ex="healthcare65" field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money}
+                note={window.cvHealth65Note(params.healthcare65)} extra={<window.HealthNeeds value={params.healthcare65} onUse={v => update('healthcare65', v)} />} />
               <MStep field="healthcareInflation" label="Healthcare inflation" value={params.healthcareInflation} step={0.5} min={0} max={12} onChange={v => update('healthcareInflation', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
             </MSub>
             <MSub title="Later-life changes">
@@ -695,7 +696,7 @@
               style={{ flex: '1 1 0', minHeight: 48, padding: '0 10px', background: cm.ink, color: cm.paper,
                 border: 'none', cursor: 'pointer', fontFamily: cm.body, fontSize: 11,
                 letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600 }}>
-              {last ? 'See your results →' : resultsReady ? 'Next →' : `Next: ${chapters[chapter + 1].title} →`}</button>
+              {last ? 'See your results →' : resultsReady ? 'Next →' : <span>Next<span className="cv-roomy">: {chapters[chapter + 1].title}</span> →</span>}</button>
           </div>
         </div>
 

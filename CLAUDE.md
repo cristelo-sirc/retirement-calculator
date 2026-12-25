@@ -6,13 +6,11 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 &mdash; only its DOM init is bypassed.
 
 **Current Version:** 20.3 &mdash; released 2026-12-25
-**Resume point (2026-12-25, later):** V20.4 is on GitHub branch `v20.4`, NOT released; it needs Cris's "ship it". It holds items B and E of the
-UX assessment (https://claude.ai/artifact/HdPjP9qJu9SYqdMTzJ6Kq9). **Item A is approved but NOT built: the after-65 health figure waits for
-Cris's OK.** He rejected $7,000 (an average, KFF 2023 plus the Part B rise) as too high for everyone and asked for a median, a state or a health
-question. Put to him: **$4,800**, the median for Medicare Advantage or Original Medicare with a drug plan ($4,400 and $4,300 in 2024 dollars, Wharton
-working paper WP2025-10, Table 1, plus the $416 Part B rise to 2027); $6,800 with a Medigap supplement, as an optional one-tap choice. State
-and health move a typical year by a few hundred dollars, so no new question was recommended. Building A changes DEFAULTS: move untouched stored
-samples (like `upgradeEarlierSample`), mark the box as an example, and list it on Results. C, D and F are later, as a mockup first (BACKLOG).
+**Resume point (2026-12-25, later):** V20.4 is on GitHub branch `v20.4`, NOT released; it needs Cris's "ship it". It holds items A, B and E of the
+UX assessment (https://claude.ai/artifact/HdPjP9qJu9SYqdMTzJ6Kq9), with item A at the figure Cris approved on 2026-12-25: **$3,600** a person a year
+after 65, marked as an example, an optional $6,800 Medigap button, and a guide to adjusting it for expected care. He turned down $7,000 (an
+average) and $4,800 (a median resting on 2020 premiums). C, D and F are later, as a mockup first (BACKLOG). Not checked: Cris's own iPhone, his
+own plan, an independent review.
 **Released before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
 rounds with two independent reviewers (math, ease of use). The last three fixes came after their final look and were checked only
 with their examples. Rollback = V20.2 (main `a5f838d`). Not checked yet: Cris's own iPhone, and his own plan's before/after score.
@@ -371,6 +369,10 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **A stored payment without the key reads as 'no'** (the old box asked for principal and interest only), so no saved plan moves. With no
   payment it reads as 'ask'. 'ask' is counted like 'no', and `findConflicts` asks on Results.
 - `mortgageLastAge` is in `EXAMPLES`, shown only with a payment (kind 'mortgage').
+- **`HEALTH65` (typical 3,600, medigap 6,800)** lives in `real-engine.js`, with its sums and sources, and again in `plan-refresh.js` (a test compares
+  them). Use medians there, never averages: a few very large bills skew them. `PART_B` is now only for the note about costs below the premium.
+- **Changing the sample's health cost needs three things:** the new figure, the outgoing one in `EARLIER_SAMPLE_HEALTH65`, and a new `SAMPLE_MARK`. The
+  mark used to be the Part B year, so a second change in one year would never have reached browsers that had done the first.
 - **Load asks through `CompassIO.replacesPlan`**, which needs `_own` and `_current` from the app shell on every render. Every Load goes through
   `pickPlanFile`.
 - **A save message is tied to the plan AND to whether it was a draft.** Without that, "your plan here is still the old one" stayed up after Publish.
@@ -385,9 +387,10 @@ the figures arrive together, then recheck for a late law change in early January
 **What to change, all to the same new year:**
 1. `engine.js` top block: `MODEL_BASE_YEAR`, deductions, brackets, capital-gains lines, plan limits, SS wage base and
    earnings limit; and the two threshold and surcharge tables in `calculateIRMAA` (surcharge = Part B + Part D adder).
-2. `real-engine.js`: `PART_B` (year, monthly, annual). **Add the outgoing annual premium to `EARLIER_SAMPLE_PART_B`**,
-   or every stored sample plan turns into a "personal" plan. `PlanRefresh.readStoredPlan` then moves an untouched
-   sample once per browser (`compassSampleYear` holds the year already applied); nothing else to change there.
+2. `real-engine.js`: `PART_B` (year, monthly, annual) and `HEALTH65` (rework its sums; copy it to `plan-refresh.js`). **Add the outgoing typical cost
+   to `EARLIER_SAMPLE_HEALTH65` and change `SAMPLE_MARK`**, or every stored sample plan turns into a "personal" plan.
+   `PlanRefresh.readStoredPlan` then moves an untouched sample once per browser (`compassSampleYear` holds the mark already applied).
+   The guide under the box (`HealthNeeds`) also types a drug-cost cap and its year.
 3. Typed years: three help entries in `retire-ui.jsx` (static text, checked by a test), and two issue labels (desktop page
    foot, phone Results header).
    The after-65 note, the opening-screen reminder and the falls-behind notice read the year themselves.
@@ -641,11 +644,11 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
 
 - **Grade flows against executable invariants, not documentation.** When explaining a computed value,
   compare against the computed value itself, not the raw inputs feeding it.
-- **The untouched-DEFAULTS regression gate is 44/100** (V20.3, which covers the sample's younger partner; 50 in V20.0&ndash;V20.2, 64 before).
+- **The untouched-DEFAULTS regression gate is 38/100** (V20.4, health after 65 at $3,600; 44 in V20.3; 50 in V20.0&ndash;V20.2, 64 before).
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 437 checks (V20.4). It takes about 10 minutes on a two-core cloud machine.
+  decide a migration before updating the pin. Suite: 441 checks (V20.4). It takes about 10 minutes on a two-core cloud machine.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

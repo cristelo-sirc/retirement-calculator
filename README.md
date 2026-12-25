@@ -8,7 +8,7 @@ projection with a plain-English verdict.
 
 ## Current release
 
-**V20.4** (not released yet) asks for the whole house payment and splits it, questions a pension typed by the month, asks before Load replaces a
+**V20.4** (not released yet) starts health costs after 65 at what a typical person pays, with a guide to adjusting it, asks for the whole house payment and splits it, questions a pension typed by the month, asks before Load replaces a
 plan, and keeps amounts readable on an enlarged page. See `CHANGELOG.md`.
 
 **V20.3** (2026-12-25) marks the numbers that are still examples, stops when it refuses one, covers a younger partner in new

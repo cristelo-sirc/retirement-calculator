@@ -306,7 +306,7 @@
           setSaveOk(true);
           lastText.current = text;     // only after a write that worked: with full storage the old text is still what's there
           // V20.1: its own try, so full storage can't stop the edit date below from being saved.
-          if (firstPersist.current) { try { localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.PART_B.year)); } catch (e) {} }
+          if (firstPersist.current) { try { localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.SAMPLE_MARK)); } catch (e) {} }
           // A just-loaded file carries its own savedAt (set by CompassIO.parsePlan). It is
           // consumed once here so the clock reflects when those numbers were current, not
           // when the file was opened. Ordinary edits fall through to now; the mount write

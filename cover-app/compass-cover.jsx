@@ -585,7 +585,7 @@ function cvSafeFact(p, r) {
 window.cvSafeFact = cvSafeFact;
 
 // V20.1: the note under "Healthcare / yr from 65". One builder for both layouts (they held two typed
-// copies). The premium and its year come from the adapter's PART_B, so the note, the sample plan and
+// copies). The premium and its year come from the adapter's PART_B, so the note and
 // the engine's figures year can't drift apart (tested). A cost below the premium alone is flagged too;
 // before V20.1 only exactly $0 was. A note only: nothing here changes the plan.
 function cvHealth65Note(value) {

@@ -121,7 +121,8 @@ test('G10. compute(): guardrailSummary reports the cuts; null when guardrails ar
 });
 
 test('G11. the original bug: $160k spending no longer reads 100/100 with guardrails', () => {
-  const D = { ...A.DEFAULTS, numPaths: 1000, spending: 160000 };
+  // V20.4: at the health cost the window below was set for (the sample's is higher now), so it still tests the guardrails alone.
+  const D = { ...A.DEFAULTS, numPaths: 1000, spending: 160000, healthcare65: 2513 };
   const off = A.engine.compute(D).successRate;
   const on = A.engine.compute({ ...D, enableGuardrails: true }).successRate;
   assert.ok(off < 20, `off ${off}`);

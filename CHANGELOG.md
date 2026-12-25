@@ -2,7 +2,14 @@
 
 ## 20.4.0 &mdash; not released (test branch `v20.4`)
 
-The house payment the way people know it, and small fixes from the December 25 assessment. No saved plan changes score.
+A realistic health cost after 65, the house payment the way people know it, and small fixes from the December 25 assessment. No saved plan changes score.
+
+**Health costs after 65**
+- **The starting figure is $3,600 a person a year, not $2,513.** The old one was the basic Medicare premium alone. The new one is about what a typical person on Medicare Advantage pays: that premium ($2,513), a plan premium ($180, KFF), and about $900 of copays, drugs and dental (a Wharton study&rsquo;s $800 median in 2024 dollars, brought forward). It is a median, because a few very large bills pull an average up.
+- It&rsquo;s marked as an example, and Results lists it until it&rsquo;s yours.
+- One optional tap sets $6,800, about what a typical person with a Medigap supplement pays.
+- &ldquo;Adjust it for the care you expect&rdquo; opens a short guide: what to add for a supplement, an ongoing condition, costly medicines or dental and hearing, when to go lower, and what to leave out. It asks nothing.
+- A saved plan still holding $2,513 or $2,435 keeps it, and Results says what it leaves out.
 
 **Entering numbers**
 - **House payment.** The box asks for the full monthly payment, then whether it includes property tax and insurance. If it does, Compass takes them out, because the loan ends and they don&rsquo;t, and a line under the box shows the split. The second question appears only when there is a payment.
@@ -19,11 +26,11 @@ The house payment the way people know it, and small fixes from the December 25 a
 - &ldquo;Safe to spend&rdquo; says it doesn&rsquo;t count housing and health costs.
 - Amounts are no longer cut off when the page is enlarged: at 200% on a phone, $520,000 read &ldquo;$5&rdquo;. The number shrinks a little, then moves above its buttons. An amount in the paycheck bar shows whole or not at all, and the key lists them all.
 
-**Scores that can change:** none by itself. A plan changes only when someone answers the new question or adds an amount. Checked with 20,035 plans (9,065 with a mortgage): identical inputs to the math in V20.3 and V20.4. `engine.js` is unchanged.
+**Scores that can change:** the built-in sample goes from 44 to 38, only because of its health cost. No saved plan of your own changes by itself; it changes only when you answer the new house question or change an amount. Checked with 20,035 plans (9,065 with a mortgage): identical inputs to the math in V20.3 and V20.4, except the sample. Of the 35 test plans, only the sample moved. `engine.js` is unchanged.
 
-**Known limits:** if V20.3 is ever restored, a V20.4 plan whose payment includes tax and insurance would count them twice until the mortgage ends, which lowers its score. A real yearly pension under $5,500 gets the question too. Right after a release, a phone holding one old file may need a reload; the plan is kept.
+**Known limits:** a typical year is not a bad one: about 1 in 10 people pay $9,000 or more, so $3,600 can run low over a long retirement, and it is too low for someone with a supplement. The $900 part is an estimate. If V20.3 is ever restored, a V20.4 plan whose payment includes tax and insurance would count them twice until the mortgage ends, which lowers its score. A real yearly pension under $5,500 gets the question too. Right after a release, a phone holding one old file may need a reload; the plan is kept.
 
-**Tests:** 12 new checks.
+**Tests:** 16 new checks.
 
 ## 20.3.0 &mdash; 2026-12-25
 

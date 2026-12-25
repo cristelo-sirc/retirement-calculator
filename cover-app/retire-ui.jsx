@@ -77,7 +77,7 @@ const FIELD_INFO = {
 
   savingsDest: { help: 'Where new savings land.', detail: 'Pre-tax (traditional 401k/IRA) lowers today’s taxes but is taxed on withdrawal; Roth is taxed now but tax-free later. Split puts half in each. This shapes your future tax bill, not how much you save.' },
 
-  healthcare65: { help: 'Per person: Medicare premiums, supplements, out-of-pocket.', detail: 'Medicare premiums plus out-of-pocket costs once you’re eligible at 65, per person, in today’s dollars. Added on top of your spending for the rest of the plan. The sample plan uses $2,513, the 2027 standard Medicare Part B premium alone; most people pay more once drug coverage, a supplement, dental and out-of-pocket costs are added. Leaving this at $0 understates a real, lifelong cost.' },
+  healthcare65: { help: 'Per person. Include premiums taken out of your Social Security check.', detail: 'Everything one person pays for health care in a year from 65, in today’s dollars. Compass counts it for each of you, on top of your spending, for the rest of the plan. The example is about what a typical person on Medicare Advantage pays: $2,513, the 2027 standard Medicare Part B premium, plus roughly $1,100 for the plan, copays, drugs and dental. Leaving this at $0 understates a real, lifelong cost.' },
   healthcareInflation: { help: 'Medical costs rise faster than everyday prices.', detail: 'Medical costs have historically grown faster than general inflation, so this is set higher than the everyday inflation figure by default.' },
   spendingReduction: { help: 'Many people naturally slow down in their 80s.', detail: 'Research shows spending often tapers in the “slow-go” years. Turn this on to model a permanent step-down in the budget from a chosen age onward.' },
   spendingReductionAge: { help: 'When the slowdown starts.', detail: 'From this age, your annual spending drops by the percentage below and stays there for the rest of the plan.' },
@@ -212,6 +212,46 @@ function cvHousingHint(p) {
   return 'Of your ' + usd(p.mortgagePayment) + ' payment, about ' + usd(loan) + ' is the loan, which ends at ' + p.mortgageLastAge + '. The other ' + usd(p.mortgagePayment - loan) + ' goes on.';
 }
 Object.assign(window, { cvAskMonthlyPension, cvHousingHint });
+// V20.4 (Cris, 2026-12-25): under the after-65 health box: what the example stands for, one tap for a Medigap supplement, and how to
+// adjust it for the care someone expects. Reading it is optional; it adds no question. Both layouts.
+function HealthNeeds({ value, onUse }) {
+  const H = window.MockEngine.HEALTH65, usd = (n) => '$' + n.toLocaleString('en-US');
+  const old = window.MockEngine.EARLIER_SAMPLE_HEALTH65.includes(value);
+  const font = { fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.5, color: '#1a1815' };
+  const offer = (amount, label) => (
+    <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); onUse(amount); }} style={{ ...font, display: 'block', marginTop: 8, minHeight: 44,
+      padding: '6px 14px', cursor: 'pointer', border: '1px solid #1a1815', background: 'transparent', fontWeight: 600, textAlign: 'left' }}>{label}</button>
+  );
+  const head = { fontWeight: 600, marginTop: 10 }, list = { margin: '2px 0 0', paddingLeft: 18 };
+  return (
+    <div style={{ marginTop: 8 }}>
+      {value === H.typical && <BoxHint text={'About what a typical person on Medicare Advantage pays. ' + usd(window.MockEngine.PART_B.annual) + ' of it is the basic Medicare premium, which usually comes out of the Social Security check.'} />}
+      {value === H.medigap && <BoxHint text="About what a typical person with a Medigap supplement pays, Medicare premiums included." />}
+      {(old || value === H.medigap) && offer(H.typical, (old ? 'Use the typical ' : 'No Medigap: use ') + usd(H.typical))}
+      {(old || value === H.typical) && offer(H.medigap, 'I plan to buy Medigap: use ' + usd(H.medigap))}
+      <details style={{ ...font, marginTop: 6 }}>
+        <summary style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Adjust it for the care you expect</span></summary>
+        <div style={{ ...head, marginTop: 0 }}>Go higher for</div>
+        <ul style={list}>
+          <li>A Medigap supplement. A typical person with one pays about {usd(H.medigap)} in all.</li>
+          <li>An ongoing condition. In a typical year, diabetes adds roughly $250 and heart disease roughly $500.</li>
+          <li>Costly medicines. With a Medicare drug plan, the most you&rsquo;d pay for covered drugs in 2027 is $2,400.</li>
+          <li>Dental work, hearing aids or glasses. Original Medicare mostly doesn&rsquo;t pay for these. Many Advantage plans pay part.</li>
+        </ul>
+        <div style={head}>Go lower if</div>
+        <ul style={list}><li>A former employer, the military or your state pays some of your premiums or bills.</li></ul>
+        <div style={head}>Leave out</div>
+        <ul style={list}>
+          <li>The extra Medicare premium for higher incomes. Compass adds that for you.</li>
+          <li>A nursing home or long-term help at home. This figure doesn&rsquo;t cover either, and they can cost far more.</li>
+        </ul>
+        <p style={{ margin: '10px 0 0' }}>If you and a partner expect different costs, enter the average of the two. About 1 in 10 people pay $9,000 or more in a year, so try a higher number too and see if your plan still holds up.</p>
+        <p style={{ margin: '8px 0 0', color: 'rgba(26,24,21,0.7)' }}>Based on Medicare&rsquo;s 2027 premium, KFF, and a Wharton study of what retirees pay. Rounded and brought up to 2027.</p>
+      </details>
+    </div>
+  );
+}
+window.HealthNeeds = HealthNeeds;
 const CV_PAYMENT_OPTIONS = [{ v: 'ask', label: 'Choose one' }, { v: 'yes', label: 'Yes, it covers both' }, { v: 'no', label: 'No, I pay those separately' }];
 window.CV_PAYMENT_OPTIONS = CV_PAYMENT_OPTIONS;
 // The line under a couple's lower Social Security box when the spousal benefit adds to it.

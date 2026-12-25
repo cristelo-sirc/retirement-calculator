@@ -94,7 +94,7 @@
   function readStoredPlan(text, movedYear, ME) {
     if (!text) return null;
     var raw = JSON.parse(text);
-    if (movedYear !== String(ME.PART_B.year)) raw = ME.upgradeEarlierSample(raw);
+    if (movedYear !== ME.SAMPLE_MARK) raw = ME.upgradeEarlierSample(raw);
     return ME.normalizeParams(raw).params;
   }
 
@@ -470,6 +470,10 @@
         text: w[1] + ' Social Security is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
           usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, ignore this.' });
     });
+    // V20.4: a plan still holding the after-65 figure Compass used to fill in, the Medicare premium alone. The plan keeps it.
+    if (OLD_HEALTH65.indexOf(p.healthcare65) !== -1) out.push({ id: 'health65Old', field: 'healthcare65',
+      text: 'Health costs after 65 are ' + usd(p.healthcare65) + ' a person a year. That’s the basic Medicare premium alone, which Compass used to fill in. A typical person pays about ' +
+        usd(HEALTH65.typical) + ' in all, or ' + usd(HEALTH65.medigap) + ' with a Medigap supplement.' });
     // V20.4: the same for a pension.
     [['pension', 'Your'], ['spousePension', 'Your partner’s']].forEach(function (w) {
       if (w[0] === 'spousePension' && !p.hasPartner) return;
@@ -498,6 +502,9 @@
     if (!num(value) || value < SS_MONTHLY_MIN || value > SS_MONTHLY_MAX) return null;
     return { yearly: value * 12, text: usd(value) + ' a year is only about ' + usd(value / 12) + ' a month. This box is yearly. Is ' + usd(value) + ' your monthly amount?' };
   }
+
+  // V20.4: the same figures as real-engine.js, which this file can't load (a test keeps them equal).
+  var HEALTH65 = { typical: 3600, medigap: 6800 }, OLD_HEALTH65 = [2435, 2513];
 
   // V20.4: a pension is quoted by the month too, and $1,100 typed as a year's worth took a test plan from 90 to 39. Same
   // range and same words. A small yearly pension is real, so this only ever asks.
@@ -528,7 +535,7 @@
     ['userPreTax', 'your pre-tax savings', 1], ['userRoth', 'your Roth savings', 1], ['taxable', 'taxable savings', 1],
     ['spousePreTax', 'partner’s pre-tax savings', 1, 'two'], ['spouseRoth', 'partner’s Roth savings', 1, 'two'],
     ['salary', 'your salary', 2], ['savingsRate', 'your contribution rate', 2], ['spouseSalary', 'partner’s salary', 2, 'two'], ['spouseSavingsRate', 'partner’s contribution rate', 2, 'two'],
-    ['spending', 'everyday spending', 3], ['ssBenefit', 'your Social Security', 4], ['spouseSS', 'partner’s Social Security', 4, 'two'],
+    ['spending', 'everyday spending', 3], ['healthcare65', 'health costs after 65', 3], ['ssBenefit', 'your Social Security', 4], ['spouseSS', 'partner’s Social Security', 4, 'two'],
     ['mortgageLastAge', 'when your mortgage is paid off', 5, 'mortgage'],   // V20.4
     ['propertyTax', 'property tax and home insurance', 5, 'own'], ['monthlyRent', 'rent', 5, 'rent']];
   function shownBox(e, p) {
@@ -690,7 +697,7 @@
     conflictNote: conflictNote,
     homeCostNote: homeCostNote,              // V20.2
     planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3
-    monthlyPensionNote: monthlyPensionNote,   // V20.4
+    monthlyPensionNote: monthlyPensionNote, HEALTH65: HEALTH65, OLD_HEALTH65: OLD_HEALTH65,   // V20.4
     earlyPensionNote: earlyPensionNote, examplesLeft: examplesLeft, touch: touch, readTouched: readTouched, touchedFromFile: touchedFromFile,
     whatChanged: whatChanged, changeText: changeText,
     checkPlanFile: checkPlanFile,

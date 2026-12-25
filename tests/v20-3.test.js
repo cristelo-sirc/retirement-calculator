@@ -201,7 +201,8 @@ test('V20.3 current job: the plan says how much, when and whose; the score is th
 // ---- 8. Entering numbers ---------------------------------------------------------------------------------
 test('V20.3 examples: what is still ours, until it is typed, changed or confirmed', () => {
   const two = PR.examplesLeft(D, [], D), one = PR.examplesLeft({ ...D, hasPartner: false }, [], D);
-  assert.equal(two.length, 17); assert.equal(one.length, 10); assert.ok(one.every(e => !/partner/.test(e.label)));
+  assert.equal(two.length, 18); assert.equal(one.length, 11);   // V20.4: plus health after 65
+  assert.ok(one.every(e => !/partner/.test(e.label)));
   const p = { ...D, spending: 62000 }, t = PR.touch([], D, p);
   assert.deepEqual(t, ['spending']); assert.ok(!PR.examplesLeft(p, t, D).some(e => e.key === 'spending'));
   assert.ok(!PR.examplesLeft(D, ['spending'], D).some(e => e.key === 'spending'), 'set back to the example\u2019s number: still theirs');
@@ -209,7 +210,7 @@ test('V20.3 examples: what is still ours, until it is typed, changed or confirme
   assert.ok(PR.examplesLeft({ ...D, housingType: 'rent' }, [], D).some(e => e.key === 'monthlyRent'));
   assert.equal(PR.touch(t, p, p), t, 'nothing changed: the same list');
   assert.equal(PR.readTouched(null), null); assert.equal(PR.readTouched('{"a":1}'), null); assert.deepEqual(PR.readTouched('["a",2]'), ['a']);
-  assert.match(UI.cvExamplesText(one), /^This score still uses our example for your age \(55\), .* and 5 more\.$/);
+  assert.match(UI.cvExamplesText(one), /^This score still uses our example for your age \(55\), .* and 6 more\.$/);
   // Every box that can hold one carries the tag, on both layouts.
   for (const f of ['cover-inputs.jsx', 'cover-mobile.jsx']) for (const e of PR.examplesLeft(D, [], D).concat(PR.examplesLeft({ ...D, housingType: 'rent' }, [], D)))
     assert.match(read('cover-app', f), new RegExp(`ex="${e.key}"[^\\n]*update\\('${e.key}'`), `${f} ${e.key}`);
@@ -428,9 +429,9 @@ test('V20.3 review: a partner added later starts out as an example', () => {
   const t = PR.touch(null, single, both, D);
   assert.deepEqual(PR.examplesLeft(both, t, D).map(e => e.key), ['spouseAge', 'spouseRetireAge', 'spousePreTax', 'spouseRoth', 'spouseSalary', 'spouseSavingsRate', 'spouseSS']);
   assert.equal(PR.touch(null, single, { ...single, spending: 40000 }, D), null, 'an ordinary edit starts nothing');
-  assert.equal(PR.touch(null, { ...single, spouseAge: 60, spouseRetireAge: 66, spousePreTax: 1, spouseRoth: 1, spouseSalary: 1, spouseSavingsRate: 1, spouseSS: 1 }, { ...both, spouseAge: 60, spouseRetireAge: 66, spousePreTax: 1, spouseRoth: 1, spouseSalary: 1, spouseSavingsRate: 1, spouseSS: 1 }, D).length, 17, 'their own numbers from before: nothing is marked');
+  assert.equal(PR.touch(null, { ...single, spouseAge: 60, spouseRetireAge: 66, spousePreTax: 1, spouseRoth: 1, spouseSalary: 1, spouseSavingsRate: 1, spouseSS: 1 }, { ...both, spouseAge: 60, spouseRetireAge: 66, spousePreTax: 1, spouseRoth: 1, spouseSalary: 1, spouseSavingsRate: 1, spouseSS: 1 }, D).length, 18, 'their own numbers from before: nothing is marked');
   assert.deepEqual(PR.examplesLeft({ ...single, housingType: 'rent' }, PR.touch(null, single, { ...single, housingType: 'rent' }, D), D).map(e => e.key), ['monthlyRent']);
-  assert.equal(PR.examplesLeft({ ...D, spending: 70000 }, PR.touch(null, D, { ...D, spending: 70000 }, D), D).length, 16, 'editing the sample itself');
+  assert.equal(PR.examplesLeft({ ...D, spending: 70000 }, PR.touch(null, D, { ...D, spending: 70000 }, D), D).length, 17, 'editing the sample itself');
   assert.ok(!PR.examplesLeft({ ...both, spouseSalary: 0 }, ['spouseSalary'], D).some(e => e.key === 'spouseSavingsRate'), 'no pay: the rate can\u2019t matter');
 });
 test('V20.3 review: ages past the plan-to age come with the partner\u2019s', () => {

@@ -88,8 +88,8 @@ test('V20.2 leftover pay: the year table explains it instead of flagging those y
   assert.equal(ctx.g(drew), 0, 'a year that sold investments has no pay to spare'); assert.equal(ctx.f(drew).ok, false);
   assert.match(cs, /isn’t added to savings, so if you’d save it/);
 });
-// V20.3: at the length it had then (new plans now also cover the younger partner).
-test('V20.2: the sample plan scores exactly as before', () => { assert.equal(ME.compute({ ...D, coverPartner: false }).successExact, 50.16); });
+// V20.3: at the length it had then (new plans now also cover the younger partner). V20.4: and at its health cost then.
+test('V20.2: the sample plan scores exactly as before', () => { assert.equal(ME.compute({ ...D, coverPartner: false, healthcare65: 2513 }).successExact, 50.16); });
 
 // ---- 4. Advice that can be followed ----------------------------------------------------------------
 const FAST = { numPaths: 500 };

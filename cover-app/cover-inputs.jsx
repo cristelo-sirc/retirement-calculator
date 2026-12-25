@@ -26,7 +26,7 @@ const CVI_GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minm
 // V19.22 (F9): `note` is a linked-settings conflict from PlanRefresh.findConflicts, shown under the box.
 // V20.3: `ex` is the plan setting's name when the box can hold an example number (see PlanRefresh.examplesLeft);
 // `hint` is plain information under the box; `ask` is a question with a one-tap answer.
-function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, suffix, format, theme, note, hint, ask, ex, belowMin }) {
+function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, suffix, format, theme, note, hint, ask, ex, belowMin, extra }) {
   const info = field && window.FIELD_INFO[field];
   const plan = React.useContext(window.CvPlan);
   const example = !!(ex && plan && plan.isExample(ex));
@@ -53,6 +53,7 @@ function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 
         color: cvi.ink, fontSize: 11.5, lineHeight: 1.45, textWrap: 'pretty' }}>{note}</div>}
       <window.BoxAsk ask={ask} />
       <window.BoxHint text={hint} />
+      {extra}
     </div>
   );
 }
@@ -431,8 +432,8 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               </CSub>
               <CSub title="Healthcare">
                 <CField field="healthcare" label="Healthcare / yr to 65" value={params.healthcare} step={1000} min={0} max={60000} onChange={v => update('healthcare', v)} format={money} theme={theme} />
-                <CField field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money} theme={theme}
-                  note={window.cvHealth65Note(params.healthcare65)} />
+                <CField ex="healthcare65" field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money} theme={theme}
+                  note={window.cvHealth65Note(params.healthcare65)} extra={<window.HealthNeeds value={params.healthcare65} onUse={v => update('healthcare65', v)} />} />
                 <CField field="healthcareInflation" label="Healthcare inflation" value={params.healthcareInflation} step={0.5} min={0} max={12} onChange={v => update('healthcareInflation', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" theme={theme} />
               </CSub>
               <CSub title="Later-life changes">
