@@ -84,7 +84,7 @@ test('V20.6 rent: Results asks about it too, only for renters, until someone say
 test('V20.6 rent: once someone says a rent is right, a small change to it is not asked about again', () => {
   const open = (now, said) => PR.openConflicts(norm({ housingType: 'rent', monthlyRent: now }), { monthlyRent: said }).length;
   assert.deepEqual([open(6500, 6500), open(6750, 6500), open(6250, 6500), open(8125, 6500)], [0, 0, 0, 0]);    // 6,500 + a quarter = 8,125
-  assert.deepEqual([open(8126, 6500), open(18000, 6500), open(6500, 0), open(6500, undefined)], [1, 1, 1, 1], 'a yearly amount typed later is still asked about');
+  assert.deepEqual([open(8126, 6500), open(18000, 6500), open(6500, 18000), open(6500, 0), open(6500, undefined)], [1, 1, 1, 1, 1], 'a yearly amount typed later is still asked about');
   // Under the box the same rule, and only for rent: a Social Security amount is asked about again as soon as it changes.
   const BoxAsk = (value, key, kept) => { const w = vm.runInNewContext('(' + BOX.BoxAsk.toString().replace(/_extends/g, 'Object.assign') + ')', { React: { useContext: () => ({ kept, keep() {} }), createElement: () => 'asked' }, CvPlan: 0, window: { PlanRefresh: PR }, cvFocus() {} }); return w({ ask: { key, value, text: '', button: '' } }); };
   assert.equal(BoxAsk(6750, 'monthlyRent', { monthlyRent: 6500 }), null); assert.equal(BoxAsk(18000, 'monthlyRent', { monthlyRent: 6500 }), 'asked');
