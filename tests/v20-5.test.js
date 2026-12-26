@@ -282,7 +282,13 @@ test('V20.5 review 2: help is questioned when the plan itself makes too much inc
   // $90,000 of spending from 401(k)s takes about that much income, over the 86,560 line, whatever was typed.
   const base = { currentAge: 57, spouseAge: 57, retireAge: 60, spouseRetireAge: 60, userPreTax: 2500000, spousePreTax: 500000, userRoth: 0, spouseRoth: 0, taxable: 0, numPaths: 500 };
   const at = (more) => ME.compute(norm({ ...answer({ ...base, ...more }, 'buy'), healthIncome: 60000 })), over = at({ spending: 90000 });
-  assert.ok(over.helpPlan > 90000 && over.helpPlan < 140000, String(over.helpPlan)); assert.match(UI.cvHelpNote(over).text, /at least about \$1?\d\d,000 of taxable income.*Help ends above \$86,560, so the score is likely too high/);
+  assert.ok(over.helpPlan.typical > 90000 && over.helpPlan.typical < 140000, JSON.stringify(over.helpPlan)); assert.equal(over.helpPlan.over, over.helpPlan.years);
+  assert.match(UI.cvHelpNote(over).text, /makes about \$1?\d\d,000 of taxable income.*Help ends above \$86,560, so the score is likely too high/);
+  // From a taxable account 60% of what is sold is gain: 160,000 of spending is over 96,000 of income.
+  const gains = at({ spending: 160000, userPreTax: 0, spousePreTax: 0, taxable: 4500000 }); assert.ok(gains.helpPlan.typical > 86560, JSON.stringify(gains.helpPlan)); assert.ok(UI.cvHelpNote(gains));
+  // Your partner earns 120,000 for 2 of your 5 buying years, and little is drawn after that.
+  const part = ME.compute(norm({ ...answer({ ...base, spending: 60000, spouseAge: 57, spouseRetireAge: 62, spouseSalary: 120000, spousePriorYearWages: 120000, spouseSavingsRate: 0, userPreTax: 0, spousePreTax: 0, userRoth: 3000000 }, 'sep', 'own', 'own'), healthIncome: 40000 }));
+  assert.deepEqual([part.helpPlan.years, part.helpPlan.over], [5, 2]); assert.match(UI.cvHelpNote(part).text, /goes over the \$86,560 limit in 2 of those 5 years/);
   // The same spending from Roth money makes almost none, so there is nothing to question.
   assert.equal(UI.cvHelpNote(at({ spending: 60000, userPreTax: 0, spousePreTax: 0, userRoth: 3000000 })), null);
   assert.equal(ME.compute(norm({ ...answer({ ...base, spending: 90000 }, 'buy') })).helpPlan, null, 'no help counted, nothing to say'); assert.equal(ME.compute(norm({ ...EARLY, numPaths: 500 })).helpPlan, null);
@@ -290,6 +296,7 @@ test('V20.5 review 2: help is questioned when the plan itself makes too much inc
 });
 test('V20.5 review 2: an amount confirmed for one plan never becomes the next plan\u2019s own', () => {
   const html = read('index.html'), i = html.indexOf('} else if (startingNew.current) {'); assert.ok(i > 0); assert.match(html.slice(i, i + 260), /keptRef\.current = \{\}; setKept\(\{\}\); storeOrDrop\(KEPT_KEY, null\);/);
+  assert.equal(html.split('keptRef.current = {}; setKept({}); storeOrDrop(KEPT_KEY, null);').length, 3, 'nor a loaded one');
 });
 test('V20.5 review 2: Try Changes speaks up for an older plan too, and names the right people', () => {
   assert.match(UI.cvHealthTryText(norm({ retireAge: 59 })), /^Counts the \$8,000 a year already in your plan/); assert.equal(UI.cvHealthTryText(norm({ retireAge: 59 }), { healthcare: 8000 }), null); assert.equal(UI.cvHealthTryText(norm({})), null);

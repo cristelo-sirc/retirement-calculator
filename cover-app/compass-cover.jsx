@@ -904,7 +904,7 @@ window.cvHealthOpenText = cvHealthOpenText;
 // Try Changes: an earlier age brings in the price of buying a plan, and the score alone wouldn't say why it fell so far.
 function cvHealthTryText(draft, kept) {
   if (!draft.healthEach && window.PlanRefresh && window.PlanRefresh.openConflicts(draft, kept).some(function (x) { return x.id === 'healthOld'; }))
-    return 'Counts the ' + window.MockEngine.formatCurrency(draft.healthcare) + ' a year already in your plan for health costs before 65, for each person. The real cost can be under $1,000 or close to $20,000. After you publish, say who covers you under Spending.';
+    return 'Counts the ' + window.MockEngine.formatCurrency(draft.healthcare) + ' a year already in your plan for health costs before 65, for each person. The real cost can be under $1,000 or close to $20,000. You can say who covers you under Spending.';
   if (!cvHealthOpenText(draft)) return null;
   var ME = window.MockEngine, c = ME.healthCosts(draft), i = c.open.concat(c.unsure)[0], cost = (i ? c.partner : c.you).before;
   return 'Counts about ' + ME.formatCurrency(Math.round(cost.average / 100) * 100) + ' a year' + (c.open.concat(c.unsure).length > 1 ? ' for each of you' : i ? ' for your partner' : '') + ' for health insurance and care until 65, the full price. You can say who covers you under Spending.';
@@ -921,15 +921,18 @@ function CoverHealthOpenNote({ params, compact, onFill }) {
 }
 window.CoverHealthOpenNote = CoverHealthOpenNote;
 // Help with the premium is counted at the income someone typed. The plan's own withdrawals can say otherwise, and then the score is
-// too high. helpPlan is the least that income can be (real-engine.js healthHelpPlan).
+// too high (real-engine.js healthHelpPlan).
 function cvHelpNote(results) {
   var ME = window.MockEngine, p = results && results.params, plan = results && results.helpPlan;
-  if (!p || plan == null || !ME.healthHelpLimit) return null;
-  var usd = ME.formatCurrency, limit = ME.healthHelpLimit(p), over = plan > limit;
-  if (!over && plan <= p.healthIncome * 1.1) return null;
-  return { kicker: over ? 'This score counts help you may not get' : 'This score may count too much help',
-    text: 'You entered an income of ' + usd(p.healthIncome) + ' a year for help with the health premium. But in those years this plan makes at least about ' + usd(plan) + ' of taxable income a year, counting pay, pensions and withdrawals. ' +
-      (over ? 'Help ends above ' + usd(limit) + ', so the score is likely too high.' : 'The help would be smaller, so the score is a little high.') };
+  if (!p || !plan || !ME.healthHelpLimit) return null;
+  var usd = ME.formatCurrency, limit = usd(ME.healthHelpLimit(p)), all = plan.over === plan.years, most = plan.over * 2 > plan.years;
+  if (!plan.over && plan.typical <= p.healthIncome * 1.1) return null;
+  return { kicker: most ? 'This score counts help you may not get' : 'This score may count too much help',
+    text: 'You entered an income of ' + usd(p.healthIncome) + ' a year for help with the health premium. ' +
+      (most || !plan.over ? 'But in a typical year of buying a plan, yours makes about ' + usd(plan.typical) + ' of taxable income, counting pay, pensions, withdrawals and gains. ' : '') +
+      (all ? 'Help ends above ' + limit + ', so the score is likely too high.'
+        : plan.over ? (most ? 'It' : 'But your plan') + ' goes over the ' + limit + ' limit in ' + plan.over + ' of those ' + plan.years + ' years, when there would be no help, so the score is likely too high.'
+        : 'The help would be smaller, so the score is likely too high.') };
 }
 window.cvHelpNote = cvHelpNote;
 function CoverHelpNote({ results, compact, onFill }) {

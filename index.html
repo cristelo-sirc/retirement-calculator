@@ -195,6 +195,7 @@
           if (io._justLoaded) {
             io._justLoaded = false; rec = null; clearWizardPosition();
             storeTouched(io._pendingTouched || null); storeChanged(io._pendingChanged || []); io._pendingChanged = io._pendingTouched = null;   // V20.3
+            keptRef.current = {}; setKept({}); storeOrDrop(KEPT_KEY, null);       // V20.5: as for a new plan, below
           } else if (startingNew.current) {
             startingNew.current = false; storeTouched([]); storeChanged([]);
             keptRef.current = {}; setKept({}); storeOrDrop(KEPT_KEY, null);       // V20.5: "$8,000 is right for us" was said about the old plan
