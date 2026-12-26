@@ -1,6 +1,6 @@
 # Change log
 
-## 20.6.0 &mdash; not released yet
+## 20.6.0 &mdash; 2026-12-26
 
 Four small fixes. No plan&rsquo;s score changes, and no new required questions.
 
@@ -12,6 +12,8 @@ Four small fixes. No plan&rsquo;s score changes, and no new required questions.
 **Known limits:** a real monthly rent of $5,000 or more gets the question once. After &ldquo;No, that&rsquo;s the monthly amount&rdquo; it comes back only for a rent more than a quarter away from that one, or when a plan is started new or loaded from a file. A yearly rent under $5,000 isn&rsquo;t questioned.
 
 **Also:** a red &ldquo;that number wasn&rsquo;t kept&rdquo; message goes away when a tap under the box sets the amount. It used to stay.
+
+**Still open:** a yearly house payment typed in the monthly box gets no question, and the state tax rate box takes one decimal, though some states&rsquo; rates have two.
 
 **Tests:** 9 new checks, and one V20.5 check updated for the new landing rule.
 
