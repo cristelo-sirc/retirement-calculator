@@ -29,17 +29,17 @@ test('V20.5 prices: the table is the official 2027 figures', () => {
   assert.equal(H.bills.typical + H.advantage + 2513 - ME.HEALTH65.typical, -43, 'the same typical cost V20.4 uses, before rounding');
 });
 test('V20.5 teacher: both prices follow the teacher\u2019s age, whoever is older', () => {
-  // You are 55, your partner the teacher is 53, both stop at 60. When you're 60 and 61 they still work: their job plan, 3,600 + 900.
+  // You are 55, your partner the teacher is 53, both stop at 60. When you're 60 and 61 they still work: their school plan, (1,348 - 499) x 12 + 900 = 11,088 (TRS-ActiveCare Primary 2026-27, San Antonio).
   // From 62 they're retired and under 65: 489 x 12 + 900 = 6,768. You turn 65 when they're 63: 5,868 + 2,513 + 900 = 9,281 until they
   // turn 65, then 2,160 + 2,513 + 900 = 5,573. The teacher: 2,400 + 900, then 600 + 2,513 + 900 = 4,013.
-  assert.deepEqual(costs(answer(EARLY, 'partner', null, 'retiree')), { you: [['60-62 4500', '62-65 6800'], ['65-67 9300', '67-94 5600']], partner: [['60-65 3300'], ['65-92 4000']] });
+  assert.deepEqual(costs(answer(EARLY, 'partner', null, 'retiree')), { you: [['60-62 11100', '62-65 6800'], ['65-67 9300', '67-94 5600']], partner: [['60-65 3300'], ['65-92 4000']] });
   // The other way round: you are the older teacher. Your partner is 63 when you turn 65: 2,160 + 900 = 3,060 for two years.
   assert.deepEqual(costs(answer(EARLY, 'me', 'retiree')), { you: [['60-65 3300'], ['65-94 4000']], partner: [['60-63 6800', '63-65 3100'], ['65-92 5600']] });
 });
 test('V20.5 teacher still working: job plan first, and Medicare alone from 65 until the teacher retires', () => {
   // Same ages, but the teacher works to 67. You turn 65 when they're 63 and still teaching.
   const c = costs(answer({ retireAge: 60, spouseRetireAge: 67 }, 'partner', null, 'retiree'));
-  assert.deepEqual(c.you, [['60-65 4500'], ['65-69 3600', '69-94 5600']]); assert.deepEqual(c.partner, [null, ['67-92 4000']]);
+  assert.deepEqual(c.you, [['60-65 11100'], ['65-69 3600', '69-94 5600']]); assert.deepEqual(c.partner, [null, ['67-92 4000']]);
 });
 test('V20.5 military: TRICARE for both, then Medicare Part B with TRICARE For Life', () => {
   // 396 + 400 = 796; 2,513 + 400 = 2,913.
@@ -104,8 +104,8 @@ test('V20.5 help: only when an income is entered, shared by the household, and g
 test('V20.5 engine: each year charges each person their own amount, grown at health inflation', () => {
   const p = A.normalizeParams({ ...answer({ ...EARLY, spending: 50000 }, 'partner', null, 'retiree'), userRoth: 5000000, healthcareInflation: 5 }).params;
   const run = (real) => A.simulatePath(Object.assign(real, { stockVol: 0, bondVol: 0 }), 0).log, log = run(A.mapToReal(p, 1)), none = run(Object.assign(A.mapToReal(p, 1), { healthByYear: [0], spouseHealthByYear: [0] }));
-  // Year by year: you 60, 61 (4,500), 62 (6,800, partner 60 joins at 3,300), 65 (9,300 + 3,300), 67 (5,600 + 4,000).
-  for (const [age, want] of [[59, 0], [60, 4500], [61, 4500], [62, 6800 + 3300], [64, 6800 + 3300], [65, 9300 + 3300], [66, 9300 + 3300], [67, 5600 + 4000], [90, 5600 + 4000]]) {
+  // Year by year: you 60, 61 (11,100), 62 (6,800, partner 60 joins at 3,300), 65 (9,300 + 3,300), 67 (5,600 + 4,000).
+  for (const [age, want] of [[59, 0], [60, 11100], [61, 11100], [62, 6800 + 3300], [64, 6800 + 3300], [65, 9300 + 3300], [66, 9300 + 3300], [67, 5600 + 4000], [90, 5600 + 4000]]) {
     const i = log.findIndex(y => y.age === age); near(log[i].spending - none[i].spending, want * Math.pow(1.05, i), 0.01, `age ${age}`);
   }
 });
@@ -162,8 +162,8 @@ test('V20.5 normalizing twice changes nothing, whatever the health settings', ()
 });
 test('V20.5 rollback: the two old amounts follow the averages, so V20.4 opens the plan close to where it was', () => {
   const p = answer(EARLY, 'partner', null, 'retiree');
-  // Before 65: you (4,500 x 2 + 6,800 x 3) / 5 = 5,880, partner 3,300, average 4,590. From 65 the plan has 29 years for you: (9,300 x 2 + 5,600 x 27) / 29 = 5,855; partner 4,000.
-  assert.deepEqual([p.healthcare, p.healthcare65], [4590, 4928]);
+  // Before 65: you (11,100 x 2 + 6,800 x 3) / 5 = 8,520, partner 3,300, average 5,910. From 65 the plan has 29 years for you: (9,300 x 2 + 5,600 x 27) / 29 = 5,855; partner 4,000.
+  assert.deepEqual([p.healthcare, p.healthcare65], [5910, 4928]);
   assert.equal(answer({}, 'buy').healthcare, D.healthcare, 'nobody stops early: untouched');
 });
 test('V20.5 files: an answered plan comes back exactly, and an older app\u2019s file still opens', () => {
@@ -208,7 +208,7 @@ test('V20.5 Results: the old example before 65 is pointed out once, only where s
 });
 test('V20.5 Results: the costs shown are the costs counted', () => {
   const p = answer(EARLY, 'partner', null, 'retiree');
-  assert.deepEqual(plain(UI.cvHealthRows(p)), [{ who: 'You', late: true, list: [{ label: '60 to 62', amount: 4500, early: true }, { label: '62 to 65', amount: 6800, early: true }, { label: '65 to 67', amount: 9300, early: false }, { label: 'From 67', amount: 5600, early: false }] },
+  assert.deepEqual(plain(UI.cvHealthRows(p)), [{ who: 'You', late: true, list: [{ label: '60 to 62', amount: 11100, early: true }, { label: '62 to 65', amount: 6800, early: true }, { label: '65 to 67', amount: 9300, early: false }, { label: 'From 67', amount: 5600, early: false }] },
     { who: 'Your partner', late: false, list: [{ label: '60 to 65', amount: 3300, early: true }, { label: 'From 65', amount: 4000, early: false }] }]);
   assert.deepEqual(plain(UI.cvHealthRows(norm(EARLY))), []);
   for (const f of ['compass-cover.jsx', 'cover-mobile.jsx']) for (const c of ['CoverHealthCosts', 'CoverHealthOpenNote']) assert.ok(read('cover-app', f).includes('<' + (f[0] === 'c' && f[3] === 'p' ? '' : 'window.') + c) , f + c);
@@ -249,14 +249,19 @@ test('V20.5 review: answers an older version dropped come back, and only then', 
   assert.equal(open({ ...old, healthcare: 9000 }, kept).healthEach, false, 'an amount typed there wins'); assert.equal(open({ ...old, hasPartner: false }, kept).healthEach, false);
   assert.equal(open({ ...plain(p), healthPlan: 'own' }, kept).healthPlan, 'own', 'never over answers that are there');
   for (const bad of [null, '', '{', '5', '{"healthEach":true}']) assert.equal(open(old, bad).healthEach, false);
+  const asked = norm({ ...EARLY, healthEach: true }), was = plain(asked); ME.HEALTH_KEYS.forEach(k => delete was[k]);
+  assert.deepEqual(open(was, JSON.stringify(PR.healthAnswers(asked, ME))), plain(asked), 'a question still open stays open');
   assert.equal(PR.healthAnswers(norm(EARLY), ME), null); assert.equal(PR.healthAnswers(norm({ ...D, healthEach: true }), ME), null, 'nothing answered, nothing kept');
-  assert.match(read('index.html'), /if \(fromOtherTab\.current\) \{ fromOtherTab\.current = false; return; \}/, 'a plan taken from another tab is never written back');
+  const html = read('index.html');
+  assert.match(html, /fromOtherTab\.current = theirs;/); assert.match(html, /const adopted = fromOtherTab\.current === params; fromOtherTab\.current = null;\n\s*if \(adopted\) return;/, 'a plan taken from another tab is never written back');
+  assert.match(html, /storeOrDrop\(HEALTH_KEY, window\.PlanRefresh\.healthAnswers \? window\.PlanRefresh\.healthAnswers\(params, window\.MockEngine\) : null\)/, 'kept whenever the plan is'); assert.match(html, /readStoredPlan\([^\n]*, localStorage\.getItem\(HEALTH_KEY\)\)/, 'and read with it');
+  assert.equal(open({ ...old, currentAge: 58 }, kept).healthEach, false, 'another plan with the same amounts');
 });
 test('V20.5 review: help with the premium starts empty, and Results says when it is counted', () => {
   const ui = read('cover-app', 'retire-ui.jsx'); assert.match(ui, /set\(\{ healthIncome: 0 \}\)/);
   const p = answer(EARLY, 'buy'), at = (n) => norm({ ...p, healthIncome: n });
   assert.equal(ME.healthCosts(at(0)).you.before.average, ME.healthCosts(p).you.before.average, 'no income typed: the full price');
-  assert.deepEqual(plain(UI.cvHealthNotes(p)), []); assert.deepEqual(plain(UI.cvHealthNotes(at(0))), []); assert.deepEqual(plain(UI.cvHealthNotes(at(90000))), []);
+  for (const x of [p, at(0), at(90000)]) assert.match(UI.cvHealthNotes(x).join(' '), /^Buying a plan is counted at its full price\. There can be help at incomes up to \$86,560/);
   const card = ui.match(/const hcHelped = [^\n]*/)[0].replace('const hcHelped = ', 'return '), helped = new Function('window', card)({ MockEngine: ME });
   assert.deepEqual([p, at(0), at(21639), at(21640), at(86560), at(86561)].map(helped), [false, false, false, true, true, false], 'the card says help only when there is some');
   assert.match(UI.cvHealthNotes(at(60000))[0], /counts help .*\$60,000 a year.*Over \$86,560/);
@@ -270,4 +275,36 @@ test('V20.5 review: the "costs run high" row says what each person is charged', 
   const row = (p) => UI.cvWhatIfRows({ params: norm(p) }).find(r => r.key === 'health').body;
   assert.match(row(answer(EARLY, 'me', 'military')), /^Each of you pays \$500 more/); assert.match(row({ ...answer(EARLY, 'me', 'military'), health65Plan: 'advantage' }), /up to \$1,100 more/);
   assert.match(row({ ...answer(EARLY, 'buy'), healthLevel: 'more' }), /1 in 10 people for you.*1 in 4 for your partner/);
+});
+
+// ---- Found by the second round of reviewers ----
+test('V20.5 review 2: help is questioned when the plan itself makes too much income for it', () => {
+  // $90,000 of spending from 401(k)s takes about that much income, over the 86,560 line, whatever was typed.
+  const base = { currentAge: 57, spouseAge: 57, retireAge: 60, spouseRetireAge: 60, userPreTax: 2500000, spousePreTax: 500000, userRoth: 0, spouseRoth: 0, taxable: 0, numPaths: 500 };
+  const at = (more) => ME.compute(norm({ ...answer({ ...base, ...more }, 'buy'), healthIncome: 60000 })), over = at({ spending: 90000 });
+  assert.ok(over.helpPlan > 90000 && over.helpPlan < 140000, String(over.helpPlan)); assert.match(UI.cvHelpNote(over).text, /at least about \$1?\d\d,000 of taxable income.*Help ends above \$86,560, so the score is likely too high/);
+  // The same spending from Roth money makes almost none, so there is nothing to question.
+  assert.equal(UI.cvHelpNote(at({ spending: 60000, userPreTax: 0, spousePreTax: 0, userRoth: 3000000 })), null);
+  assert.equal(ME.compute(norm({ ...answer({ ...base, spending: 90000 }, 'buy') })).helpPlan, null, 'no help counted, nothing to say'); assert.equal(ME.compute(norm({ ...EARLY, numPaths: 500 })).helpPlan, null);
+  for (const f of ['compass-cover.jsx', 'cover-mobile.jsx']) assert.match(read('cover-app', f), /<(window\.)?CoverHelpNote results=\{results\}/);
+});
+test('V20.5 review 2: an amount confirmed for one plan never becomes the next plan\u2019s own', () => {
+  const html = read('index.html'), i = html.indexOf('} else if (startingNew.current) {'); assert.ok(i > 0); assert.match(html.slice(i, i + 260), /keptRef\.current = \{\}; setKept\(\{\}\); storeOrDrop\(KEPT_KEY, null\);/);
+});
+test('V20.5 review 2: Try Changes speaks up for an older plan too, and names the right people', () => {
+  assert.match(UI.cvHealthTryText(norm({ retireAge: 59 })), /^Counts the \$8,000 a year already in your plan/); assert.equal(UI.cvHealthTryText(norm({ retireAge: 59 }), { healthcare: 8000 }), null); assert.equal(UI.cvHealthTryText(norm({})), null);
+  assert.match(UI.cvHealthTryText(answer(EARLY, 'sep', 'military', null)), /a year for your partner for health/);
+});
+test('V20.5 review 2: the old notes still appear where they apply, and only there', () => {
+  const ids = (p) => PR.findConflicts(norm(p)).map(c => c.id);
+  assert.ok(ids(A.normalizeParams(ME.healthSplit(norm({ healthcare65: 2513 }), true)).params).includes('health65Old'), 'carried over as their own number, it is still only the Medicare premium');
+  assert.ok(!ids({ ...answer(EARLY, 'me', 'military') }).includes('health65Old'));
+  assert.ok(!ids({ currentAge: 70, retireAge: 71, endAge: 85, spouseAge: 40, spouseRetireAge: 60, coverPartner: false }).includes('healthOld'), 'the plan ends before they stop');
+});
+test('V20.5 review 2: the buttons and links do what they say', () => {
+  const ui = read('cover-app', 'retire-ui.jsx'), cover = read('cover-app', 'compass-cover.jsx');
+  assert.match(ui, /set\(\{ healthEach: false, healthcare: b\.healthcare, healthcare65: b\.healthcare65 \}\)/, 'Put them back'); assert.match(ui, /block: ask \? 'start' : 'center'/, 'a question starts at its heading');
+  assert.match(cover, /n\.health && <div/); assert.match(cover, /plan\.keep\('healthcare', params\.healthcare\)/); assert.match(cover, /cvHealthTryText\(\{ \.\.\.params, \.\.\.sc \}, shell && shell\.kept\) && <div/);
+  assert.match(ui, /data-ex="healthHelp"/); assert.match(cover, /cvGoHealth\(onFill, 'healthHelp'\)/);
+  assert.match(read('index.html'), /if \(!same\) io\._healthBefore = null;/);
 });

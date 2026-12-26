@@ -54,6 +54,9 @@
     // spouse. From 65: 50 alone, 230 with a spouse. The spouse's part is the difference.
     teacher: 2400, teacherSpouse: 5868, teacher65: 600, teacherSpouse65: 2160,
     job: 3600,                                   // adding a spouse to a job plan: our estimate for 2027 (MEPS employer survey 2024, brought forward)
+    // Adding a spouse to a Texas teacher's plan while the teacher still works: TRS-ActiveCare Primary 2026-27, San Antonio region, 1,348 a
+    // month with a spouse less 499 alone. Houston's and Wichita Falls's regions: 968 and 966. Districts pay the same for every tier (417 there), so a spouse is all extra.
+    school: 10188,
     buyAt40: 703,                                // a month: KFF's 2027 national average for the benchmark plan at 40, priced at other ages by AGE_CURVE
     advantage: 144, medigap: 3398,               // the plan premiums in HEALTH65 above (2,966 + 432)
     poverty: [15960, 21640],                     // 2026 poverty line for one and two people, which 2027 premium help is based on
@@ -407,13 +410,13 @@
     if (p.plan === 'own') return 'own';
     if (p.plan !== 'partner' || !q) return 'guess';
     if (q.plan === 'military') return 'military';
-    if (q.plan === 'retiree') return qWorks ? 'job' : qAge >= 65 ? 'spouseLate' : 'spouse';
+    if (q.plan === 'retiree') return qWorks ? 'school' : qAge >= 65 ? 'spouseLate' : 'spouse';
     if (q.plan === 'job') return qWorks ? 'job' : 'ended';
     return 'guess';
   }
   function healthPremium(kind, age) {
     var H = HEALTH, B = PART_B.annual;
-    return kind === 'military' ? H.military : kind === 'retiree' ? H.teacher : kind === 'spouse' ? H.teacherSpouse : kind === 'spouseLate' ? H.teacherSpouse65 : kind === 'job' ? H.job
+    return kind === 'military' ? H.military : kind === 'retiree' ? H.teacher : kind === 'spouse' ? H.teacherSpouse : kind === 'spouseLate' ? H.teacherSpouse65 : kind === 'job' ? H.job : kind === 'school' ? H.school
       : kind === 'military65' ? B : kind === 'medigap65' ? B + H.medigap : kind === 'retiree65' ? B + H.teacher65 : kind === 'spouse65' ? B + H.teacherSpouse65
       : kind === 'spouse65early' ? B + H.teacherSpouse : kind === 'advantage65' ? B + H.advantage : buyPremium(age);
   }
@@ -471,6 +474,16 @@
     return { you: out[0], partner: out[1] || null, early: early,
       open: guess.filter(function (i) { return !said(i); }), unsure: guess.filter(said),        // no answer yet; answered "not sure yet"
       buying: early.filter(function (i) { var b = out[i].before; return !!m.healthEach && !!b && b.phases.some(function (f) { return f.kind === 'own' || f.kind === 'ended'; }); }) };
+  }
+  // When help with the premium is counted: the income the plan itself makes in those years, from its middle outcome, in today's dollars.
+  // It leaves out gains and the untaxed part of Social Security, which count too, so it's the least it can be. null = nothing to compare.
+  function healthHelpPlan(m, log) {
+    var inc = m.healthEach ? m.healthIncome : null, ppl = healthPeople(m);
+    if (inc === null || inc < HEALTH.poverty[ppl.length - 1] || inc > healthHelpLimit(m)) return null;
+    var list = log.map(function (r, y) {
+      return ppl.some(function (p, i) { return p.age + y >= p.retire && p.age + y < 65 && /^(own|ended)$/.test(healthKind(ppl, i, y)); }) ? (r.ordIncome || 0) / (r.inflation || 1) : null;
+    }).filter(function (v) { return v !== null; }).sort(function (a, b) { return a - b; });
+    return list.length ? Math.round(list[Math.floor(list.length / 2)] / 1000) * 1000 : null;
   }
   // The two amounts of a plan from before V20.5, moved into the settings for each person without changing one of them.
   function healthSplit(p, fresh) {
@@ -1333,7 +1346,8 @@
       path: path, incomeByYear: incomeByYear, allocByYear: allocByYear, paths: paths, totalSavings: totalSavings,
       yearTables: yearTables, depletionSummary: depletionSummary, medianDepletion: medianDepletion,
       firstShortfall: firstShortfall,                                        // RC1 (F3e)
-      guardrailSummary: guardrailSummary
+      guardrailSummary: guardrailSummary,
+      helpPlan: healthHelpPlan(m, medianLog)                                  // V20.5
     }, v);
   }
 

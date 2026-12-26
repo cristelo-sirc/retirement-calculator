@@ -280,6 +280,7 @@
           )}
           <window.CoverExamplesNote compact onFill={goQuiz} />
           <window.CoverHealthOpenNote params={params} compact onFill={goQuiz} />
+          {window.CoverHelpNote && <window.CoverHelpNote results={results} compact onFill={goQuiz} />}
           <window.CoverChangedNote params={params} setParams={setParams} compact />
           {window.CoverScoreAlert && <window.CoverScoreAlert results={results} compact />}
           {window.CoverRetireNote && <window.CoverRetireNote warnings={retireWarnings} compact />}
@@ -314,7 +315,7 @@
         </section>
 
         <MOutcomes results={results} />
-        <window.CoverHealthCosts params={params} compact />
+        <window.CoverHealthCosts params={params} compact onFill={goQuiz} />
         <window.CoverWhatIf results={results} compact />
 
         <section>

@@ -853,7 +853,7 @@ function cvHealthRows(params) {
   }).filter(function (x) { return x.list.length; });
 }
 window.cvHealthRows = cvHealthRows;
-function CoverHealthCosts({ params, compact }) {
+function CoverHealthCosts({ params, compact, onFill }) {
   var people = cvHealthRows(params);
   if (!people.length) return null;
   var max = Math.max.apply(null, people.reduce(function (t, x) { return t.concat(x.list.map(function (r) { return r.amount; })); }, [1]));
@@ -874,6 +874,7 @@ function CoverHealthCosts({ params, compact }) {
           </div>); })}
       </div>
       {cvHealthNotes(params).map(function (t) { return <div key={t} style={{ fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 4, maxWidth: 680 }}>{t}</div>; })}
+      <button type="button" onClick={function () { cvGoHealth(onFill); }} style={{ fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, minHeight: 44, padding: 0, border: 'none', background: 'transparent', color: cvStyles.ink, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>Change these</button>
     </div>
   );
 }
@@ -883,6 +884,7 @@ function cvHealthNotes(params) {
   cvHealthRows(params).forEach(function (x) { if (x.late) out.push((x.who === 'You' ? 'Your' : 'Your partner\u2019s') + ' cost stays higher until ' + (x.who === 'You' ? 'your partner turns' : 'you turn') + ' 65, because the teacher\u2019s age sets the price.'); });
   if (c.buying.length && inc !== null && inc <= ME.healthHelpLimit(params) && inc >= ME.HEALTH.poverty[params.hasPartner ? 1 : 0])
     out.push('This counts help with the premium, at the income you entered (' + ME.formatCurrency(inc) + ' a year). Over ' + ME.formatCurrency(ME.healthHelpLimit(params)) + ', all of it goes away.');
+  else if (c.buying.length) out.push('Buying a plan is counted at its full price. There can be help at incomes up to ' + ME.formatCurrency(ME.healthHelpLimit(params)) + ' a year. You can count it under Spending.');
   return out;
 }
 window.cvHealthNotes = cvHealthNotes;
@@ -894,28 +896,47 @@ function cvHealthOpenText(params) {
   var c = window.MockEngine.healthCosts(params), who = c.open.concat(c.unsure);
   if (!who.length) return null;
   var both = who.length === 2, you = who.indexOf(0) !== -1, name = both ? 'both of you' : you ? 'you' : 'your partner';
-  return { kicker: c.open.length ? 'One question is still open' : 'You\u2019re not sure about cover before 65', button: c.open.length ? 'Answer it' : 'Change my answer',
-    text: 'Whose plan will cover ' + (both ? 'you both' : name) + ' until Medicare starts at 65? For now this score counts the full price of buying a plan for ' + name + '. Most other plans cost less, so the score may be higher once you know.' +
+  return { kicker: c.open.length ? 'One question is still open' : 'You\u2019re not sure about coverage before 65', button: c.open.length ? 'Answer it' : 'Change my answer',
+    text: 'Whose plan will cover ' + (both ? 'you both' : name) + ' until Medicare starts at 65? For now this score counts the full price of buying a plan for ' + name + '. Most other plans cost less, so the score may be higher once you know. If you do buy one, there can be help with the price at incomes up to ' + window.MockEngine.formatCurrency(window.MockEngine.healthHelpLimit(params)) + ' a year.' +
       (c.open.length ? '' : ' To find out, ask the employer whether the plan can go on after work stops. If it can\u2019t, most people buy one at HealthCare.gov.') };
 }
 window.cvHealthOpenText = cvHealthOpenText;
 // Try Changes: an earlier age brings in the price of buying a plan, and the score alone wouldn't say why it fell so far.
-function cvHealthTryText(draft) {
+function cvHealthTryText(draft, kept) {
+  if (!draft.healthEach && window.PlanRefresh && window.PlanRefresh.openConflicts(draft, kept).some(function (x) { return x.id === 'healthOld'; }))
+    return 'Counts the ' + window.MockEngine.formatCurrency(draft.healthcare) + ' a year already in your plan for health costs before 65, for each person. The real cost can be under $1,000 or close to $20,000. After you publish, say who covers you under Spending.';
   if (!cvHealthOpenText(draft)) return null;
   var ME = window.MockEngine, c = ME.healthCosts(draft), i = c.open.concat(c.unsure)[0], cost = (i ? c.partner : c.you).before;
-  return 'Counts about ' + ME.formatCurrency(Math.round(cost.average / 100) * 100) + ' a year' + (c.early.length > 1 ? ' for each of you' : i ? ' for your partner' : '') + ' for health insurance and care until 65, the full price. You can say who covers you under Spending.';
+  return 'Counts about ' + ME.formatCurrency(Math.round(cost.average / 100) * 100) + ' a year' + (c.open.concat(c.unsure).length > 1 ? ' for each of you' : i ? ' for your partner' : '') + ' for health insurance and care until 65, the full price. You can say who covers you under Spending.';
 }
 window.cvHealthTryText = cvHealthTryText;
-function cvGoHealth(onFill) {
-  try { sessionStorage.setItem('compassChapter', '3'); sessionStorage.setItem('compassFocusBox', 'healthAsk'); } catch (e) {}
+function cvGoHealth(onFill, box, reask) {
+  try { sessionStorage.setItem('compassChapter', '3'); sessionStorage.setItem('compassFocusBox', box || 'healthAsk'); if (reask) sessionStorage.setItem('compassHealthReask', '1'); } catch (e) {}
   if (onFill) onFill(); else if (window._coverNav) window._coverNav('quiz');
 }
 function CoverHealthOpenNote({ params, compact, onFill }) {
   var t = cvHealthOpenText(params);
   if (!t) return null;
-  return <CvTopNote compact={compact} kicker={t.kicker}>{t.text}<div style={{ marginTop: 10 }}><button type="button" onClick={function () { cvGoHealth(onFill); }} style={cvNoteBtn(true)}>{t.button}</button></div></CvTopNote>;
+  return <CvTopNote compact={compact} kicker={t.kicker}>{t.text}<div style={{ marginTop: 10 }}><button type="button" onClick={function () { cvGoHealth(onFill, null, t.button !== 'Answer it'); }} style={cvNoteBtn(true)}>{t.button}</button></div></CvTopNote>;
 }
 window.CoverHealthOpenNote = CoverHealthOpenNote;
+// Help with the premium is counted at the income someone typed. The plan's own withdrawals can say otherwise, and then the score is
+// too high. helpPlan is the least that income can be (real-engine.js healthHelpPlan).
+function cvHelpNote(results) {
+  var ME = window.MockEngine, p = results && results.params, plan = results && results.helpPlan;
+  if (!p || plan == null || !ME.healthHelpLimit) return null;
+  var usd = ME.formatCurrency, limit = ME.healthHelpLimit(p), over = plan > limit;
+  if (!over && plan <= p.healthIncome * 1.1) return null;
+  return { kicker: over ? 'This score counts help you may not get' : 'This score may count too much help',
+    text: 'You entered an income of ' + usd(p.healthIncome) + ' a year for help with the health premium. But in those years this plan makes at least about ' + usd(plan) + ' of taxable income a year, counting pay, pensions and withdrawals. ' +
+      (over ? 'Help ends above ' + usd(limit) + ', so the score is likely too high.' : 'The help would be smaller, so the score is a little high.') };
+}
+window.cvHelpNote = cvHelpNote;
+function CoverHelpNote({ results, compact, onFill }) {
+  var t = cvHelpNote(results);
+  return t ? <CvTopNote compact={compact} kicker={t.kicker}>{t.text}<div style={{ marginTop: 10 }}><button type="button" onClick={function () { cvGoHealth(onFill, 'healthHelp'); }} style={cvNoteBtn(true)}>Change the income</button></div></CvTopNote> : null;
+}
+window.CoverHelpNote = CoverHelpNote;
 
 // V20.3: the note at the top of Results while a new plan still holds example numbers, and the one-time note on
 // what this release changed for a plan saved before it. Both read the shell's shared state (CvPlan).
@@ -1492,6 +1513,7 @@ function CoverDesktop(props) {
             <CoverShortfallLink results={results} />
             <CoverExamplesNote />
             <CoverHealthOpenNote params={params} />
+            <CoverHelpNote results={results} />
             <CoverChangedNote params={params} setParams={setParams} />
             <CoverScoreAlert results={results} />
             <CoverRetireNote warnings={props.retireWarnings} />
@@ -1970,7 +1992,7 @@ function CoverAdjust(props) {
               <CoverSlider label="Retire at" value={sc.retireAge} onChange={v => setField('retireAge', v)}
                 min={params.currentAge + 1} max={80} display={sc.retireAge} accent={vc} kind="retire" />
               <Chip k="retireAge" fromTxt={params.retireAge} toTxt={sc.retireAge} />
-              {cvHealthTryText({ ...params, ...sc }) && <div style={{ fontSize: 13, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10 }}>{cvHealthTryText({ ...params, ...sc })}</div>}
+              {cvHealthTryText({ ...params, ...sc }, shell && shell.kept) && <div style={{ fontSize: 13, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10 }}>{cvHealthTryText({ ...params, ...sc }, shell && shell.kept)}</div>}
               <div style={{ height: 16 }} />
               <CoverSlider label="Other spending / yr" value={sc.spending} onChange={v => setField('spending', v)}
                 min={10000} max={250000} step={5000} display={fmt(sc.spending)} accent={vc} kind="money" />
