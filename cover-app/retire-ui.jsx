@@ -273,7 +273,7 @@ const HC_FULL = 'Compass counts the full price, so your score isn\u2019t too ros
 function cvHealthLine(f, you, ctx) {
   const bills = ' plus ' + (ctx.level === 'less' ? 'lower' : ctx.level === 'more' ? 'higher' : 'typical') + ' bills', theirs = you ? 'Your partner\u2019s' : 'Your', own = you ? 'your' : 'their';
   const buy = (ctx.help ? 'the price after the help you count below,' : 'the national average for a mid-priced plan at ' + own + ' age,') + bills + '.' +
-    (f.last > f.first ? ' It goes up with age, from ' + hcUsd(f.first) + ' to ' + hcUsd(f.last) + '.' : f.first !== f.last ? ' It changes from year to year, between ' + hcUsd(Math.min(f.first, f.last)) + ' and ' + hcUsd(Math.max(f.first, f.last)) + '.' : '');
+    (f.last > f.first && !ctx.help ? ' It goes up with age, from ' + hcUsd(f.first) + ' to ' + hcUsd(f.last) + '.' : f.first !== f.last ? ' It changes from year to year, between ' + hcUsd(Math.min(f.first, f.last)) + ' and ' + hcUsd(Math.max(f.first, f.last)) + '.' : '');
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   switch (f.kind) {
     case 'typed': return 'Your own number.';
@@ -381,7 +381,7 @@ function HealthCard({ params, i, set, compact, onOne }) {
     );
   };
   const now = last === 'typed' ? null : /^spouse65/.test(last) ? 'partner' : last.replace('65', '');
-  const price = (pick) => { const t = ME.healthCosts(ME.normalizeParams({ ...params, [key('health65Plan')]: pick, [key('healthFrom65')]: null }).params); return (i ? t.partner : t.you).after.average; };
+  const price = (pick) => { const t = ME.healthCosts(ME.normalizeParams({ ...params, [key('health65Plan')]: pick, [key('healthFrom65')]: null }).params); const f = (i ? t.partner : t.you).after.phases; return f.length ? f[f.length - 1].amount : 0; };   // what it settles at, as on the card
   const kinds = [['advantage', 'Medicare Advantage'], ['medigap', 'Medicare with Medigap'], ['military', 'TRICARE For Life (military)'], ['retiree', (you ? 'My' : 'Their') + ' teacher or government plan']]
     .concat(params.hasPartner ? [['partner', (you ? 'My partner\u2019s' : 'Your') + ' teacher or government plan']] : []);
   const seg = [['less', 'Less'], ['typical', 'Typical'], ['more', 'More']], levelled = !(side.after.typed && (!side.before || side.before.typed));
@@ -403,7 +403,7 @@ function HealthCard({ params, i, set, compact, onOne }) {
         {now && <React.Fragment><div style={{ fontWeight: 600 }}>From 65, {you ? 'I' : 'they'} expect to have</div>
           <div role="group" aria-label="Coverage from 65">{kinds.map(o => <button key={o[0]} type="button" aria-pressed={now === o[0]} onClick={() => set({ [key('health65Plan')]: o[0] })}
             style={{ ...HC_FONT, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, width: '100%', minHeight: 44, padding: '6px 10px', marginTop: 6, cursor: 'pointer', textAlign: 'left', border: '1px solid ' + (now === o[0] ? '#1a1815' : HC_RULE), background: now === o[0] ? '#efe9dc' : 'transparent' }}>
-            <span style={{ fontWeight: now === o[0] ? 600 : 400 }}>{o[1]}</span><span style={{ whiteSpace: 'nowrap' }}>{hcUsd(Math.round(price(o[0]) / 100) * 100)}</span></button>)}</div></React.Fragment>}
+            <span style={{ fontWeight: now === o[0] ? 600 : 400 }}>{o[1]}</span><span style={{ whiteSpace: 'nowrap' }}>{hcUsd(price(o[0]))}</span></button>)}</div></React.Fragment>}
         <p style={{ margin: '10px 0' }}>Leave out nursing homes and long-term help at home: Compass doesn&rsquo;t count those. It does add the extra Medicare premium for higher incomes by itself. With a Medicare drug plan, the most you&rsquo;d pay for covered drugs in 2027 is $2,400.</p>
       </details>
     </div>
