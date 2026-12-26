@@ -477,9 +477,15 @@
           usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, say so under the box.', keep: true });
     });
     // V20.4: a plan still holding the after-65 figure Compass used to fill in, the Medicare premium alone. The plan keeps it.
-    if (OLD_HEALTH65.indexOf(p.healthcare65) !== -1) out.push({ id: 'health65Old', field: 'healthcare65',
+    // (V20.5: once each person has a cost of their own, that amount is only a mirror. See real-engine.js healthEach.)
+    if (!p.healthEach && OLD_HEALTH65.indexOf(p.healthcare65) !== -1) out.push({ id: 'health65Old', field: 'healthcare65',
       text: 'Health costs after 65 are ' + usd(p.healthcare65) + ' a person a year. That’s the basic Medicare premium alone, which Compass used to fill in. A typical person pays about ' +
         usd(HEALTH65.typical) + ' in all, or ' + usd(HEALTH65.medigap) + ' with a Medigap supplement.', keep: true });
+    // V20.5: and the example before 65, which was never marked as one. Only someone who stops work before 65 pays it.
+    if (!p.healthEach && p.healthcare === OLD_HEALTH && ((num(p.retireAge) && p.retireAge < 65) || (p.hasPartner && num(p.spouseRetireAge) && p.spouseRetireAge < 65)))
+      out.push({ id: 'healthOld', field: 'healthcare',
+        text: 'Health costs before 65 are ' + usd(OLD_HEALTH) + ' a person a year, an example Compass used to fill in. The real cost can be under $1,000 or close to $20,000, depending on who covers you. Under Spending, say whose plan it will be' +
+          (p.hasPartner ? ' and each of you gets a cost that fits.' : ' and you get a cost that fits.'), keep: true });
     // V20.4: the same for a pension.
     [['pension', 'Your'], ['spousePension', 'Your partner’s']].forEach(function (w) {
       if (w[0] === 'spousePension' && !p.hasPartner) return;
@@ -519,6 +525,7 @@
 
   // V20.4: the same figures as real-engine.js, which this file can't load (a test keeps them equal).
   var HEALTH65 = { typical: 3600, medigap: 6800 }, OLD_HEALTH65 = [2435, 2513];
+  var OLD_HEALTH = 8000;   // V20.5: the example before 65 (DEFAULTS.healthcare; a test keeps them equal)
 
   // V20.4: a pension is quoted by the month too, and $1,100 typed as a year's worth took a test plan from 90 to 39. Same
   // range and same words. A small yearly pension is real, so this only ever asks.
@@ -668,7 +675,9 @@
     'salaryGrowth', 'spouseSalaryGrowth', 'priorYearWages', 'spousePriorYearWages',
     'employerContributionRate', 'spouseEmployerContributionRate', 'employerContributionDest',
     'spouseEmployerContributionDest', 'spouseEnablePartTime', 'spousePartTimeIncome',
-    'spousePartTimeStartAge', 'spousePartTimeEndAge', 'numPaths', 'coverPartner', 'paymentIncludes'];
+    'spousePartTimeStartAge', 'spousePartTimeEndAge', 'numPaths', 'coverPartner', 'paymentIncludes',
+    'healthEach', 'healthPlan', 'spouseHealthPlan', 'health65Plan', 'spouseHealth65Plan', 'healthLevel', 'spouseHealthLevel',
+    'healthBefore', 'spouseHealthBefore', 'healthFrom65', 'spouseHealthFrom65', 'healthIncome'];   // V20.5
   var PLAN_REQUIRED = ['currentAge', 'retireAge', 'spending'];
   var PLAN_MONEY = ['userPreTax', 'userRoth', 'taxable', 'salary', 'spousePreTax', 'spouseRoth'];
   function checkPlanFile(raw, defaults) {
@@ -713,7 +722,7 @@
     conflictNote: conflictNote,
     homeCostNote: homeCostNote,              // V20.2
     planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3
-    monthlyPensionNote: monthlyPensionNote, HEALTH65: HEALTH65, OLD_HEALTH65: OLD_HEALTH65,   // V20.4
+    monthlyPensionNote: monthlyPensionNote, HEALTH65: HEALTH65, OLD_HEALTH65: OLD_HEALTH65, OLD_HEALTH: OLD_HEALTH,   // V20.4, V20.5
     earlyPensionNote: earlyPensionNote, examplesLeft: examplesLeft, touch: touch, readTouched: readTouched, touchedFromFile: touchedFromFile,
     whatChanged: whatChanged, changeText: changeText,
     checkPlanFile: checkPlanFile,

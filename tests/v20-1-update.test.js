@@ -107,7 +107,7 @@ test('V20.1: normalizing twice always gives the same plan (the app does it on ev
 test('V20.1: any personal plan keeps the cost its owner entered', () => {
   // One setting different from the sample, for EVERY setting: the plan is personal, so 2435 stays.
   for (const k of Object.keys(D)) {
-    if (k === 'healthcare65') continue;
+    if (k === 'healthcare65' || k === 'healthEach') continue;   // V20.5: with healthEach on, healthcare65 only mirrors each person's cost
     const v = D[k];
     const raw = Object.assign({}, SAMPLE_V20_0, { [k]: typeof v === 'boolean' ? !v : typeof v === 'number' ? v + 1 : 'roth' });
     assert.equal(open(raw, null).healthcare65, 2435, `personal plan differing in ${k}`);

@@ -46,6 +46,8 @@ const ENGINE_PARAM_NAMES = new Set([
   'guardrailMinSpending',
   'housingType', 'mortgagePrincipal', 'mortgageLastAge', 'propertyTax', 'monthlyRent',
   'healthcarePre65', 'healthcare65', 'healthcareInflation',
+  // V20.5: each person's health cost, year by year. NOT in collectInputs(); null = the two amounts above, for both.
+  'healthByYear', 'spouseHealthByYear',
   'stockAllocation', 'enableGlidePath', 'endingStockAllocation',
   'stockReturn', 'stockVol', 'bondReturn', 'bondVol',
   'bracketGrowth', 'enableTCJASunset', 'stateTaxRate', 'taxableGainRatio'

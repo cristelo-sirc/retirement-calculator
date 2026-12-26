@@ -295,7 +295,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
           </div>
           {/* On-screen version stamp (lives here since fill-mode chrome has no footer tag). */}
           <div style={{ marginTop: 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
-            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.4</div>
+            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.5</div>
         </div>
 
         {/* Chapter content + pinned footer */}
@@ -431,10 +431,12 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                 <CField ex="spending" field="spending" label="Other spending / yr" value={params.spending} step={5000} min={10000} max={250000} onChange={v => update('spending', v)} format={money} theme={theme} />
               </CSub>
               <CSub title="Healthcare">
-                <CField field="healthcare" label="Healthcare / yr to 65" value={params.healthcare} step={1000} min={0} max={60000} onChange={v => update('healthcare', v)} format={money} theme={theme} />
-                <CField ex="healthcare65" field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money} theme={theme}
-                  note={window.cvHealth65Note(params.healthcare65)} extra={<window.HealthNeeds value={params.healthcare65} onUse={v => update('healthcare65', v)} />} />
-                <CField field="healthcareInflation" label="Healthcare inflation" value={params.healthcareInflation} step={0.5} min={0} max={12} onChange={v => update('healthcareInflation', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" theme={theme} />
+                {/* V20.5: a cost for each person (retire-ui.jsx HealthCosts). The two boxes are for a plan that hasn’t answered yet. */}
+                <window.HealthCosts params={params} setParams={setParams} boxes={<React.Fragment>
+                  {window.MockEngine.healthCosts(params).early.length > 0 && <CField field="healthcare" label="Healthcare / yr to 65" value={params.healthcare} step={1000} min={0} max={60000} onChange={v => update('healthcare', v)} format={money} theme={theme} extra={<window.HealthKeep value={params.healthcare} two={partner} />} />}
+                  <CField ex="healthcare65" field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money} theme={theme}
+                    note={window.cvHealth65Note(params.healthcare65)} extra={<window.HealthNeeds value={params.healthcare65} onUse={v => update('healthcare65', v)} />} />
+                </React.Fragment>} />
               </CSub>
               <CSub title="Later-life changes">
                 <CToggle field="spendingReduction" label="Spend less later in life" value={params.enableSpendingReduction} onChange={v => update('enableSpendingReduction', v)} theme={theme} />
@@ -537,6 +539,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                 </div>
               </CSub>
               <CSub title="Market assumptions">
+                <CField field="healthcareInflation" label="Healthcare inflation" value={params.healthcareInflation} step={0.5} min={0} max={12} onChange={v => update('healthcareInflation', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" theme={theme} />
                 <CField field="stockReturn" label="Stock return" value={params.stockReturn} step={0.1} min={3} max={12}
                   onChange={v => update('stockReturn', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" theme={theme} />
                 <CField field="bondReturn" label="Bond return" value={params.bondReturn} step={0.1} min={1} max={7}

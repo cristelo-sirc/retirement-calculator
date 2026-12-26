@@ -792,6 +792,14 @@ function cvWhatIfRows(results) {
     rows.push(Object.assign({ key: 'ssCut', label: 'If Social Security is cut',
       body: 'Checks are ' + ME.SS_CUT.percent + '% smaller from ' + ME.SS_CUT.year + ', about what its trustees expect if Congress does nothing. Later cuts could be deeper.' }, side(w && w.ssCut)));
   }
+  // V20.5: a typical year is not a bad one, and nothing on this screen said so.
+  if (!(w && !w.health)) {
+    var c = ME.healthCosts(p), more = [c.you, c.partner].filter(Boolean).map(function (x) { return x.add.after; });
+    var top = (p.healthEach && (p.healthLevel === 'more' || (p.hasPartner && p.spouseHealthLevel === 'more')));
+    rows.push(Object.assign({ key: 'health', label: 'If your health costs run high',
+      body: (more.length === 1 ? 'You pay ' + ME.formatCurrency(more[0]) + ' more' : more[0] === more[1] ? 'Each of you pays ' + ME.formatCurrency(more[0]) + ' more' : 'You pay ' + ME.formatCurrency(more[0]) + ' more and your partner ' + ME.formatCurrency(more[1]) + ' more') +
+        ' every year of retirement, in today\u2019s dollars. ' + (top ? 'That\u2019s close to our estimate of what the costliest 1 in 10 people pay.' : 'That\u2019s our estimate of what the highest 1 in 4 people pay.') + ' It doesn\u2019t cover a nursing home.' }, side(w && w.health)));
+  }
   return rows;
 }
 window.cvWhatIfRows = cvWhatIfRows;
@@ -822,6 +830,62 @@ function CoverWhatIf({ results, compact }) {
   );
 }
 window.CoverWhatIf = CoverWhatIf;
+
+// V20.5: each person's health costs on Results, so a cost that differs between two people, or changes with the years, is seen.
+// Only for a plan with a cost for each person. One builder for both layouts.
+function cvHealthRows(params) {
+  var ME = window.MockEngine;
+  if (!params.healthEach) return [];
+  var c = ME.healthCosts(params);
+  return [c.you, c.partner].filter(Boolean).map(function (side, i) {
+    var list = [];
+    [side.before, side.after].forEach(function (part, from65) { if (part) part.phases.forEach(function (f, n) {
+      list.push({ label: from65 && n === part.phases.length - 1 ? 'From ' + f.from : f.to - f.from === 1 ? 'At ' + f.from : f.from + ' to ' + f.to, amount: f.amount, early: !from65 }); }); });
+    return { who: i ? 'Your partner' : 'You', list: list };
+  }).filter(function (x) { return x.list.length; });
+}
+window.cvHealthRows = cvHealthRows;
+function CoverHealthCosts({ params, compact }) {
+  var people = cvHealthRows(params);
+  if (!people.length) return null;
+  var max = Math.max.apply(null, people.reduce(function (t, x) { return t.concat(x.list.map(function (r) { return r.amount; })); }, [1]));
+  return (
+    <div style={compact ? { marginBottom: 26 } : { marginTop: 34 }}>
+      <div style={{ ...cvKicker, marginBottom: compact ? 8 : 10 }}>Your health costs</div>
+      <div style={{ fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.5, color: cvStyles.ink70, marginBottom: 10 }}>A year{people.length > 1 ? ', for each of you' : ''}, in today&rsquo;s dollars, at the age shown. The score already counts them.</div>
+      <div style={compact || people.length < 2 ? {} : { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 48px' }}>
+        {people.map(function (x) { return (
+          <div key={x.who} style={{ marginBottom: 12 }}>
+            {people.length > 1 && <div style={{ fontFamily: cvStyles.display, fontSize: compact ? 18 : 20, marginBottom: 2 }}>{x.who}</div>}
+            {x.list.map(function (r) { return (
+              <div key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 12, fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, minHeight: 28, color: cvStyles.ink }}>
+                <span style={{ flex: '0 0 76px' }}>{r.label}</span>
+                <span aria-hidden="true" style={{ flex: '1 1 0', minWidth: 0, height: 10 }}><span style={{ display: 'block', height: 10, width: Math.max(1, Math.round(r.amount / max * 100)) + '%', background: r.early ? cvStyles.amber : cvStyles.sage }} /></span>
+                <span style={{ flex: '0 0 64px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{window.MockEngine.formatCurrency(r.amount)}</span>
+              </div>); })}
+          </div>); })}
+      </div>
+    </div>
+  );
+}
+window.CoverHealthCosts = CoverHealthCosts;
+// The note at the top of Results while nobody has said who covers someone before 65. The full price is counted, so the score
+// errs low, and the note says so. Never blocks anything.
+function cvHealthOpenText(params) {
+  var c = window.MockEngine.healthCosts(params), who = c.open.concat(c.unsure);
+  if (!params.healthEach || !who.length) return null;
+  var both = who.length === 2, you = who.indexOf(0) !== -1, name = both ? 'both of you' : you ? 'you' : 'your partner';
+  return { kicker: c.open.length ? 'One question is still open' : 'You\u2019re not sure about cover before 65', button: c.open.length ? 'Answer it' : 'Change my answer',
+    text: 'Whose plan will cover ' + (both ? 'you both' : name) + ' until Medicare starts at 65? For now this score counts the full price of buying a plan for ' + name + '. Most other plans cost less, so the score may be higher once you know.' };
+}
+window.cvHealthOpenText = cvHealthOpenText;
+function CoverHealthOpenNote({ params, compact, onFill }) {
+  var t = cvHealthOpenText(params);
+  if (!t) return null;
+  var go = function () { try { sessionStorage.setItem('compassChapter', '3'); sessionStorage.setItem('compassFocusBox', 'healthAsk'); } catch (e) {} if (onFill) onFill(); else if (window._coverNav) window._coverNav('quiz'); };
+  return <CvTopNote compact={compact} kicker={t.kicker}>{t.text}<div style={{ marginTop: 10 }}><button type="button" onClick={go} style={cvNoteBtn(true)}>{t.button}</button></div></CvTopNote>;
+}
+window.CoverHealthOpenNote = CoverHealthOpenNote;
 
 // V20.3: the note at the top of Results while a new plan still holds example numbers, and the one-time note on
 // what this release changed for a plan saved before it. Both read the shell's shared state (CvPlan).
@@ -969,7 +1033,7 @@ window.CompassIO = {
     try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.4',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.5',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
@@ -1086,7 +1150,7 @@ var CV_PLAN_LABELS = { hasPartner: 'whether you have a partner', spouseAge: 'par
   spouseRoth: 'partner’s Roth savings', taxable: 'taxable savings', salary: 'your salary', spouseSalary: 'partner’s salary',
   savingsRate: 'your savings rate', spouseSavingsRate: 'partner’s savings rate', ssBenefit: 'your Social Security',
   spouseSS: 'partner’s Social Security', ssClaimAge: 'your Social Security age', spouseClaimAge: 'partner’s Social Security age',
-  pension: 'your pension', spousePension: 'partner’s pension', healthcare: 'health costs before 65', healthcare65: 'health costs after 65',
+  pension: 'your pension', spousePension: 'partner’s pension', healthcare: 'health costs before 65', healthcare65: 'health costs after 65', healthPlan: 'who covers you before 65', spouseHealthPlan: 'who covers your partner before 65',
   inflation: 'inflation', stockReturn: 'stock returns', bondReturn: 'bond returns', mortgagePayment: 'house payment', propertyTax: 'property tax' };
 function cvLoadPreviewText(preview) {
   var miss = (preview.missing || []).map(function (k) { return CV_PLAN_LABELS[k] || null; }).filter(Boolean);
@@ -1397,6 +1461,7 @@ function CoverDesktop(props) {
             )}
             <CoverShortfallLink results={results} />
             <CoverExamplesNote />
+            <CoverHealthOpenNote params={params} />
             <CoverChangedNote params={params} setParams={setParams} />
             <CoverScoreAlert results={results} />
             <CoverRetireNote warnings={props.retireWarnings} />
@@ -1439,6 +1504,7 @@ function CoverDesktop(props) {
 
           <div style={{ paddingBottom: 56, borderBottom: `1px solid ${cvStyles.rule}`, marginBottom: 56 }}>
             <CoverOutcomes results={results} />
+            <CoverHealthCosts params={params} />
             <CoverWhatIf results={results} />
           </div>
 
@@ -1507,7 +1573,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.4</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.5</div>
         </div>
       </section>
     </div>
@@ -1735,7 +1801,10 @@ window.CoverSlider = CoverSlider;
 // ③ REWORK — what-if with diff chips + per-field reset + idempotent levers
 // ============================================================================
 function CoverAdjust(props) {
-  props = props || {}; const [localParams, setLocalParams] = React.useState(window.MockEngine.DEFAULTS); const params = props.params || localParams; const setParams = props.setParams || setLocalParams;
+  props = props || {}; const [localParams, setLocalParams] = React.useState(window.MockEngine.DEFAULTS); const filed = props.params || localParams; const setParams = props.setParams || setLocalParams;
+  const shell = React.useContext(window.CvPlan), fresh = !!(shell && shell.isNew);
+  // V20.5: a new plan's health costs start here the way an edit would leave them, so the score shown while trying is the one publishing gives.
+  const params = React.useMemo(() => (fresh && window.MockEngine.healthNewBase ? window.MockEngine.normalizeParams(window.MockEngine.healthNewBase(filed)).params : filed), [filed, fresh]);
   const base = React.useMemo(() => window.MockEngine.compute(params), [params]);
   // scenario (uncommitted) overrides
   // V20.2: only the dials moved HERE. It used to copy all four from the plan once, so when a different plan
@@ -1768,7 +1837,7 @@ function CoverAdjust(props) {
   // plan's moves (params), not the draft above — the draft has its own score at left.
   const movesData = React.useMemo(() => window.MockEngine.computeMoves(params, base.successRate, { includeCombined: true }), [params, base]);
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire.
-  const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
+  const dirty = JSON.stringify(filed) !== JSON.stringify(window.MockEngine.DEFAULTS);
   const filedNoun = dirty ? 'filed plan' : 'sample plan';
   const filedShort = dirty ? 'as filed' : 'as sample';
 
@@ -1823,7 +1892,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.4" right={<CoverSaveCompact params={params} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
+    <CoverChrome active="rework" tag="V20.5" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -1947,7 +2016,7 @@ function CoverCharts(props) {
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   return (
-    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.4" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
+    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.5" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
         {!dirty && (
@@ -2174,7 +2243,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.4</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.5</div>
       </div>
     );
   }
@@ -2203,7 +2272,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.4</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.5</div>
       </div>
     );
   }
@@ -2309,7 +2378,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.4</span>
+        <span style={{ ...cvKicker }}>V20.5</span>
       </div>
     </div>
   );

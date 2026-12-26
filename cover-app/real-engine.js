@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.4';
+      s.src = 'engine.js?v=20.5';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -42,6 +42,27 @@
   // The study's own totals ($4,400 and $6,400 in 2024 dollars) rest on premiums people reported in 2020, so they aren't used.
   // Yearly refresh: rework both, and see SAMPLE_MARK. plan-refresh.js holds the same numbers (tested).
   var HEALTH65 = { typical: 3600, medigap: 6800 };
+  // V20.5 (Cris, 2026-12-26): prices for a health cost of each person's own, by the plan that covers them. One person, one year,
+  // in PART_B's year. Read by healthCosts below. Yearly refresh: rework every line from the source it names.
+  var HEALTH = {
+    // What a person pays for care on top of premiums. typical is the 900 above. less (about 1 in 4 pay this little), more (1 in 4)
+    // and most (1 in 10) are OUR estimates, stretched from the study's median and 1-in-10 totals. TRICARE limits what a family pays.
+    bills: { less: 400, typical: 900, more: 2000, most: 4500 }, militaryBills: { less: 200, typical: 400, more: 900, most: 1500 },
+    military: 396,                               // TRICARE Prime, retired, for each of a couple (TRICARE 2027 costs sheet)
+    // TRS-Care 2027 premiums x 12. "The TRS retiree's Medicare eligibility status determines premiums, regardless of their dependents'
+    // Medicare eligibility status": BOTH prices follow the teacher's own age, never the spouse's. Under 65: 200 alone, 689 with a
+    // spouse. From 65: 50 alone, 230 with a spouse. The spouse's part is the difference.
+    teacher: 2400, teacherSpouse: 5868, teacher65: 600, teacherSpouse65: 2160,
+    job: 3600,                                   // adding a spouse to a job plan: our estimate for 2027 (MEPS employer survey 2024, brought forward)
+    buyAt40: 703,                                // a month: KFF's 2027 national average for the benchmark plan at 40, priced at other ages by AGE_CURVE
+    advantage: 144, medigap: 3398,               // the plan premiums in HEALTH65 above (2,966 + 432)
+    poverty: [15960, 21640],                     // 2026 poverty line for one and two people, which 2027 premium help is based on
+    // Share of income a household is expected to pay (IRS Rev. Proc. 2026-26): [from, to, % at from, % at to], in poverty lines.
+    helpBands: [[1, 1.33, 2.15, 2.15], [1.33, 1.5, 3.23, 4.3], [1.5, 2, 4.3, 6.78], [2, 2.5, 6.78, 8.66], [2.5, 3, 8.66, 10.22], [3, 4, 10.22, 10.22]]
+  };
+  // The federal age curve marketplace plans must use, from 21 (1.000) to 64 (3.000).
+  var AGE_CURVE = [1, 1, 1, 1, 1.004, 1.024, 1.048, 1.087, 1.119, 1.135, 1.159, 1.183, 1.198, 1.214, 1.222, 1.23, 1.238, 1.246, 1.262, 1.278, 1.302, 1.325,
+    1.357, 1.397, 1.444, 1.5, 1.563, 1.635, 1.706, 1.786, 1.865, 1.952, 2.04, 2.135, 2.23, 2.333, 2.437, 2.548, 2.603, 2.714, 2.81, 2.873, 2.952, 3];
   var DEFAULTS = {
     hasPartner: true,
     currentAge: 55, retireAge: 65, endAge: 92, spouseAge: 53, spouseRetireAge: 65,
@@ -65,6 +86,12 @@
     // V20.4: health costs after 65 start at what a typical person pays, marked as an example. From V20.0 to V20.3 it was the
     // Part B premium ALONE, and most people left it there.
     healthcare: 8000, healthcare65: HEALTH65.typical, healthcareInflation: 5.0,         // healthcare = pre-65, annual/person
+    // V20.5: a cost for each person, from the plan that covers them. healthEach false = the two amounts above, for both people:
+    // every plan from before V20.5 until its owner answers, and the sample. While it's true those two only mirror the averages, so
+    // that V20.4 would open the plan close to where it was. null = Compass's estimate; a number is the person's own.
+    healthEach: false, healthPlan: 'ask', spouseHealthPlan: 'ask', health65Plan: 'auto', spouseHealth65Plan: 'auto',
+    healthLevel: 'typical', spouseHealthLevel: 'typical', healthBefore: null, spouseHealthBefore: null,
+    healthFrom65: null, spouseHealthFrom65: null, healthIncome: null,
     enableSpendingReduction: false, spendingReductionAge: 75, spendingReductionPercent: 20,
 
     ssBenefit: 33600, ssClaimAge: 67, spouseSS: 22800, spouseClaimAge: 67,  // annual
@@ -136,14 +163,19 @@
     bracketGrowth: [0, 20], stateTaxRate: [0, 60], taxableGainRatio: [0, 100],
     guardrailCeiling: [0, 30], guardrailFloor: [0, 30], guardrailAdjustment: [0, 100],
     guardrailMinSpending: [50, 100],
-    spendingReductionPercent: [0, 100], numPaths: [500, 10000]
+    spendingReductionPercent: [0, 100], numPaths: [500, 10000],
+    healthBefore: [0, 60000], spouseHealthBefore: [0, 60000], healthFrom65: [0, 60000], spouseHealthFrom65: [0, 60000], healthIncome: [0, 1000000]   // V20.5
   };
   var ENUMS = {
     savingsDest: ['pretax', 'roth', 'split'], spouseSavingsDest: ['pretax', 'roth', 'split'],
     employerContributionDest: ['pretax', 'roth'], spouseEmployerContributionDest: ['pretax', 'roth'],
     housingType: ['own', 'rent'], paymentIncludes: ['yes', 'no', 'ask'],   // V20.4
     partTimeType: ['work', 'other'], spousePartTimeType: ['work', 'other'],   // V20.0 (S2)
-    rule55: ['all', 'part', 'no', 'unsure'], spouseRule55: ['all', 'part', 'no', 'unsure']   // V20.0 (S4)
+    rule55: ['all', 'part', 'no', 'unsure'], spouseRule55: ['all', 'part', 'no', 'unsure'],   // V20.0 (S4)
+    // V20.5: whose plan covers a person until 65. 'partner' = the other person's plan; 'own' = one they buy.
+    healthPlan: ['ask', 'military', 'retiree', 'job', 'partner', 'own', 'unsure'], spouseHealthPlan: ['ask', 'military', 'retiree', 'job', 'partner', 'own', 'unsure'],
+    health65Plan: ['auto', 'advantage', 'medigap', 'military', 'retiree', 'partner'], spouseHealth65Plan: ['auto', 'advantage', 'medigap', 'military', 'retiree', 'partner'],
+    healthLevel: ['less', 'typical', 'more'], spouseHealthLevel: ['less', 'typical', 'more']
   };
   var V20_ADDED_KEYS = ['partTimeType', 'spousePartTimeType', 'jobNoSS', 'spouseJobNoSS',
     'rule55', 'rule55Amount', 'spouseRule55', 'spouseRule55Amount'];
@@ -152,7 +184,9 @@
   // old sample, and an explicit $0 post-65 health cost on it is the user's own value.
   // V20.3: settings added after a sample could already be stored. The sample checks below skip one that is missing; a
   // stored sample is still the sample, and normalizeParams gives it the new setting's sample value.
-  var LATER_KEYS = ['coverPartner', 'paymentIncludes'];
+  var HEALTH_KEYS = ['healthEach', 'healthPlan', 'spouseHealthPlan', 'health65Plan', 'spouseHealth65Plan', 'healthLevel', 'spouseHealthLevel',
+    'healthBefore', 'spouseHealthBefore', 'healthFrom65', 'spouseHealthFrom65', 'healthIncome'];   // V20.5
+  var LATER_KEYS = ['coverPartner', 'paymentIncludes'].concat(HEALTH_KEYS);
   function laterAndAbsent(raw, k) { return LATER_KEYS.indexOf(k) !== -1 && raw[k] === undefined; }
   // An untouched V20.1/V20.2 sample: every setting present and equal to the sample's, except those.
   function isStoredSample(raw) {
@@ -226,7 +260,11 @@
         var allowed = ENUMS[k];
         if (allowed && allowed.indexOf(v) === -1) { out[k] = dv; notes.push(k); }
         else out[k] = String(v);
-      } else { out[k] = dv; }
+      } else {                                                    // V20.5: null, or an amount of the person's own
+        var own = v === null || v === '' ? NaN : Number(v);
+        out[k] = isFinite(own) ? Math.max(RANGES[k][0], Math.min(RANGES[k][1], own)) : null;
+        if (v !== null && out[k] !== v) notes.push(k);
+      }
     });
     // V20.0 (S7): an UNTOUCHED V19.22 sample (every pre-V20 setting equal to the old sample, with
     // the old $0 post-65 health cost) is upgraded to the new sample, so it is still recognized as the
@@ -259,6 +297,13 @@
     if (raw.salaryGrowth === undefined) out.salaryGrowth = Math.min(out.inflation, 10);
     if (raw.spouseSalaryGrowth === undefined) out.spouseSalaryGrowth = Math.min(out.inflation, 10);
     out.numPaths = Math.round(out.numPaths);   // hard path-count ceiling lives in RANGES above
+    // V20.5: V20.4 reads only these two, for both people. Worked out from the settings above every time, so this is idempotent.
+    if (out.healthEach) {
+      var hc = healthCosts(out), sides = [hc.you, hc.partner].filter(Boolean), early = sides.filter(function (x) { return x.before; });
+      out.healthcare = early.length ? Math.round(early.reduce(function (t, x) { return t + x.before.average; }, 0) / early.length)
+        : out.healthBefore !== null ? out.healthBefore : DEFAULTS.healthcare;      // nobody pays it, so nothing moves
+      out.healthcare65 = Math.round(sides.reduce(function (t, x) { return t + x.after.average; }, 0) / sides.length);
+    }
     return { params: out, changed: notes.length > 0, notes: notes };
   }
 
@@ -323,11 +368,160 @@
     return m && m.paymentIncludes === 'yes' ? Math.max(0, pay - (m.propertyTax || 0) / 12) : pay;
   }
 
+  // ---- V20.5: a health cost for each person, year by year ------------------------------------------------
+  // healthCosts(m) works out what each person pays in every year of the plan, in today's dollars. It is worked out again whenever
+  // anything changes (a later retirement age, a partner who keeps working), so no screen ever holds a stale amount.
+  //   { you, partner: { before, after, byYear, add }, early, open, unsure, buying }
+  // before is null for someone who retires at 65 or later. before / after: { average, typed, phases: [{ from, to, kind, amount, first, last }] },
+  // ages from..to of that person, `to` not included. byYear has one amount for each year of the plan (engine.js healthByYear).
+  // high = the "if your health costs run high" amounts.
+  var HEALTH_YEARS = 95;                         // from anyone's current age to past the oldest age a plan can reach
+  function healthPeople(m) {
+    var mine = { age: m.currentAge, retire: m.retireAge, plan: m.healthPlan, plan65: m.health65Plan, level: m.healthLevel, before: m.healthBefore, from65: m.healthFrom65 };
+    return m.hasPartner ? [mine, { age: m.spouseAge, retire: m.spouseRetireAge, plan: m.spouseHealthPlan, plan65: m.spouseHealth65Plan, level: m.spouseHealthLevel,
+      before: m.spouseHealthBefore, from65: m.spouseHealthFrom65 }] : [mine];
+  }
+  // Who stops work before 65 and needs cover until then: a list of 0 (you) and 1 (your partner).
+  function healthEarly(m) { return healthPeople(m).map(function (p, i) { return p.retire < 65 ? i : -1; }).filter(function (i) { return i !== -1; }); }
+  function buyPremium(age) { return HEALTH.buyAt40 / 1.278 * AGE_CURVE[Math.max(0, Math.min(43, age - 21))] * 12; }
+  // What covers person i in year y of the plan.
+  function healthKind(ppl, i, y) {
+    var p = ppl[i], q = ppl[1 - i], age = p.age + y, qAge = q ? q.age + y : 0, qWorks = !!q && qAge < q.retire;
+    if (age >= 65) {
+      if (p.from65 !== null) return 'typed';
+      var pick = p.plan65;
+      if (pick === 'auto') pick = p.plan === 'military' || p.plan === 'retiree' ? p.plan : p.plan === 'partner' && q && (q.plan === 'military' || q.plan === 'retiree') ? (q.plan === 'military' ? 'military' : 'partner') : 'advantage';
+      if (pick === 'partner' && !q) pick = 'advantage';
+      if (pick !== 'partner') return pick + '65';
+      // A teacher's retiree plan can't cover a spouse until the teacher has retired. Medicare can.
+      return qWorks ? 'advantage65' : qAge >= 65 ? 'spouse65' : 'spouse65early';
+    }
+    if (p.before !== null) return 'typed';
+    if (p.plan === 'military') return 'military';
+    if (p.plan === 'retiree') return 'retiree';
+    if (p.plan === 'job') return 'ended';                            // a job's plan stops when they do
+    if (p.plan === 'own') return 'own';
+    if (p.plan !== 'partner' || !q) return 'guess';
+    if (q.plan === 'military') return 'military';
+    if (q.plan === 'retiree') return qWorks ? 'job' : qAge >= 65 ? 'spouseLate' : 'spouse';
+    if (q.plan === 'job') return qWorks ? 'job' : 'ended';
+    return 'guess';
+  }
+  function healthPremium(kind, age) {
+    var H = HEALTH, B = PART_B.annual;
+    return kind === 'military' ? H.military : kind === 'retiree' ? H.teacher : kind === 'spouse' ? H.teacherSpouse : kind === 'spouseLate' ? H.teacherSpouse65 : kind === 'job' ? H.job
+      : kind === 'military65' ? B : kind === 'medigap65' ? B + H.medigap : kind === 'retiree65' ? B + H.teacher65 : kind === 'spouse65' ? B + H.teacherSpouse65
+      : kind === 'spouse65early' ? B + H.teacherSpouse : kind === 'advantage65' ? B + H.advantage : buyPremium(age);
+  }
+  // What a household with this income is expected to pay a year for the benchmark plan, or null when there is no help.
+  function helpShare(income, size) {
+    var x = income / HEALTH.poverty[size - 1];
+    for (var i = 0; i < HEALTH.helpBands.length; i++) {
+      var b = HEALTH.helpBands[i];
+      if (x >= b[0] && (x < b[1] || (b[1] === 4 && x === 4))) return income * (b[2] + (b[3] - b[2]) * (x - b[0]) / (b[1] - b[0])) / 100;
+    }
+    return null;
+  }
+  function healthHelpLimit(m) { return HEALTH.poverty[m.hasPartner ? 1 : 0] * 4; }
+  function healthCosts(m, high) {
+    var ppl = healthPeople(m), end = planEndAge(m), cap = m.healthEach && m.healthIncome !== null ? helpShare(m.healthIncome, ppl.length) : null;
+    var bump = function (p, military) { var b = military ? HEALTH.militaryBills : HEALTH.bills; return p.level === 'more' ? b.most - b.more : b.more - b[p.level]; };
+    var out = ppl.map(function (p, i) {
+      var byYear = [], rows = [];
+      for (var y = 0; y < HEALTH_YEARS; y++) {
+        var age = p.age + y, kind, amount;
+        if (!m.healthEach) { kind = 'plan'; amount = age < 65 ? m.healthcare : m.healthcare65; }
+        else {
+          kind = healthKind(ppl, i, y);
+          if (kind === 'typed') amount = age < 65 ? p.before : p.from65;
+          else {
+            var premium = healthPremium(kind, age);
+            if (cap !== null && age < 65 && (kind === 'own' || kind === 'ended')) {      // help covers the household's plans together
+              var all = 0;
+              for (var k = 0; k < ppl.length; k++) if (ppl[k].age + y < 65 && ppl[k].age + y >= ppl[k].retire && /^(own|ended)$/.test(healthKind(ppl, k, y))) all += buyPremium(ppl[k].age + y);
+              if (all > cap) premium = premium * cap / all;
+            }
+            amount = Math.round((premium + (/^military/.test(kind) ? HEALTH.militaryBills : HEALTH.bills)[p.level]) / 100) * 100;
+          }
+        }
+        if (high) amount += bump(p, /^military/.test(kind));
+        byYear.push(age < p.retire ? 0 : amount);                    // nobody pays while they still work: their job's plan does
+        if (age >= p.retire && y < end - m.currentAge) rows.push({ age: age, kind: kind, amount: amount });
+      }
+      var part = function (from65) {
+        var list = rows.filter(function (r) { return (r.age >= 65) === from65; }), phases = [];
+        if (!list.length) return null;
+        list.forEach(function (r) {
+          var last = phases[phases.length - 1];
+          if (last && last.kind === r.kind) { last.to = r.age + 1; last.last = r.amount; last.sum += r.amount; } else phases.push({ from: r.age, to: r.age + 1, kind: r.kind, first: r.amount, last: r.amount, sum: r.amount });
+        });
+        phases.forEach(function (f) { f.amount = Math.round(f.sum / (f.to - f.from) / 100) * 100; if (f.first === f.last) f.amount = f.first; delete f.sum; });
+        return { average: Math.round(list.reduce(function (t, r) { return t + r.amount; }, 0) / list.length), typed: list[0].kind === 'typed', phases: phases };
+      };
+      var after = part(true) || { average: byYear[HEALTH_YEARS - 1], typed: p.from65 !== null, phases: [] };
+      return { before: part(false), after: after, byYear: byYear, add: { before: bump(p, !!m.healthEach && /^military/.test(p.before === null ? healthKind(ppl, i, Math.max(0, p.retire - p.age)) : '')),
+        after: bump(p, !!m.healthEach && /^military/.test(healthKind(ppl, i, HEALTH_YEARS - 1))) } };
+    });
+    var early = healthEarly(m), guess = m.healthEach ? early.filter(function (i) { return healthKind(ppl, i, ppl[i].retire - ppl[i].age) === 'guess'; }) : [];
+    var said = function (i) { return ppl[i].plan === 'unsure' || (ppl[i].plan === 'partner' && !!ppl[1 - i] && ppl[1 - i].plan === 'unsure'); };
+    return { you: out[0], partner: out[1] || null, early: early,
+      open: guess.filter(function (i) { return !said(i); }), unsure: guess.filter(said),        // no answer yet; answered "not sure yet"
+      buying: early.filter(function (i) { var b = out[i].before; return !!m.healthEach && !!b && b.phases.some(function (f) { return f.kind === 'own' || f.kind === 'ended'; }); }) };
+  }
+  // The two amounts of a plan from before V20.5, moved into the settings for each person without changing one of them.
+  function healthSplit(p, fresh) {
+    if (p.healthEach) return p;
+    var same = p.healthcare65 === HEALTH65.typical || p.healthcare65 === HEALTH65.medigap, after = same ? null : p.healthcare65, plan65 = p.healthcare65 === HEALTH65.medigap ? 'medigap' : 'auto';
+    var before = fresh && p.healthcare === DEFAULTS.healthcare ? null : p.healthcare;                       // a new plan's example, not a number of theirs
+    return Object.assign({}, p, { healthEach: true, healthPlan: 'ask', spouseHealthPlan: 'ask', health65Plan: plan65, spouseHealth65Plan: plan65, healthBefore: before, spouseHealthBefore: before,
+      healthFrom65: after, spouseHealthFrom65: after });
+  }
+  // The answer to "Will one plan cover you both until 65?", as the questions give it: who = 'me' | 'partner' (whose plan it is), 'buy',
+  // 'sep' (a plan each) or 'unsure'; kinds = the kind of plan each person holds. healthAsked reads it back from a plan (null = not answered).
+  function healthAsked(m) {
+    var early = healthEarly(m), ppl = healthPeople(m), c = healthCosts(m);
+    if (!m.healthEach || !early.length || c.open.length || early.every(function (i) { return ppl[i].before !== null && ppl[i].plan === 'ask'; })) return null;
+    var kinds = ppl.map(function (p) { return p.plan === 'partner' || p.plan === 'ask' ? null : p.plan; }), i = early[0], p = ppl[i].plan;
+    if (ppl.length === 1) return { who: 'sep', kinds: kinds };
+    if (early.length === 1) return { who: p === 'partner' ? (i ? 'me' : 'partner') : p === 'own' ? 'buy' : p === 'unsure' ? 'unsure' : i ? 'partner' : 'me', kinds: kinds };
+    if (ppl[1].plan === 'partner') return { who: 'me', kinds: kinds };
+    if (ppl[0].plan === 'partner') return { who: 'partner', kinds: kinds };
+    return { who: ppl[0].plan === ppl[1].plan && (p === 'own' || p === 'unsure') ? (p === 'own' ? 'buy' : 'unsure') : 'sep', kinds: kinds };
+  }
+  function healthAnswer(m, who, kinds) {
+    var early = healthEarly(m), was = healthSplit(m), out = Object.assign({}, was), names = ['healthPlan', 'spouseHealthPlan'], two = !!m.hasPartner;
+    var plans = [0, 1].map(function (i) {
+      var on = early.indexOf(i) !== -1;
+      return who === 'sep' ? (on ? kinds[i] : null) || 'ask' : who === 'buy' || who === 'unsure' ? (on ? (who === 'buy' ? 'own' : 'unsure') : 'ask') : (who === 'me' ? 0 : 1) === i ? kinds[i] : on ? 'partner' : 'ask';
+    });
+    out.healthPlan = plans[0]; if (two) out.spouseHealthPlan = plans[1];
+    [['healthBefore', 'healthFrom65', 'health65Plan'], ['spouseHealthBefore', 'spouseHealthFrom65', 'spouseHealth65Plan']].slice(0, two ? 2 : 1).forEach(function (k, i) {
+      // Someone's own numbers stay unless the plan they were for has changed. The two amounts of an older plan make way for the new costs.
+      if (!m.healthEach || out[names[i]] !== was[names[i]]) out[k[0]] = null;
+      var auto = function (p) { return healthKind(healthPeople(Object.assign({}, p, { healthFrom65: null, spouseHealthFrom65: null, health65Plan: 'auto', spouseHealth65Plan: 'auto' })), i, HEALTH_YEARS - 1); };
+      if (!m.healthEach) { out[k[1]] = null; if (auto(out) !== 'advantage65') out[k[2]] = 'auto'; }
+      else if (auto(out) !== auto(was)) { out[k[1]] = null; out[k[2]] = 'auto'; }
+    });
+    if (!m.healthEach || !healthCosts(out).buying.length) out.healthIncome = null;
+    return out;
+  }
+  // A plan being entered for the first time gets a cost for each person from its first edit on, so someone who then types 60 is asked
+  // who covers them instead of being given $8,000. Only while nobody stopped before 65 (prev), when it can't move the score.
+  // Try Changes starts from the same plan (healthNewBase), so what it shows is what publishing gives.
+  function healthNewBase(p) { return healthEarly(p).length ? p : healthSplit(p, true); }
+  function healthForNew(prev, next) {
+    var out = healthEarly(prev).length ? next : healthSplit(next, true);
+    if (!out.healthEach) return out;                                               // edited back to the sample: it is the sample again
+    var plain = normalizeParams(out).params, sample = Object.keys(DEFAULTS).every(function (k) { return k === 'healthEach' || plain[k] === DEFAULTS[k]; });
+    return sample ? Object.assign({}, out, { healthEach: false }) : out;
+  }
+
   // ---- Map mockup params -> real engine params (collectInputs() shape) ----------
   // Real engine stores rates/allocations as FRACTIONS and income as ANNUAL dollars.
   function mapToReal(m, numPaths) {
     var partner = !!m.hasPartner;
     var inflFrac = (m.inflation || 0) / 100;
+    var costs = m.healthEach ? healthCosts(m) : null;                              // V20.5
     return {
       numPaths: numPaths,
       currentAge: m.currentAge, retireAge: m.retireAge, endAge: planEndAge(m),   // V20.3
@@ -411,6 +605,7 @@
 
       healthcarePre65: m.healthcare || 0, healthcare65: m.healthcare65 || 0,
       healthcareInflation: (m.healthcareInflation != null ? m.healthcareInflation : 5) / 100,
+      healthByYear: costs ? costs.you.byYear : null, spouseHealthByYear: costs && costs.partner ? costs.partner.byYear : null,   // V20.5
 
       stockAllocation: (m.stockAllocation || 0) / 100,
       enableGlidePath: !!m.enableGlidePath,
@@ -937,6 +1132,11 @@
   function survivorReal(real, c, m) {
     return Object.assign({}, real, lifelongIncome(m, true) ? { spousePartTimeEndAge: FOR_LIFE } : {}, { endAge: c.endAge, survivorWho: c.who, survivorAge: c.age, survivorSpending: SURVIVOR.spending / 100, survivorPension: SURVIVOR.pension / 100 });
   }
+  // V20.5: the same plan with the bills that people with a lot of care pay, every year, for each person.
+  function healthHighReal(real, m) {
+    var c = healthCosts(m, true);
+    return Object.assign({}, real, { healthByYear: c.you.byYear, spouseHealthByYear: c.partner ? c.partner.byYear : null });
+  }
   function ssCutReal(real) { return Object.assign({}, real, { ssCutPercent: SS_CUT.percent / 100, ssCutYear: SS_CUT.year }); }
   function hasSocialSecurity(m) { return (m.ssBenefit || 0) > 0 || (!!m.hasPartner && (m.spouseSS || 0) > 0); }
 
@@ -1262,7 +1462,7 @@
       } else out.noAdjust = null;
       if (progressive && !tok.cancelled) onDone(Object.assign({}, out, { sensitivity: null, whatIf: null, partial: true }));
       // V20.3: the "what if" rows, on the same market paths as the score. The harder of the two deaths shows.
-      var whatIf = { base: base.successRate, survivor: null, ssCut: null };
+      var whatIf = { base: base.successRate, survivor: null, ssCut: null, health: null };
       var cases = survivorCases(m);
       for (var ci = 0; ci < cases.length; ci++) {
         var sRes = await runPathsAsync(survivorReal(real, cases[ci], m), tok), sExact = successExactOf(sRes, goal);
@@ -1275,6 +1475,8 @@
         var cRes = await runPathsAsync(ssCutReal(real), tok);
         whatIf.ssCut = { percent: SS_CUT.percent, year: SS_CUT.year, rate: successOf(cRes, goal), exact: successExactOf(cRes, goal) };
       }
+      var hRes = await runPathsAsync(healthHighReal(real, m), tok);                 // V20.5
+      whatIf.health = { rate: successOf(hRes, goal), exact: successExactOf(hRes, goal) };
       out.whatIf = whatIf;
       if (progressive && !tok.cancelled) onDone(Object.assign({}, out, { sensitivity: null, partial: true }));
       // RC1 (F2a, F2c): each "what if" changes ONE assumption from the current plan. Material when the
@@ -1410,6 +1612,7 @@
     PART_B: PART_B, upgradeEarlierSample: upgradeEarlierSample,       // V20.1
     loanPart: loanPart, HEALTH65: HEALTH65, SAMPLE_MARK: SAMPLE_MARK, EARLIER_SAMPLE_HEALTH65: EARLIER_SAMPLE_HEALTH65,   // V20.4
     planEndAge: planEndAge, lifelongIncome: lifelongIncome, spousalTopUp: spousalTopUp,               // V20.3
-    SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases  // V20.3
+    SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases,  // V20.3
+    HEALTH: HEALTH, HEALTH_KEYS: HEALTH_KEYS, healthCosts: healthCosts, healthSplit: healthSplit, healthForNew: healthForNew, healthNewBase: healthNewBase, healthAsked: healthAsked, healthAnswer: healthAnswer, healthHelpLimit: healthHelpLimit   // V20.5
   };
 })();

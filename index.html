@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Compass &middot; The Retirement Issue &middot; V20.4</title>
+  <title>Compass &middot; The Retirement Issue &middot; V20.5</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -46,22 +46,22 @@
   </script>
 
   <!-- Real engine adapter: defines window.MockEngine and loads engine.js (math) after DOMContentLoaded -->
-  <script src="cover-app/real-engine.js?v=20.4"></script>
+  <script src="cover-app/real-engine.js?v=20.5"></script>
 </head>
 <body>
   <div id="root"></div>
 
   <!-- The mockup design components (the exact handoff UI) -->
-  <script src="cover-app/numeric-entry.js?v=20.4"></script>
+  <script src="cover-app/numeric-entry.js?v=20.5"></script>
   <!-- V19.19: pure staleness/field-write-back helpers (window.PlanRefresh). Plain JS, not
        Babel, so the node test suite can require() the same file the browser runs. -->
-  <script src="cover-app/plan-refresh.js?v=20.4"></script>
-  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.4"></script>
-  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.4"></script>
-  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.4"></script>
-  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.4"></script>
-  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.4"></script>
-  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.4"></script>
+  <script src="cover-app/plan-refresh.js?v=20.5"></script>
+  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.5"></script>
+  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.5"></script>
+  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.5"></script>
+  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.5"></script>
+  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.5"></script>
+  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.5"></script>
 
   <!-- App shell: one shared params state across all screens; nav switches screens -->
   <script type="text/babel">
@@ -121,6 +121,7 @@
       // Previously the form kept a raw, self-contradictory value (e.g. current age 65 while
       // retirement age still showed 65) while the engine silently used a corrected 66.
       const [adjustNote, setAdjustNote] = useState(null);
+      const isOwnPlan = (p) => !!p && JSON.stringify(p) !== JSON.stringify(window.MockEngine.DEFAULTS);
       // V20.1: true when something is stored but couldn't be opened. It is then left alone (see the first
       // write below) instead of being replaced by the sample.
       const unreadable = React.useRef(false);
@@ -175,7 +176,10 @@
           let next = (typeof updater === 'function') ? updater(prev) : updater;
           // V20.3: in a new plan, last year's wages follow the salary while the two still match, as in "Update my
           // numbers". Otherwise the example's $145,000 stayed behind a $90,000 salary.
-          if (touchedRef.current && !startingNew.current && !(window.CompassIO || {})._justLoaded) next = window.PlanRefresh.syncPriorWages(prev, next);
+          const same = !startingNew.current && !(window.CompassIO || {})._justLoaded;     // an edit, not a different plan
+          if (touchedRef.current && same) next = window.PlanRefresh.syncPriorWages(prev, next);
+          // V20.5: in a new plan each person gets a health cost of their own from the first edit on (see MockEngine.healthForNew).
+          if (same && (touchedRef.current || !isOwnPlan(prev)) && window.MockEngine.healthForNew) next = window.MockEngine.healthForNew(prev, next);
           const norm = window.MockEngine.normalizeParams(next);
           setAdjustNote((norm.notes && norm.notes.length) ? norm.notes.slice() : null);
           // V19.20: a just-loaded file (CompassIO.parsePlan sets _justLoaded on every
@@ -199,7 +203,6 @@
       // Welcome launch screen shows on every load. hasSession = a personalized
       // saved plan already exists (saved params differ from the defaults).
       const [started, setStarted] = useState(false);
-      const isOwnPlan = (p) => !!p && JSON.stringify(p) !== JSON.stringify(window.MockEngine.DEFAULTS);
       const [hasSession, setHasSession] = useState(() => { try { return isOwnPlan(readStored()); } catch (e) { return false; } });
       // V19.19: null means "we have no idea when this plan was last touched" — true for every
       // plan stored before this release, and the Welcome screen has copy for that state.
@@ -374,7 +377,7 @@
       if (window.CompassIO) { window.CompassIO._examples = examples.map(x => x.key);   // goes into a saved file, beside the plan
         window.CompassIO._current = params; window.CompassIO._own = own; }           // V20.4: so Load can ask before replacing it
       const plan = {
-        left, isSample: !own, saveOk, changed,
+        left, isSample: !own, saveOk, changed, isNew: !own || !!touched,   // V20.5 (isNew)
         isExample: (k) => examples.some(x => x.key === k),
         kept, keep: (k, v) => { const next = { ...kept, [k]: v }; setKept(next); storeOrDrop(KEPT_KEY, next); },
         confirm: (k) => { if (touchedRef.current) storeTouched(touchedRef.current.concat([k])); },
