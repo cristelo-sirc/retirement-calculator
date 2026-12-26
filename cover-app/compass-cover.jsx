@@ -897,8 +897,8 @@ function cvHealthOpenText(params) {
   if (!who.length) return null;
   var both = who.length === 2, you = who.indexOf(0) !== -1, name = both ? 'both of you' : you ? 'you' : 'your partner';
   return { kicker: c.open.length ? 'One question is still open' : 'You\u2019re not sure about coverage before 65', button: c.open.length ? 'Answer it' : 'Change my answer',
-    text: 'Whose plan will cover ' + (both ? 'you both' : name) + ' until Medicare starts at 65? For now this score counts the full price of buying a plan for ' + name + '. Most other plans cost less, so the score may be higher once you know. If you do buy one, there can be help with the price at incomes up to ' + window.MockEngine.formatCurrency(window.MockEngine.healthHelpLimit(params)) + ' a year.' +
-      (c.open.length ? '' : ' To find out, ask the employer whether the plan can go on after work stops. If it can\u2019t, most people buy one at HealthCare.gov.') };
+    text: 'Whose plan will cover ' + (both ? 'you both' : name) + ' until Medicare starts at 65? For now this score counts the full price of buying a plan for ' + name + '. Most other plans cost less, so the score may be higher once you know.' +
+      (c.open.length ? '' : ' To find out, ask the employer whether the plan can go on after work stops. If it can\u2019t, most people buy one at HealthCare.gov.') + ' If you do buy one, there can be help with the price at incomes up to ' + window.MockEngine.formatCurrency(window.MockEngine.healthHelpLimit(params)) + ' a year.' };
 }
 window.cvHealthOpenText = cvHealthOpenText;
 // Try Changes: an earlier age brings in the price of buying a plan, and the score alone wouldn't say why it fell so far.
