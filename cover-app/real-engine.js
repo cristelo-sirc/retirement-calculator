@@ -261,7 +261,7 @@
         if (allowed && allowed.indexOf(v) === -1) { out[k] = dv; notes.push(k); }
         else out[k] = String(v);
       } else {                                                    // V20.5: null, or an amount of the person's own
-        var own = v === null || v === '' ? NaN : Number(v);
+        var own = typeof v === 'number' || (typeof v === 'string' && v.trim()) ? Number(v) : NaN;
         out[k] = isFinite(own) ? Math.max(RANGES[k][0], Math.min(RANGES[k][1], own)) : null;
         if (v !== null && out[k] !== v) notes.push(k);
       }
@@ -382,7 +382,11 @@
       before: m.spouseHealthBefore, from65: m.spouseHealthFrom65 }] : [mine];
   }
   // Who stops work before 65 and needs cover until then: a list of 0 (you) and 1 (your partner).
-  function healthEarly(m) { return healthPeople(m).map(function (p, i) { return p.retire < 65 ? i : -1; }).filter(function (i) { return i !== -1; }); }
+  // Someone the plan ends for before they stop never pays anything, so they aren't asked.
+  function healthEarly(m) {
+    var years = planEndAge(m) - m.currentAge;
+    return healthPeople(m).map(function (p, i) { return p.retire < 65 && p.retire - p.age < years ? i : -1; }).filter(function (i) { return i !== -1; });
+  }
   function buyPremium(age) { return HEALTH.buyAt40 / 1.278 * AGE_CURVE[Math.max(0, Math.min(43, age - 21))] * 12; }
   // What covers person i in year y of the plan.
   function healthKind(ppl, i, y) {
@@ -425,7 +429,7 @@
   function healthHelpLimit(m) { return HEALTH.poverty[m.hasPartner ? 1 : 0] * 4; }
   function healthCosts(m, high) {
     var ppl = healthPeople(m), end = planEndAge(m), cap = m.healthEach && m.healthIncome !== null ? helpShare(m.healthIncome, ppl.length) : null;
-    var bump = function (p, military) { var b = military ? HEALTH.militaryBills : HEALTH.bills; return p.level === 'more' ? b.most - b.more : b.more - b[p.level]; };
+    var bump = function (p, military) { var b = military ? HEALTH.militaryBills : HEALTH.bills, level = m.healthEach ? p.level : 'typical'; return level === 'more' ? b.most - b.more : b.more - b[level]; };
     var out = ppl.map(function (p, i) {
       var byYear = [], rows = [];
       for (var y = 0; y < HEALTH_YEARS; y++) {
@@ -502,15 +506,19 @@
       if (!m.healthEach) { out[k[1]] = null; if (auto(out) !== 'advantage65') out[k[2]] = 'auto'; }
       else if (auto(out) !== auto(was)) { out[k[1]] = null; out[k[2]] = 'auto'; }
     });
+    // Answered alone: a partner added later is asked, instead of inheriting this person's old amount as a number "of their own".
+    if (!two && !m.healthEach) Object.assign(out, { spouseHealthPlan: 'ask', spouseHealthBefore: null, spouseHealthFrom65: null, spouseHealth65Plan: 'auto' });
     if (!m.healthEach || !healthCosts(out).buying.length) out.healthIncome = null;
     return out;
   }
   // A plan being entered for the first time gets a cost for each person from its first edit on, so someone who then types 60 is asked
   // who covers them instead of being given $8,000. Only while nobody stopped before 65 (prev), when it can't move the score.
   // Try Changes starts from the same plan (healthNewBase), so what it shows is what publishing gives.
-  function healthNewBase(p) { return healthEarly(p).length ? p : healthSplit(p, true); }
-  function healthForNew(prev, next) {
-    var out = healthEarly(prev).length ? next : healthSplit(next, true);
+  // kept = the amount before 65 the person has said is right ("$8,000 is right for us"), which stays theirs.
+  function healthNewBase(p, kept) { return healthEarly(p).length ? p : healthSplit(p, kept !== p.healthcare); }
+  function healthForNew(prev, next, kept) {
+    if (next.healthEach && !prev.healthEach) return next;                          // they asked for a cost each
+    var out = healthEarly(prev).length ? next : healthSplit(next, kept !== next.healthcare);
     if (!out.healthEach) return out;                                               // edited back to the sample: it is the sample again
     var plain = normalizeParams(out).params, sample = Object.keys(DEFAULTS).every(function (k) { return k === 'healthEach' || plain[k] === DEFAULTS[k]; });
     return sample ? Object.assign({}, out, { healthEach: false }) : out;
@@ -846,6 +854,7 @@
         detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge + (endMoved ? ' (also extends the plan to age ' + planEndAge(mDelay) + ')' : ''),
         note: 'at ' + delayedRet, rate: r1, delta: r1 - base, endAgeMovedTo: endMoved ? mDelay.endAge : null });
       combinedPatch.retireAge = delayedRet;
+      combinedPatch.healthByYear = realDelay.healthByYear; combinedPatch.spouseHealthByYear = realDelay.spouseHealthByYear;   // V20.5: two more years on a job's plan
       if (endMoved) combinedPatch.endAge = planEndAge(mDelay);   // V20.3
     }
 
