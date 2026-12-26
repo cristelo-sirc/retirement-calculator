@@ -195,7 +195,10 @@
           if (io._justLoaded) {
             io._justLoaded = false; rec = null; clearWizardPosition();
             storeTouched(io._pendingTouched || null); storeChanged(io._pendingChanged || []); io._pendingChanged = io._pendingTouched = null;   // V20.3
-          } else if (startingNew.current) { startingNew.current = false; storeTouched([]); storeChanged([]); }
+          } else if (startingNew.current) {
+            startingNew.current = false; storeTouched([]); storeChanged([]);
+            keptRef.current = {}; setKept({}); storeOrDrop(KEPT_KEY, null);       // V20.5: "$8,000 is right for us" was said about the old plan
+          }
           else {
             const list = window.PlanRefresh.touch(touchedRef.current, prev, norm.params, window.MockEngine.DEFAULTS);
             if (list !== touchedRef.current) storeTouched(list);
@@ -272,7 +275,7 @@
       // whole plan over the other's changes. Checked when the other tab saves and again whenever this tab comes
       // back into view (phones pause background tabs, which then never hear the first signal).
       const lastText = React.useRef(null);
-      const fromOtherTab = React.useRef(false);
+      const fromOtherTab = React.useRef(null);
       useEffect(() => {
         const sync = () => {
           try {
@@ -281,7 +284,7 @@
             const theirs = readStored();
             if (!theirs) return;
             lastText.current = text;
-            fromOtherTab.current = true;                 // adopting is not an edit: nothing is written or re-dated
+            fromOtherTab.current = theirs;               // adopting is not an edit: nothing is written or re-dated
             const rec = JSON.parse(localStorage.getItem(RETIRE_MOVE_KEY) || 'null');
             retireMoveRef.current = rec; setRetireMove(rec);
             setSavedAt(localStorage.getItem(STAMP_KEY) || null);
@@ -289,7 +292,9 @@
             touchedRef.current = window.PlanRefresh.readTouched(localStorage.getItem(TOUCHED_KEY)); setTouched(touchedRef.current);   // V20.3
             setWelcomeScore(null);
             setHasSession(isOwnPlan(theirs));
-            if (window.CompassIO) window.CompassIO._healthBefore = null;   // V20.5
+            // V20.5: "Put them back" goes when the plan does, not when the same plan comes back from another tab.
+            const io = window.CompassIO, mine = io && io._current;
+            if (io && !(mine && window.MockEngine.HEALTH_KEYS.concat('healthcare', 'healthcare65').every(k => mine[k] === theirs[k]))) io._healthBefore = null;
             setParamsRaw(theirs);
           } catch (e) {}
         };
@@ -317,7 +322,8 @@
           // V20.2: a plan just taken from another tab is already stored, exactly like this.
           // V20.5: and never written back. An open tab on an older version drops the settings it doesn't know, so two tabs could
           // correct each other for ever. The next edit here stores the whole plan.
-          if (fromOtherTab.current) { fromOtherTab.current = false; return; }
+          const adopted = fromOtherTab.current === params; fromOtherTab.current = null;
+          if (adopted) return;                                  // the very plan that was taken: an edit made with it is still stored
           // V20.3: the browser can refuse (storage full or blocked). Say so instead of "Auto-saved".
           try { localStorage.setItem(SAVE_KEY, text); } catch (err) { setSaveOk(false); throw err; }
           setSaveOk(true);

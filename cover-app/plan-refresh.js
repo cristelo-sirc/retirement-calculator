@@ -101,7 +101,7 @@
     if (answers && raw.healthEach === undefined) {
       try {
         var h = JSON.parse(answers);
-        if (h && h.healthEach === true && ['healthcare', 'healthcare65', 'hasPartner'].every(function (k) { return raw[k] === h[k]; })) raw = Object.assign({}, raw, h);
+        if (h && h.healthEach === true && ['healthcare', 'healthcare65', 'hasPartner', 'currentAge', 'spouseAge'].every(function (k) { return raw[k] === h[k]; })) raw = Object.assign({}, raw, h);
       } catch (e) {}
     }
     if (askAgain && raw.paymentIncludes === undefined) raw.paymentIncludes = 'ask';
@@ -109,11 +109,12 @@
     return ME.normalizeParams(raw).params;
   }
 
-  // null when there is nothing worth keeping: no cost for each person, or no answer or amount of theirs in it yet.
+  // null when there is nothing worth keeping: no cost for each person, or nobody who stops before 65 and no answer or amount of theirs. The ages tell this plan from
+  // another one with the same amounts.
   function healthAnswers(p, ME) {
-    if (!p.healthEach || !ME.HEALTH_KEYS.some(function (k) { return k !== 'healthEach' && p[k] !== ME.DEFAULTS[k]; })) return null;
+    if (!p.healthEach || !(ME.healthCosts(p).early.length || ME.HEALTH_KEYS.some(function (k) { return k !== 'healthEach' && p[k] !== ME.DEFAULTS[k]; }))) return null;
     var out = {};
-    ME.HEALTH_KEYS.concat('healthcare', 'healthcare65', 'hasPartner').forEach(function (k) { out[k] = p[k]; });
+    ME.HEALTH_KEYS.concat('healthcare', 'healthcare65', 'hasPartner', 'currentAge', 'spouseAge').forEach(function (k) { out[k] = p[k]; });
     return out;
   }
 
@@ -358,6 +359,8 @@
   function num(v) { return typeof v === 'number' && isFinite(v); }
   function pct(v) { return Number(v).toFixed(1) + '%'; }
   function findConflicts(p) {
+    // Someone the plan ends for before they stop work pays nothing before 65 (real-engine.js healthEarly).
+    function paysBefore65(stop, age) { return num(stop) && stop < 65 && !(num(age) && num(p.endAge) && num(p.currentAge) && stop - age >= planEndAge(p) - p.currentAge); }
     var out = [];
     if (!p || typeof p !== 'object') return out;
     if (p.enablePartTime && num(p.partTimeStartAge) && num(p.partTimeEndAge) &&
@@ -493,12 +496,12 @@
           usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, say so under the box.', keep: true });
     });
     // V20.4: a plan still holding the after-65 figure Compass used to fill in, the Medicare premium alone. The plan keeps it.
-    // (V20.5: once each person has a cost of their own, that amount is only a mirror. See real-engine.js healthEach.)
-    if (!p.healthEach && OLD_HEALTH65.indexOf(p.healthcare65) !== -1) out.push({ id: 'health65Old', field: 'healthcare65',
+    // (V20.5: once each person has a cost of their own, that amount is only a mirror, unless it was carried over as theirs.)
+    if (OLD_HEALTH65.indexOf(p.healthcare65) !== -1 && (!p.healthEach || p.healthFrom65 === p.healthcare65)) out.push({ id: 'health65Old', field: 'healthcare65',
       text: 'Health costs after 65 are ' + usd(p.healthcare65) + ' a person a year. That’s the basic Medicare premium alone, which Compass used to fill in. A typical person pays about ' +
         usd(HEALTH65.typical) + ' in all, or ' + usd(HEALTH65.medigap) + ' with a Medigap supplement.', keep: true });
     // V20.5: and the example before 65, which was never marked as one. Only someone who stops work before 65 pays it.
-    if (!p.healthEach && p.healthcare === OLD_HEALTH && ((num(p.retireAge) && p.retireAge < 65) || (p.hasPartner && num(p.spouseRetireAge) && p.spouseRetireAge < 65)))
+    if (!p.healthEach && p.healthcare === OLD_HEALTH && (paysBefore65(p.retireAge, p.currentAge) || (p.hasPartner && paysBefore65(p.spouseRetireAge, p.spouseAge))))
       out.push({ id: 'healthOld', field: 'healthcare',
         text: 'Health costs before 65 are ' + usd(OLD_HEALTH) + ' a person a year, an example Compass used to fill in. The real cost can be under $1,000 or close to $20,000, depending on who covers you. Say whose plan it will be' +
           (p.hasPartner ? ' and each of you gets a cost that fits.' : ' and you get a cost that fits.'), keep: true });

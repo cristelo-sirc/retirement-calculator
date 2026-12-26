@@ -402,11 +402,12 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`healthForNew(prev, next)` runs at the `setParams` boundary for a new plan only,** and must not move the score of an edit that isn't about health. Try Changes
   uses `healthNewBase`, so a tried score equals the published one.
 - **Unanswered (`ask`) counts the full price** and Results says so (`CoverHealthOpenNote`). It never blocks finishing a plan.
-- **Premium help is opt-in** (`healthIncome` null = none). Never count it by default and never promise it: one dollar over the limit ends it.
+- **Premium help is opt-in** (`healthIncome` null = none). Never count it by default and never promise it: one dollar over the limit ends it. `results.helpPlan` is the income the
+  plan itself makes in those years (a floor: no gains); `cvHelpNote` speaks up on Results when it doesn't fit the typed one.
 - A typed amount (`healthBefore`, `healthFrom65`, and the spouse's) wins over the estimate for that whole stretch. `null` = the estimate; 0 is a real amount.
 - **`compassHealthAnswers`** holds the answers beside the plan (`PlanRefresh.healthAnswers`), because V20.4 drops settings it doesn't know. `readStoredPlan` puts them back only when
-  the plan has no `healthEach` and still holds the same two amounts. Never in the plan or a file. Back it up with the other keys before live testing.
-- **A plan taken from another tab is never written back** (index.html, `fromOtherTab`). Two versions open at once would otherwise correct each other for ever.
+  the plan has no `healthEach` and still holds the same two amounts and ages. Never in the plan or a file. Back it up with the other keys before live testing.
+- **A plan taken from another tab is never written back** (index.html, `fromOtherTab` holds the very object taken). Two versions open at once would otherwise correct each other for ever.
 - Someone the plan ends for before they stop work isn't `early`, and their `before` is null. Guard for null.
 - Anything in `computeMoves` that changes an age must also take that age's `healthByYear` lists.
 - `CompassIO._healthBefore` ("Put them back") lives in memory only and is cleared when a different plan arrives.
@@ -424,7 +425,7 @@ the figures arrive together, then recheck for a late law change in early January
    `PlanRefresh.readStoredPlan` then moves an untouched sample once per browser (`compassSampleYear` holds the mark already applied).
    The guide under the box (`HealthNeeds`) and the cards (`HealthCard`) also type a drug-cost cap and its year.
    **`HEALTH` and `AGE_CURVE` (V20.5)**, each line from the source named beside it: `bills` (Wharton median, brought forward; the other levels
-   are our estimates), `military` (TRICARE costs sheet), `teacher*` (TRS-Care premiums; trs.texas.gov), `job` (MEPS), `buyAt40` (KFF average
+   are our estimates), `military` (TRICARE costs sheet), `teacher*` (TRS-Care premiums; trs.texas.gov), `job` (MEPS), `school` (TRS-ActiveCare Primary, San Antonio region, spouse less employee only; new rates each summer), `buyAt40` (KFF average
    benchmark premium), `advantage`/`medigap` (as in `HEALTH65`), `poverty` (HHS, the year BEFORE coverage), `helpBands` (IRS Rev. Proc.). The age
    curve is federal and rarely moves. Recheck that premium help still ends at four poverty lines. `tests/v20-5.test.js` types these again.
 3. Typed years: three help entries in `retire-ui.jsx` (static text, checked by a test), and two issue labels (desktop page
@@ -684,7 +685,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 483 checks (V20.5). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 488 checks (V20.5). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.
