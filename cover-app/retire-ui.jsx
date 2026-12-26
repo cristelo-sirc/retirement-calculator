@@ -269,7 +269,7 @@ const HC_WHO = { me: 'Yes, mine', partner: 'Yes, my partner\u2019s', buy: 'Yes, 
 const HC_WHO_YOU = { me: 'Mine', partner: 'My partner\u2019s', buy: 'One I\u2019ll buy', unsure: 'Not sure yet' };
 const HC_WHO_THEM = { partner: 'Theirs', me: 'Mine', buy: 'One they\u2019ll buy', unsure: 'Not sure yet' };
 const HC_FULL = 'Compass counts the full price, so your score isn\u2019t too rosy';
-const HC_TRS = 'To get it, Texas asks for at least 10 years of service, plus 30 years or an age and service that add up to 80.';
+const HC_TRS = 'To get it, Texas asks for 30 years of service, or at least 10 years with an age and service that add up to 80.';
 // One plain sentence on what an amount is. f is a stretch of years from MockEngine.healthCosts, you = it's the reader's own.
 function cvHealthLine(f, you, ctx) {
   const bills = ' plus ' + (ctx.level === 'less' ? 'lower' : ctx.level === 'more' ? 'higher' : 'typical') + ' bills', theirs = you ? 'Your partner\u2019s' : 'Your', own = you ? 'your' : 'their';
@@ -296,6 +296,9 @@ function cvHealthLine(f, you, ctx) {
   }
 }
 window.cvHealthLine = cvHealthLine;
+// Is help with the premium really in the costs? Only at an income between the two lines.
+const hcHelped = (p) => { const ME = window.MockEngine; return p.healthIncome !== null && p.healthIncome >= ME.HEALTH.poverty[p.hasPartner ? 1 : 0] && p.healthIncome <= ME.healthHelpLimit(p); };
+window.hcHelped = hcHelped;
 // Under a number of their own: what belongs in it, and the same amount by the month, because premiums are quoted that way.
 function hcOwnHint(value, from65, start) {
   const low = from65 ? window.cvHealth65Note && window.cvHealth65Note(value) : value === 0 ? '$0 means no health costs at all before 65, not even copays.' : undefined;
@@ -357,7 +360,7 @@ function HcRecap({ both, early, who, onChange }) {
 // One person's two costs. set(patch) writes settings of the plan.
 function HealthCard({ params, i, set, compact, onOne, onMove }) {
   const ME = window.MockEngine, c = ME.healthCosts(params), side = i ? c.partner : c.you, you = i === 0, key = (k) => (i ? 'spouse' + k.charAt(0).toUpperCase() + k.slice(1) : k);
-  const plan = params[key('healthPlan')], level = params[key('healthLevel')], ctx = { level: level, plan: plan, help: params.healthIncome !== null && c.buying.indexOf(i) !== -1, first: !!side.before, school: params[i ? 'healthPlan' : 'spouseHealthPlan'] === 'retiree' };
+  const plan = params[key('healthPlan')], level = params[key('healthLevel')], ctx = { level: level, plan: plan, help: hcHelped(params) && c.buying.indexOf(i) !== -1, first: !!side.before, school: params[i ? 'healthPlan' : 'spouseHealthPlan'] === 'retiree' };
   const first = side.before && side.before.phases[0].kind, last = side.after.phases.length ? side.after.phases[side.after.phases.length - 1].kind : 'advantage65';
   const guess = side.before && side.before.phases.some(f => f.kind === 'guess');
   const title = !side.before ? 'Medicare' : guess ? 'Not sure yet' : plan === 'partner' ? (you ? 'On your partner\u2019s plan' : 'On your plan') : plan === 'own' ? (you ? 'Buying your own' : 'Buying their own') : plan === 'ask' ? 'Your own number' : HC_KIND[plan];

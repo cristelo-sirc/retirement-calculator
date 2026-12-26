@@ -257,6 +257,8 @@ test('V20.5 review: help with the premium starts empty, and Results says when it
   const p = answer(EARLY, 'buy'), at = (n) => norm({ ...p, healthIncome: n });
   assert.equal(ME.healthCosts(at(0)).you.before.average, ME.healthCosts(p).you.before.average, 'no income typed: the full price');
   assert.deepEqual(plain(UI.cvHealthNotes(p)), []); assert.deepEqual(plain(UI.cvHealthNotes(at(0))), []); assert.deepEqual(plain(UI.cvHealthNotes(at(90000))), []);
+  const card = ui.match(/const hcHelped = [^\n]*/)[0].replace('const hcHelped = ', 'return '), helped = new Function('window', card)({ MockEngine: ME });
+  assert.deepEqual([p, at(0), at(21639), at(21640), at(86560), at(86561)].map(helped), [false, false, false, true, true, false], 'the card says help only when there is some');
   assert.match(UI.cvHealthNotes(at(60000))[0], /counts help .*\$60,000 a year.*Over \$86,560/);
   assert.match(UI.cvHealthNotes(answer(EARLY, 'partner', null, 'retiree'))[0], /^Your cost stays higher until your partner turns 65/);
 });

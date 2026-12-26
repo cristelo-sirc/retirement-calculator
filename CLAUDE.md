@@ -37,7 +37,7 @@ Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR 
 in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`, `compassHealthAnswers`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -404,6 +404,11 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Unanswered (`ask`) counts the full price** and Results says so (`CoverHealthOpenNote`). It never blocks finishing a plan.
 - **Premium help is opt-in** (`healthIncome` null = none). Never count it by default and never promise it: one dollar over the limit ends it.
 - A typed amount (`healthBefore`, `healthFrom65`, and the spouse's) wins over the estimate for that whole stretch. `null` = the estimate; 0 is a real amount.
+- **`compassHealthAnswers`** holds the answers beside the plan (`PlanRefresh.healthAnswers`), because V20.4 drops settings it doesn't know. `readStoredPlan` puts them back only when
+  the plan has no `healthEach` and still holds the same two amounts. Never in the plan or a file. Back it up with the other keys before live testing.
+- **A plan taken from another tab is never written back** (index.html, `fromOtherTab`). Two versions open at once would otherwise correct each other for ever.
+- Someone the plan ends for before they stop work isn't `early`, and their `before` is null. Guard for null.
+- Anything in `computeMoves` that changes an age must also take that age's `healthByYear` lists.
 - `CompassIO._healthBefore` ("Put them back") lives in memory only and is cleared when a different plan arrives.
 
 ### Yearly figures refresh (V20.1; repeat every fall)
@@ -679,7 +684,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 474 checks (V20.5). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 483 checks (V20.5). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.
