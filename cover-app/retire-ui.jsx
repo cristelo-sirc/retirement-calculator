@@ -156,7 +156,7 @@ function cvFocus(el) {
 window.cvFocus = cvFocus;
 function BoxAsk({ ask }) {
   const plan = React.useContext(CvPlan);
-  if (!ask || (plan && plan.kept && plan.kept[ask.key] === ask.value)) return null;
+  if (!ask || (plan && window.PlanRefresh.isKept(plan.kept, ask.key, ask.value))) return null;
   return (
     <div role="note" style={{ marginTop: 8, borderLeft: '2px solid #9c4b3e', paddingLeft: 9, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.45, color: '#1a1815' }}>
       {ask.text}
@@ -364,7 +364,7 @@ function HealthAsk({ params, ask, was, onAnswer, onStep, onKeep }) {
 }
 function HcRecap({ both, early, who, onChange }) {
   const names = both ? HC_WHO : early[0] ? HC_WHO_THEM : HC_WHO_YOU;
-  return <div data-hrecap="" style={{ ...HC_FONT, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 14px', borderTop: '1px solid ' + HC_RULE, marginTop: 12 }}>
+  return <div data-hrecap="" role="group" aria-label="Whose health plan" style={{ ...HC_FONT, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 14px', borderTop: '1px solid ' + HC_RULE, marginTop: 12 }}>
     <span>{both ? 'One plan for you both?' : 'Whose plan?'} <strong>{who === 'sep' ? 'No, one each' : names[who]}</strong></span><HcLink onClick={onChange}>Change</HcLink></div>;
 }
 // One person's two costs. set(patch) writes settings of the plan.
@@ -476,7 +476,7 @@ function HealthCosts({ params, setParams, compact, boxes }) {
   const intro = !early.length ? (two ? 'You\u2019ll both have Medicare when you retire. These are typical costs, for each of you.' : 'You\u2019ll have Medicare when you retire. This is a typical cost.')
     : 'Medicare starts at 65, and ' + stops + ' before that.' + (asking && !each ? ' Say who will cover ' + (early.length === 2 ? 'you' : early[0] ? 'them' : 'you') + ' and Compass works out a cost that fits. Until then it keeps the ' + (two ? 'amounts below, for each of you.' : 'amounts below.') : '');
   return (
-    <div ref={root} data-ex="healthAsk" style={{ gridColumn: '1 / -1', marginBottom: compact ? 22 : 8, scrollMarginTop: 12 }}>
+    <div ref={root} data-ex="healthAsk" style={{ gridColumn: '1 / -1', marginBottom: compact ? 22 : 8, scrollMarginTop: 56 }}>
       {(each || early.length > 0) && <p style={soft}>{intro}</p>}
       {asking && <HealthAsk params={params} ask={ask || { who: null, kinds: [null, null] }} was={was} onAnswer={answer} onStep={go} onKeep={was && ask ? () => go(null) : null} />}
       {asking && each && !was && <div><HcLink onClick={() => { moved.current = true; const v = {}; early.forEach(i => { v[i ? 'spouseHealthBefore' : 'healthBefore'] = Math.round(((i ? c.partner : c.you).before || { average: params.healthcare }).average / 100) * 100; }); setAsk(null); set(v); }}>Skip this and type my own amounts</HcLink></div>}

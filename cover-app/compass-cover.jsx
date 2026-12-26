@@ -507,11 +507,12 @@ function cvGlanceFacts(params, results) {
 }
 window.cvGlanceFacts = cvGlanceFacts;
 // V20.6: a new plan starts at 0% state tax, and nothing on Results said so. Right in Texas, too rosy where a state taxes this income.
-// Information, not a warning: no question, and it never changes the plan.
+// Information, not a warning: no question, and it never changes the plan. It says "taxes retirement income" because the engine taxes
+// withdrawals and pensions at this rate, and some states with an income tax leave those alone.
 function cvStateTaxFact(p) {
   var rate = Number(p.stateTaxRate) || 0;
-  return { label: 'State income tax', value: rate > 0 ? rate.toFixed(1) + '%' : 'None',
-    sub: rate > 0 ? 'one flat rate on income and gains' : 'right for states without one, like Texas. If yours has one, add your rate in My numbers, under Fine-tuning' };
+  return { label: 'State income tax', value: rate > 0 ? Number(rate.toFixed(2)) + '%' : 'None',
+    sub: rate > 0 ? 'one flat rate on income and gains' : 'right for states without one, like Texas. If your state taxes retirement income, add a rate in My numbers, under Fine-tuning' };
 }
 window.cvStateTaxFact = cvStateTaxFact;
 // V20.3: how long the plan runs, and the assumption nothing on screen used to mention: both people live to

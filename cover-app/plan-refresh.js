@@ -524,8 +524,15 @@
   function readKept(text) {
     try { var v = JSON.parse(text); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
   }
+  // V20.6: rent is the exception to "asked again when it changes". $6,500 a month is an ordinary rent in some cities, and + or - on it
+  // asked again at every tap. A yes covers amounts within a quarter of it; a yearly figure typed later is further off than that.
+  function isKept(kept, field, value) {
+    if (!kept) return false;
+    if (kept[field] === value) return true;
+    return field === 'monthlyRent' && num(kept[field]) && num(value) && Math.abs(value - kept[field]) <= kept[field] * 0.25;
+  }
   function openConflicts(p, kept) {
-    return findConflicts(p).filter(function (c) { return !(c.keep && kept && kept[c.field] === p[c.field]); });
+    return findConflicts(p).filter(function (c) { return !(c.keep && isKept(kept, c.field, p[c.field])); });
   }
   function usd(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
 
@@ -750,7 +757,7 @@
     retireMoveWarnings: retireMoveWarnings,
     adjustedFields: adjustedFields,
     updateHeadline: updateHeadline,
-    findConflicts: findConflicts, openConflicts: openConflicts, readKept: readKept,
+    findConflicts: findConflicts, openConflicts: openConflicts, readKept: readKept, isKept: isKept,
     conflictNote: conflictNote,
     homeCostNote: homeCostNote,              // V20.2
     planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3

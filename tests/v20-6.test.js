@@ -27,11 +27,13 @@ test('V20.6 state tax: Results says when none is counted, and where to add it', 
   assert.equal(D.stateTaxRate, 0, 'a new plan starts at 0%');
   const [none, ...more] = fact({});
   assert.equal(more.length, 0); assert.equal(none.value, 'None'); assert.match(none.sub, /like Texas/); assert.match(none.sub, /My numbers, under Fine-tuning/);
+  assert.match(none.sub, /If your state taxes retirement income/, 'some states with an income tax leave it alone');
+  assert.equal(fact({ stateTaxRate: 4.25 })[0].value, '4.25%', 'the rate the plan uses, not a rounded one');
   assert.equal(fact({ stateTaxRate: 4.4 })[0].value, '4.4%'); assert.doesNotMatch(fact({ stateTaxRate: 4.4 })[0].sub, /Texas/);
   assert.ok(!PR.findConflicts(norm({})).some(c => /tax rate/i.test(c.text)), 'information, never one of the settings to check');
   // The place it names exists, on both layouts, and both show the same list of facts.
   for (const f of LAYOUTS) assert.match(read('cover-app', f).split('Fine-tuning ──')[1], /label="State tax rate"/, f);
-  assert.match(read('cover-app', 'cover-mobile.jsx'), /const facts = window\.cvGlanceFacts\(params, results\)/);
+  assert.match(read('cover-app', 'cover-mobile.jsx'), /const facts = window\.cvGlanceFacts\(params, results\);[^]{0,300}\{facts\.map\(/);
 });
 
 // ---- 2. Rent -----------------------------------------------------------------------------------------------
@@ -53,6 +55,7 @@ test('V20.6 rent: one tap fixes it, the other says it is right', () => {
 test('V20.6 rent: a yearly amount over the limit is told what to do', () => {
   // $24,000 a year ($2,000 a month) is refused by the box, which stops at $20,000.
   for (const f of LAYOUTS) assert.match(read('cover-app', f), /label="Rent \/ mo"[^\n]*max=\{20000\}[^\n]*aboveMax="For a yearly rent, divide it by 12\."/, f);
+  for (const f of LAYOUTS) assert.match(read('cover-app', f), /<window\.NumericStepper label=\{label\} belowMin=\{belowMin\} aboveMax=\{aboveMax\}/, f + ' passes it on');
   assert.match(read('cover-app', 'retire-ui.jsx'), /\(aboveMax && typedValue > max \? ' ' \+ aboveMax : ''\)/);
 });
 test('V20.6 rent: tapping the answer also clears an earlier refusal', () => {
@@ -76,7 +79,16 @@ test('V20.6 rent: Results asks about it too, only for renters, until someone say
   assert.deepEqual(ids({ ...rent, housingType: 'own' }), [], 'an owner\u2019s old rent is not counted, so not questioned');
   const note = PR.findConflicts(norm(rent))[0];
   assert.match(note.text, /\$18,000 a month, which is \$216,000 a year/); assert.match(note.text, /enter \$1,500/);
-  assert.equal(PR.openConflicts(norm(rent), { monthlyRent: 18000 }).length, 0); assert.equal(PR.openConflicts(norm({ ...rent, monthlyRent: 19000 }), { monthlyRent: 18000 }).length, 1);
+  assert.equal(PR.openConflicts(norm(rent), { monthlyRent: 18000 }).length, 0); 
+});
+test('V20.6 rent: once someone says a rent is right, a small change to it is not asked about again', () => {
+  const open = (now, said) => PR.openConflicts(norm({ housingType: 'rent', monthlyRent: now }), { monthlyRent: said }).length;
+  assert.deepEqual([open(6500, 6500), open(6750, 6500), open(6250, 6500), open(8125, 6500)], [0, 0, 0, 0]);    // 6,500 + a quarter = 8,125
+  assert.deepEqual([open(8126, 6500), open(18000, 6500), open(6500, 0), open(6500, undefined)], [1, 1, 1, 1], 'a yearly amount typed later is still asked about');
+  // Under the box the same rule, and only for rent: a Social Security amount is asked about again as soon as it changes.
+  const BoxAsk = (value, key, kept) => { const w = vm.runInNewContext('(' + BOX.BoxAsk.toString().replace(/_extends/g, 'Object.assign') + ')', { React: { useContext: () => ({ kept, keep() {} }), createElement: () => 'asked' }, CvPlan: 0, window: { PlanRefresh: PR }, cvFocus() {} }); return w({ ask: { key, value, text: '', button: '' } }); };
+  assert.equal(BoxAsk(6750, 'monthlyRent', { monthlyRent: 6500 }), null); assert.equal(BoxAsk(18000, 'monthlyRent', { monthlyRent: 6500 }), 'asked');
+  assert.equal(BoxAsk(2100, 'ssBenefit', { ssBenefit: 2100 }), null); assert.equal(BoxAsk(2150, 'ssBenefit', { ssBenefit: 2100 }), 'asked');
 });
 
 // ---- 3. Where a link lands ---------------------------------------------------------------------------------
@@ -93,6 +105,8 @@ test('V20.6 landing: a box taller than the screen opens at its top, with the cur
   assert.deepEqual(land(1400, ['data-hcard', 'input']), { scroll: ['box', 'start'], focus: 'data-hcard' });                      // one person
   assert.deepEqual(land(1400, ['input']), { scroll: ['box', 'start'], focus: 'input' });
   assert.deepEqual(land(1400, ['data-hq', 'input']), { scroll: ['data-hq', 'start'], focus: 'data-hq' }, 'an open question still starts at its heading');
+  assert.match(read('cover-app', 'retire-ui.jsx'), /data-ex="healthAsk" style=\{\{[^}]*scrollMarginTop: 56 \}\}/, 'room for the Healthcare heading above it');
+  assert.match(read('cover-app', 'retire-ui.jsx'), /data-hrecap="" role="group" aria-label=/, 'and a screen reader says what has the focus');
   assert.deepEqual(land(160, ['input']), { scroll: ['box', 'center'], focus: 'input' }, 'an ordinary box is still centered, ready to type in');
 });
 
@@ -104,6 +118,6 @@ test('V20.6 wording: nothing on screen says a plan gets published', () => {
   // Every string and every piece of text in every screen, comments left out.
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'cover-app'))) {
     const code = Babel.transform(read('cover-app', f), { presets: ['react'], comments: false }).code;
-    assert.doesNotMatch(code, /\bpublish\b/i, f);
+    assert.doesNotMatch(code.replace(/Many published forecasts/g, ''), /\bpublish/i, f);        // that one is about other people's forecasts
   }
 });
