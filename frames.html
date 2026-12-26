@@ -9,4 +9,7 @@ const S={old:{},oldtyped:{healthcare:12000,healthcare65:5000},single:{hasPartner
 if(s&&S[s]){localStorage.clear();sessionStorage.clear();localStorage.setItem('compassParams',JSON.stringify(Object.assign({},base,S[s])));if(q.get('c'))sessionStorage.setItem('compassChapter',q.get('c'));}
 if(s==='new'){localStorage.clear();sessionStorage.clear();}
 document.write('<iframe id="f" title="Compass" src="index.html" style="width:'+w+'px;height:'+h+'px"></iframe>');
+// &t=text|text taps buttons that hold those words, one after the other, once each appears. &y=300 scrolls the page inside.
+(async()=>{const f=document.getElementById('f'),wait=ms=>new Promise(r=>setTimeout(r,ms));for(const t of (q.get('t')||'').split('|').filter(Boolean)){for(let i=0;i<200;i++){await wait(60);const d=f.contentDocument,b=d&&[...d.querySelectorAll('button,summary')].find(x=>x.textContent.includes(t));if(b){b.click();break;}}}
+await wait(400);const y=+q.get('y');if(y){const d=f.contentDocument;for(const e of [d.scrollingElement,...d.querySelectorAll('div')])if(e&&e.scrollHeight>e.clientHeight+40&&getComputedStyle(e).overflowY!=='visible')e.scrollTop=y;}document.title='ready';})();
 </script>
