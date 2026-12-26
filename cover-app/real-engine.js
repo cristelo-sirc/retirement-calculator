@@ -475,15 +475,17 @@
       open: guess.filter(function (i) { return !said(i); }), unsure: guess.filter(said),        // no answer yet; answered "not sure yet"
       buying: early.filter(function (i) { var b = out[i].before; return !!m.healthEach && !!b && b.phases.some(function (f) { return f.kind === 'own' || f.kind === 'ended'; }); }) };
   }
-  // When help with the premium is counted: the income the plan itself makes in those years, from its middle outcome, in today's dollars.
-  // It leaves out gains and the untaxed part of Social Security, which count too, so it's the least it can be. null = nothing to compare.
+  // When help with the premium is counted: the income the plan itself makes in the years someone buys a plan, from its middle
+  // outcome, in today's dollars, with the taxed part of what is sold from a taxable account (as the engine taxes it). It leaves out
+  // the untaxed part of Social Security. { typical: the middle year, years, over: how many are past the line }, or null.
   function healthHelpPlan(m, log) {
-    var inc = m.healthEach ? m.healthIncome : null, ppl = healthPeople(m);
-    if (inc === null || inc < HEALTH.poverty[ppl.length - 1] || inc > healthHelpLimit(m)) return null;
+    var inc = m.healthEach ? m.healthIncome : null, ppl = healthPeople(m), limit = healthHelpLimit(m);
+    if (inc === null || inc < HEALTH.poverty[ppl.length - 1] || inc > limit) return null;
     var list = log.map(function (r, y) {
-      return ppl.some(function (p, i) { return p.age + y >= p.retire && p.age + y < 65 && /^(own|ended)$/.test(healthKind(ppl, i, y)); }) ? (r.ordIncome || 0) / (r.inflation || 1) : null;
+      return ppl.some(function (p, i) { return p.age + y >= p.retire && p.age + y < 65 && /^(own|ended)$/.test(healthKind(ppl, i, y)); })
+        ? ((r.ordIncome || 0) + (r.wdTaxable || 0) * m.taxableGainRatio / 100) / (r.inflation || 1) : null;
     }).filter(function (v) { return v !== null; }).sort(function (a, b) { return a - b; });
-    return list.length ? Math.round(list[Math.floor(list.length / 2)] / 1000) * 1000 : null;
+    return list.length ? { typical: Math.round(list[Math.floor(list.length / 2)] / 1000) * 1000, years: list.length, over: list.filter(function (v) { return v > limit; }).length } : null;
   }
   // The two amounts of a plan from before V20.5, moved into the settings for each person without changing one of them.
   function healthSplit(p, fresh) {

@@ -403,7 +403,7 @@ Deriving values instead of using actual simulation data causes mismatches.
   uses `healthNewBase`, so a tried score equals the published one.
 - **Unanswered (`ask`) counts the full price** and Results says so (`CoverHealthOpenNote`). It never blocks finishing a plan.
 - **Premium help is opt-in** (`healthIncome` null = none). Never count it by default and never promise it: one dollar over the limit ends it. `results.helpPlan` is the income the
-  plan itself makes in those years (a floor: no gains); `cvHelpNote` speaks up on Results when it doesn't fit the typed one.
+  plan itself makes in those years (middle outcome, gains included); `cvHelpNote` speaks up on Results when it doesn't fit the typed one.
 - A typed amount (`healthBefore`, `healthFrom65`, and the spouse's) wins over the estimate for that whole stretch. `null` = the estimate; 0 is a real amount.
 - **`compassHealthAnswers`** holds the answers beside the plan (`PlanRefresh.healthAnswers`), because V20.4 drops settings it doesn't know. `readStoredPlan` puts them back only when
   the plan has no `healthEach` and still holds the same two amounts and ages. Never in the plan or a file. Back it up with the other keys before live testing.
