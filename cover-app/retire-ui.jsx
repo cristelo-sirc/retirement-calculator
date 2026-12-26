@@ -156,14 +156,14 @@ function cvFocus(el) {
 window.cvFocus = cvFocus;
 function BoxAsk({ ask }) {
   const plan = React.useContext(CvPlan);
-  if (!ask || (plan && plan.kept && plan.kept[ask.key] === ask.value)) return null;
+  if (!ask || (plan && window.PlanRefresh.isKept(plan.kept, ask.key, ask.value))) return null;
   return (
     <div role="note" style={{ marginTop: 8, borderLeft: '2px solid #9c4b3e', paddingLeft: 9, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.45, color: '#1a1815' }}>
       {ask.text}
       <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); ask.apply(); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: '0 14px', cursor: 'pointer',
         border: '1px solid #1a1815', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}>{ask.button}</button>
       {plan && plan.keep && <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); plan.keep(ask.key, ask.value); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: 0, cursor: 'pointer',
-        border: 'none', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>No, that&rsquo;s the yearly amount</button>}
+        border: 'none', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>No, that&rsquo;s the {ask.period || 'yearly'} amount</button>}
     </div>
   );
 }
@@ -181,8 +181,12 @@ function useAimedBox(ref) {
     const box = key && ref.current && ref.current.querySelector(`[data-ex="${key}"]`);
     if (!box) return;
     const input = box.querySelector('input'), ask = box.querySelector('[data-hq]');
-    (ask || box).scrollIntoView({ block: ask ? 'start' : 'center' });          // V20.5: a long question starts at its heading
-    if (ask) cvFocus(ask); else if (input) input.focus({ preventScroll: true });
+    // V20.6: a box taller than the screen lands on its top. Centered, "Change these" on Results opened partway down the health costs.
+    const tall = !ask && box.getBoundingClientRect().height > ref.current.clientHeight;
+    (ask || box).scrollIntoView({ block: ask || tall ? 'start' : 'center' });          // V20.5: a long question starts at its heading
+    // The first answer in a tall box, not its first number: that can be far below, and a phone scrolls to whatever has the cursor.
+    const first = ask || (tall && box.querySelector('[data-hrecap],[data-hcard]'));
+    if (first) cvFocus(first); else if (input) input.focus({ preventScroll: true });
   }, []);
 }
 // One line at the top of the questions, only while something is marked.
@@ -205,6 +209,11 @@ function cvAskMonthlyPension(params, key, set) {
   const n = window.PlanRefresh.monthlyPensionNote(params[key]);
   return n ? { key, value: params[key], text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
 }
+// V20.6: the same question the other way round, for the monthly rent box.
+function cvAskYearlyRent(params, set) {
+  const n = window.PlanRefresh.yearlyRentNote(params.monthlyRent);
+  return n ? { key: 'monthlyRent', value: params.monthlyRent, text: n.text, period: 'monthly', button: 'Yes, use $' + n.monthly.toLocaleString('en-US') + ' a month', apply: () => set(n.monthly) } : null;
+}
 // V20.4: under the tax and insurance box, how the house payment was split, or that this comes on top of it.
 function cvHousingHint(p) {
   if (p.housingType !== 'own' || !(p.mortgagePayment > 0) || !(p.propertyTax > 0) || p.paymentIncludes === 'ask') return null;
@@ -214,7 +223,7 @@ function cvHousingHint(p) {
   const loan = Math.round(window.MockEngine.loanPart(p));                // the two add up to the payment on screen
   return 'Of your ' + usd(p.mortgagePayment) + ' payment, about ' + usd(loan) + ' is the loan, which ends at ' + p.mortgageLastAge + '. The other ' + usd(p.mortgagePayment - loan) + ' goes on.';
 }
-Object.assign(window, { cvAskMonthlyPension, cvHousingHint });
+Object.assign(window, { cvAskMonthlyPension, cvAskYearlyRent, cvHousingHint });
 // V20.4 (Cris, 2026-12-25): under the after-65 health box: what the example stands for, one tap for a Medigap supplement, and how to
 // adjust it for the care someone expects. Reading it is optional; it adds no question. Both layouts.
 function HealthNeeds({ value, onUse }) {
@@ -355,7 +364,7 @@ function HealthAsk({ params, ask, was, onAnswer, onStep, onKeep }) {
 }
 function HcRecap({ both, early, who, onChange }) {
   const names = both ? HC_WHO : early[0] ? HC_WHO_THEM : HC_WHO_YOU;
-  return <div data-hrecap="" style={{ ...HC_FONT, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 14px', borderTop: '1px solid ' + HC_RULE, marginTop: 12 }}>
+  return <div data-hrecap="" role="group" aria-label="Whose health plan" style={{ ...HC_FONT, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 14px', borderTop: '1px solid ' + HC_RULE, marginTop: 12 }}>
     <span>{both ? 'One plan for you both?' : 'Whose plan?'} <strong>{who === 'sep' ? 'No, one each' : names[who]}</strong></span><HcLink onClick={onChange}>Change</HcLink></div>;
 }
 // One person's two costs. set(patch) writes settings of the plan.
@@ -467,7 +476,7 @@ function HealthCosts({ params, setParams, compact, boxes }) {
   const intro = !early.length ? (two ? 'You\u2019ll both have Medicare when you retire. These are typical costs, for each of you.' : 'You\u2019ll have Medicare when you retire. This is a typical cost.')
     : 'Medicare starts at 65, and ' + stops + ' before that.' + (asking && !each ? ' Say who will cover ' + (early.length === 2 ? 'you' : early[0] ? 'them' : 'you') + ' and Compass works out a cost that fits. Until then it keeps the ' + (two ? 'amounts below, for each of you.' : 'amounts below.') : '');
   return (
-    <div ref={root} data-ex="healthAsk" style={{ gridColumn: '1 / -1', marginBottom: compact ? 22 : 8 }}>
+    <div ref={root} data-ex="healthAsk" style={{ gridColumn: '1 / -1', marginBottom: compact ? 22 : 8, scrollMarginTop: 56 }}>
       {(each || early.length > 0) && <p style={soft}>{intro}</p>}
       {asking && <HealthAsk params={params} ask={ask || { who: null, kinds: [null, null] }} was={was} onAnswer={answer} onStep={go} onKeep={was && ask ? () => go(null) : null} />}
       {asking && each && !was && <div><HcLink onClick={() => { moved.current = true; const v = {}; early.forEach(i => { v[i ? 'spouseHealthBefore' : 'healthBefore'] = Math.round(((i ? c.partner : c.you).before || { average: params.healthcare }).average / 100) * 100; }); setAsk(null); set(v); }}>Skip this and type my own amounts</HcLink></div>}
@@ -613,7 +622,7 @@ window.cvAmountFit = cvAmountFit;
 // blur, so incomplete text never reaches the retirement calculations.
 // V20.2: `precision` lets a box accept finer typing than its + and - move (a 4.5% match, a step of 1).
 function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999, step = 1, precision: typed,
-  suffix, format, rowStyle, buttonStyle, inputStyle, errorStyle, belowMin }) {
+  suffix, format, rowStyle, buttonStyle, inputStyle, errorStyle, belowMin, aboveMax }) {
   const precision = typed != null ? typed : window.NumericEntry.stepPrecision(step);
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(String(value));
@@ -625,6 +634,9 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
   const boxRef = React.useRef(null);
   React.useEffect(() => { if (error && errorRef.current && errorRef.current.scrollIntoView) errorRef.current.scrollIntoView({ block: 'nearest' }); }, [error]);
 
+  // V20.6: the amount was changed from outside the box (a one-tap answer under it), so a refusal of what was typed before is over.
+  React.useEffect(() => { if (error) { setError(''); window.NumericEntry.clearRejection(); } }, [value]);
+
   const errorMessage = (reason, typedValue) => {
     // V20.3: onSame is only passed while the box still holds Compass's example.
     const kept = onSame ? ` Our example (${format ? format(value) : value}${suffix || ''}) is still here.` : ' Your previous value was kept.';
@@ -633,7 +645,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
     if (reason === 'number') return 'Use digits only' + (max >= 10000 ? ', like 72000.' : '.') + kept;
     // A box says what it wants: "$2,150" typed as monthly spending gets "a yearly amount", not just a range.
     const per = /\/ ?yr\b/i.test(label) ? 'yearly amount' : /\/ ?mo\b/i.test(label) ? 'monthly amount' : null;
-    if (per && format) return `Enter a ${per} from ${format(min)} to ${format(max)}.` + kept;
+    if (per && format) return `Enter a ${per} from ${format(min)} to ${format(max)}.` + (aboveMax && typedValue > max ? ' ' + aboveMax : '') + kept;   // V20.6: aboveMax
     // V20.4: a retired 70-year-old who typed 65 was only told "from 71 to 80".
     return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}.` + (belowMin && typedValue < min ? ' ' + belowMin : '') + kept;
   };

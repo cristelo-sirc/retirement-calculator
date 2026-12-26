@@ -26,7 +26,7 @@ const CVI_GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minm
 // V19.22 (F9): `note` is a linked-settings conflict from PlanRefresh.findConflicts, shown under the box.
 // V20.3: `ex` is the plan setting's name when the box can hold an example number (see PlanRefresh.examplesLeft);
 // `hint` is plain information under the box; `ask` is a question with a one-tap answer.
-function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, suffix, format, theme, note, hint, ask, ex, belowMin, extra }) {
+function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, suffix, format, theme, note, hint, ask, ex, belowMin, aboveMax, extra }) {
   const info = field && window.FIELD_INFO[field];
   const plan = React.useContext(window.CvPlan);
   const example = !!(ex && plan && plan.isExample(ex));
@@ -40,7 +40,7 @@ function CField({ field, label, value, onChange, min = 0, max = 9999999, step = 
       </div>
       {info && <div style={{ fontSize: 11.5, lineHeight: 1.4, color: cvi.ink70, marginBottom: 8,
         textWrap: 'pretty' }}>{info.help}</div>}
-      <window.NumericStepper label={label} belowMin={belowMin} value={value} onChange={onChange} min={min} max={max}
+      <window.NumericStepper label={label} belowMin={belowMin} aboveMax={aboveMax} value={value} onChange={onChange} min={min} max={max}
         onSame={example ? () => plan.confirm(ex) : undefined}
         step={step} precision={precision} suffix={suffix} format={format} buttonStyle={cviStepBtn}
         rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -295,7 +295,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
           </div>
           {/* On-screen version stamp (lives here since fill-mode chrome has no footer tag). */}
           <div style={{ marginTop: 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
-            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.5</div>
+            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.6</div>
         </div>
 
         {/* Chapter content + pinned footer */}
@@ -502,7 +502,8 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                 {params.housingType === 'own' && params.mortgagePayment > 0 && <CSelect field="paymentIncludes" label="Does it include property tax and insurance?" value={params.paymentIncludes} onChange={v => update('paymentIncludes', v)} note={noteFor('paymentIncludes')} options={window.CV_PAYMENT_OPTIONS} theme={theme} />}
                 {params.housingType === 'own' && params.mortgagePayment > 0 && <CField ex="mortgageLastAge" field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={lastAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} theme={theme} />}
                 {params.housingType === 'own' && <CField ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={noteFor('propertyTax') || window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} hint={window.cvHousingHint(params)} format={v => '$' + v.toLocaleString()} theme={theme} />}
-                {params.housingType === 'rent' && <CField ex="monthlyRent" field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
+                {params.housingType === 'rent' && <CField ex="monthlyRent" field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} aboveMax="For a yearly rent, divide it by 12."
+                  ask={window.cvAskYearlyRent(params, v => update('monthlyRent', v))} theme={theme} />}
               </div>
             )}
 

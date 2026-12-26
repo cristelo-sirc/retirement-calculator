@@ -5,12 +5,15 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.5 &mdash; released 2026-12-26 (Cris: "ship it")
-**Resume point (2026-12-26):** V20.5 is live: a health cost per person from the plan that covers them, before and from 65, built from the mockup
+**Current Version:** 20.6 &mdash; released 2026-12-26 (Cris: "Ship it")
+**Resume point (2026-12-26):** V20.6 is live: four small fixes (state tax line on Results, a yearly rent in the monthly box, where "Change these" lands, "Use this as my plan").
+No score changed. Two independent reviews; the second checked the first one's fixes. Rollback = V20.5 (main `51f1735`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
+Next, none of it approved: a mockup of a shorter first path; the "Still open" line in CHANGELOG 20.6.0. Never merge `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-26):** V20.5 holds a health cost per person from the plan that covers them, before and from 65, built from the mockup
 Cris approved (https://claude.ai/artifact/LwSL19TbimR8bWQL7dBcKN). Six independent reviews in three rounds; the last few small fixes came after the
 final one and were tested but not reviewed again. Rollback = V20.4 (main `d07b38d`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
 Left for later: a typed amount covers a person's whole stretch before 65 (or from 65), so it can't be set for only the years a partner still works.
-**Released before that (2026-12-25):** V20.4 holds items A, B and E of the
+**And before that (2026-12-25):** V20.4 holds items A, B and E of the
 UX assessment (https://claude.ai/artifact/HdPjP9qJu9SYqdMTzJ6Kq9), with item A at the figure Cris approved on 2026-12-25: **$3,600** a person a year
 after 65, marked as an example, an optional $6,800 Medigap button, and a guide to adjusting it for expected care. He turned down $7,000 (an
 average) and $4,800 (a median resting on 2020 premiums). C, D and F are later, as a mockup first (BACKLOG). Two independent
@@ -19,8 +22,7 @@ Rollback = V20.3 (main `1ad7a81`). Not checked: Cris's own iPhone, his own plan.
 **And before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
 rounds with two independent reviewers (math, ease of use). The last three fixes came after their final look and were checked only
 with their examples. Rollback = V20.2 (main `a5f838d`). Not checked yet: Cris's own iPhone, and his own plan's before/after score.
-Next, none of it approved: tell people state tax is assumed 0%; question a yearly rent typed in the monthly box; Update 2 (a shorter
-first path, about 28 questions). Left out on purpose: when in the year spending happens, and an "already retired" mode.
+Its state tax and yearly rent items shipped in V20.6. Not approved: Update 2 (a shorter first path, about 28 questions). Left out on purpose: when in the year spending happens, and an "already retired" mode.
 **Previous release (2026-12-24):** V20.2 fixes two pieces of math (tax on working-year Roth conversions, spousal benefits claimed
 after 67), adds the My numbers / Results tabs, and closes a 15-item bug hunt. An independent reviewer found a wrong
 leftover-pay change before release; Cris's final "ship it" covered the corrected build. Rollback = V20.1 (main `f621376`).
@@ -413,6 +415,14 @@ Deriving values instead of using actual simulation data causes mismatches.
 - Anything in `computeMoves` that changes an age must also take that age's `healthByYear` lists.
 - `CompassIO._healthBefore` ("Put them back") lives in memory only and is cleared when a different plan arrives.
 
+### V20.6 contract (2026-12-26)
+- **`cvStateTaxFact`** is the state tax line on Results (a row in `cvGlanceFacts`, both layouts). 0% is information, never a conflict or a question. It says "if your state taxes retirement income": the engine
+  taxes withdrawals and pensions at this rate, and some states with an income tax leave those alone.
+- **`yearlyRentNote`** ($5,000 and up) is the one rule for a yearly rent in the monthly box: `cvAskYearlyRent` under the box, `monthlyRentYearly` on Results. A "No" covers rents within a
+  quarter of it (`isKept`); every other kept amount is asked about again when it changes. `ask.period` sets the words of the "No" button. `aboveMax` is what a box adds when a number is refused for being too big.
+- **`useAimedBox` lands a box taller than the screen on its top** and puts the focus on its first answer (`data-hrecap`, `data-hcard`), never on a number far below: a phone scrolls to whatever has the cursor.
+- The button on Try Changes is "Use this as my plan". Nothing on screen says "publish" (tested).
+
 ### Yearly figures refresh (V20.1; repeat every fall)
 
 **When.** SSA publishes in October, the IRS and CMS (Medicare) in November. Ship before January 1 so the reminder and
@@ -686,7 +696,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 488 checks (V20.5). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 497 checks (V20.6). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

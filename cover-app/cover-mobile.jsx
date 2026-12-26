@@ -48,13 +48,13 @@
 
   // V19.22 (F9): `note` is a linked-settings conflict from PlanRefresh.findConflicts, shown under the box.
   // V20.3: `ex`, `hint` and `ask` as on desktop (CField).
-  function MStep({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, format, suffix, note, hint, ask, ex, belowMin, extra }) {
+  function MStep({ field, label, value, onChange, min = 0, max = 9999999, step = 1, precision, format, suffix, note, hint, ask, ex, belowMin, aboveMax, extra }) {
     const plan = React.useContext(window.CvPlan);
     const example = !!(ex && plan && plan.isExample(ex));
     return (
       <div data-ex={ex} data-box="" style={{ marginBottom: 22 }}>
         <FieldHead field={field} label={label} ex={ex} />
-        <window.NumericStepper label={label} belowMin={belowMin} value={value} onChange={onChange} min={min} max={max}
+        <window.NumericStepper label={label} belowMin={belowMin} aboveMax={aboveMax} value={value} onChange={onChange} min={min} max={max}
           onSame={example ? () => plan.confirm(ex) : undefined}
           step={step} precision={precision} suffix={suffix} format={format} buttonStyle={mStepBtn}
           rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -632,7 +632,8 @@
             {params.housingType === 'own' && params.mortgagePayment > 0 && <MSelect field="paymentIncludes" label="Does it include property tax and insurance?" value={params.paymentIncludes} onChange={v => update('paymentIncludes', v)} note={noteFor('paymentIncludes')} options={window.CV_PAYMENT_OPTIONS} />}
             {params.housingType === 'own' && params.mortgagePayment > 0 && <MStep ex="mortgageLastAge" field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={lastAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} />}
             {params.housingType === 'own' && <MStep ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={noteFor('propertyTax') || window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} hint={window.cvHousingHint(params)} format={v => '$' + v.toLocaleString()} />}
-            {params.housingType === 'rent' && <MStep ex="monthlyRent" field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} />}
+            {params.housingType === 'rent' && <MStep ex="monthlyRent" field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} aboveMax="For a yearly rent, divide it by 12."
+                  ask={window.cvAskYearlyRent(params, v => update('monthlyRent', v))} />}
           </React.Fragment>)}
 
           {/* ── Chapter 7 · Investments ── */}

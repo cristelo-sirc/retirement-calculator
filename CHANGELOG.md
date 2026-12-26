@@ -1,5 +1,22 @@
 # Change log
 
+## 20.6.0 &mdash; 2026-12-26
+
+Four small fixes. No plan&rsquo;s score changes, and no new required questions.
+
+- **State income tax is on Results.** A new plan starts at 0%, and nothing said so. &ldquo;Your plan at a glance&rdquo; now has a line: None, right for states without one, like Texas, and where to add a rate if your state taxes retirement income (some with an income tax don&rsquo;t). With a rate entered, the line shows it. It is information, not a warning.
+- **A yearly rent in the monthly box is questioned.** From $5,000 up, Compass asks under the box, with one tap to use a twelfth of it and one to say the monthly amount is right. Results asks too, saved plans included, until it&rsquo;s answered. The box stops at $20,000, so a larger yearly rent is refused as before, and now says to divide it by 12.
+- **&ldquo;Change these&rdquo; under Your health costs opens at the top of the healthcare questions, heading included, or at the coverage question while that is still open.** It used to open partway down them. The same goes for any link to a box taller than the screen.
+- **&ldquo;Publish as your new plan&rdquo; is now &ldquo;Use this as my plan&rdquo;,** and the three sentences that spoke of publishing say the same. The plan never left the browser, and still doesn&rsquo;t.
+
+**Known limits:** a real monthly rent of $5,000 or more gets the question once. After &ldquo;No, that&rsquo;s the monthly amount&rdquo; it comes back only for a rent more than a quarter away from that one, or when a plan is started new or loaded from a file. A yearly rent under $5,000 isn&rsquo;t questioned.
+
+**Also:** a red &ldquo;that number wasn&rsquo;t kept&rdquo; message goes away when a tap under the box sets the amount. It used to stay.
+
+**Still open:** a yearly house payment typed in the monthly box gets no question, and the state tax rate box takes one decimal, though some states&rsquo; rates have two.
+
+**Tests:** 9 new checks, and one V20.5 check updated for the new landing rule.
+
 ## 20.5.0 &mdash; 2026-12-26
 
 A health cost for each partner, worked out from the plan that will cover them. No saved plan changes score by itself.

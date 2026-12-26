@@ -310,7 +310,7 @@ test('V20.5 review 2: the old notes still appear where they apply, and only ther
 });
 test('V20.5 review 2: the buttons and links do what they say', () => {
   const ui = read('cover-app', 'retire-ui.jsx'), cover = read('cover-app', 'compass-cover.jsx');
-  assert.match(ui, /set\(\{ healthEach: false, healthcare: b\.healthcare, healthcare65: b\.healthcare65 \}\)/, 'Put them back'); assert.match(ui, /block: ask \? 'start' : 'center'/, 'a question starts at its heading');
+  assert.match(ui, /set\(\{ healthEach: false, healthcare: b\.healthcare, healthcare65: b\.healthcare65 \}\)/, 'Put them back'); assert.match(ui, /block: ask \|\| tall \? 'start' : 'center'/, 'a question starts at its heading (V20.6: and so does a tall box)');
   assert.match(cover, /n\.health && <div/); assert.match(cover, /plan\.keep\('healthcare', params\.healthcare\)/); assert.match(cover, /cvHealthTryText\(\{ \.\.\.params, \.\.\.sc \}, shell && shell\.kept\) && <div/);
   assert.match(ui, /data-ex="healthHelp"/); assert.match(cover, /cvGoHealth\(onFill, 'healthHelp'\)/);
   assert.match(read('index.html'), /if \(!same\) io\._healthBefore = null;/);
