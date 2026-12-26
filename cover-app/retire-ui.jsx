@@ -476,7 +476,7 @@ function HealthCosts({ params, setParams, compact, boxes }) {
   const intro = !early.length ? (two ? 'You\u2019ll both have Medicare when you retire. These are typical costs, for each of you.' : 'You\u2019ll have Medicare when you retire. This is a typical cost.')
     : 'Medicare starts at 65, and ' + stops + ' before that.' + (asking && !each ? ' Say who will cover ' + (early.length === 2 ? 'you' : early[0] ? 'them' : 'you') + ' and Compass works out a cost that fits. Until then it keeps the ' + (two ? 'amounts below, for each of you.' : 'amounts below.') : '');
   return (
-    <div ref={root} data-ex="healthAsk" style={{ gridColumn: '1 / -1', marginBottom: compact ? 22 : 8 }}>
+    <div ref={root} data-ex="healthAsk" style={{ gridColumn: '1 / -1', marginBottom: compact ? 22 : 8, scrollMarginTop: 12 }}>
       {(each || early.length > 0) && <p style={soft}>{intro}</p>}
       {asking && <HealthAsk params={params} ask={ask || { who: null, kinds: [null, null] }} was={was} onAnswer={answer} onStep={go} onKeep={was && ask ? () => go(null) : null} />}
       {asking && each && !was && <div><HcLink onClick={() => { moved.current = true; const v = {}; early.forEach(i => { v[i ? 'spouseHealthBefore' : 'healthBefore'] = Math.round(((i ? c.partner : c.you).before || { average: params.healthcare }).average / 100) * 100; }); setAsk(null); set(v); }}>Skip this and type my own amounts</HcLink></div>}
@@ -633,6 +633,9 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
   const errorRef = React.useRef(null);
   const boxRef = React.useRef(null);
   React.useEffect(() => { if (error && errorRef.current && errorRef.current.scrollIntoView) errorRef.current.scrollIntoView({ block: 'nearest' }); }, [error]);
+
+  // V20.6: the amount was changed from outside the box (a one-tap answer under it), so a refusal of what was typed before is over.
+  React.useEffect(() => { if (error) { setError(''); window.NumericEntry.clearRejection(); } }, [value]);
 
   const errorMessage = (reason, typedValue) => {
     // V20.3: onSame is only passed while the box still holds Compass's example.

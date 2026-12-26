@@ -694,7 +694,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 495 checks (V20.6). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 496 checks (V20.6). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

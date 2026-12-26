@@ -55,6 +55,21 @@ test('V20.6 rent: a yearly amount over the limit is told what to do', () => {
   for (const f of LAYOUTS) assert.match(read('cover-app', f), /label="Rent \/ mo"[^\n]*max=\{20000\}[^\n]*aboveMax="For a yearly rent, divide it by 12\."/, f);
   assert.match(read('cover-app', 'retire-ui.jsx'), /\(aboveMax && typedValue > max \? ' ' \+ aboveMax : ''\)/);
 });
+test('V20.6 rent: tapping the answer also clears an earlier refusal', () => {
+  // The box drawn over and over with its own memory, as React would. $24,000 is refused, then the tap under the box sets $1,500.
+  const NE = require('../cover-app/numeric-entry.js'), mem = []; let at = 0, after = [];
+  const same = (a, b) => a && b && a.length === b.length && a.every((x, i) => x === b[i]), slot = (init) => (mem[at] = mem[at] || { v: init }, mem[at++]);
+  const effect = (f, deps) => { const s = slot(null); if (!same(s.deps, deps)) { s.deps = deps; after.push(f); } };
+  const React = { createElement: (type, props, ...kids) => ({ type, props: props || {}, kids: kids.flat() }), createContext: () => ({}), Fragment: 'f', useId: () => 'id',
+    useRef: (v) => slot({ current: v }).v, useState: (v) => { const s = slot(v); return [s.v, (n) => { s.v = typeof n === 'function' ? n(s.v) : n; }]; }, useEffect: effect, useLayoutEffect: effect };
+  const window = { MockEngine: ME, PlanRefresh: PR, NumericEntry: NE, addEventListener() {}, removeEventListener() {} };
+  vm.runInNewContext(require('../vendor/babel.min.js').transform(read('cover-app', 'retire-ui.jsx'), { presets: ['react'] }).code, { window, React, console, Math, JSON, sessionStorage: {} });
+  const draw = (value) => { let el; for (let i = 0; i < 3; i++) { at = 0; after = []; el = window.NumericStepper({ label: 'Rent / mo', value, min: 0, max: 20000, step: 250, format: (v) => '$' + v, aboveMax: 'For a yearly rent, divide it by 12.', onChange() {} }); after.forEach(f => f()); } return el; };
+  const find = (el, ok) => (!el || typeof el !== 'object' ? null : ok(el) ? el : el.kids.map(k => find(k, ok)).find(Boolean)), box = (el) => find(el, e => e.type === 'input');
+  box(draw(18000)).props.onChange({ target: { value: '24000' }, currentTarget: { value: '24000' } }); box(draw(18000)).props.onBlur({});
+  const refused = words(draw(18000)); assert.match(refused, /\$0 to \$20000\. For a yearly rent, divide it by 12\. Your previous value was kept/); assert.doesNotMatch(refused, /This box/);
+  assert.doesNotMatch(words(draw(1500)), /divide it by 12/); assert.equal(NE.takeRejection(), false, 'and Next is not held back for it');
+});
 test('V20.6 rent: Results asks about it too, only for renters, until someone says it is right', () => {
   const rent = { housingType: 'rent', monthlyRent: 18000 };
   assert.deepEqual(ids(rent), ['monthlyRentYearly']); assert.deepEqual(ids({ ...rent, monthlyRent: 1500 }), []);
