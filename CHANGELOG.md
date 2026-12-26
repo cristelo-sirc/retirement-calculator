@@ -16,17 +16,22 @@ A health cost for each partner, worked out from the plan that will cover them. N
 - **Buying a plan costs more each year of age:** about $18,800 at 60 and $20,700 at 64, premium and typical bills.
 - **Help with the premium is never counted unless you ask for it,** at an income you type. One dollar over the limit ($63,840 for one person, $86,560 for two) ends all of it, and the screen says so.
 
-**Results**
-- &ldquo;Your health costs&rdquo; shows each person&rsquo;s cost by age.
+**Results and Try Changes**
+- &ldquo;Your health costs&rdquo; shows each person&rsquo;s cost by age, and says when help with the premium is counted.
+- Try Changes says when an earlier retirement age brings in the full price of insurance.
 - &ldquo;If your health costs run high&rdquo; joins the What if&hellip; rows. It never changes the score.
 
-**Plans already saved** keep their amounts and their score until the question is answered. A plan still holding the old $8,000 example with someone stopping before 65 gets one note on Results; &ldquo;$8,000 is right for us&rdquo; clears it. After answering, &ldquo;Put them back&rdquo; restores the old amounts for as long as the page stays open.
+**Plans already saved** keep their amounts and their score until the question is answered. A plan still holding the old $8,000 example with someone stopping before 65 gets one note on Results, with a button to answer and one that says $8,000 is right. A plan that was begun as new in V20.3 or V20.4 and still has everyone working to 65 is asked if someone&rsquo;s age is later moved below 65, instead of being given $8,000. After answering, &ldquo;Put them back&rdquo; restores the old amounts until Compass is closed.
 
 **Moved:** Healthcare inflation is now under Fine-tuning, with the other market assumptions.
 
 **Scores that can change:** only a plan whose owner answers the question or changes an amount, and new plans that stop work before 65. The built-in sample still scores 38. `engine.js` reads a yearly health cost for each person when the adapter gives one; without it, the math is identical.
 
-**Known limits:** the bills for less, more and high-cost years are our estimates, and so is the price of adding a spouse to a job plan. Teacher prices are Texas&rsquo;s; other states and government plans vary a lot. Marketplace prices are the national average and don&rsquo;t cover the extra charge for tobacco. Premium help follows the 2027 rules in every later year. A nursing home or long-term help at home isn&rsquo;t counted. If V20.4 is ever restored, an answered plan opens there with the average of the two people&rsquo;s costs, and V20.4 drops the answers when it saves.
+**Known limits:** the bills for less, more and high-cost years are our estimates, and so is the price of adding a spouse to a job plan. Teacher prices are Texas&rsquo;s; other states and government plans vary a lot. Marketplace prices are the national average and don&rsquo;t cover the extra charge for tobacco. Premium help follows the 2027 rules in every later year. A nursing home or long-term help at home isn&rsquo;t counted. If V20.4 is ever restored, an answered plan opens there with the average of the two people&rsquo;s costs. V20.4 drops the answers when it saves, but this browser keeps them beside the plan, so they come back in V20.5 unless a health amount was changed in between. A file saved in V20.4 doesn&rsquo;t carry them. The price of adding a spouse to a teacher&rsquo;s plan while the teacher still works is the national estimate; some Texas districts charge much more, and the screen says to check.
+
+**Reviewed** before release by independent reviewers (numbers and saved plans; code and data safety; everyday use), and the fixes by a fresh one. They worked out 18 households by hand and compared 10,000 saved plans; both matched. Fixed from their findings: a crash for a plan that ends before a younger partner stops work, answers lost to a tab still open on V20.4, an &ldquo;All together&rdquo; bar on Try Changes that used old health costs, help with the premium counted at an income nobody typed, and a partner added later being given $8,000 without a question.
+
+**Tests:** 34 new checks.
 
 ## 20.4.0 &mdash; 2026-12-25
 

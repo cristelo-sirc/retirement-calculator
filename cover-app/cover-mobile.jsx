@@ -283,7 +283,7 @@
           <window.CoverChangedNote params={params} setParams={setParams} compact />
           {window.CoverScoreAlert && <window.CoverScoreAlert results={results} compact />}
           {window.CoverRetireNote && <window.CoverRetireNote warnings={retireWarnings} compact />}
-          {window.CoverConflictNote && <window.CoverConflictNote params={params} compact />}
+          {window.CoverConflictNote && <window.CoverConflictNote params={params} compact onFill={goQuiz} />}
           {window.CoverScoreDetails && <window.CoverScoreDetails results={results} compact />}
           <p style={{ fontSize: 14, lineHeight: 1.55, color: cm.ink70, margin: '0 auto', maxWidth: 300,
             textWrap: 'pretty' }}>{dirty ? window.cvBlurb(plan, results) : 'These are example numbers, not yours yet. Enter your data and this fills in with your real plan.'}</p>

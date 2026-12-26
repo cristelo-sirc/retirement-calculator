@@ -388,13 +388,13 @@ window.CoverRetireNote = CoverRetireNote;
 function cvConflictNote(params, kept) {
   var PR = window.PlanRefresh, list = PR ? (PR.openConflicts || PR.findConflicts)(params, kept) : [];   // the second one: an old plan-refresh.js during a release
   if (!list.length) return null;
-  return { kicker: list.length > 1 ? 'Check these settings' : 'Check this setting',
+  return { health: list.some(function (c) { return c.id === 'healthOld'; }), kicker: list.length > 1 ? 'Check these settings' : 'Check this setting',
     items: list.map(function (c) { return c.text; }),
     footer: 'The score uses these settings as entered. Fix them in My numbers to clear this note.' };
 }
 window.cvConflictNote = cvConflictNote;
 
-function CoverConflictNote({ params, compact }) {
+function CoverConflictNote({ params, compact, onFill }) {
   var plan = React.useContext(window.CvPlan), n = cvConflictNote(params, plan && plan.kept);
   if (!n) return null;
   var body = { fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink };
@@ -407,6 +407,10 @@ function CoverConflictNote({ params, compact }) {
       {n.items.length === 1
         ? <div style={body}>{n.items[0]}</div>
         : <ul style={{ ...body, margin: 0, paddingLeft: 18 }}>{n.items.map((t, i) => <li key={i} style={{ marginBottom: 4 }}>{t}</li>)}</ul>}
+      {n.health && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+        <button type="button" onClick={function () { cvGoHealth(onFill); }} style={cvNoteBtn(true)}>Say who covers {params.hasPartner ? 'us' : 'me'}</button>
+        {plan && plan.keep && <button type="button" onClick={function () { plan.keep('healthcare', params.healthcare); }} style={cvNoteBtn(false)}>{window.MockEngine.formatCurrency(params.healthcare)} is right for {params.hasPartner ? 'us' : 'me'}</button>}
+      </div>}
       <div style={{ ...body, color: cvStyles.ink70, fontSize: compact ? 12 : 13, marginTop: 6 }}>{n.footer}</div>
     </div>
   );
@@ -793,12 +797,15 @@ function cvWhatIfRows(results) {
       body: 'Checks are ' + ME.SS_CUT.percent + '% smaller from ' + ME.SS_CUT.year + ', about what its trustees expect if Congress does nothing. Later cuts could be deeper.' }, side(w && w.ssCut)));
   }
   // V20.5: a typical year is not a bad one, and nothing on this screen said so.
-  if (!(w && !w.health)) {
-    var c = ME.healthCosts(p), more = [c.you, c.partner].filter(Boolean).map(function (x) { return x.add.after; });
-    var top = (p.healthEach && (p.healthLevel === 'more' || (p.hasPartner && p.spouseHealthLevel === 'more')));
+  if (!(w && !w.health) && ME.healthCosts) {                      // without it: one old file during a release
+    var c = ME.healthCosts(p), sides = [c.you, c.partner].filter(Boolean), more = sides.map(function (x) { return Math.max(x.before ? x.add.before : 0, x.add.after); });
+    var upTo = sides.some(function (x) { return x.before && x.add.before !== x.add.after; }) ? 'up to ' : '';      // military care costs less, before 65 or after
+    var tops = [p.healthLevel, p.spouseHealthLevel].slice(0, sides.length).filter(function (l) { return p.healthEach && l === 'more'; }).length;
+    var pays = function (n) { return upTo + ME.formatCurrency(n) + ' more'; };
     rows.push(Object.assign({ key: 'health', label: 'If your health costs run high',
-      body: (more.length === 1 ? 'You pay ' + ME.formatCurrency(more[0]) + ' more' : more[0] === more[1] ? 'Each of you pays ' + ME.formatCurrency(more[0]) + ' more' : 'You pay ' + ME.formatCurrency(more[0]) + ' more and your partner ' + ME.formatCurrency(more[1]) + ' more') +
-        ' every year of retirement, in today\u2019s dollars. ' + (top ? 'That\u2019s close to our estimate of what the costliest 1 in 10 people pay.' : 'That\u2019s our estimate of what the highest 1 in 4 people pay.') + ' It doesn\u2019t cover a nursing home.' }, side(w && w.health)));
+      body: (more.length === 1 ? 'You pay ' + pays(more[0]) : more[0] === more[1] ? 'Each of you pays ' + pays(more[0]) : 'You pay ' + pays(more[0]) + ' and your partner ' + pays(more[1])) +
+        ' every year of retirement, in today\u2019s dollars. ' + (!tops ? 'That\u2019s our estimate of what the highest 1 in 4 people pay.' : tops === sides.length ? 'That\u2019s our estimate of what the costliest 1 in 10 people pay.'
+          : 'By our estimate, that\u2019s the costliest 1 in 10 people for ' + (p.healthLevel === 'more' ? 'you' : 'your partner') + ', set to \u201cMore\u201d, and the highest 1 in 4 for ' + (p.healthLevel === 'more' ? 'your partner' : 'you') + '.') + ' It doesn\u2019t cover a nursing home.' }, side(w && w.health)));
   }
   return rows;
 }
@@ -835,13 +842,14 @@ window.CoverWhatIf = CoverWhatIf;
 // Only for a plan with a cost for each person. One builder for both layouts.
 function cvHealthRows(params) {
   var ME = window.MockEngine;
-  if (!params.healthEach) return [];
+  if (!params.healthEach || !ME.healthCosts) return [];
   var c = ME.healthCosts(params);
   return [c.you, c.partner].filter(Boolean).map(function (side, i) {
     var list = [];
     [side.before, side.after].forEach(function (part, from65) { if (part) part.phases.forEach(function (f, n) {
       list.push({ label: from65 && n === part.phases.length - 1 ? 'From ' + f.from : f.to - f.from === 1 ? 'At ' + f.from : f.from + ' to ' + f.to, amount: f.amount, early: !from65 }); }); });
-    return { who: i ? 'Your partner' : 'You', list: list };
+    var late = side.after.phases.some(function (f) { return f.kind === 'spouse65early'; });
+    return { who: i ? 'Your partner' : 'You', list: list, late: late };
   }).filter(function (x) { return x.list.length; });
 }
 window.cvHealthRows = cvHealthRows;
@@ -865,25 +873,47 @@ function CoverHealthCosts({ params, compact }) {
               </div>); })}
           </div>); })}
       </div>
+      {cvHealthNotes(params).map(function (t) { return <div key={t} style={{ fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 4, maxWidth: 680 }}>{t}</div>; })}
     </div>
   );
 }
+// Under the bars: what a reader would otherwise get wrong.
+function cvHealthNotes(params) {
+  var ME = window.MockEngine, c = ME.healthCosts(params), out = [], inc = params.healthIncome;
+  cvHealthRows(params).forEach(function (x) { if (x.late) out.push((x.who === 'You' ? 'Your' : 'Your partner\u2019s') + ' cost stays higher until ' + (x.who === 'You' ? 'your partner turns' : 'you turn') + ' 65, because the teacher\u2019s age sets the price.'); });
+  if (c.buying.length && inc !== null && inc <= ME.healthHelpLimit(params) && inc >= ME.HEALTH.poverty[params.hasPartner ? 1 : 0])
+    out.push('This counts help with the premium, at the income you entered (' + ME.formatCurrency(inc) + ' a year). Over ' + ME.formatCurrency(ME.healthHelpLimit(params)) + ', all of it goes away.');
+  return out;
+}
+window.cvHealthNotes = cvHealthNotes;
 window.CoverHealthCosts = CoverHealthCosts;
 // The note at the top of Results while nobody has said who covers someone before 65. The full price is counted, so the score
 // errs low, and the note says so. Never blocks anything.
 function cvHealthOpenText(params) {
+  if (!params.healthEach || !window.MockEngine.healthCosts) return null;
   var c = window.MockEngine.healthCosts(params), who = c.open.concat(c.unsure);
-  if (!params.healthEach || !who.length) return null;
+  if (!who.length) return null;
   var both = who.length === 2, you = who.indexOf(0) !== -1, name = both ? 'both of you' : you ? 'you' : 'your partner';
   return { kicker: c.open.length ? 'One question is still open' : 'You\u2019re not sure about cover before 65', button: c.open.length ? 'Answer it' : 'Change my answer',
-    text: 'Whose plan will cover ' + (both ? 'you both' : name) + ' until Medicare starts at 65? For now this score counts the full price of buying a plan for ' + name + '. Most other plans cost less, so the score may be higher once you know.' };
+    text: 'Whose plan will cover ' + (both ? 'you both' : name) + ' until Medicare starts at 65? For now this score counts the full price of buying a plan for ' + name + '. Most other plans cost less, so the score may be higher once you know.' +
+      (c.open.length ? '' : ' To find out, ask the employer whether the plan can go on after work stops. If it can\u2019t, most people buy one at HealthCare.gov.') };
 }
 window.cvHealthOpenText = cvHealthOpenText;
+// Try Changes: an earlier age brings in the price of buying a plan, and the score alone wouldn't say why it fell so far.
+function cvHealthTryText(draft) {
+  if (!cvHealthOpenText(draft)) return null;
+  var ME = window.MockEngine, c = ME.healthCosts(draft), i = c.open.concat(c.unsure)[0], cost = (i ? c.partner : c.you).before;
+  return 'Counts about ' + ME.formatCurrency(Math.round(cost.average / 100) * 100) + ' a year' + (c.early.length > 1 ? ' for each of you' : i ? ' for your partner' : '') + ' for health insurance and care until 65, the full price. You can say who covers you under Spending.';
+}
+window.cvHealthTryText = cvHealthTryText;
+function cvGoHealth(onFill) {
+  try { sessionStorage.setItem('compassChapter', '3'); sessionStorage.setItem('compassFocusBox', 'healthAsk'); } catch (e) {}
+  if (onFill) onFill(); else if (window._coverNav) window._coverNav('quiz');
+}
 function CoverHealthOpenNote({ params, compact, onFill }) {
   var t = cvHealthOpenText(params);
   if (!t) return null;
-  var go = function () { try { sessionStorage.setItem('compassChapter', '3'); sessionStorage.setItem('compassFocusBox', 'healthAsk'); } catch (e) {} if (onFill) onFill(); else if (window._coverNav) window._coverNav('quiz'); };
-  return <CvTopNote compact={compact} kicker={t.kicker}>{t.text}<div style={{ marginTop: 10 }}><button type="button" onClick={go} style={cvNoteBtn(true)}>{t.button}</button></div></CvTopNote>;
+  return <CvTopNote compact={compact} kicker={t.kicker}>{t.text}<div style={{ marginTop: 10 }}><button type="button" onClick={function () { cvGoHealth(onFill); }} style={cvNoteBtn(true)}>{t.button}</button></div></CvTopNote>;
 }
 window.CoverHealthOpenNote = CoverHealthOpenNote;
 
@@ -1804,7 +1834,7 @@ function CoverAdjust(props) {
   props = props || {}; const [localParams, setLocalParams] = React.useState(window.MockEngine.DEFAULTS); const filed = props.params || localParams; const setParams = props.setParams || setLocalParams;
   const shell = React.useContext(window.CvPlan), fresh = !!(shell && shell.isNew);
   // V20.5: a new plan's health costs start here the way an edit would leave them, so the score shown while trying is the one publishing gives.
-  const params = React.useMemo(() => (fresh && window.MockEngine.healthNewBase ? window.MockEngine.normalizeParams(window.MockEngine.healthNewBase(filed)).params : filed), [filed, fresh]);
+  const params = React.useMemo(() => (fresh && window.MockEngine.healthNewBase ? window.MockEngine.normalizeParams(window.MockEngine.healthNewBase(filed, shell.kept && shell.kept.healthcare)).params : filed), [filed, fresh]);
   const base = React.useMemo(() => window.MockEngine.compute(params), [params]);
   // scenario (uncommitted) overrides
   // V20.2: only the dials moved HERE. It used to copy all four from the plan once, so when a different plan
@@ -1940,6 +1970,7 @@ function CoverAdjust(props) {
               <CoverSlider label="Retire at" value={sc.retireAge} onChange={v => setField('retireAge', v)}
                 min={params.currentAge + 1} max={80} display={sc.retireAge} accent={vc} kind="retire" />
               <Chip k="retireAge" fromTxt={params.retireAge} toTxt={sc.retireAge} />
+              {cvHealthTryText({ ...params, ...sc }) && <div style={{ fontSize: 13, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10 }}>{cvHealthTryText({ ...params, ...sc })}</div>}
               <div style={{ height: 16 }} />
               <CoverSlider label="Other spending / yr" value={sc.spending} onChange={v => setField('spending', v)}
                 min={10000} max={250000} step={5000} display={fmt(sc.spending)} accent={vc} kind="money" />

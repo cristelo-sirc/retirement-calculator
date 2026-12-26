@@ -93,12 +93,28 @@
   // JSON.parse always did here; the app shell falls back to the sample.
   // V20.4: `askAgain` = this browser held a V20.4 plan whose house payment wasn't the loan alone. If the answer is gone from the
   // stored plan, V20.3 saved over it (a rollback, or an old tab), so ask again instead of taking the payment for the loan.
-  function readStoredPlan(text, movedYear, ME, askAgain) {
+  // V20.5: `answers` = the health answers kept beside the plan (healthAnswers). They come back only when an older version dropped them:
+  // the plan has no such setting, and still holds the two amounts those answers gave.
+  function readStoredPlan(text, movedYear, ME, askAgain, answers) {
     if (!text) return null;
     var raw = JSON.parse(text);
+    if (answers && raw.healthEach === undefined) {
+      try {
+        var h = JSON.parse(answers);
+        if (h && h.healthEach === true && ['healthcare', 'healthcare65', 'hasPartner'].every(function (k) { return raw[k] === h[k]; })) raw = Object.assign({}, raw, h);
+      } catch (e) {}
+    }
     if (askAgain && raw.paymentIncludes === undefined) raw.paymentIncludes = 'ask';
     if (movedYear !== ME.SAMPLE_MARK) raw = ME.upgradeEarlierSample(raw);
     return ME.normalizeParams(raw).params;
+  }
+
+  // null when there is nothing worth keeping: no cost for each person, or no answer or amount of theirs in it yet.
+  function healthAnswers(p, ME) {
+    if (!p.healthEach || !ME.HEALTH_KEYS.some(function (k) { return k !== 'healthEach' && p[k] !== ME.DEFAULTS[k]; })) return null;
+    var out = {};
+    ME.HEALTH_KEYS.concat('healthcare', 'healthcare65', 'hasPartner').forEach(function (k) { out[k] = p[k]; });
+    return out;
   }
 
   // ---- V20.1: the yearly update reminder ------------------------------------------
@@ -484,7 +500,7 @@
     // V20.5: and the example before 65, which was never marked as one. Only someone who stops work before 65 pays it.
     if (!p.healthEach && p.healthcare === OLD_HEALTH && ((num(p.retireAge) && p.retireAge < 65) || (p.hasPartner && num(p.spouseRetireAge) && p.spouseRetireAge < 65)))
       out.push({ id: 'healthOld', field: 'healthcare',
-        text: 'Health costs before 65 are ' + usd(OLD_HEALTH) + ' a person a year, an example Compass used to fill in. The real cost can be under $1,000 or close to $20,000, depending on who covers you. Under Spending, say whose plan it will be' +
+        text: 'Health costs before 65 are ' + usd(OLD_HEALTH) + ' a person a year, an example Compass used to fill in. The real cost can be under $1,000 or close to $20,000, depending on who covers you. Say whose plan it will be' +
           (p.hasPartner ? ' and each of you gets a cost that fits.' : ' and you get a cost that fits.'), keep: true });
     // V20.4: the same for a pension.
     [['pension', 'Your'], ['spousePension', 'Your partner’s']].forEach(function (w) {
@@ -699,7 +715,7 @@
   var api = {
     decideStamp: decideStamp,
     describeStaleness: describeStaleness,
-    readStoredPlan: readStoredPlan,          // V20.1
+    readStoredPlan: readStoredPlan, healthAnswers: healthAnswers,          // V20.1
     readYearlyNote: readYearlyNote,
     yearlyNoteFor: yearlyNoteFor,
     yearlyReminder: yearlyReminder,

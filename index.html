@@ -95,6 +95,9 @@
     // V20.4: '1' while the stored plan's house payment isn't simply the loan (answered yes, or not answered). V20.3 drops the
     // answer when it saves, and this is how the next V20.4 visit knows to ask again (PlanRefresh.readStoredPlan).
     const PAYMENT_KEY = 'compassPaymentAsk';
+    // V20.5: the health answers again, beside the plan. An older version (a tab left open, or a rollback) drops them when it saves the
+    // plan, and this is how they come back (PlanRefresh.readStoredPlan). Never in the plan or a file.
+    const HEALTH_KEY = 'compassHealthAnswers';
     // V20.4: amounts the person has said are right (PlanRefresh.openConflicts). Never in the plan or a file.
     const KEPT_KEY = 'compassKeptAmounts';
     const storeOrDrop = (key, value) => { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch (e) {} };
@@ -103,7 +106,7 @@
     // back to the sample and then saved the sample over the user's plan.
     const readStored = () => {
       const text = localStorage.getItem(SAVE_KEY);
-      try { return window.PlanRefresh.readStoredPlan(text, localStorage.getItem(SAMPLE_KEY), window.MockEngine, localStorage.getItem(PAYMENT_KEY) === '1'); }
+      try { return window.PlanRefresh.readStoredPlan(text, localStorage.getItem(SAMPLE_KEY), window.MockEngine, localStorage.getItem(PAYMENT_KEY) === '1', localStorage.getItem(HEALTH_KEY)); }
       catch (e) { return text ? window.MockEngine.normalizeParams(JSON.parse(text)).params : null; }
     };
     // V19.20 (F6): the wizard's chapter position belongs to ONE plan. Cleared whenever a
@@ -141,6 +144,7 @@
       if (touchedRef.current === undefined) { try { touchedRef.current = window.PlanRefresh.readTouched(localStorage.getItem(TOUCHED_KEY)); } catch (e) { touchedRef.current = null; } }
       const [touched, setTouched] = useState(touchedRef.current);
       const [kept, setKept] = useState(() => { try { return window.PlanRefresh.readKept(localStorage.getItem(KEPT_KEY)); } catch (e) { return {}; } });
+      const keptRef = React.useRef(kept); keptRef.current = kept;     // V20.5: for the setParams boundary
       const storeTouched = (list) => { touchedRef.current = list; setTouched(list); storeOrDrop(TOUCHED_KEY, list); };
       const startingNew = React.useRef(false);
       const [saveOk, setSaveOk] = useState(true);
@@ -179,7 +183,7 @@
           const same = !startingNew.current && !(window.CompassIO || {})._justLoaded;     // an edit, not a different plan
           if (touchedRef.current && same) next = window.PlanRefresh.syncPriorWages(prev, next);
           // V20.5: in a new plan each person gets a health cost of their own from the first edit on (see MockEngine.healthForNew).
-          if (same && (touchedRef.current || !isOwnPlan(prev)) && window.MockEngine.healthForNew) next = window.MockEngine.healthForNew(prev, next);
+          if (same && (touchedRef.current || !isOwnPlan(prev)) && window.MockEngine.healthForNew) next = window.MockEngine.healthForNew(prev, next, keptRef.current.healthcare);
           const norm = window.MockEngine.normalizeParams(next);
           setAdjustNote((norm.notes && norm.notes.length) ? norm.notes.slice() : null);
           // V19.20: a just-loaded file (CompassIO.parsePlan sets _justLoaded on every
@@ -311,12 +315,15 @@
           if (firstPersist.current && unreadable.current) { firstPersist.current = false; return; }   // V20.1
           const text = JSON.stringify(params);
           // V20.2: a plan just taken from another tab is already stored, exactly like this.
-          if (fromOtherTab.current) { fromOtherTab.current = false; if (text === lastText.current) return; }
+          // V20.5: and never written back. An open tab on an older version drops the settings it doesn't know, so two tabs could
+          // correct each other for ever. The next edit here stores the whole plan.
+          if (fromOtherTab.current) { fromOtherTab.current = false; return; }
           // V20.3: the browser can refuse (storage full or blocked). Say so instead of "Auto-saved".
           try { localStorage.setItem(SAVE_KEY, text); } catch (err) { setSaveOk(false); throw err; }
           setSaveOk(true);
           lastText.current = text;     // only after a write that worked: with full storage the old text is still what's there
           storeOrDrop(PAYMENT_KEY, params.mortgagePayment > 0 && params.paymentIncludes !== 'no' ? 1 : null);   // V20.4
+          storeOrDrop(HEALTH_KEY, window.PlanRefresh.healthAnswers ? window.PlanRefresh.healthAnswers(params, window.MockEngine) : null);   // V20.5
           // V20.1: its own try, so full storage can't stop the edit date below from being saved.
           if (firstPersist.current) { try { localStorage.setItem(SAMPLE_KEY, String(window.MockEngine.SAMPLE_MARK)); } catch (e) {} }
           // A just-loaded file carries its own savedAt (set by CompassIO.parsePlan). It is
