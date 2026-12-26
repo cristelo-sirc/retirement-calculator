@@ -11,7 +11,9 @@ Four small fixes. No plan&rsquo;s score changes, and no new required questions.
 
 **Known limits:** a real monthly rent of $5,000 or more gets the question once. A yearly rent under $5,000 doesn&rsquo;t.
 
-**Tests:** 7 new checks, and one V20.5 check updated for the new landing rule.
+**Also:** a red &ldquo;that number wasn&rsquo;t kept&rdquo; message goes away when a tap under the box sets the amount. It used to stay.
+
+**Tests:** 8 new checks, and one V20.5 check updated for the new landing rule.
 
 ## 20.5.0 &mdash; 2026-12-26
 
