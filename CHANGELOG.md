@@ -1,5 +1,33 @@
 # Change log
 
+## 20.5.0 &mdash; not released
+
+A health cost for each partner, worked out from the plan that will cover them. No saved plan changes score by itself.
+
+**The question**
+- Compass used to put one amount on both partners before 65, starting at $8,000, whoever covered them. The real cost runs from under $1,000 a year (a military retirement) to about $20,000 (buying a plan at full price).
+- When someone stops work before 65, Spending asks who will cover them: your plan, your partner&rsquo;s, one you&rsquo;ll buy, one each, or not sure. A second tap says what kind it is: military, teacher or government, a job, or bought. Each person then gets their own cost, before 65 and from 65.
+- Someone who works to 65 is asked nothing new. A new plan that stops earlier isn&rsquo;t held up by the question: until it&rsquo;s answered the full price is counted, and Results says so.
+- Any amount can be replaced with your own. &ldquo;Adjust it for your health&rdquo; is optional: less, typical or more care, and the coverage expected from 65.
+
+**What it works out, year by year**
+- **Texas teacher plans follow the teacher&rsquo;s age.** The price of adding a spouse drops when the teacher turns 65, not when the spouse does, so the spouse&rsquo;s cost can go up at their own 65 and down later.
+- **A job&rsquo;s plan ends when that person stops working.** After that, Compass counts buying one. The partner of a teacher who is still working is on the job plan until they retire.
+- **Buying a plan costs more each year of age:** about $18,800 at 60 and $20,700 at 64, premium and typical bills.
+- **Help with the premium is never counted unless you ask for it,** at an income you type. One dollar over the limit ($63,840 for one person, $86,560 for two) ends all of it, and the screen says so.
+
+**Results**
+- &ldquo;Your health costs&rdquo; shows each person&rsquo;s cost by age.
+- &ldquo;If your health costs run high&rdquo; joins the What if&hellip; rows. It never changes the score.
+
+**Plans already saved** keep their amounts and their score until the question is answered. A plan still holding the old $8,000 example with someone stopping before 65 gets one note on Results; &ldquo;$8,000 is right for us&rdquo; clears it. After answering, &ldquo;Put them back&rdquo; restores the old amounts for as long as the page stays open.
+
+**Moved:** Healthcare inflation is now under Fine-tuning, with the other market assumptions.
+
+**Scores that can change:** only a plan whose owner answers the question or changes an amount, and new plans that stop work before 65. The built-in sample still scores 38. `engine.js` reads a yearly health cost for each person when the adapter gives one; without it, the math is identical.
+
+**Known limits:** the bills for less, more and high-cost years are our estimates, and so is the price of adding a spouse to a job plan. Teacher prices are Texas&rsquo;s; other states and government plans vary a lot. Marketplace prices are the national average and don&rsquo;t cover the extra charge for tobacco. Premium help follows the 2027 rules in every later year. A nursing home or long-term help at home isn&rsquo;t counted. If V20.4 is ever restored, an answered plan opens there with the average of the two people&rsquo;s costs, and V20.4 drops the answers when it saves.
+
 ## 20.4.0 &mdash; 2026-12-25
 
 A realistic health cost after 65, the house payment the way people know it, and small fixes from the December 25 assessment. No saved plan changes score.
