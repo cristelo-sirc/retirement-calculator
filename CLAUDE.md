@@ -5,14 +5,18 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.4 &mdash; released 2026-12-25 (Cris: "ship it")
-**Resume point (2026-12-25):** V20.4 is live. It holds items A, B and E of the
+**Current Version:** 20.5 &mdash; released 2026-12-26 (Cris: "ship it")
+**Resume point (2026-12-26):** V20.5 is live: a health cost per person from the plan that covers them, before and from 65, built from the mockup
+Cris approved (https://claude.ai/artifact/LwSL19TbimR8bWQL7dBcKN). Six independent reviews in three rounds; the last few small fixes came after the
+final one and were tested but not reviewed again. Rollback = V20.4 (main `d07b38d`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
+Left for later: a typed amount covers a person's whole stretch before 65 (or from 65), so it can't be set for only the years a partner still works.
+**Released before that (2026-12-25):** V20.4 holds items A, B and E of the
 UX assessment (https://claude.ai/artifact/HdPjP9qJu9SYqdMTzJ6Kq9), with item A at the figure Cris approved on 2026-12-25: **$3,600** a person a year
 after 65, marked as an example, an optional $6,800 Medigap button, and a guide to adjusting it for expected care. He turned down $7,000 (an
 average) and $4,800 (a median resting on 2020 premiums). C, D and F are later, as a mockup first (BACKLOG). Two independent
 reviewers (numbers; ease of use) found nothing blocking; their findings were fixed before release, and the fixes were tested but not reviewed again.
 Rollback = V20.3 (main `1ad7a81`). Not checked: Cris's own iPhone, his own plan. Left for later: the V20.4 list in BACKLOG.
-**Released before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
+**And before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
 rounds with two independent reviewers (math, ease of use). The last three fixes came after their final look and were checked only
 with their examples. Rollback = V20.2 (main `a5f838d`). Not checked yet: Cris's own iPhone, and his own plan's before/after score.
 Next, none of it approved: tell people state tax is assumed 0%; question a yearly rent typed in the monthly box; Update 2 (a shorter
@@ -34,7 +38,7 @@ Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR 
 in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`, `compassHealthAnswers`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -42,8 +46,8 @@ V19.9&ndash;V19.18 detailed releases (Part III, archived 2026-08-06). Every stan
 releases produced has been promoted into this file &mdash; read the archive only when you need
 forensics on a specific release. `BACKLOG.md` and audit reports are local working records, not published.
 
-Ten releases intentionally changed `engine.js` math: **V18.11**, **V19.5**, **V19.6**, **V19.9**,
-**V19.10**, **V19.18**, **V19.21**, **V20.0**, **V20.2**, **V20.3**. **V20.1** changed only its yearly figures. Everything else is
+Eleven releases intentionally changed `engine.js` math: **V18.11**, **V19.5**, **V19.6**, **V19.9**,
+**V19.10**, **V19.18**, **V19.21**, **V20.0**, **V20.2**, **V20.3**, **V20.5** (one input: health cost by year and person). **V20.1** changed only its yearly figures. Everything else is
 display-layer.
 
 ---
@@ -389,6 +393,26 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`NumericStepper` measures its amount** (`cvAmountFit`). Check 195px and 260px (a phone at 200% and 150%) after any change to a box or a header.
 - **A mixed set of files:** the old `compass-cover.jsx` with new files needs one reload on a phone; the plan is kept.
 
+### V20.5 contract (2026-12-26)
+- **`healthEach` false = the two old amounts for both people.** Every plan saved before V20.5 and the sample read as false, so none moves. True = costs come from
+  `healthCosts(m)`: one amount a year per person, sent to the engine as `healthByYear` / `spouseHealthByYear`. `null` there = the flat path, unchanged.
+- **`healthcare` / `healthcare65` mirror the averages when `healthEach` is true** (rebuilt in `normalizeParams` every time), only so that V20.4 opens the plan close to
+  where it was. Never read them for the math of an answered plan.
+- **`healthKind(people, who, year)` decides what covers someone in one year;** `healthPremium` prices it. The teacher's own age sets both teacher prices, also for the spouse.
+  A job plan ends when its worker stops. The screens group those yearly amounts into ages; they never work out a price of their own.
+- **`healthForNew(prev, next)` runs at the `setParams` boundary for a new plan only,** and must not move the score of an edit that isn't about health. Try Changes
+  uses `healthNewBase`, so a tried score equals the published one.
+- **Unanswered (`ask`) counts the full price** and Results says so (`CoverHealthOpenNote`). It never blocks finishing a plan.
+- **Premium help is opt-in** (`healthIncome` null = none). Never count it by default and never promise it: one dollar over the limit ends it. `results.helpPlan` is the income the
+  plan itself makes in those years (middle outcome, gains included); `cvHelpNote` speaks up on Results when it doesn't fit the typed one.
+- A typed amount (`healthBefore`, `healthFrom65`, and the spouse's) wins over the estimate for that whole stretch. `null` = the estimate; 0 is a real amount.
+- **`compassHealthAnswers`** holds the answers beside the plan (`PlanRefresh.healthAnswers`), because V20.4 drops settings it doesn't know. `readStoredPlan` puts them back only when
+  the plan has no `healthEach` and still holds the same two amounts and ages. Never in the plan or a file. Back it up with the other keys before live testing.
+- **A plan taken from another tab is never written back** (index.html, `fromOtherTab` holds the very object taken). Two versions open at once would otherwise correct each other for ever.
+- Someone the plan ends for before they stop work isn't `early`, and their `before` is null. Guard for null.
+- Anything in `computeMoves` that changes an age must also take that age's `healthByYear` lists.
+- `CompassIO._healthBefore` ("Put them back") lives in memory only and is cleared when a different plan arrives.
+
 ### Yearly figures refresh (V20.1; repeat every fall)
 
 **When.** SSA publishes in October, the IRS and CMS (Medicare) in November. Ship before January 1 so the reminder and
@@ -400,7 +424,11 @@ the figures arrive together, then recheck for a late law change in early January
 2. `real-engine.js`: `PART_B` (year, monthly, annual) and `HEALTH65` (rework its sums; copy it to `plan-refresh.js`). **Add the outgoing typical cost
    to `EARLIER_SAMPLE_HEALTH65` and change `SAMPLE_MARK`**, or every stored sample plan turns into a "personal" plan.
    `PlanRefresh.readStoredPlan` then moves an untouched sample once per browser (`compassSampleYear` holds the mark already applied).
-   The guide under the box (`HealthNeeds`) also types a drug-cost cap and its year.
+   The guide under the box (`HealthNeeds`) and the cards (`HealthCard`) also type a drug-cost cap and its year.
+   **`HEALTH` and `AGE_CURVE` (V20.5)**, each line from the source named beside it: `bills` (Wharton median, brought forward; the other levels
+   are our estimates), `military` (TRICARE costs sheet), `teacher*` (TRS-Care premiums; trs.texas.gov), `job` (MEPS), `school` (TRS-ActiveCare Primary, San Antonio region, spouse less employee only; new rates each summer), `buyAt40` (KFF average
+   benchmark premium), `advantage`/`medigap` (as in `HEALTH65`), `poverty` (HHS, the year BEFORE coverage), `helpBands` (IRS Rev. Proc.). The age
+   curve is federal and rarely moves. Recheck that premium help still ends at four poverty lines. `tests/v20-5.test.js` types these again.
 3. Typed years: three help entries in `retire-ui.jsx` (static text, checked by a test), and two issue labels (desktop page
    foot, phone Results header).
    The after-65 note, the opening-screen reminder and the falls-behind notice read the year themselves.
@@ -658,7 +686,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 449 checks (V20.4). It takes about 10 minutes on a two-core cloud machine.
+  decide a migration before updating the pin. Suite: 488 checks (V20.5). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

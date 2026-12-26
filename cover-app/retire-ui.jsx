@@ -180,9 +180,9 @@ function useAimedBox(ref) {
     try { key = sessionStorage.getItem(CV_FOCUS_KEY); sessionStorage.removeItem(CV_FOCUS_KEY); } catch (e) {}
     const box = key && ref.current && ref.current.querySelector(`[data-ex="${key}"]`);
     if (!box) return;
-    box.scrollIntoView({ block: 'center' });
-    const input = box.querySelector('input');
-    if (input) input.focus({ preventScroll: true });
+    const input = box.querySelector('input'), ask = box.querySelector('[data-hq]');
+    (ask || box).scrollIntoView({ block: ask ? 'start' : 'center' });          // V20.5: a long question starts at its heading
+    if (ask) cvFocus(ask); else if (input) input.focus({ preventScroll: true });
   }, []);
 }
 // One line at the top of the questions, only while something is marked.
@@ -251,13 +251,249 @@ function HealthNeeds({ value, onUse }) {
           <li>The extra Medicare premium for higher incomes. Compass adds that for you.</li>
           <li>A nursing home or long-term help at home. This figure doesn&rsquo;t cover either, and they can cost far more.</li>
         </ul>
-        <p style={{ margin: '10px 0 0' }}>If you and a partner expect different costs, enter the average of the two. About 1 in 10 people pay $9,000 or more in a year, so try a higher number too and see if your plan still holds up.</p>
+        <p style={{ margin: '10px 0 0' }}>About 1 in 10 people pay $9,000 or more in a year, so try a higher number too and see if your plan still holds up.</p>
         <p style={{ margin: '8px 0 0', color: 'rgba(26,24,21,0.7)' }}>Both amounts are rounded estimates for 2027: Medicare&rsquo;s premium, average plan premiums (Medicare and KFF), and about $900 for copays, drugs and dental, based on what a Wharton study found people typically pay.</p>
       </details>
     </div>
   );
 }
 window.HealthNeeds = HealthNeeds;
+// ---- V20.5 (Cris, 2026-12-26): health costs, one person at a time ----------------------------------------------------
+// Whose plan covers each of you until 65, asked only of someone who stops work before then. The answer sets both amounts (see
+// real-engine.js healthCosts); everything else here is optional. One component for both layouts, so they can't drift apart.
+const HC_FONT = { fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.5, color: '#1a1815' }, HC_SOFT = 'rgba(26,24,21,0.7)', HC_RULE = 'rgba(26,24,21,0.12)';
+const HC_DISPLAY = '"DM Serif Display", Georgia, serif';
+const hcUsd = (n) => '$' + Math.round(n).toLocaleString('en-US');
+const HC_KIND = { military: 'Military (TRICARE)', retiree: 'Teacher or government plan', job: 'A job\u2019s plan', own: 'Buying a plan', unsure: 'Not sure yet' };
+const HC_WHO = { me: 'Yes, mine', partner: 'Yes, my partner\u2019s', buy: 'Yes, one we\u2019ll buy', sep: 'No, we\u2019ll each have our own', unsure: 'Not sure yet' };
+const HC_WHO_YOU = { me: 'Mine', partner: 'My partner\u2019s', buy: 'One I\u2019ll buy', unsure: 'Not sure yet' };
+const HC_WHO_THEM = { partner: 'Theirs', me: 'Mine', buy: 'One they\u2019ll buy', unsure: 'Not sure yet' };
+const HC_FULL = 'Compass counts the full price, so your score isn\u2019t too rosy';
+const HC_TRS = 'To get it, Texas asks for 30 years of service, or at least 10 years with an age and service that add up to 80.';
+// One plain sentence on what an amount is. f is a stretch of years from MockEngine.healthCosts, you = it's the reader's own.
+function cvHealthLine(f, you, ctx) {
+  const bills = ' plus ' + (ctx.level === 'less' ? 'lower' : ctx.level === 'more' ? 'higher' : 'typical') + ' bills', theirs = you ? 'Your partner\u2019s' : 'Your', own = you ? 'your' : 'their';
+  const buy = (ctx.help ? 'the price after the help you count below,' : 'the national average for a mid-priced plan at ' + own + ' age,') + bills + '.' +
+    (f.last > f.first && !ctx.help ? ' It goes up with age, from ' + hcUsd(f.first) + ' to ' + hcUsd(f.last) + '.' : f.first !== f.last ? ' It changes from year to year, between ' + hcUsd(Math.min(f.first, f.last)) + ' and ' + hcUsd(Math.max(f.first, f.last)) + '.' : '');
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  switch (f.kind) {
+    case 'typed': return 'Your own number.';
+    case 'plan': return 'The amount already in your plan.';
+    case 'military': return 'TRICARE Prime\u2019s yearly fee,' + bills + '.';
+    case 'retiree': return 'What a retired Texas teacher pays,' + bills + '. ' + HC_TRS + ' Other plans vary a lot, so use the real price if you know it.';
+    case 'spouse': return 'What a Texas teacher pays to add a spouse,' + bills + '. Other plans vary a lot, so use the real price if you know it.';
+    case 'spouseLate': return 'Adding a spouse costs a Texas teacher less once the teacher is 65. This is that price,' + bills + '.';
+    case 'job': return 'On ' + (you ? 'your partner\u2019s' : 'your') + ' job plan while ' + (you ? 'they still work' : 'you still work') + ': the usual cost of adding someone,' + bills + '.';
+    case 'school': return 'On ' + (you ? 'your partner\u2019s' : 'your') + ' school plan while ' + (you ? 'they still work' : 'you still work') + '. The state plan most Texas districts use charges about ' + hcUsd(Math.round(window.MockEngine.HEALTH.school / 100) * 100) + ' or more to add a spouse. This is that,' + bills + '. Big districts and other employers can charge a lot less, so use your real rate.';
+    case 'own': return cap(buy);
+    case 'ended': return (ctx.plan === 'partner' ? theirs : you ? 'Your' : 'Their') + ' job plan will have ended by then, so this is the cost of buying a plan: ' + buy;
+    case 'guess': return 'The full price of buying a plan: ' + buy;
+    case 'medigap65': return 'What a typical person with a Medigap supplement pays, Medicare\u2019s own premium included.';
+    case 'military65': return 'TRICARE For Life has no fee, but it needs Medicare\u2019s basic plan.';
+    case 'retiree65': return 'A Texas teacher\u2019s Medicare plan, with Medicare\u2019s own premium. ' + (ctx.first ? '' : HC_TRS + ' ') + 'Other plans vary a lot.';
+    case 'spouse65': return 'What a Texas teacher pays to add a spouse, with Medicare\u2019s own premium. Other plans vary a lot.';
+    case 'spouse65early': return 'Texas\u2019s teacher plan sets this price by the teacher\u2019s age, not the spouse\u2019s. Until ' + (you ? 'your partner turns' : 'you turn') + ' 65 it stays at the higher one, with Medicare\u2019s premium on top.';
+    default: return 'What a typical person with Medicare Advantage pays, Medicare\u2019s own premium included.';
+  }
+}
+window.cvHealthLine = cvHealthLine;
+// Is help with the premium really in the costs? Only at an income between the two lines.
+const hcHelped = (p) => { const ME = window.MockEngine; return p.healthIncome !== null && p.healthIncome >= ME.HEALTH.poverty[p.hasPartner ? 1 : 0] && p.healthIncome <= ME.healthHelpLimit(p); };
+window.hcHelped = hcHelped;
+// Under a number of their own: what belongs in it, and the same amount by the month, because premiums are quoted that way.
+function hcOwnHint(value, from65, start) {
+  const low = from65 ? window.cvHealth65Note && window.cvHealth65Note(value) : value === 0 ? '$0 means no health costs at all before 65, not even copays.' : undefined;
+  return low || (from65 ? 'Used for every year from ' + start + '. Count Medicare\u2019s premium, any other premium and what you pay for care: ' : 'Premiums plus what you pay for care, for a whole year: ') + hcUsd(value) + ' is about ' + hcUsd(value / 12) + ' a month.';
+}
+const hcSpan = (f, from65, last) => (from65 && last ? 'From ' + f.from : f.to - f.from === 1 ? 'At ' + f.from : f.from + ' to ' + f.to);
+function HcLink({ onClick, children, ...rest }) {
+  return <button type="button" onClick={onClick} {...rest} style={{ ...HC_FONT, display: 'inline-block', minHeight: 44, padding: 0, cursor: 'pointer', border: 'none', background: 'transparent', textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>{children}</button>;
+}
+function HcOption({ on, title, sub, onClick }) {
+  return (
+    <button type="button" aria-pressed={!!on} onClick={onClick} style={{ ...HC_FONT, display: 'block', width: '100%', minHeight: 56, padding: '9px 14px', marginTop: 8, cursor: 'pointer', textAlign: 'left',
+      border: '1px solid ' + (on ? '#1a1815' : 'rgba(26,24,21,0.45)'), background: on ? '#efe9dc' : 'transparent' }}>
+      <span style={{ display: 'block', fontWeight: 600, fontSize: 14.5 }}>{title}</span>
+      {sub && <span style={{ display: 'block', color: HC_SOFT }}>{sub}</span>}
+    </button>
+  );
+}
+// The questions. `ask` is the answer so far, { who, kinds }: nothing is priced from it until it's complete.
+function HealthAsk({ params, ask, was, onAnswer, onStep, onKeep }) {
+  const ME = window.MockEngine, early = ME.healthCosts(params).early, two = !!params.hasPartner, both = early.length === 2, retire = [params.retireAge, params.spouseRetireAge];
+  const span = (i) => (retire[i] === 64 ? 'at 64' : 'from ' + retire[i] + ' to 65'), box = { ...HC_FONT, borderTop: '1px solid ' + HC_RULE, paddingTop: 12, marginTop: 12, scrollMarginTop: 12 };
+  const head = { fontFamily: HC_DISPLAY, fontSize: 20, lineHeight: 1.25, margin: '0 0 4px', fontWeight: 400 };
+  const keep = onKeep && <div style={{ marginTop: 4 }}><HcLink onClick={onKeep}>Keep my answer</HcLink></div>;
+  if (two && !ask.who) {
+    const names = both ? HC_WHO : early[0] ? HC_WHO_THEM : HC_WHO_YOU, buy = 'HealthCare.gov or an insurer';
+    const sub = both ? { me: 'I\u2019ll add my partner to it', partner: 'I\u2019ll be added to theirs', buy: buy, sep: 'Two different plans', unsure: HC_FULL }
+      : early[0] ? { partner: 'From their own career', me: 'I\u2019ll add them to it', buy: buy, unsure: HC_FULL } : { me: 'From my own career', partner: 'I\u2019ll be added to theirs', buy: buy, unsure: HC_FULL };
+    const title = both ? 'Will one plan cover you both until 65?' : early[0] ? 'Whose plan will cover your partner ' + span(1) + '?' : 'Whose plan will cover you ' + span(0) + '?';
+    return <div role="group" aria-label={title} data-hq="" style={box}><h4 style={head}>{title}</h4>
+      {Object.keys(names).map(k => <HcOption key={k} on={was && was.who === k} title={names[k]} sub={sub[k]} onClick={() => (k === 'buy' || k === 'unsure' ? onAnswer(k, [null, null]) : onStep({ who: k, kinds: [null, null] }))} />)}{keep}</div>;
+  }
+  const sep = !two || ask.who === 'sep', i = !two ? 0 : sep ? (ask.kinds[0] || early.indexOf(0) === -1 ? 1 : 0) : ask.who === 'me' ? 0 : 1, you = i === 0, stop = retire[i];
+  // How long a job's plan would last for the person it covers, worked out the same way the cost is.
+  const rider = sep ? null : early.find(x => x !== i), stops = you ? 'you stop' : 'they stop';
+  let job = 'Ends when ' + stops + ' work at ' + stop + ', so Compass counts buying one';
+  if (rider != null) {
+    const c = ME.healthCosts(ME.normalizeParams(ME.healthAnswer(params, ask.who, i ? [null, 'job'] : ['job', null])).params), f = ((rider ? c.partner : c.you).before || { phases: [] }).phases, on = f.length && f[0].kind === 'job' ? f[0].to - f[0].from : 0;
+    if (on) job = f.length === 1 ? 'Lasts until ' + (rider ? 'your partner is' : 'you\u2019re') + ' 65' : 'Lasts ' + on + (on === 1 ? ' year' : ' years') + ', until ' + stops + ' work at ' + stop + '. Then Compass counts buying one';
+  }
+  const list = [['military', 'Military', 'TRICARE, from a military retirement'], ['retiree', 'Teacher or government', 'Or another employer\u2019s plan for retirees'], ['job', 'A job', job]]
+    .concat(sep ? [['own', you ? 'One I\u2019ll buy' : 'One they\u2019ll buy', 'HealthCare.gov or an insurer']] : [], [['unsure', 'Not sure yet', HC_FULL]]);
+  const title = !two ? 'What will cover you ' + span(0) + '?' : sep ? (you ? 'What kind of plan will you have?' : 'What kind of plan will your partner have?') : you ? 'What kind of plan is yours?' : 'What kind of plan is your partner\u2019s?';
+  const pick = (k) => {
+    const kinds = ask.kinds.slice(); kinds[i] = k;
+    if (sep && two && early.some(x => !kinds[x])) onStep({ who: 'sep', kinds: kinds }); else onAnswer(sep ? 'sep' : ask.who, kinds);
+  };
+  return <div>
+    {two && <HcRecap both={both} early={early} who={ask.who} onChange={() => onStep({ who: null, kinds: [null, null] })} />}
+    {two && sep && i === 1 && ask.kinds[0] && <div style={{ ...HC_FONT, marginTop: 4 }}>You: <strong>{HC_KIND[ask.kinds[0]]}</strong></div>}
+    <div role="group" aria-label={title} data-hq="" style={box}><h4 style={head}>{title}</h4>
+      {list.map(o => <HcOption key={o[0]} on={was && was.who === (two ? ask.who : 'sep') && was.kinds[i] === o[0]} title={o[1]} sub={o[2]} onClick={() => pick(o[0])} />)}{keep}</div></div>;
+}
+function HcRecap({ both, early, who, onChange }) {
+  const names = both ? HC_WHO : early[0] ? HC_WHO_THEM : HC_WHO_YOU;
+  return <div data-hrecap="" style={{ ...HC_FONT, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 14px', borderTop: '1px solid ' + HC_RULE, marginTop: 12 }}>
+    <span>{both ? 'One plan for you both?' : 'Whose plan?'} <strong>{who === 'sep' ? 'No, one each' : names[who]}</strong></span><HcLink onClick={onChange}>Change</HcLink></div>;
+}
+// One person's two costs. set(patch) writes settings of the plan.
+function HealthCard({ params, i, set, compact, onOne, onMove }) {
+  const ME = window.MockEngine, c = ME.healthCosts(params), side = i ? c.partner : c.you, you = i === 0, key = (k) => (i ? 'spouse' + k.charAt(0).toUpperCase() + k.slice(1) : k);
+  const plan = params[key('healthPlan')], level = params[key('healthLevel')], ctx = { level: level, plan: plan, help: hcHelped(params) && c.buying.indexOf(i) !== -1, first: !!side.before };
+  const first = side.before && side.before.phases[0].kind, last = side.after.phases.length ? side.after.phases[side.after.phases.length - 1].kind : 'advantage65';
+  const guess = side.before && side.before.phases.some(f => f.kind === 'guess');
+  const title = !side.before ? 'Medicare' : guess ? 'Not sure yet' : plan === 'partner' ? (you ? 'On your partner\u2019s plan' : 'On your plan') : plan === 'own' ? 'Buying a plan' : plan === 'ask' ? 'Your own number' : HC_KIND[plan];
+  const block = (part, from65) => {
+    if (!part || !part.phases.length) return null;
+    const k = key(from65 ? 'healthFrom65' : 'healthBefore'), start = part.phases[0].from, name = from65 ? 'From ' + start : start === 64 ? 'At 64' : start + ' to 65', label = (you ? 'Your' : 'Partner\u2019s') + ' health cost / yr ' + name.toLowerCase();
+    return (
+      <div data-box="" style={{ borderTop: '1px solid ' + HC_RULE, paddingTop: 10, marginTop: 10 }}>
+        {part.typed ? <React.Fragment>
+          <div style={{ ...HC_FONT, fontWeight: 600, display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>{name}, a year</div>
+          <NumericStepper label={label} value={params[k]} onChange={v => set({ [k]: v })} min={0} max={60000} step={500} format={hcUsd}
+            buttonStyle={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(26,24,21,0.2)', background: 'transparent', color: '#1a1815', cursor: 'pointer', fontSize: 20, lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}
+            rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #1a1815', paddingBottom: 6 }}
+            inputStyle={{ width: '100%', minWidth: 0, margin: '0 8px', padding: '2px 4px', border: 'none', borderRadius: 2, textAlign: 'center', fontFamily: HC_DISPLAY, fontSize: 26, color: '#1a1815', fontVariantNumeric: 'tabular-nums', cursor: 'text' }}
+            errorStyle={{ marginTop: 6, color: '#9c4b3e', fontSize: 12, lineHeight: 1.35 }} />
+          <BoxHint text={hcOwnHint(params[k], from65, start)} />
+          <HcLink onClick={(e) => { if (plan === 'ask' && !from65) onMove(); else cvFocus(e.currentTarget.closest('[data-box]')); set({ [k]: null }); }}>Use Compass&rsquo;s estimate</HcLink>
+        </React.Fragment> : <React.Fragment>
+          {part.phases.map((f, n) => <div key={f.from} style={{ marginTop: n ? 10 : 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
+              <span style={{ ...HC_FONT, fontWeight: 600 }}>{hcSpan(f, from65, n === part.phases.length - 1)}{from65 && f.kind === 'advantage65' && level === 'typical' && <span style={{ marginLeft: 8 }}><ExampleTag k="healthcare65" /></span>}</span>
+              <span style={{ ...HC_FONT, whiteSpace: 'nowrap' }}><strong style={{ fontFamily: HC_DISPLAY, fontSize: 23, fontWeight: 400 }}>{hcUsd(f.amount)}</strong> a year</span></div>
+            <div style={{ ...HC_FONT, color: HC_SOFT, textWrap: 'pretty' }}>{cvHealthLine(f, you, ctx)}</div></div>)}
+          <HcLink aria-label={'Use my own number for ' + label} onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); set({ [k]: Math.round(part.average / 100) * 100 }); }}>Use my own number</HcLink>
+          {from65 && now === 'partner' && <div style={{ ...HC_FONT, color: HC_SOFT }}>Medicare Advantage on {you ? 'your' : 'their'} own is about {hcUsd(price('advantage'))} a year. Compare what each covers.
+            <div><HcLink onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); set({ [key('health65Plan')]: 'advantage' }); }}>Count Medicare Advantage instead</HcLink></div></div>}
+        </React.Fragment>}
+      </div>
+    );
+  };
+  const now = last === 'typed' ? null : /^spouse65/.test(last) ? 'partner' : last.replace('65', '');
+  const price = (pick) => { const t = ME.healthCosts(ME.normalizeParams({ ...params, [key('health65Plan')]: pick, [key('healthFrom65')]: null }).params); const f = (i ? t.partner : t.you).after.phases; return f.length ? f[f.length - 1].amount : 0; };   // what it settles at, as on the card
+  const kinds = [['advantage', 'Medicare Advantage', 'A private plan that replaces Original Medicare'], ['medigap', 'Medicare with Medigap', 'Extra insurance that pays most of what Medicare doesn\u2019t'], ['military', 'TRICARE For Life (military)'], ['retiree', (you ? 'My' : 'Their') + ' teacher or government plan']]
+    .concat(params.hasPartner ? [['partner', (you ? 'My partner\u2019s' : 'Your') + ' teacher or government plan']] : []);
+  const seg = [['less', 'Less'], ['typical', 'Typical'], ['more', 'More']], levelled = !(side.after.typed && (!side.before || side.before.typed));
+  return (
+    <div role="group" aria-label={(you ? 'Your' : 'Your partner\u2019s') + ' health costs'} data-hcard={i} style={{ border: '1px solid rgba(26,24,21,0.3)', padding: compact ? '12px 14px 4px' : '14px 18px 6px', marginTop: compact ? 14 : 0, minWidth: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}><div>
+        {params.hasPartner && <div style={{ ...HC_FONT, fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', color: HC_SOFT }}>{you ? 'You' : 'Your partner'}</div>}
+        <div style={{ fontFamily: HC_DISPLAY, fontSize: 19, lineHeight: 1.25 }}>{title}</div></div>
+        {onOne && <HcLink aria-label={'Change ' + (you ? 'your' : 'your partner\u2019s') + ' plan'} onClick={onOne}>Change</HcLink>}</div>
+      {!side.before && !side.after.phases.length && <p style={{ ...HC_FONT, color: HC_SOFT }}>The plan ends before {you ? 'you stop' : 'they stop'} work, so there&rsquo;s nothing to count.</p>}
+      {block(side.before, false)}{block(side.after, true)}
+      <details style={{ ...HC_FONT, borderTop: '1px solid ' + HC_RULE, marginTop: 4 }}>
+        <summary style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Adjust it for {you ? 'your' : 'their'} health or Medicare plan</span></summary>
+        {levelled && <React.Fragment>
+          <div style={{ color: HC_SOFT, marginBottom: 6 }}>Optional. Compared with other people {you ? 'your' : 'their'} age, will {you ? 'you' : 'they'} pay for care, medicines and dental:</div>
+          <div role="group" aria-label="Health bills" style={{ display: 'flex', border: '1px solid #1a1815' }}>{seg.map((s, n) => <button key={s[0]} type="button" aria-pressed={level === s[0]} onClick={() => set({ [key('healthLevel')]: s[0] })}
+            style={{ ...HC_FONT, flex: '1 1 0', minWidth: 0, minHeight: 44, padding: 0, cursor: 'pointer', border: 'none', borderLeft: n ? '1px solid #1a1815' : 'none', fontWeight: 600, background: level === s[0] ? '#1a1815' : 'transparent', color: level === s[0] ? '#f6f2ea' : '#1a1815' }}>{s[1]}</button>)}</div>
+          <div style={{ color: HC_SOFT, margin: '6px 0 12px' }}>{level === 'less' ? 'Few visits and no regular medicines. Our estimate of what the lowest 1 in 4 pay.' : level === 'more' ? 'An ongoing condition, costly medicines or a lot of dental work. Our estimate of what the highest 1 in 4 pay.' : 'What the person in the middle pays.'}</div>
+        </React.Fragment>}
+        {now && <React.Fragment><div style={{ fontWeight: 600 }}>From 65, {you ? 'I' : 'they'} expect to have</div>
+          <div role="group" aria-label="Coverage from 65">{kinds.map(o => <button key={o[0]} type="button" aria-pressed={now === o[0]} onClick={() => set({ [key('health65Plan')]: o[0] })}
+            style={{ ...HC_FONT, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, width: '100%', minHeight: 44, padding: '6px 10px', marginTop: 6, cursor: 'pointer', textAlign: 'left', border: '1px solid ' + (now === o[0] ? '#1a1815' : HC_RULE), background: now === o[0] ? '#efe9dc' : 'transparent' }}>
+            <span style={{ fontWeight: now === o[0] ? 600 : 400 }}>{o[1]}{o[2] && <span style={{ display: 'block', color: HC_SOFT, fontWeight: 400 }}>{o[2]}</span>}</span><span style={{ whiteSpace: 'nowrap' }}>{hcUsd(price(o[0]))}</span></button>)}</div></React.Fragment>}
+        <p style={{ margin: '10px 0' }}>Leave out nursing homes and long-term help at home: Compass doesn&rsquo;t count those. It does add the extra Medicare premium for higher incomes by itself. With a Medicare drug plan, the most you&rsquo;d pay for covered drugs in 2027 is $2,400.</p>
+      </details>
+    </div>
+  );
+}
+// Help with the premium of a plan someone buys. Never counted unless they enter an income: Compass can't see theirs well enough to promise it.
+function HealthHelp({ params, set }) {
+  const ME = window.MockEngine, two = !!params.hasPartner, limit = hcUsd(ME.healthHelpLimit(params)), who = two ? 'two people' : 'one person', income = params.healthIncome, line = ME.HEALTH.poverty[two ? 1 : 0], ref = React.useRef(null);
+  // Someone still earning while the other one buys a plan: their pay is part of the household's income.
+  const starts = (i) => { const c = ME.healthCosts(params), f = (i ? c.partner : c.you).before.phases.find(x => x.kind === 'own' || x.kind === 'ended'); return f.from - (i ? params.spouseAge : params.currentAge); };
+  const works = !two ? null : ME.healthCosts(params).buying.map(i => (i ? { you: true, amount: params.salary, left: params.retireAge - params.currentAge, from: starts(1) }
+    : { you: false, amount: params.spouseSalary, left: params.spouseRetireAge - params.spouseAge, from: starts(0) })), pay = works && works.find(x => x.left > x.from && x.amount > 0);
+  const wrap = { ...HC_FONT, borderLeft: '2px solid #9c4b3e', paddingLeft: 12, marginTop: 16, maxWidth: 680 };
+  if (income === null) return <div data-help="" ref={ref} style={wrap}><strong>No help with the premium is counted.</strong> There is some for incomes up to {limit} a year for {who}, and one dollar over ends it. Pay, pensions, Social Security, withdrawals from a 401(k) or traditional IRA, Roth conversions and gains all count.
+    <div><HcLink onClick={() => { cvFocus(ref.current); set({ healthIncome: 0 }); }}>Count help at an income I enter</HcLink></div></div>;
+  return <div data-help="" data-box="" data-ex="healthHelp" ref={ref} style={wrap}><strong>Help with the premium</strong>
+    <div style={{ margin: '6px 0' }}>{two ? 'Your income together' : 'Your income'} in a year when you&rsquo;re buying a plan, in today&rsquo;s dollars. Add up any pay, pensions, Social Security, withdrawals from a 401(k) or traditional IRA, Roth conversions and gains:</div>
+    <NumericStepper label={(two ? 'Your income together' : 'Your income') + ' before 65'} value={income} onChange={v => set({ healthIncome: v })} min={0} max={1000000} step={5000} format={hcUsd}
+      buttonStyle={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(26,24,21,0.2)', background: 'transparent', color: '#1a1815', cursor: 'pointer', fontSize: 20, lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}
+      rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #1a1815', paddingBottom: 6, maxWidth: 340 }}
+      inputStyle={{ width: '100%', minWidth: 0, margin: '0 8px', padding: '2px 4px', border: 'none', borderRadius: 2, textAlign: 'center', fontFamily: HC_DISPLAY, fontSize: 26, color: '#1a1815', fontVariantNumeric: 'tabular-nums', cursor: 'text' }}
+      errorStyle={{ marginTop: 6, color: '#9c4b3e', fontSize: 12, lineHeight: 1.35 }} />
+    <div style={{ marginTop: 6 }}>{income === 0 ? 'Nothing is counted until you type an income. Help ends above ' + limit + '.' : income > ME.healthHelpLimit(params) ? 'Over ' + limit + ' for ' + who + ' there\u2019s no help, so the full price is counted.' : income < line ? 'Under ' + hcUsd(line) + ' for ' + who + ' there\u2019s usually no help with these plans, so the full price is counted. Medicaid may cover you instead, depending on your state.'
+      : 'Help is counted in the costs above, at the 2027 rules. If your real income ends up over ' + limit + ', it all goes away, so leave some room.'}</div>
+    {pay && income > 0 && income < pay.amount && <div style={{ marginTop: 6 }}>{pay.you ? 'Your' : 'Your partner\u2019s'} {hcUsd(pay.amount)} pay counts too, in the years {pay.you ? 'you' : 'they'} still work.</div>}
+    <HcLink onClick={() => { cvFocus(ref.current); set({ healthIncome: null }); }}>Don&rsquo;t count any help</HcLink></div>;
+}
+// The healthcare part of the Spending chapter. `boxes` = the two boxes every plan had until V20.5, which a plan keeps until it's answered.
+function HealthCosts({ params, setParams, compact, boxes }) {
+  const ME = window.MockEngine, plan = React.useContext(CvPlan), c = ME.healthCosts(params), early = c.early, two = !!params.hasPartner, each = params.healthEach, was = ME.healthAsked(params);
+  // "Change my answer" on Results opens the question itself.
+  const [ask, setAsk] = React.useState(() => { try { if (sessionStorage.getItem('compassHealthReask') === '1') { sessionStorage.removeItem('compassHealthReask'); return { who: null, kinds: [null, null] }; } } catch (e) {} return null; }), root = React.useRef(null), moved = React.useRef(false);
+  const own = early.length > 0 && early.every(i => (i ? params.spouseHealthBefore : params.healthBefore) !== null);      // their own numbers need no answer
+  const asking = early.length > 0 && (!!ask || (each ? !was && !own : !(plan && plan.kept && plan.kept.healthcare === params.healthcare)));
+  // After a tap that swaps the question, the keyboard and the eye go to what came next.
+  React.useEffect(() => {
+    if (!moved.current || !root.current) return; moved.current = false;
+    const next = root.current.querySelector(asking ? '[data-hq]' : '[data-hrecap],[data-hcard]'); if (!next) return;
+    cvFocus(next); const top = next.getBoundingClientRect().top; if (top < 70 || top > window.innerHeight - 160) next.scrollIntoView({ block: asking ? 'start' : 'center' });
+  });
+  const go = (a) => { moved.current = true; setAsk(a); }, set = (patch) => setParams(p => ({ ...p, ...patch })), io = window.CompassIO || {};
+  const answer = (who, kinds) => {
+    if (!each) io._healthBefore = { healthcare: params.healthcare, healthcare65: params.healthcare65 };                  // for "Put them back"
+    setParams(p => ME.healthAnswer(p, who, kinds)); go(null);
+  };
+  const back = io._healthBefore, soft = { ...HC_FONT, fontSize: 14, color: HC_SOFT, margin: '0 0 4px', maxWidth: 680, textWrap: 'pretty' };
+  const stops = early.length === 2 ? 'you both stop work' : early[0] ? 'your partner stops work' : 'you stop work';
+  const intro = !early.length ? (two ? 'You\u2019ll both have Medicare when you retire. These are typical costs, for each of you.' : 'You\u2019ll have Medicare when you retire. This is a typical cost.')
+    : 'Medicare starts at 65, and ' + stops + ' before that.' + (asking && !each ? ' Say who will cover ' + (early.length === 2 ? 'you' : early[0] ? 'them' : 'you') + ' and Compass works out a cost that fits. Until then it keeps the ' + (two ? 'amounts below, for each of you.' : 'amounts below.') : '');
+  return (
+    <div ref={root} data-ex="healthAsk" style={{ gridColumn: '1 / -1', marginBottom: compact ? 22 : 8 }}>
+      {(each || early.length > 0) && <p style={soft}>{intro}</p>}
+      {asking && <HealthAsk params={params} ask={ask || { who: null, kinds: [null, null] }} was={was} onAnswer={answer} onStep={go} onKeep={was && ask ? () => go(null) : null} />}
+      {asking && each && !was && <div><HcLink onClick={() => { moved.current = true; const v = {}; early.forEach(i => { v[i ? 'spouseHealthBefore' : 'healthBefore'] = Math.round(((i ? c.partner : c.you).before || { average: params.healthcare }).average / 100) * 100; }); setAsk(null); set(v); }}>Skip this and type my own amounts</HcLink></div>}
+      {!each && early.length > 0 && !asking && <HcLink onClick={() => go({ who: null, kinds: [null, null] })}>Work it out from who covers {early.length === 2 ? 'you' : early[0] ? 'them' : 'you'}</HcLink>}
+      {!each && <div style={compact ? { marginTop: 18 } : { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(max(190px, calc((100% - 56px) / 3)), 1fr))', gap: '24px 28px', marginTop: early.length ? 20 : 0 }}>{boxes}</div>}
+      {!each && !early.length && two && <HcLink onClick={() => { moved.current = true; set(ME.healthSplit(params, true)); }}>Set a different cost for each of you</HcLink>}
+      {each && !asking && <React.Fragment>
+        {early.length > 0 && two && was && <HcRecap both={early.length === 2} early={early} who={was.who} onChange={() => go({ who: null, kinds: [null, null] })} />}
+        {early.length > 0 && !was && <HcLink onClick={() => go({ who: null, kinds: [null, null] })}>Work it out from who covers {early.length === 2 ? 'you' : early[0] ? 'them' : 'you'}</HcLink>}
+        {back && <div role="note" style={{ ...HC_FONT, borderLeft: '2px solid #9c4b3e', paddingLeft: 12, margin: '10px 0 14px', maxWidth: 680 }}>These replace the amounts your plan had: {hcUsd(back.healthcare)} before 65 and {hcUsd(back.healthcare65)} from 65{two ? ', for each of you' : ''}. You can put them back until you close Compass.
+          <div><HcLink onClick={() => { const b = io._healthBefore; io._healthBefore = null; go(null); set({ healthEach: false, healthcare: b.healthcare, healthcare65: b.healthcare65 }); }}>Put them back</HcLink></div></div>}
+        <div style={compact ? {} : { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20, alignItems: 'start', maxWidth: two ? 900 : 460, marginTop: 12 }}>
+          {[0, 1].slice(0, two ? 2 : 1).map(i => <HealthCard key={i} i={i} params={params} set={set} compact={compact} onMove={() => { moved.current = true; }} onOne={was && early.indexOf(i) !== -1 && (was.who === 'sep') ? () => { const kinds = was.kinds.slice(); kinds[i] = null; go({ who: two ? 'sep' : null, kinds: kinds }); } : null} />)}</div>
+        {c.buying.length > 0 && <HealthHelp params={params} set={set} />}
+      </React.Fragment>}
+      <p style={{ ...HC_FONT, color: HC_SOFT, margin: '14px 0 0' }}>In today&rsquo;s dollars. Health costs grow {params.healthcareInflation}% a year here. You can change that under Fine-tuning.</p>
+    </div>
+  );
+}
+// Under the older "Healthcare / yr to 65" box: one tap says that amount is right, which puts the question away.
+function HealthKeep({ value, two }) {
+  const plan = React.useContext(CvPlan);
+  if (!plan || !plan.keep || (plan.kept && plan.kept.healthcare === value)) return null;
+  return <HcLink onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); plan.keep('healthcare', value); }}>{hcUsd(value)} is right for {two ? 'us' : 'me'}</HcLink>;
+}
+window.HealthCosts = HealthCosts; window.HealthKeep = HealthKeep;
 const CV_PAYMENT_OPTIONS = [{ v: 'ask', label: 'Choose one' }, { v: 'yes', label: 'Yes, both' }, { v: 'no', label: 'No, separately' }];
 window.CV_PAYMENT_OPTIONS = CV_PAYMENT_OPTIONS;
 // The line under a couple's lower Social Security box when the spousal benefit adds to it.

@@ -78,7 +78,14 @@ test('every saved-plan input has an editable field on desktop and mobile', () =>
   // V20.3: the spousal benefit is automatic. Its old setting stays in the plan for a rollback, with no control.
   const RETIRED = ['enableSpousalBenefit'];
   for (const key of RETIRED) assert.ok(!hasUpdate(desktop, key) && !hasUpdate(mobile, key), `${key} has no switch any more`);
-  for (const key of Object.keys(defaults).filter(k => !RETIRED.includes(k))) {
+  // V20.5: the health settings are written by one shared component (retire-ui.jsx), which both layouts must show.
+  const ui = fs.readFileSync(path.join(root, 'cover-app', 'retire-ui.jsx'), 'utf8').split('// ---- V20.5')[1], engine = fs.readFileSync(path.join(root, 'cover-app', 'real-engine.js'), 'utf8');
+  const HEALTH = Object.keys(defaults).filter(k => /^(health|spouseHealth)(?!care)/.test(k));
+  assert.equal(HEALTH.length, 12);
+  for (const [name, src] of [['desktop', desktop], ['mobile', mobile]]) assert.match(src, /<window\.HealthCosts params=\{params\} setParams=\{setParams\}/, name);
+  for (const k of ['healthFrom65', 'healthBefore', 'healthLevel', 'health65Plan']) assert.ok(ui.includes(`key('${k}')`) || ui.includes(`'${k}'`), k);
+  assert.ok(ui.includes('set({ healthIncome:') && /healthAnswer\(p, who, kinds\)/.test(ui) && engine.includes("names = ['healthPlan', 'spouseHealthPlan']"));
+  for (const key of Object.keys(defaults).filter(k => !RETIRED.includes(k) && !HEALTH.includes(k))) {
     assert.ok(hasUpdate(desktop, key), `desktop is missing an input for ${key}`);
     assert.ok(hasUpdate(mobile, key), `mobile is missing an input for ${key}`);
   }

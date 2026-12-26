@@ -170,7 +170,7 @@ test('V20.2 home costs: a monthly figure in the yearly box is questioned, a norm
   assert.deepEqual(ids({ propertyTax: 1400 }), ['homeCostLow']); assert.deepEqual(ids({ propertyTax: 2500 }), []); assert.deepEqual(ids({ propertyTax: 1400, housingType: 'rent' }), []);
 });
 test('V20.2 partner without pay: the note names the right age, both ways round, and clears when used', () => {
-  const p = { spouseSalary: 0, spouseRetireAge: 54 }, c = PR.findConflicts({ ...D, ...p });
+  const p = { spouseSalary: 0, spouseRetireAge: 54, healthcare: 9000 }, c = PR.findConflicts({ ...D, ...p });
   assert.equal(c[0].id, 'partnerNoPay'); assert.match(c[0].text, /to 63, their age the year you retire/); assert.deepEqual(ids({ ...p, spouseRetireAge: 63 }), []);
   assert.deepEqual(ids({ salary: 0 }), ['youNoPay']); assert.deepEqual(ids({ salary: 0, retireAge: 67 }), []);
   assert.deepEqual(ids({ salary: 0, spouseSalary: 0 }), [], 'neither works: nothing to match'); assert.deepEqual(ids({ spouseSalary: 0, hasPartner: false }), []);

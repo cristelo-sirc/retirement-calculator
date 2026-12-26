@@ -279,10 +279,12 @@
               {window.cvGuardrailLine(results)}</p>
           )}
           <window.CoverExamplesNote compact onFill={goQuiz} />
+          <window.CoverHealthOpenNote params={params} compact onFill={goQuiz} />
+          {window.CoverHelpNote && <window.CoverHelpNote results={results} compact onFill={goQuiz} />}
           <window.CoverChangedNote params={params} setParams={setParams} compact />
           {window.CoverScoreAlert && <window.CoverScoreAlert results={results} compact />}
           {window.CoverRetireNote && <window.CoverRetireNote warnings={retireWarnings} compact />}
-          {window.CoverConflictNote && <window.CoverConflictNote params={params} compact />}
+          {window.CoverConflictNote && <window.CoverConflictNote params={params} compact onFill={goQuiz} />}
           {window.CoverScoreDetails && <window.CoverScoreDetails results={results} compact />}
           <p style={{ fontSize: 14, lineHeight: 1.55, color: cm.ink70, margin: '0 auto', maxWidth: 300,
             textWrap: 'pretty' }}>{dirty ? window.cvBlurb(plan, results) : 'These are example numbers, not yours yet. Enter your data and this fills in with your real plan.'}</p>
@@ -313,6 +315,7 @@
         </section>
 
         <MOutcomes results={results} />
+        <window.CoverHealthCosts params={params} compact onFill={goQuiz} />
         <window.CoverWhatIf results={results} compact />
 
         <section>
@@ -561,10 +564,12 @@
               <MStep ex="spending" field="spending" label="Other spending / yr" value={params.spending} step={5000} min={10000} max={250000} onChange={v => update('spending', v)} format={money} />
             </MSub>
             <MSub title="Healthcare">
-              <MStep field="healthcare" label="Healthcare / yr to 65" value={params.healthcare} step={1000} min={0} max={60000} onChange={v => update('healthcare', v)} format={money} />
-              <MStep ex="healthcare65" field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money}
-                note={window.cvHealth65Note(params.healthcare65)} extra={<window.HealthNeeds value={params.healthcare65} onUse={v => update('healthcare65', v)} />} />
-              <MStep field="healthcareInflation" label="Healthcare inflation" value={params.healthcareInflation} step={0.5} min={0} max={12} onChange={v => update('healthcareInflation', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
+              {/* V20.5: a cost for each person (retire-ui.jsx HealthCosts). The two boxes are for a plan that hasn’t answered yet. */}
+              <window.HealthCosts params={params} setParams={setParams} compact boxes={<React.Fragment>
+                {window.MockEngine.healthCosts(params).early.length > 0 && <MStep field="healthcare" label="Healthcare / yr to 65" value={params.healthcare} step={1000} min={0} max={60000} onChange={v => update('healthcare', v)} format={money} extra={<window.HealthKeep value={params.healthcare} two={partner} />} />}
+                <MStep ex="healthcare65" field="healthcare65" label="Healthcare / yr from 65" value={params.healthcare65} step={1000} min={0} max={60000} onChange={v => update('healthcare65', v)} format={money}
+                  note={window.cvHealth65Note(params.healthcare65)} extra={<window.HealthNeeds value={params.healthcare65} onUse={v => update('healthcare65', v)} />} />
+              </React.Fragment>} />
             </MSub>
             <MSub title="Later-life changes">
               <MToggle field="spendingReduction" label="Spend less later in life" value={params.enableSpendingReduction} onChange={v => update('enableSpendingReduction', v)} />
@@ -656,6 +661,7 @@
               <MToggle field="tcjaSunset" label="Assume higher future tax rates" value={params.enableTCJASunset} onChange={v => update('enableTCJASunset', v)} />
             </MSub>
             <MSub title="Market assumptions">
+              <MStep field="healthcareInflation" label="Healthcare inflation" value={params.healthcareInflation} step={0.5} min={0} max={12} onChange={v => update('healthcareInflation', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
               <MStep field="stockReturn" label="Stock return" value={params.stockReturn} step={0.1} min={3} max={12} onChange={v => update('stockReturn', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
               <MStep field="bondReturn" label="Bond return" value={params.bondReturn} step={0.1} min={1} max={7} onChange={v => update('bondReturn', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
               <MStep field="stockVol" label="Stock volatility" value={params.stockVol} min={8} max={30} onChange={v => update('stockVol', v)} suffix="%" />

@@ -107,7 +107,7 @@ test('V20.1: normalizing twice always gives the same plan (the app does it on ev
 test('V20.1: any personal plan keeps the cost its owner entered', () => {
   // One setting different from the sample, for EVERY setting: the plan is personal, so 2435 stays.
   for (const k of Object.keys(D)) {
-    if (k === 'healthcare65') continue;
+    if (k === 'healthcare65' || k === 'healthEach') continue;   // V20.5: with healthEach on, healthcare65 only mirrors each person's cost
     const v = D[k];
     const raw = Object.assign({}, SAMPLE_V20_0, { [k]: typeof v === 'boolean' ? !v : typeof v === 'number' ? v + 1 : 'roth' });
     assert.equal(open(raw, null).healthcare65, 2435, `personal plan differing in ${k}`);
@@ -246,7 +246,7 @@ test('V20.1: the app shell connects the reminder, and opening the plan does not 
   // A stored plan that can't be opened is never replaced by the sample: the read falls back to the plain
   // V20.0 way, and if even that fails the first write is skipped.
   assert.match(shell, /catch \(e\) \{ return text \? window\.MockEngine\.normalizeParams\(JSON\.parse\(text\)\)\.params : null; \}/);
-  assert.match(shell, /if \(firstPersist\.current && unreadable\.current\) \{ firstPersist\.current = false; return; \}[^\n]*\n\s*const text = JSON\.stringify\(params\);[\s\S]{0,400}?localStorage\.setItem\(SAVE_KEY, text\);/);
+  assert.match(shell, /if \(firstPersist\.current && unreadable\.current\) \{ firstPersist\.current = false; return; \}[^\n]*\n\s*const text = JSON\.stringify\(params\);[\s\S]{0,700}?localStorage\.setItem\(SAVE_KEY, text\);/);
   // Never inside the plan or a saved file.
   assert.ok(!Object.keys(D).some(k => /year/i.test(k) && /done/i.test(k)));
   assert.doesNotMatch(W.CompassIO.buildPlanJSON(D), /yearly/i);

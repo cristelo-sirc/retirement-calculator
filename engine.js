@@ -1886,6 +1886,12 @@
                 };
             }
 
+            // V20.5: one person's health cost for year i, in today's dollars. byYear is that person's own list, one amount
+            // for each year of the plan (real-engine.js healthByYear). Without one, everybody pays the plan's two amounts.
+            function healthOf(byYear, i, flat) {
+                return byYear && byYear.length ? byYear[Math.min(i, byYear.length - 1)] : flat;
+            }
+
             function simulatePath(params, solverPathIndex = null) {
                 let userPreTax = params.userPreTaxBalance;
                 let userRoth = params.userRothBalance;
@@ -2278,11 +2284,11 @@
                     const spouseRetired = params.spouseAge > 0 && !spouseGone && spouseCurrentAge >= params.spouseRetireAge;
 
                     if (userRetired) {
-                        health += (currentYearAge >= 65 ? params.healthcare65 : params.healthcarePre65) * healthInfl;
+                        health += healthOf(params.healthByYear, i, currentYearAge >= 65 ? params.healthcare65 : params.healthcarePre65) * healthInfl;
                     }
 
                     if (spouseRetired && spouseCurrentAge > 0) {
-                        health += (spouseCurrentAge >= 65 ? params.healthcare65 : params.healthcarePre65) * healthInfl;
+                        health += healthOf(params.spouseHealthByYear, i, spouseCurrentAge >= 65 ? params.healthcare65 : params.healthcarePre65) * healthInfl;
                     }
 
                     // 4. Spending
