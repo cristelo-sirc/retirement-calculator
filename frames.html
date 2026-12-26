@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Compass V20.6 test frame</title>
+<style>body{margin:0;background:#888}iframe{border:0;background:#fff;display:block}</style>
+<!-- Test only, never part of the app: shows this copy of Compass at a phone's width. ?w=393&h=852&s=scenario -->
+<script>
+const q=new URLSearchParams(location.search),w=+q.get('w')||393,h=+q.get('h')||852,s=q.get('s');
+const base={hasPartner:true,currentAge:55,spouseAge:53,retireAge:60,spouseRetireAge:60,endAge:92,userPreTax:520000,userRoth:120000,spousePreTax:180000,spouseRoth:40000,taxable:90000,salary:145000,savingsRate:12,spouseSalary:78000,spouseSavingsRate:6,spending:70000,ssBenefit:33600,spouseSS:22800,healthcare:8000,healthcare65:3600};
+const S={old:{},oldtyped:{healthcare:12000,healthcare65:5000},single:{hasPartner:false},late:{retireAge:65,spouseRetireAge:65},
+ teacher:{healthEach:true,healthPlan:'partner',spouseHealthPlan:'retiree'},buy:{healthEach:true,healthPlan:'own',spouseHealthPlan:'own'},sep:{healthEach:true,healthPlan:'own',spouseHealthPlan:'retiree'},help:{healthEach:true,healthPlan:'own',spouseHealthPlan:'own',healthIncome:60000,spending:95000,userPreTax:1800000,spousePreTax:500000},unsure:{healthEach:true,healthPlan:'unsure',spouseHealthPlan:'unsure'},ask:{healthEach:true},job:{spouseRetireAge:61,healthEach:true,healthPlan:'partner',spouseHealthPlan:'job'},military:{healthEach:true,healthPlan:'military',spouseHealthPlan:'partner'},rent:{housingType:'rent',monthlyRent:18000,retireAge:65,spouseRetireAge:65},rentok:{housingType:'rent',monthlyRent:1500,retireAge:65,spouseRetireAge:65},ca:{stateTaxRate:4.4,retireAge:65,spouseRetireAge:65},solo:{hasPartner:false,healthEach:true,healthPlan:'military'},typed:{healthEach:true,healthPlan:'own',spouseHealthPlan:'own',healthBefore:12000,spouseHealthBefore:9000,healthIncome:60000}};
+if(s&&S[s]){localStorage.clear();sessionStorage.clear();localStorage.setItem('compassParams',JSON.stringify(Object.assign({},base,S[s])));if(q.get('c'))sessionStorage.setItem('compassChapter',q.get('c'));}
+if(s==='new'){localStorage.clear();sessionStorage.clear();}
+document.write('<iframe id="f" title="Compass" src="index.html" style="width:'+w+'px;height:'+h+'px"></iframe>');
+// &t=text|text taps buttons that hold those words, one after the other, once each appears. &y=300 scrolls the page inside.
+(async()=>{const f=document.getElementById('f'),wait=ms=>new Promise(r=>setTimeout(r,ms));for(const t of (q.get('t')||'').split('|').filter(Boolean)){for(let i=0;i<200;i++){await wait(60);const d=f.contentDocument,b=d&&[...d.querySelectorAll('button,summary')].find(x=>x.textContent.includes(t));if(b){b.click();break;}}}
+await wait(400);const y=+q.get('y');if(y){const d=f.contentDocument;for(const e of [d.scrollingElement,...d.querySelectorAll('div')])if(e&&e.scrollHeight>e.clientHeight+40&&getComputedStyle(e).overflowY!=='visible')e.scrollTop=y;}document.title='ready';})();
+</script>
