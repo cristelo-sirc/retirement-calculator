@@ -187,6 +187,7 @@
           // retirement-age record and wizard position do not carry over.
           const io = window.CompassIO || {};
           let rec = retireMoveRef.current;
+          if (!same) io._healthBefore = null;            // V20.5: "Put them back" belongs to the plan it came from
           if (io._justLoaded) {
             io._justLoaded = false; rec = null; clearWizardPosition();
             storeTouched(io._pendingTouched || null); storeChanged(io._pendingChanged || []); io._pendingChanged = io._pendingTouched = null;   // V20.3
@@ -284,6 +285,7 @@
             touchedRef.current = window.PlanRefresh.readTouched(localStorage.getItem(TOUCHED_KEY)); setTouched(touchedRef.current);   // V20.3
             setWelcomeScore(null);
             setHasSession(isOwnPlan(theirs));
+            if (window.CompassIO) window.CompassIO._healthBefore = null;   // V20.5
             setParamsRaw(theirs);
           } catch (e) {}
         };
