@@ -512,6 +512,11 @@
         text: w[1] + ' pension is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
           usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, say so under the box.', keep: true });
     });
+    // V20.6: and a yearly rent in the monthly box (see yearlyRentNote).
+    var rent = p.housingType === 'rent' ? yearlyRentNote(p.monthlyRent) : null;
+    if (rent) out.push({ id: 'monthlyRentYearly', field: 'monthlyRent',
+      text: 'Your rent is set to ' + usd(p.monthlyRent) + ' a month, which is ' + usd(p.monthlyRent * 12) + ' a year. If ' + usd(p.monthlyRent) + ' is the yearly amount, enter ' +
+        usd(rent.monthly) + '. If it’s right, say so under the box.', keep: true });
     return out;
   }
   // V20.4: amounts a person has said are right, as { setting: amount }. An amount that changes is asked about again. Kept in its
@@ -549,6 +554,14 @@
   // V20.4: a pension is quoted by the month too, and $1,100 typed as a year's worth took a test plan from 90 to 39. Same
   // range and same words. A small yearly pension is real, so this only ever asks.
   function monthlyPensionNote(value) { return monthlySSNote(value); }
+
+  // V20.6: the other way round: a year's rent in the monthly box. $18,000 typed there is $216,000 a year. The box stops at $20,000, so
+  // that is the top of the range; few monthly rents reach $5,000, and few yearly ones are under it. Returns { text, monthly } or null.
+  var RENT_YEARLY_MIN = 5000;
+  function yearlyRentNote(value) {
+    if (!num(value) || value < RENT_YEARLY_MIN) return null;
+    return { monthly: Math.round(value / 12), text: usd(value) + ' a month is ' + usd(value * 12) + ' a year. This box is monthly. Is ' + usd(value) + ' your yearly rent?' };
+  }
 
   // ---- V20.3: a pension that starts while everyone still works ------------------------
   // Compass doesn't model spending until someone retires: pay, and any income beside it, is taken to cover
@@ -741,7 +754,7 @@
     conflictNote: conflictNote,
     homeCostNote: homeCostNote,              // V20.2
     planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3
-    monthlyPensionNote: monthlyPensionNote, HEALTH65: HEALTH65, OLD_HEALTH65: OLD_HEALTH65, OLD_HEALTH: OLD_HEALTH,   // V20.4, V20.5
+    monthlyPensionNote: monthlyPensionNote, yearlyRentNote: yearlyRentNote, HEALTH65: HEALTH65, OLD_HEALTH65: OLD_HEALTH65, OLD_HEALTH: OLD_HEALTH,   // V20.4, V20.5
     earlyPensionNote: earlyPensionNote, examplesLeft: examplesLeft, touch: touch, readTouched: readTouched, touchedFromFile: touchedFromFile,
     whatChanged: whatChanged, changeText: changeText,
     checkPlanFile: checkPlanFile,

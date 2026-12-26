@@ -1,0 +1,94 @@
+// tests/v20-6.test.js -- V20.6: four small fixes on Results, the rent box and Try Changes. No score may move.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { loadAdapter } = require('./audit-helpers.js');
+const PR = require('../cover-app/plan-refresh.js');
+const { loadBuilders } = require('./ui-builders-helper.js');
+const A = loadAdapter(), ME = A.engine, D = A.DEFAULTS, UI = loadBuilders(ME).window;
+UI.PlanRefresh = PR;
+const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
+const norm = (p) => A.normalizeParams({ ...D, ...p }).params, ids = (p) => PR.findConflicts(norm(p)).map(c => c.id);
+const LAYOUTS = ['cover-inputs.jsx', 'cover-mobile.jsx'], store = {}, focused = [];
+const BOX = (() => {                                                     // retire-ui.jsx, run without a browser; elements stay readable
+  const window = { MockEngine: ME, PlanRefresh: PR, NumericEntry: require('../cover-app/numeric-entry.js') };
+  const React = { createElement: (type, props, ...kids) => ({ type, props: props || {}, kids: kids.flat() }), createContext: () => ({}), useContext: () => ({ kept: {}, keep() {} }), useEffect: (f) => { f(); }, Fragment: 'f' };
+  const sessionStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
+  vm.runInNewContext(require('../vendor/babel.min.js').transform(read('cover-app', 'retire-ui.jsx'), { presets: ['react'] }).code, { window, React, console, Math, JSON, sessionStorage });
+  return window;
+})();
+const words = (el) => (el == null || typeof el === 'boolean' ? '' : typeof el !== 'object' ? String(el) : el.kids.map(words).join(''));
+
+// ---- 1. State tax ------------------------------------------------------------------------------------------
+test('V20.6 state tax: Results says when none is counted, and where to add it', () => {
+  const fact = (p) => UI.cvGlanceFacts(norm(p), { paycheck: {} }).filter(f => f.label === 'State income tax');
+  assert.equal(D.stateTaxRate, 0, 'a new plan starts at 0%');
+  const [none, ...more] = fact({});
+  assert.equal(more.length, 0); assert.equal(none.value, 'None'); assert.match(none.sub, /like Texas/); assert.match(none.sub, /My numbers, under Fine-tuning/);
+  assert.equal(fact({ stateTaxRate: 4.4 })[0].value, '4.4%'); assert.doesNotMatch(fact({ stateTaxRate: 4.4 })[0].sub, /Texas/);
+  assert.ok(!PR.findConflicts(norm({})).some(c => /tax rate/i.test(c.text)), 'information, never one of the settings to check');
+  // The place it names exists, on both layouts, and both show the same list of facts.
+  for (const f of LAYOUTS) assert.match(read('cover-app', f).split('Fine-tuning ──')[1], /label="State tax rate"/, f);
+  assert.match(read('cover-app', 'cover-mobile.jsx'), /const facts = window\.cvGlanceFacts\(params, results\)/);
+});
+
+// ---- 2. Rent -----------------------------------------------------------------------------------------------
+test('V20.6 rent: a yearly amount in the monthly box is questioned, a monthly one is not', () => {
+  assert.equal(PR.yearlyRentNote(18000).monthly, 1500);                    // 18,000 / 12
+  assert.match(PR.yearlyRentNote(18000).text, /\$18,000 a month is \$216,000 a year/);
+  assert.equal(PR.yearlyRentNote(20000).monthly, 1667, 'whole dollars');  // 1,666.67
+  for (const v of [5000, 9600, 14400, 20000]) assert.ok(PR.yearlyRentNote(v), String(v));
+  for (const v of [0, 950, 1500, 3200, 4999, NaN, undefined]) assert.equal(PR.yearlyRentNote(v), null, String(v));
+});
+test('V20.6 rent: one tap fixes it, the other says it is right', () => {
+  let got = null; const ask = BOX.cvAskYearlyRent({ monthlyRent: 18000 }, v => { got = v; });
+  ask.apply(); assert.equal(got, 1500); assert.equal(BOX.cvAskYearlyRent({ monthlyRent: 1500 }, () => {}), null);
+  assert.equal(ask.button, 'Yes, use $1,500 a month');
+  assert.match(words(BOX.BoxAsk({ ask })), /No, that\u2019s the monthly amount$/);
+  assert.match(words(BOX.BoxAsk({ ask: BOX.cvAskMonthlySS({ ssBenefit: 2100 }, 'ssBenefit', () => {}) })), /No, that\u2019s the yearly amount$/, 'the yearly boxes keep their own words');
+  for (const f of LAYOUTS) assert.match(read('cover-app', f), /label="Rent \/ mo"[^\n]*\n\s*ask=\{window\.cvAskYearlyRent\(params, v => update\('monthlyRent', v\)\)\}/, f);
+});
+test('V20.6 rent: a yearly amount over the limit is told what to do', () => {
+  // $24,000 a year ($2,000 a month) is refused by the box, which stops at $20,000.
+  for (const f of LAYOUTS) assert.match(read('cover-app', f), /label="Rent \/ mo"[^\n]*max=\{20000\}[^\n]*aboveMax="For a yearly rent, divide it by 12\."/, f);
+  assert.match(read('cover-app', 'retire-ui.jsx'), /\(aboveMax && typedValue > max \? ' ' \+ aboveMax : ''\)/);
+});
+test('V20.6 rent: Results asks about it too, only for renters, until someone says it is right', () => {
+  const rent = { housingType: 'rent', monthlyRent: 18000 };
+  assert.deepEqual(ids(rent), ['monthlyRentYearly']); assert.deepEqual(ids({ ...rent, monthlyRent: 1500 }), []);
+  assert.deepEqual(ids({ ...rent, housingType: 'own' }), [], 'an owner\u2019s old rent is not counted, so not questioned');
+  const note = PR.findConflicts(norm(rent))[0];
+  assert.match(note.text, /\$18,000 a month, which is \$216,000 a year/); assert.match(note.text, /enter \$1,500/);
+  assert.equal(PR.openConflicts(norm(rent), { monthlyRent: 18000 }).length, 0); assert.equal(PR.openConflicts(norm({ ...rent, monthlyRent: 19000 }), { monthlyRent: 18000 }).length, 1);
+});
+
+// ---- 3. Where a link lands ---------------------------------------------------------------------------------
+test('V20.6 landing: a box taller than the screen opens at its top, with the cursor off its numbers', () => {
+  const land = (height, inside) => {
+    const seen = {}, el = (name) => ({ name, style: {}, focus() { seen.focus = name; }, scrollIntoView(o) { seen.scroll = [name, o.block]; } });
+    const parts = Object.fromEntries(inside.map(n => [n, el(n)]));
+    const box = { ...el('box'), getBoundingClientRect: () => ({ height }), querySelector: (q) => { const hit = q.split(',').map(s => s.replace(/[[\]]/g, '')).find(k => parts[k]); return hit ? parts[hit] : null; } };
+    store.compassFocusBox = 'healthAsk';
+    BOX.useAimedBox({ current: { clientHeight: 640, querySelector: (q) => (q === '[data-ex="healthAsk"]' ? box : null) } });
+    assert.equal(store.compassFocusBox, undefined, 'used once'); return seen;
+  };
+  assert.deepEqual(land(1400, ['data-hrecap', 'data-hcard', 'input']), { scroll: ['box', 'start'], focus: 'data-hrecap' });     // "Change these"
+  assert.deepEqual(land(1400, ['data-hcard', 'input']), { scroll: ['box', 'start'], focus: 'data-hcard' });                      // one person
+  assert.deepEqual(land(1400, ['input']), { scroll: ['box', 'start'], focus: 'input' });
+  assert.deepEqual(land(1400, ['data-hq', 'input']), { scroll: ['data-hq', 'start'], focus: 'data-hq' }, 'an open question still starts at its heading');
+  assert.deepEqual(land(160, ['input']), { scroll: ['box', 'center'], focus: 'input' }, 'an ordinary box is still centered, ready to type in');
+});
+
+// ---- 4. Wording --------------------------------------------------------------------------------------------
+test('V20.6 wording: nothing on screen says a plan gets published', () => {
+  const Babel = require('../vendor/babel.min.js'), cover = read('cover-app', 'compass-cover.jsx');
+  assert.match(cover, /<button onClick=\{commit\}[^]{0,400}>Use this as my plan<\/button>/);
+  assert.match(cover, /until you tap &ldquo;Use this as my plan\.&rdquo;/, 'the line above the dials names the button');
+  // Every string and every piece of text in every screen, comments left out.
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'cover-app'))) {
+    const code = Babel.transform(read('cover-app', f), { presets: ['react'], comments: false }).code;
+    assert.doesNotMatch(code, /\bpublish\b/i, f);
+  }
+});

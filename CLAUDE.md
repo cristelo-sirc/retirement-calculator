@@ -6,6 +6,7 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 &mdash; only its DOM init is bypassed.
 
 **Current Version:** 20.5 &mdash; released 2026-12-26 (Cris: "ship it")
+**In progress:** V20.6 on branch `v20.6`: four small fixes Cris approved on 2026-12-26 ("Build the small fixes"). Not released: it waits for his "ship it". Rollback = V20.5 (main `51f1735`).
 **Resume point (2026-12-26):** V20.5 is live: a health cost per person from the plan that covers them, before and from 65, built from the mockup
 Cris approved (https://claude.ai/artifact/LwSL19TbimR8bWQL7dBcKN). Six independent reviews in three rounds; the last few small fixes came after the
 final one and were tested but not reviewed again. Rollback = V20.4 (main `d07b38d`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
@@ -413,6 +414,13 @@ Deriving values instead of using actual simulation data causes mismatches.
 - Anything in `computeMoves` that changes an age must also take that age's `healthByYear` lists.
 - `CompassIO._healthBefore` ("Put them back") lives in memory only and is cleared when a different plan arrives.
 
+### V20.6 contract (2026-12-26)
+- **`cvStateTaxFact`** is the state tax line on Results (a row in `cvGlanceFacts`, both layouts). 0% is information, never a conflict or a question.
+- **`yearlyRentNote`** ($5,000 and up) is the one rule for a yearly rent in the monthly box: `cvAskYearlyRent` under the box, `monthlyRentYearly` on Results. `ask.period`
+  sets the words of the "No" button. `aboveMax` is what a box adds when a number is refused for being too big.
+- **`useAimedBox` lands a box taller than the screen on its top** and puts the focus on its first answer (`data-hrecap`, `data-hcard`), never on a number far below: a phone scrolls to whatever has the cursor.
+- The button on Try Changes is "Use this as my plan". Nothing on screen says "publish" (tested).
+
 ### Yearly figures refresh (V20.1; repeat every fall)
 
 **When.** SSA publishes in October, the IRS and CMS (Medicare) in November. Ship before January 1 so the reminder and
@@ -686,7 +694,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 488 checks (V20.5). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 495 checks (V20.6). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

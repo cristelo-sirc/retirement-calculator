@@ -163,7 +163,7 @@ function BoxAsk({ ask }) {
       <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); ask.apply(); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: '0 14px', cursor: 'pointer',
         border: '1px solid #1a1815', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}>{ask.button}</button>
       {plan && plan.keep && <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); plan.keep(ask.key, ask.value); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: 0, cursor: 'pointer',
-        border: 'none', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>No, that&rsquo;s the yearly amount</button>}
+        border: 'none', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>No, that&rsquo;s the {ask.period || 'yearly'} amount</button>}
     </div>
   );
 }
@@ -181,8 +181,12 @@ function useAimedBox(ref) {
     const box = key && ref.current && ref.current.querySelector(`[data-ex="${key}"]`);
     if (!box) return;
     const input = box.querySelector('input'), ask = box.querySelector('[data-hq]');
-    (ask || box).scrollIntoView({ block: ask ? 'start' : 'center' });          // V20.5: a long question starts at its heading
-    if (ask) cvFocus(ask); else if (input) input.focus({ preventScroll: true });
+    // V20.6: a box taller than the screen lands on its top. Centered, "Change these" on Results opened partway down the health costs.
+    const tall = !ask && box.getBoundingClientRect().height > ref.current.clientHeight;
+    (ask || box).scrollIntoView({ block: ask || tall ? 'start' : 'center' });          // V20.5: a long question starts at its heading
+    // The first answer in a tall box, not its first number: that can be far below, and a phone scrolls to whatever has the cursor.
+    const first = ask || (tall && box.querySelector('[data-hrecap],[data-hcard]'));
+    if (first) cvFocus(first); else if (input) input.focus({ preventScroll: true });
   }, []);
 }
 // One line at the top of the questions, only while something is marked.
@@ -205,6 +209,11 @@ function cvAskMonthlyPension(params, key, set) {
   const n = window.PlanRefresh.monthlyPensionNote(params[key]);
   return n ? { key, value: params[key], text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
 }
+// V20.6: the same question the other way round, for the monthly rent box.
+function cvAskYearlyRent(params, set) {
+  const n = window.PlanRefresh.yearlyRentNote(params.monthlyRent);
+  return n ? { key: 'monthlyRent', value: params.monthlyRent, text: n.text, period: 'monthly', button: 'Yes, use $' + n.monthly.toLocaleString('en-US') + ' a month', apply: () => set(n.monthly) } : null;
+}
 // V20.4: under the tax and insurance box, how the house payment was split, or that this comes on top of it.
 function cvHousingHint(p) {
   if (p.housingType !== 'own' || !(p.mortgagePayment > 0) || !(p.propertyTax > 0) || p.paymentIncludes === 'ask') return null;
@@ -214,7 +223,7 @@ function cvHousingHint(p) {
   const loan = Math.round(window.MockEngine.loanPart(p));                // the two add up to the payment on screen
   return 'Of your ' + usd(p.mortgagePayment) + ' payment, about ' + usd(loan) + ' is the loan, which ends at ' + p.mortgageLastAge + '. The other ' + usd(p.mortgagePayment - loan) + ' goes on.';
 }
-Object.assign(window, { cvAskMonthlyPension, cvHousingHint });
+Object.assign(window, { cvAskMonthlyPension, cvAskYearlyRent, cvHousingHint });
 // V20.4 (Cris, 2026-12-25): under the after-65 health box: what the example stands for, one tap for a Medigap supplement, and how to
 // adjust it for the care someone expects. Reading it is optional; it adds no question. Both layouts.
 function HealthNeeds({ value, onUse }) {
@@ -613,7 +622,7 @@ window.cvAmountFit = cvAmountFit;
 // blur, so incomplete text never reaches the retirement calculations.
 // V20.2: `precision` lets a box accept finer typing than its + and - move (a 4.5% match, a step of 1).
 function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999, step = 1, precision: typed,
-  suffix, format, rowStyle, buttonStyle, inputStyle, errorStyle, belowMin }) {
+  suffix, format, rowStyle, buttonStyle, inputStyle, errorStyle, belowMin, aboveMax }) {
   const precision = typed != null ? typed : window.NumericEntry.stepPrecision(step);
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(String(value));
@@ -633,7 +642,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
     if (reason === 'number') return 'Use digits only' + (max >= 10000 ? ', like 72000.' : '.') + kept;
     // A box says what it wants: "$2,150" typed as monthly spending gets "a yearly amount", not just a range.
     const per = /\/ ?yr\b/i.test(label) ? 'yearly amount' : /\/ ?mo\b/i.test(label) ? 'monthly amount' : null;
-    if (per && format) return `Enter a ${per} from ${format(min)} to ${format(max)}.` + kept;
+    if (per && format) return `Enter a ${per} from ${format(min)} to ${format(max)}.` + (aboveMax && typedValue > max ? ' ' + aboveMax : '') + kept;   // V20.6: aboveMax
     // V20.4: a retired 70-year-old who typed 65 was only told "from 71 to 80".
     return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}.` + (belowMin && typedValue < min ? ' ' + belowMin : '') + kept;
   };

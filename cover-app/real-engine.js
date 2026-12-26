@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.5';
+      s.src = 'engine.js?v=20.6';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -528,7 +528,7 @@
   }
   // A plan being entered for the first time gets a cost for each person from its first edit on, so someone who then types 60 is asked
   // who covers them instead of being given $8,000. Only while nobody stopped before 65 (prev), when it can't move the score.
-  // Try Changes starts from the same plan (healthNewBase), so what it shows is what publishing gives.
+  // Try Changes starts from the same plan (healthNewBase), so what it shows is what using it gives.
   // kept = the amount before 65 the person has said is right ("$8,000 is right for us"), which stays theirs.
   function healthNewBase(p, kept) { return healthEarly(p).length ? p : healthSplit(p, kept !== p.healthcare); }
   function healthForNew(prev, next, kept) {

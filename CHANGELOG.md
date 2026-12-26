@@ -1,5 +1,18 @@
 # Change log
 
+## 20.6.0 &mdash; not released yet
+
+Four small fixes. No plan&rsquo;s score changes, and no new required questions.
+
+- **State income tax is on Results.** A new plan starts at 0%, and nothing said so. &ldquo;Your plan at a glance&rdquo; now has a line: None, right for states without one, like Texas, and where to add a rate. With a rate entered, the line shows it. It is information, not a warning.
+- **A yearly rent in the monthly box is questioned.** From $5,000 up, Compass asks under the box, with one tap to use a twelfth of it and one to say the monthly amount is right. Results asks too, saved plans included, until it&rsquo;s answered. The box stops at $20,000, so a larger yearly rent is refused as before, and now says to divide it by 12.
+- **&ldquo;Change these&rdquo; under Your health costs opens at the top of the healthcare questions.** It used to open partway down them. The same goes for any link to a box taller than the screen.
+- **&ldquo;Publish as your new plan&rdquo; is now &ldquo;Use this as my plan&rdquo;,** and the three sentences that spoke of publishing say the same. The plan never left the browser, and still doesn&rsquo;t.
+
+**Known limits:** a real monthly rent of $5,000 or more gets the question once. A yearly rent under $5,000 doesn&rsquo;t.
+
+**Tests:** 7 new checks, and one V20.5 check updated for the new landing rule.
+
 ## 20.5.0 &mdash; 2026-12-26
 
 A health cost for each partner, worked out from the plan that will cover them. No saved plan changes score by itself.

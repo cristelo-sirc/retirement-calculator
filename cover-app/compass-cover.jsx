@@ -498,6 +498,7 @@ function cvGlanceFacts(params, results) {
       sub: 'average, before inflation' },
     { label: 'Bond return', value: (p.bondReturn != null ? Number(p.bondReturn).toFixed(1) : '0.0') + '%/yr',
       sub: 'average, before inflation' },
+    cvStateTaxFact(p),   // V20.6
     { label: 'Guardrail adjustment',
       value: p.enableGuardrails ? (Number(p.guardrailAdjustment || 0)).toFixed(0) + '%' : 'Off',
       sub: p.enableGuardrails ? 'spending change when markets swing; never below ' + Number(p.guardrailMinSpending != null ? p.guardrailMinSpending : 75).toFixed(0) + '% of plan' : 'spending guardrails off' }
@@ -505,6 +506,14 @@ function cvGlanceFacts(params, results) {
   return facts;
 }
 window.cvGlanceFacts = cvGlanceFacts;
+// V20.6: a new plan starts at 0% state tax, and nothing on Results said so. Right in Texas, too rosy where a state taxes this income.
+// Information, not a warning: no question, and it never changes the plan.
+function cvStateTaxFact(p) {
+  var rate = Number(p.stateTaxRate) || 0;
+  return { label: 'State income tax', value: rate > 0 ? rate.toFixed(1) + '%' : 'None',
+    sub: rate > 0 ? 'one flat rate on income and gains' : 'right for states without one, like Texas. If yours has one, add your rate in My numbers, under Fine-tuning' };
+}
+window.cvStateTaxFact = cvStateTaxFact;
 // V20.3: how long the plan runs, and the assumption nothing on screen used to mention: both people live to
 // the end of it.
 // An age past the plan-to age is one the older person may not expect to see ("I won't be 101, so we're fine"), so
@@ -1087,7 +1096,7 @@ window.CompassIO = {
     try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.5',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.6',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
@@ -1374,7 +1383,7 @@ function CoverSaveCompact({ params: filed, setParams, compact, saveOnly, draft }
   const params = draft ? window.MockEngine.normalizeParams(draft).params : filed;
   const [note, setNote] = React.useState(null);
   // A message belongs to the plan it was about, so the next edit goes back to the live status.
-  // V20.4: and to whether it was still being tried, or "your plan here is still the old one" would stay up after Publish.
+  // V20.4: and to whether it was still being tried, or "your plan here is still the old one" would stay up after "Use this as my plan".
   const say = (text, ok, plan, trying) => setNote({ text: text, ok: ok, plan: JSON.stringify(plan), trying: !!trying });
   const msg = note && note.plan === JSON.stringify(params) && note.trying === !!draft ? note : null;
   const save = () => { const r = window.CompassIO.savePlan(params, !!draft); say(r.ok ? (draft ? 'Saved with these changes. Your plan here is still the old one.' : 'Saved to your downloads.') : (r.error || 'Could not save.'), r.ok, params, draft); };
@@ -1432,7 +1441,7 @@ function CoverDesktop(props) {
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   const plan = React.useContext(window.CvPlan);   // V20.3
   // V19.1: Cover is read-only — tapping a move card opens Try Changes with that exact
-  // move staged as an unpublished draft (props.onOpenRework, wired in the app shell).
+  // move staged as a draft (props.onOpenRework, wired in the app shell).
   // Falls back to a plain nav if the shell didn't wire staging.
   const openMove = (leverId) => { if (props.onOpenRework) props.onOpenRework(leverId); else if (window._coverNav) window._coverNav('rework'); };
 
@@ -1600,7 +1609,7 @@ function CoverDesktop(props) {
                   </div>
                   <div style={{ fontSize: 12.5, color: cvStyles.ink70, marginTop: 14 }}>
                     Tap a move to draft it on <strong style={{ color: cvStyles.ink70 }}>Try Changes</strong> —
-                    nothing changes here until you choose to publish it.
+                    nothing changes here until you choose to use it as your plan.
                   </div>
                 </>
               )}
@@ -1618,7 +1627,7 @@ function CoverDesktop(props) {
               </div>
               <div style={{ fontSize: 13, color: cvStyles.ink70, lineHeight: 1.6 }}>
                 Retirement age, spending{params.hasPartner ? ', and both Social Security claim ages' : ', and your Social Security claim age'} —
-                draft any of them there and watch the odds move. Nothing here changes until you publish it.
+                draft any of them there and watch the odds move. Nothing here changes until you choose to use it as your plan.
               </div>
               <button onClick={() => window._coverNav && window._coverNav('rework')}
                 style={{ alignSelf: 'flex-start', padding: '12px 22px', background: cvStyles.ink,
@@ -1628,7 +1637,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.5</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.6</div>
         </div>
       </section>
     </div>
@@ -1858,12 +1867,12 @@ window.CoverSlider = CoverSlider;
 function CoverAdjust(props) {
   props = props || {}; const [localParams, setLocalParams] = React.useState(window.MockEngine.DEFAULTS); const filed = props.params || localParams; const setParams = props.setParams || setLocalParams;
   const shell = React.useContext(window.CvPlan), fresh = !!(shell && shell.isNew);
-  // V20.5: a new plan's health costs start here the way an edit would leave them, so the score shown while trying is the one publishing gives.
+  // V20.5: a new plan's health costs start here the way an edit would leave them, so the score shown while trying is the one the plan gets.
   const params = React.useMemo(() => (fresh && window.MockEngine.healthNewBase ? window.MockEngine.normalizeParams(window.MockEngine.healthNewBase(filed, shell.kept && shell.kept.healthcare)).params : filed), [filed, fresh]);
   const base = React.useMemo(() => window.MockEngine.compute(params), [params]);
   // scenario (uncommitted) overrides
   // V20.2: only the dials moved HERE. It used to copy all four from the plan once, so when a different plan
-  // arrived (Load on this screen, or another tab) the old plan's figures looked like a draft and could be published.
+  // arrived (Load on this screen, or another tab) the old plan's figures looked like a draft and could be taken as the plan.
   const [draft, setDraft] = React.useState({});
   const sc = React.useMemo(() => {
     const at = {};
@@ -1947,7 +1956,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.5" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
+    <CoverChrome active="rework" tag="V20.6" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -1961,7 +1970,7 @@ function CoverAdjust(props) {
           </div>
         )}
         <p style={{ textAlign: 'center', fontSize: 14, color: cvStyles.ink70, margin: '0 auto 36px', maxWidth: 520, lineHeight: 1.6 }}>
-          Every change is just a draft — this {filedNoun} ({base.successRate}/100) stays put until you publish.
+          Every change is just a draft — this {filedNoun} ({base.successRate}/100) stays as it is until you tap &ldquo;Use this as my plan.&rdquo;
           A tag shows exactly what you've changed, and resets it in one click.
           {!dirty && ' These are example numbers — enter your data for your real plan.'}
         </p>
@@ -2013,7 +2022,7 @@ function CoverAdjust(props) {
               <button onClick={commit} disabled={!anyChange} style={{ width: '100%', marginTop: 22, padding: '14px',
                 background: anyChange ? cvStyles.ink : cvStyles.ink20, color: cvStyles.paper, border: 'none',
                 fontFamily: cvStyles.body, fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase',
-                cursor: anyChange ? 'pointer' : 'default', fontWeight: 600 }}>Publish as your new plan</button>
+                cursor: anyChange ? 'pointer' : 'default', fontWeight: 600 }}>Use this as my plan</button>
             </div>
             {/* V19.13 (Release 2a): a lever that's applicable but buys under a point is filtered
                 out above (levers); when NONE qualify, hide the whole block instead of offering
@@ -2072,7 +2081,7 @@ function CoverCharts(props) {
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   return (
-    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.5" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
+    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.6" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
         {!dirty && (
@@ -2299,7 +2308,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.5</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.6</div>
       </div>
     );
   }
@@ -2328,7 +2337,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.5</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.6</div>
       </div>
     );
   }
@@ -2434,7 +2443,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.5</span>
+        <span style={{ ...cvKicker }}>V20.6</span>
       </div>
     </div>
   );
