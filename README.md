@@ -8,7 +8,7 @@ projection with a plain-English verdict.
 
 ## Current release
 
-**V20.5** (not released yet) works out a health cost for each partner from the plan that will cover them, before and after 65.
+**V20.5** (2026-12-26) works out a health cost for each partner from the plan that will cover them, before and after 65. See `CHANGELOG.md`.
 
 **V20.4** (2026-12-25) starts health costs after 65 at what a typical person pays, with a guide to adjusting it, asks for the whole house payment and splits it, questions a pension typed by the month, asks before Load replaces a
 plan, and keeps amounts readable on an enlarged page. See `CHANGELOG.md`.

@@ -1,6 +1,6 @@
 # Change log
 
-## 20.5.0 &mdash; not released
+## 20.5.0 &mdash; 2026-12-26
 
 A health cost for each partner, worked out from the plan that will cover them. No saved plan changes score by itself.
 
@@ -29,7 +29,7 @@ A health cost for each partner, worked out from the plan that will cover them. N
 
 **Known limits:** the bills for less, more and high-cost years are our estimates, and so is the price of adding a spouse to an ordinary job plan. Teacher prices are Texas&rsquo;s; other states and government plans vary a lot, and big Texas districts with their own plan can charge much less to add a spouse to a working teacher&rsquo;s. Marketplace prices are the national average and don&rsquo;t cover the extra charge for tobacco. Premium help follows the 2027 rules in every later year. A nursing home or long-term help at home isn&rsquo;t counted. If V20.4 is ever restored, an answered plan opens there with the average of the two people&rsquo;s costs. V20.4 drops the answers when it saves, but this browser keeps them beside the plan, so they come back in V20.5 unless a health amount, someone&rsquo;s age or who is in the plan was changed in between. A file saved in V20.4 doesn&rsquo;t carry them.
 
-**Reviewed** before release by independent reviewers (numbers and saved plans; code and data safety; everyday use), and the fixes by fresh ones. They worked out 18 households by hand and compared 10,000 saved plans; both matched. Fixed from their findings: a crash for a plan that ends before a younger partner stops work, answers lost to a tab still open on V20.4, an &ldquo;All together&rdquo; bar on Try Changes that used old health costs, help with the premium counted at an income nobody typed, a partner added later being given $8,000 without a question, a confirmed $8,000 carried into the next plan, and a working teacher&rsquo;s plan priced far too low.
+**Reviewed** before release by independent reviewers (numbers and saved plans; code and data safety; everyday use), and the fixes by fresh ones. They worked out 18 households by hand and compared 10,000 saved plans; both matched. Fixed from their findings: a crash for a plan that ends before a younger partner stops work, answers lost to a tab still open on V20.4, an &ldquo;All together&rdquo; bar on Try Changes that used old health costs, help with the premium counted at an income nobody typed, a partner added later being given $8,000 without a question, a confirmed $8,000 carried into the next plan, and a working teacher&rsquo;s plan priced far too low. The last few small fixes (the premium-help note counting gains, a confirmed $8,000 cleared when a file is loaded, one sentence on Try Changes) came after the final reviewer called it ready and were tested but not reviewed again. Not checked: Safari&rsquo;s engine, a real iPhone.
 
 **Tests:** 39 new checks.
 

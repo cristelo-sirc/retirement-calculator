@@ -5,17 +5,18 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.4 &mdash; released 2026-12-25 (Cris: "ship it")
-**In progress (2026-12-26):** V20.5 on branch `v20.5`, NOT released: a health cost per person from the plan that covers them. Cris approved the
-mockup (https://claude.ai/artifact/LwSL19TbimR8bWQL7dBcKN) and said "I want this built but you handle testing by leveraging independent agents. I just want you to tell me
-when you think it's ready to ship". It goes live only on his "ship it". Rollback = V20.4 (main `d07b38d`).
-**Resume point (2026-12-25):** V20.4 is live. It holds items A, B and E of the
+**Current Version:** 20.5 &mdash; released 2026-12-26 (Cris: "ship it")
+**Resume point (2026-12-26):** V20.5 is live: a health cost per person from the plan that covers them, before and from 65, built from the mockup
+Cris approved (https://claude.ai/artifact/LwSL19TbimR8bWQL7dBcKN). Six independent reviews in three rounds; the last few small fixes came after the
+final one and were tested but not reviewed again. Rollback = V20.4 (main `d07b38d`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
+Left for later: a typed amount covers a person's whole stretch before 65 (or from 65), so it can't be set for only the years a partner still works.
+**Released before that (2026-12-25):** V20.4 holds items A, B and E of the
 UX assessment (https://claude.ai/artifact/HdPjP9qJu9SYqdMTzJ6Kq9), with item A at the figure Cris approved on 2026-12-25: **$3,600** a person a year
 after 65, marked as an example, an optional $6,800 Medigap button, and a guide to adjusting it for expected care. He turned down $7,000 (an
 average) and $4,800 (a median resting on 2020 premiums). C, D and F are later, as a mockup first (BACKLOG). Two independent
 reviewers (numbers; ease of use) found nothing blocking; their findings were fixed before release, and the fixes were tested but not reviewed again.
 Rollback = V20.3 (main `1ad7a81`). Not checked: Cris's own iPhone, his own plan. Left for later: the V20.4 list in BACKLOG.
-**Released before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
+**And before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
 rounds with two independent reviewers (math, ease of use). The last three fixes came after their final look and were checked only
 with their examples. Rollback = V20.2 (main `a5f838d`). Not checked yet: Cris's own iPhone, and his own plan's before/after score.
 Next, none of it approved: tell people state tax is assumed 0%; question a yearly rent typed in the monthly box; Update 2 (a shorter
@@ -392,7 +393,7 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`NumericStepper` measures its amount** (`cvAmountFit`). Check 195px and 260px (a phone at 200% and 150%) after any change to a box or a header.
 - **A mixed set of files:** the old `compass-cover.jsx` with new files needs one reload on a phone; the plan is kept.
 
-### V20.5 contract (not released)
+### V20.5 contract (2026-12-26)
 - **`healthEach` false = the two old amounts for both people.** Every plan saved before V20.5 and the sample read as false, so none moves. True = costs come from
   `healthCosts(m)`: one amount a year per person, sent to the engine as `healthByYear` / `spouseHealthByYear`. `null` there = the flat path, unchanged.
 - **`healthcare` / `healthcare65` mirror the averages when `healthEach` is true** (rebuilt in `normalizeParams` every time), only so that V20.4 opens the plan close to
