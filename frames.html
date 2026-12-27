@@ -15,5 +15,20 @@ if(s==='new'){localStorage.clear();sessionStorage.clear();}
 document.write('<iframe id="f" title="Compass" src="index.html" style="width:'+w+'px;height:'+h+'px"></iframe>');
 // &t=text|text taps buttons that hold those words, one after the other, once each appears. &y=300 scrolls the page inside.
 (async()=>{const f=document.getElementById('f'),wait=ms=>new Promise(r=>setTimeout(r,ms));for(const t of (q.get('t')||'').split('|').filter(Boolean)){for(let i=0;i<200;i++){await wait(60);const d=f.contentDocument,b=d&&[...d.querySelectorAll('button,summary')].find(x=>x.textContent.includes(t));if(b){b.click();break;}}}
-await wait(400);const y=+q.get('y');if(y){const d=f.contentDocument;for(const e of [d.scrollingElement,...d.querySelectorAll('div')])if(e&&e.scrollHeight>e.clientHeight+40&&getComputedStyle(e).overflowY!=='visible')e.scrollTop=y;}document.title='ready';})();
+await wait(400);const y=+q.get('y');if(y){const d=f.contentDocument;for(const e of [d.scrollingElement,...d.querySelectorAll('div')])if(e&&e.scrollHeight>e.clientHeight+40&&getComputedStyle(e).overflowY!=='visible')e.scrollTop=y;}if(q.get('g'))await geo(f);document.title='ready';})();
+// &g=1 walks every chapter and step and lists any control that an "i" button's larger tap area covers, and any "i" that reaches outside the window.
+async function geo(f){const d=f.contentDocument,W=f.contentWindow,wait=ms=>new Promise(r=>setTimeout(r,ms)),out=[];let n=0,small=0;
+ const look=async(where)=>{await wait(250);d.querySelectorAll('details').forEach(x=>x.open=true);await wait(150);
+  const is=[...d.querySelectorAll('button')].filter(b=>b.textContent.trim()==='i'&&b.getClientRects().length);n+=is.length;
+  const ctl=[...d.querySelectorAll('button,input,select,summary,a,[role=button]')].filter(e=>!is.includes(e)&&e.getClientRects().length);
+  for(const b of is){b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect(),name=(b.getAttribute('aria-label')||b.parentNode.parentNode.textContent).slice(0,50);
+   if(r.width<43.5||r.height<43.5)small++;if(r.left<0||r.right>W.innerWidth)out.push(where+': '+name+' reaches outside: '+Math.round(r.left)+' to '+Math.round(r.right)+' of '+W.innerWidth);
+   for(const o of is){if(o!==b){const a=o.getBoundingClientRect(),w=Math.min(r.right,a.right)-Math.max(r.left,a.left),h=Math.min(r.bottom,a.bottom)-Math.max(r.top,a.top);if(w>1&&h>1)out.push(where+': two i overlap '+name+' '+Math.round(w)+'x'+Math.round(h));}}
+   for(const e of ctl){const a=e.getBoundingClientRect(),w=Math.min(r.right,a.right)-Math.max(r.left,a.left),h=Math.min(r.bottom,a.bottom)-Math.max(r.top,a.top);if(w>1&&h>1){const t=d.elementFromPoint((Math.max(r.left,a.left)+Math.min(r.right,a.right))/2,(Math.max(r.top,a.top)+Math.min(r.bottom,a.bottom))/2);
+     out.push(where+': '+name+' over '+e.tagName+' '+(e.getAttribute('aria-label')||e.textContent).slice(0,30)+' by '+Math.round(w)+'x'+Math.round(h)+' of '+Math.round(a.width)+'x'+Math.round(a.height)+(t&&(t===b||b.contains(t))?' TAKES IT':' (control wins)'));}}
+  }
+  if(d.documentElement.scrollWidth>W.innerWidth+1)out.push(where+': sideways scroll '+d.documentElement.scrollWidth);};
+ const has=(re)=>[...d.querySelectorAll('button,summary')].find(x=>re.test(x.textContent.trim())&&!x.disabled);
+ await look('start');for(let i=0;i<12;i++){const b=has(/^(Next|Continue)/);if(!b)break;const was=d.body.textContent;b.click();await look('page '+(i+2));if(d.body.textContent===was)break;}
+ const p=document.createElement('pre');p.id='geo';p.style.cssText='background:#fff;margin:0;padding:8px;font-size:13px;white-space:pre-wrap';p.textContent='i buttons '+n+', under 44px '+small+', problems '+out.length+'\n'+out.join('\n');document.body.prepend(p);}
 </script>
