@@ -179,3 +179,19 @@ test('V20.8 Results: each question names the page its box is on, in the words of
   const say = (o) => PR.openConflicts(norm(o), {}, mine)[0].text, both = (o, long, short) => { assert.ok(say(o).endsWith('in \u201c' + long + '\u201d.'), say(o)); assert.ok(S.ShortStart.relabel(say(o)).endsWith('in \u201c' + short + '\u201d.')); };
   both({ propertyTax: 0 }, 'Your home', 'Spending and home'); both({ ...owner, salary: 7500 }, 'Salary & contributions', 'Work and savings'); both({ ...owner, pension: 1100 }, 'Guaranteed income', 'Income you can count on'); both({ ...owner, spending: 4000 }, 'Spending', 'Spending and home');
 });
+
+test('V20.8: our own example is never questioned: "Yes" to a pension puts in $12,000', () => {
+  // Found in review: a military retiree was asked whether our $12,000 was monthly, and one tap stored $144,000.
+  const o = { ...owner, currentAge: 50, retireAge: 60, salary: 90000, healthEach: true, healthPlan: 'military', pension: PR.SHORT_EX.pension }, p = norm(o), ours = { isSample: false, isExample: (k) => k === 'pension' };
+  assert.deepEqual(ids(o), ['pensionMonthly'], 'typed by them, it is a question'); assert.deepEqual(ids(o, {}, ours), [], 'ours, it is not, on Results');
+  const ask = BOX.cvAskMonthlyPension(p, 'pension', () => {}); assert.ok(ask);
+  shared = { kept: {}, keep() {}, ...ours }; assert.equal(BOX.BoxAsk({ ask }), null, 'nor under the box'); shared = { kept: {}, keep() {}, ...mine }; assert.ok(BOX.BoxAsk({ ask }));
+  assert.match(read('cover-app', 'short-start.jsx'), /f\.ask && !later\(f\) && \(f\.ask === 'home' \|\| !plan\.isExample\(f\.k\)\) \? askFor\(f\) : null/, 'nor beside Next');
+});
+test('V20.8: answers reach the other tab, and an abandoned update leaves none behind', () => {
+  const page = read('index.html'), up = read('cover-app', 'cover-update.jsx');
+  assert.match(page, /if \(keptText\(\) !== lastKept\.current\) \{ lastKept\.current = keptText\(\); keptRef\.current = window\.PlanRefresh\.readKept\(lastKept\.current\); setKept\(keptRef\.current\); \}/);
+  assert.match(page, /e\.key === KEPT_KEY\) sync\(\)/); assert.match(page, /const next = \{ \.\.\.keptRef\.current, \[k\]: v \}; keptRef\.current = next;/, 'and two quick answers both stay');
+  assert.match(up, /const answers = plan && \{ \.\.\.plan, isSample: false, isExample: \(\) => false, kept:/, 'an amount typed over our example is asked about');
+  assert.match(up, /keep: \(k, v\) => setSaid\(/); assert.match(up, /<window\.CvPlan\.Provider value=\{answers\}>\{step\.fields\.map/); assert.match(up.split('const commit = ')[1].split('return withWages')[0], /plan\.keep\(k, said\[k\]\)/);
+});

@@ -446,6 +446,8 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`homeCostNone` lives in `openConflicts(p, kept, plan)`, not `findConflicts`.** The sample and every new plan start at $0, so only the marks beside the plan (`isSample`, `isExample`) tell our $0 from theirs. Pass `plan`, or it is never raised.
 - **An ask with `type: true` has no amount to offer:** its button puts the cursor in the box. `right` is the wording of its other button. `plan.keep` on a box that still holds our example also makes it theirs.
 - **A pension above $5,500 needs a sign** (`careerPension`), because about 3 in 10 real pensions are $5,500 to $16,666 a year (SSA table 6.A1). Don't raise the plain limit. A caller that passes only the amount gets the old $200 to $5,500 range.
+- **No question about a number that is still our example** (`isExample`), in the box, at Next or on Results. "Yes" to a pension puts in $12,000, which looks monthly by the new range. The $0 home cost is the one exception, at Next only.
+- **Update my numbers keeps its answers in `said` until `commit()`.**
 - **Every "Yes" goes through `cvUseAmount`,** which also keeps the new amount. Without it $1,200 a month became $14,400, was questioned again, and a second Yes stored $172,800. A new ask needs `fixed` as well as `apply`.
 - **`later(f)` in `short-start.jsx`:** once a plan has been on Results, the new questions don't hold Next. `BOX_CHAPTER` names the page in Results notes; `relabel` turns it into the short path's.
 - `KEPT_NEARBY`: a "that's right" on rent, house payment, pay or a pension over $5,500 covers a quarter either way. The other boxes ask again when the amount changes.

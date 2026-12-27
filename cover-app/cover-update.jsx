@@ -180,6 +180,10 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
     return o;
   });
   const [touched, setTouched] = React.useState({});
+  // V20.8: "that's right" waits here until the update is saved. Kept at once, it outlived "Leave without updating" and hid a question about the old number.
+  const [said, setSaid] = React.useState({});
+  // Only a box they changed asks anything here, so what it holds is theirs, even where the stored plan still has our example.
+  const answers = plan && { ...plan, isSample: false, isExample: () => false, kept: { ...plan.kept, ...said }, keep: (k, v) => setSaid(s => ({ ...s, [k]: v })) };
   const [idx, setIdx] = React.useState(0);          // 0..steps.length-1, then life, then done
   const [phase, setPhase] = React.useState('steps'); // 'steps' | 'life' | 'done'
   const [afterScore, setAfterScore] = React.useState(null);
@@ -225,6 +229,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
     const norm = ME.normalizeParams(withWages);
     const typed = res.changed.concat(['priorYearWages', 'spousePriorYearWages']);
     setParams(withWages);
+    if (plan && plan.keep) Object.keys(said).forEach(k => { if (PR.isKept({ [k]: said[k] }, k, withWages[k])) plan.keep(k, said[k]); });
     setApplied({ ...res, adjusted: PR.adjustedFields(startParams, norm.params, norm.notes, typed) });
     return withWages;
   };
@@ -307,10 +312,10 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
     const right = (
       <div>
         <div style={{ borderTop: `1px solid ${cvu.ink}` }}>
-          {step.fields.map(f => (
+          <window.CvPlan.Provider value={answers}>{step.fields.map(f => (
             <CvuField key={f} name={f} raw={raw[f]} check={checkOf(f)}
               onChange={onChange} onBlur={onBlur} isMobile={isMobile} params={now} />
-          ))}
+          ))}</window.CvPlan.Provider>
         </div>
         <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
           {idx > 0 && <button style={btn(false)} onClick={() => setIdx(idx - 1)}>Back</button>}

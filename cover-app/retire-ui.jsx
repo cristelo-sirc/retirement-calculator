@@ -159,7 +159,7 @@ function cvUseAmount(plan, ask) { ask.apply(); if (plan && plan.keep) plan.keep(
 function BoxAsk({ ask }) {
   const plan = React.useContext(CvPlan);
   if (!ask || (plan && window.PlanRefresh.isKept(plan.kept, ask.key, ask.value))) return null;
-  if (ask.type && plan && (plan.isSample || plan.isExample(ask.key))) return null;      // V20.8: not about an amount nobody has given yet
+  if (plan && plan.isExample && (plan.isExample(ask.key) || (ask.type && plan.isSample))) return null;      // V20.8: never about our own example. $12,000 of pension, put in by "Yes", is one
   return (
     <div role="note" style={{ marginTop: 8, borderLeft: '2px solid #9c4b3e', paddingLeft: 9, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.45, color: '#1a1815' }}>
       {ask.text}

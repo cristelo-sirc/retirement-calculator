@@ -516,7 +516,7 @@
     [['salary', 'Your'], ['spouseSalary', 'Your partner’s']].forEach(function (w) {
       if (w[0] === 'spouseSalary' && !p.hasPartner) return;
       if (monthlyYearNote(p[w[0]], PAY_MONTHLY_MIN)) out.push({ id: w[0] + 'Monthly', field: w[0],
-        text: w[1] + ' pay is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. If ' + usd(p[w[0]]) + ' is the monthly amount, enter ' +
+        text: w[1] + ' pay is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' + usd(p[w[0]]) + ' is the monthly amount, enter ' +
           usd(p[w[0]] * 12) + '. If it’s right, ' + saySo(w[0]), keep: true });
     });
     // V20.8: a year's house payment in the monthly box (see yearlyPaymentNote).
@@ -528,7 +528,7 @@
     var rent = p.housingType === 'rent' ? yearlyRentNote(p.monthlyRent) : null;
     // V20.7: and a month's everyday spending in the yearly box. $4,000 a year scored 100 with nothing said about it.
     if (monthlyYearNote(p.spending, 500)) out.push({ id: 'spendingMonthly', field: 'spending',
-      text: 'Your everyday spending is set to ' + usd(p.spending) + ' a year, about ' + usd(p.spending / 12) + ' a month. If ' + usd(p.spending) + ' is the monthly amount, enter ' +
+      text: 'Your everyday spending is set to ' + usd(p.spending) + ' a year, about ' + usd(p.spending / 12) + ' a month. The box is yearly, so if ' + usd(p.spending) + ' is the monthly amount, enter ' +
         usd(p.spending * 12) + '. If it’s right, ' + saySo('spending'), keep: true });
     if (rent) out.push({ id: 'monthlyRentYearly', field: 'monthlyRent',
       text: 'Your rent is set to ' + usd(p.monthlyRent) + ' a month, which is ' + usd(p.monthlyRent * 12) + ' a year. If ' + usd(p.monthlyRent) + ' is the yearly amount, enter ' +
@@ -562,7 +562,7 @@
     if (plan && !plan.isSample && !plan.isExample('propertyTax') && zeroHomeCostNote(p)) list.push({ id: 'homeCostNone', field: 'propertyTax',
       text: 'This plan has no house payment and $0 a year for property tax and home insurance. Most owners still pay those after the house is paid off. ' +
         'Enter their yearly cost, and take them out of everyday spending if you counted them there. If it’s really $0, ' + saySo('propertyTax'), keep: true });
-    return list.filter(function (c) { return !(c.keep && isKept(kept, c.field, p[c.field])); });
+    return list.filter(function (c) { return !(c.keep && (isKept(kept, c.field, p[c.field]) || (plan && plan.isExample(c.field)))); });
   }
   function usd(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
 
