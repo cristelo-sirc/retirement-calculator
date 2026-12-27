@@ -201,7 +201,7 @@ function cvScoreDetails(results) {
   }
   if (c.startedAtZero === n) sec.rows.push({ label: 'Savings when retirement starts', value: '$0 \u2014 no reserve to draw on' });
   else if (c.startedAtZero > 0) sec.rows.push({ label: 'Started retirement with $0 saved', value: ME.shareText(c.startedAtZero, n) + ' of simulations' });
-  sec.rows.push({ label: 'Used up savings after retirement began', value: c.depleted ? ME.shareText(c.depleted, n) + ' of simulations' : 'No simulation' });
+  sec.rows.push({ label: 'Used up savings after retirement began', value: c.depleted ? (ME.unpaidText || ME.shareText)(c.depleted, n) + ' of simulations' : 'No simulation' });
   var ea = results.earlyAccess;
   if (ea && ea.penaltyPaths > 0) sec.rows.push({ label: '10% early-withdrawal penalty (included)', value: ME.shareText(ea.penaltyPaths, n) + ' of simulations' + (ea.medianPenalty > 0 ? ', about ' + fmt(ea.medianPenalty, { compact: true }) + ' in a typical one' : '') });
   // V20.2: the extra tax on conversions made while everyone still works comes out of savings. Say how much.
@@ -701,7 +701,7 @@ function cvOutcomes(results) {
     // RC2 (RC1-08): no "guaranteed income" or "balances build" claim unless the results show it.
     // RC3 (RC1-08): starting reserve and coverage only; no "savings build" claim.
     if (oc.n && oc.startedAtZero === oc.n) riskLine = 'Savings start at $0. ' + riskLine;
-    else if (oc.depleted > 0) riskLine += ' Savings ran down to $0 in ' + window.MockEngine.shareText(oc.depleted, oc.n) + ' of simulations while income still covered the bills.';
+    else if (oc.depleted > 0) riskLine += ' Savings ran down to $0 in ' + (window.MockEngine.unpaidText || window.MockEngine.shareText)(oc.depleted, oc.n) + ' of simulations while income still covered the bills.';
   } else {
     riskLine = 'Expenses went unpaid in ' + everText + ' of simulations' +
       (d.firstDepletionMedianAge && everShare >= 10 ? ', first around age ' + cvAgeBoth(d.firstDepletionMedianAge, r.params) : '') + '.';
@@ -1897,17 +1897,25 @@ window.CoverSlider = CoverSlider;
 // something else for it, and all of them once the plan is about someone else: another age, one person or two, or no longer the sample.
 // Loading a file, starting over, "Use this as my plan" and "Reset all" clear it.
 function cvTriedOn(p) { return [!!p.hasPartner, p.currentAge, p.hasPartner ? p.spouseAge : null, JSON.stringify(p) === JSON.stringify(window.MockEngine.DEFAULTS)].join(); }
-function cvTriedKeep(draft, p) {
+// `held`: the dials already moved when a card on Results added its own, while both are still on (the note under "The dials").
+function cvTriedKeep(draft, p, held) {
   var keys = Object.keys(draft), from = {};
   keys.forEach(function (k) { from[k] = p[k]; });
-  return keys.length ? { on: cvTriedOn(p), from: from, set: draft } : null;
+  held = (held || []).filter(function (k) { return keys.indexOf(k) !== -1; });
+  return keys.length ? { on: cvTriedOn(p), from: from, set: draft, held: held.length < keys.length ? held : [] } : null;
 }
 function cvTriedNow(kept, p) {
   var out = {};
   if (kept && kept.on === cvTriedOn(p)) Object.keys(kept.set).forEach(function (k) { if (kept.from[k] === p[k] && kept.set[k] !== p[k]) out[k] = kept.set[k]; });
   return out;
 }
-window.cvTriedKeep = cvTriedKeep; window.cvTriedNow = cvTriedNow;
+// Run whenever the plan changes, so a dropped dial is gone for good: it can't come back if the plan later says the old number again.
+function cvTriedPrune(kept, p) {
+  if (!kept) return kept;
+  var now = cvTriedNow(kept, p);
+  return Object.keys(now).length === Object.keys(kept.set).length ? kept : cvTriedKeep(now, p, kept.held);
+}
+window.cvTriedKeep = cvTriedKeep; window.cvTriedNow = cvTriedNow; window.cvTriedPrune = cvTriedPrune;
 
 function CoverAdjust(props) {
   props = props || {}; const [localParams, setLocalParams] = React.useState(window.MockEngine.DEFAULTS); const filed = props.params || localParams; const setParams = props.setParams || setLocalParams;
@@ -1921,7 +1929,7 @@ function CoverAdjust(props) {
   // V20.9: kept by index.html between visits (cvTriedNow).
   const own = React.useState(null), kept = props.onTry ? props.tried : own[0], setKept = props.onTry || own[1];
   const draft = React.useMemo(() => cvTriedNow(kept, filed), [kept, filed]);
-  const setDraft = (next) => setKept(was => cvTriedKeep(typeof next === 'function' ? next(cvTriedNow(was, filed)) : next, filed));
+  const setDraft = (next) => setKept(was => cvTriedKeep(typeof next === 'function' ? next(cvTriedNow(was, filed)) : next, filed, was && was.held));
   const sc = React.useMemo(() => {
     const at = {};
     ['retireAge', 'spending', 'ssClaimAge', 'spouseClaimAge'].forEach(k => { at[k] = draft[k] !== undefined ? draft[k] : params[k]; });
@@ -1994,13 +2002,13 @@ function CoverAdjust(props) {
   // card's id. Reuse the exact same "apply" a Rework suggested-move button would run, so
   // staging is always identical to tapping the button by hand. The parent clears the
   // one-shot flag afterward so a later visit to Rework doesn't re-stage it.
-  const [carried, setCarried] = React.useState(false);
+  const carried = !!(kept && kept.held && kept.held.some(k => draft[k] !== undefined));   // V20.9: the card promised its own points, so say it when something else was already being tried
   React.useEffect(() => {
     if (!props.stageLever) return;
     const match = levers.find(l => l.id === props.stageLever);
     if (match) match.apply();
-    // V20.9: the card promised its own points, so say it when something else was already being tried.
-    setCarried(Object.keys(draft).some(k => !(props.stageLever === 'delay' ? ['retireAge'] : props.stageLever === 'spend' ? ['spending'] : ['ssClaimAge', 'spouseClaimAge']).includes(k)));
+    const its = props.stageLever === 'delay' ? ['retireAge'] : props.stageLever === 'spend' ? ['spending'] : ['ssClaimAge', 'spouseClaimAge'];
+    if (match) setKept(was => was && { ...was, held: Object.keys(was.set).filter(k => !its.includes(k)) });
     if (props.onLeverStaged) props.onLeverStaged();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.stageLever]);
@@ -2059,7 +2067,7 @@ function CoverAdjust(props) {
               <CoverSlider label="Retire at" value={sc.retireAge} onChange={v => setField('retireAge', v)}
                 min={params.currentAge + 1} max={80} display={sc.retireAge} accent={vc} kind="retire" />
               <Chip k="retireAge" fromTxt={params.retireAge} toTxt={sc.retireAge} />
-              {mateMoves && <div style={{ fontSize: 13, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10 }}>Your partner has no pay in this plan, so their date moves with yours, to {sc.spouseRetireAge}.</div>}
+              {mateMoves && <div style={{ fontSize: 13, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10 }}>Your partner has no pay in this plan, so their retirement age moves with yours, to {sc.spouseRetireAge}.</div>}
               {cvHealthTryText({ ...params, ...sc }, shell && shell.kept) && <div style={{ fontSize: 13, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10 }}>{cvHealthTryText({ ...params, ...sc }, shell && shell.kept)}</div>}
               <div style={{ height: 16 }} />
               <CoverSlider label="Other spending / yr" value={sc.spending} onChange={v => setField('spending', v)}
@@ -2431,7 +2439,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
           {score ? score.successRate : '—'}
         </span>
         <span style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 23 : 34, color: cvStyles.ink50 }}>/100</span>
-        {score && <span style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 23 : 34,
+        {score && <span style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 24 : 34,
           color: cvVerdictColor(score.verdict), marginLeft: 4 }}>{score.verdictWord}</span>}
       </div>
       <h1 style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 32 : 44, lineHeight: 1.05,

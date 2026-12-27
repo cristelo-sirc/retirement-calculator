@@ -326,6 +326,7 @@
             // V20.5: "Put them back" goes when the plan does, not when the same plan comes back from another tab.
             const io = window.CompassIO, mine = io && io._current;
             if (io && !(mine && window.MockEngine.HEALTH_KEYS.concat('healthcare', 'healthcare65').every(k => mine[k] === theirs[k]))) io._healthBefore = null;
+            setTried(null);                              // V20.9: it may be someone else's plan
             setParamsRaw(theirs);
           } catch (e) {}
         };
@@ -414,6 +415,7 @@
 
       // V20.2: Results on screen with the person's own numbers = finished once.
       const own = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
+      useEffect(() => { if (window.cvTriedPrune) setTried(k => window.cvTriedPrune(k, params)); }, [params]);   // V20.9
       useEffect(() => { if (started && screen === 'cover' && own && !resultsReady) storeReady(true); }, [started, screen, own, resultsReady]);
 
       // V20.3: shared with every screen (retire-ui.jsx CvPlan). isSample: nothing has been changed yet, and the

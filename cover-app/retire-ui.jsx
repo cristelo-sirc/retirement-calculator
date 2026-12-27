@@ -776,6 +776,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
             }
             if (e.key === 'Escape') {
               ignoreBlurRef.current = true;
+              typedRef.current = false;                  // V20.9: taken back, so it doesn't count as entered later
               setEditing(false);
               setDraft(String(value));
               setError('');
