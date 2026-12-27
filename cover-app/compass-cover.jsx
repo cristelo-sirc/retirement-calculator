@@ -1583,7 +1583,7 @@ function CoverDesktop(props) {
       <section style={{ background: cvStyles.paperWarm, borderTop: `1px solid ${cvStyles.ink}`,
         padding: '56px 64px 64px' }}>
         <div style={{ maxWidth: 940, margin: '0 auto' }}>
-          {listed && <div data-moves="" style={{ paddingBottom: 48, marginBottom: 48, borderBottom: `1px solid ${cvStyles.rule}`, maxWidth: 620 }}><window.TwoMoves two={two} onTry={openMove} /></div>}
+          {listed && <div data-moves="" style={{ paddingBottom: 48, marginBottom: 48, borderBottom: `1px solid ${cvStyles.rule}` }}><div style={{ maxWidth: 620 }}><window.TwoMoves two={two} onTry={openMove} /></div></div>}
           {/* V20.7: details worth adding, by points, and what Compass filled in (short-start.jsx) */}
           {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} two={pair ? two : null} />}
           <div style={{ ...cvKicker, marginBottom: 18 }}>Feature · Your Paycheck in Retirement</div>
