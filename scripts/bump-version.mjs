@@ -34,6 +34,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   { name: "index.html", titles: 1, minBusters: 1 },
   { name: "cover-app/real-engine.js", titles: 0, minBusters: 1 },
+  { name: "cover-app/score-worker.js", titles: 0, minBusters: 2 },   // V20.7: scores in the background from the same two files
 ];
 
 const raw = process.argv[2];

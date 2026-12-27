@@ -1,0 +1,14 @@
+// score-worker.js — V20.7: runs Compass's own scoring away from the page, so the screen never freezes. One plan in, one score out.
+// It loads the same engine.js and real-engine.js as the page, unchanged. Those two expect a page around them, so this gives them an
+// empty one: engine.js only looks for its old buttons at load, and real-engine.js's loader waits for an event that never comes here.
+self.window = self;
+self.document = { addEventListener() {}, getElementById() { return null; }, querySelector() { return null; }, querySelectorAll() { return []; },
+  createElement() { return { style: {}, setAttribute() {}, appendChild() {} }; }, body: { style: {}, classList: { add() {}, remove() {}, contains() { return false; } }, appendChild() {} }, head: { appendChild() {} } };
+try { if (!self.localStorage) throw 0; } catch (e) { try { Object.defineProperty(self, 'localStorage', { value: { getItem() { return null; }, setItem() {}, removeItem() {} } }); } catch (x) {} }
+importScripts('../engine.js?v=20.7', 'real-engine.js?v=20.7');
+self.onmessage = (e) => {
+  if (e.data === 'hello') { self.postMessage({ ready: typeof self.simulatePath === 'function' && !!self.MockEngine }); return; }
+  const { key, plan } = e.data;
+  try { self.MockEngine.scoreAsync(plan, (r) => { self.postMessage({ key, r: r && { score: r.successRate, exact: r.successExact, verdict: r.verdict, word: r.verdictWord } }); }); }
+  catch (err) { self.postMessage({ key, r: null }); }
+};

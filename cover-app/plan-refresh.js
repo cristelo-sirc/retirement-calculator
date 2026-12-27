@@ -558,6 +558,12 @@
   var HEALTH65 = { typical: 3600, medigap: 6800 }, OLD_HEALTH65 = [2435, 2513];
   var OLD_HEALTH = 8000;   // V20.5: the example before 65 (DEFAULTS.healthcare; a test keeps them equal)
 
+  // V20.7: the short path asks for a year's pay and a year's spending, and people think of both by the month. Same idea: it only asks.
+  function monthlyYearNote(value, min) {
+    if (!num(value) || value < min || value >= 10000) return null;
+    return { yearly: value * 12, text: usd(value) + ' a year is only about ' + usd(value / 12) + ' a month. Is ' + usd(value) + ' your monthly amount?' };
+  }
+
   // V20.4: a pension is quoted by the month too, and $1,100 typed as a year's worth took a test plan from 90 to 39. Same
   // range and same words. A small yearly pension is real, so this only ever asks.
   function monthlyPensionNote(value) { return monthlySSNote(value); }
@@ -598,12 +604,44 @@
     ['spending', 'everyday spending', 3], ['healthcare65', 'health costs after 65', 3], ['ssBenefit', 'your Social Security', 4], ['spouseSS', 'partner’s Social Security', 4, 'two'],
     ['mortgageLastAge', 'when your mortgage is paid off', 5, 'mortgage'],   // V20.4
     ['propertyTax', 'property tax and home insurance', 5, 'own'], ['monthlyRent', 'rent', 5, 'rent']];
+  // V20.7: the short first path (short-start.js) asks about these too, so it marks them the same way. Only for a plan started there: its
+  // list holds the mark 'short'. [box, label, step of the short path, whose, the example it holds, when it shows, the words for "nothing yet"].
+  // A 'q:' box is a yes-or-no question; it is open until someone answers, and its answer is a mark in the list, never a setting.
+  var SHORT_EX = { pension: 12000, spousePension: 12000, stateTaxRate: 4 };
+  var SHORT = [
+    ['mortgagePayment', 'your house payment', 2, 'own', 0, function (p) { return p.housingType === 'own'; }],
+    ['ssClaimAge', 'when you start Social Security', 4, null, 67], ['spouseClaimAge', 'when your partner starts Social Security', 4, 'two', 67, function (p) { return p.hasPartner; }],
+    ['q:pension', 'whether you\u2019ll get a pension', 4, null, null, function (p) { return !(p.pension > 0); }], ['pension', 'your pension', 4, null, SHORT_EX.pension],
+    ['q:spousePension', 'whether your partner will get a pension', 4, 'two', null, function (p) { return p.hasPartner && !(p.spousePension > 0); }], ['spousePension', 'your partner\u2019s pension', 4, 'two', SHORT_EX.spousePension, function (p) { return p.hasPartner; }],
+    ['q:tax', 'whether your state taxes income', 4, null, null, function (p) { return !(p.stateTaxRate > 0); }], ['stateTaxRate', 'your state tax rate', 4, null, SHORT_EX.stateTaxRate]];
+  var SHORT_CHAPTER = { mortgagePayment: 5, 'q:tax': 7, stateTaxRate: 7 };          // where the eight chapters keep them; the rest are in chapter 5 (index 4)
+  var SHORT_STEP = { currentAge: 0, retireAge: 0, spouseAge: 0, spending: 2, mortgageLastAge: 2, propertyTax: 2, monthlyRent: 2, healthcare65: 3, ssBenefit: 4, spouseSS: 4 };   // everything else is on step 1
+  function questionOf(k) { return k === 'stateTaxRate' ? 'q:tax' : k === 'pension' || k === 'spousePension' ? 'q:' + k : null; }
+  function isShort(touched) { return Array.isArray(touched) && touched.indexOf('short') !== -1; }
+  function shortLeft(p, touched) {
+    return SHORT.filter(function (e) {
+      return touched.indexOf(e[0]) === -1 && (!e[5] || e[5](p)) && (e[4] === null || p[e[0]] === e[4]);
+    }).map(function (e) {
+      return { key: e[0], label: e[1], chapter: e[0] in SHORT_CHAPTER ? SHORT_CHAPTER[e[0]] : 4, step: e[2], added: e[3], typical: false,
+        value: e[4] === null ? 'not answered yet' : /Age$/.test(e[0]) ? String(e[4]) : /Rate$/.test(e[0]) ? e[4] + '%' : usd(e[4]) };
+    });
+  }
+  // The order they appear on the short path, for "Next: ..." and "Enter mine".
+  var SHORT_ORDER = ['currentAge', 'retireAge', 'spouseAge', 'salary', 'savingsRate', 'userPreTax', 'userRoth', 'taxable', 'spouseSalary', 'spouseRetireAge', 'spouseSavingsRate', 'spousePreTax', 'spouseRoth', 'spending', 'mortgagePayment',
+    'mortgageLastAge', 'propertyTax', 'monthlyRent', 'healthcare65', 'ssBenefit', 'ssClaimAge', 'spouseSS', 'spouseClaimAge', 'q:pension', 'pension', 'q:spousePension', 'spousePension', 'q:tax', 'stateTaxRate'];
   function shownBox(e, p) {
     if (e[3] === 'mortgage') return p.housingType === 'own' && p.mortgagePayment > 0;
     return e[3] === 'two' ? !!p.hasPartner : (e[3] === 'own' || e[3] === 'rent') ? p.housingType === e[3] : true;
   }
   function examplesLeft(p, touched, defaults) {
     if (!Array.isArray(touched) || !p || !defaults) return [];
+    var list = examplesIn(p, touched, defaults);
+    if (!isShort(touched)) return list;
+    // A partner with no pay isn't asked when they stop work: the short path uses their age the year you stop.
+    return list.filter(function (e) { return e.key !== 'spouseRetireAge' || p.spouseSalary > 0; }).map(function (e) { e.step = e.key in SHORT_STEP ? SHORT_STEP[e.key] : 1; return e; })
+      .concat(shortLeft(p, touched)).sort(function (a, b) { return SHORT_ORDER.indexOf(a.key) - SHORT_ORDER.indexOf(b.key); });
+  }
+  function examplesIn(p, touched, defaults) {
     return EXAMPLES.filter(function (e) {
       if (!shownBox(e, p)) return false;
       // A contribution rate means nothing without pay.
@@ -631,6 +669,13 @@
       }
     }
     var add = EXAMPLES.map(function (e) { return e[0]; }).filter(function (k) { return before[k] !== after[k] && touched.indexOf(k) === -1; });
+    // V20.7: "Yes" to a pension or a state tax fills in our example amount, and "No" takes it out. Neither is a number of theirs.
+    if (isShort(touched)) SHORT.forEach(function (e) {
+      var k = e[0], b = before[k], a = after[k]; if (e[4] === null || a === b) return;
+      var q = questionOf(k); if (q && touched.indexOf(q) === -1) add.push(q);        // an amount typed anywhere answers the question too
+      if (touched.indexOf(k) !== -1) return;
+      if (!(k in SHORT_EX) || (a > 0 && !(b === 0 && a === SHORT_EX[k]))) add.push(k);
+    });
     return add.length ? touched.concat(add) : touched;
   }
   // A plan file carries the boxes that still held examples (never inside the plan itself). Read back, everything else
@@ -638,8 +683,10 @@
   // null = nothing to track.
   function touchedFromFile(list, p, defaults) {
     if (!Array.isArray(list) || !p || !defaults) return null;
-    if (!EXAMPLES.some(function (e) { return list.indexOf(e[0]) !== -1; })) return null;
-    return EXAMPLES.filter(function (e) { return list.indexOf(e[0]) === -1 && (shownBox(e, p) || p[e[0]] !== defaults[e[0]]); }).map(function (e) { return e[0]; });
+    // V20.7: a plan from the short path carries the mark 'short', and any question still open.
+    var mine = isShort(list) ? ['short'].concat(SHORT.filter(function (e) { return list.indexOf(e[0]) === -1; }).map(function (e) { return e[0]; })) : [];
+    if (!mine.length && !EXAMPLES.some(function (e) { return list.indexOf(e[0]) !== -1; })) return null;
+    return mine.concat(EXAMPLES.filter(function (e) { return list.indexOf(e[0]) === -1 && (shownBox(e, p) || p[e[0]] !== defaults[e[0]]); }).map(function (e) { return e[0]; }));
   }
   function readTouched(text) {
     try { var v = JSON.parse(text); return Array.isArray(v) ? v.filter(function (k) { return typeof k === 'string'; }) : null; } catch (e) { return null; }
@@ -763,6 +810,7 @@
     planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3
     monthlyPensionNote: monthlyPensionNote, yearlyRentNote: yearlyRentNote, HEALTH65: HEALTH65, OLD_HEALTH65: OLD_HEALTH65, OLD_HEALTH: OLD_HEALTH,   // V20.4, V20.5
     earlyPensionNote: earlyPensionNote, examplesLeft: examplesLeft, touch: touch, readTouched: readTouched, touchedFromFile: touchedFromFile,
+    isShort: isShort, questionOf: questionOf, SHORT_EX: SHORT_EX, monthlyYearNote: monthlyYearNote,   // V20.7
     whatChanged: whatChanged, changeText: changeText,
     checkPlanFile: checkPlanFile,
     PLAN_KEYS_ADDED_LATER: PLAN_KEYS_ADDED_LATER

@@ -1,0 +1,385 @@
+// short-start.jsx — V20.7: the screens of the short first path, and what Results shows after it: details that could sharpen the
+// score, each with its points, and the numbers Compass filled in. The questions, limits and rules are in short-start.js.
+// One set of components for both layouts (`compact` = the phone), so they can't drift apart. Loaded before cover-inputs.jsx.
+
+(function () {
+  const S = window.ShortStart, Pool = window.ScorePool, cs = window.cvStyles, PR = window.PlanRefresh, NE = window.NumericEntry;
+  const { useState, useEffect, useRef, useMemo, useContext } = React;
+  const money = (v) => window.MockEngine.formatCurrency(v);
+  const FMT = { usd: money, age: (v) => String(v), pct: (v) => String(Math.round(v * 100) / 100) };
+  // The worker is asked for with this file's own ?v=, so a release never mixes two versions of the math.
+  const tag = document.querySelector && document.querySelector('script[src*="short-start.js"]');
+  Pool.setup('cover-app/score-worker.js' + (tag && tag.src.indexOf('?') !== -1 ? tag.src.slice(tag.src.indexOf('?')) : ''));
+  const many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const STEP_KEY = 'compassShortStep';
+
+  // ---- pieces --------------------------------------------------------------------------
+  const text = { fontFamily: cs.body, color: cs.ink }, soft = { ...text, color: cs.ink70, fontSize: 14, lineHeight: 1.45, textWrap: 'pretty' };
+  const labelStyle = { ...text, fontSize: 16, fontWeight: 600, lineHeight: 1.35 };
+  const plainBtn = { fontFamily: cs.body, color: cs.ink, background: 'transparent', border: 'none', padding: 0, margin: 0, cursor: 'pointer', textAlign: 'left' };
+  const linkBtn = { ...plainBtn, minHeight: 44, fontSize: 14.5, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 };
+  const bigBtn = (dark) => ({ ...plainBtn, minHeight: 50, padding: '0 20px', fontSize: 15.5, fontWeight: 600, textAlign: 'center', border: `1px solid ${cs.ink}`, background: dark ? cs.ink : 'transparent', color: dark ? cs.paper : cs.ink });
+  const roundBtn = { width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(26,24,21,0.5)', background: 'transparent', color: cs.ink, cursor: 'pointer', fontSize: 22, lineHeight: 1,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', fontFamily: cs.body };
+  const Tag = () => <span style={{ fontFamily: cs.body, fontSize: 11.5, fontWeight: 600, color: cs.clay, border: `1px solid ${cs.clay}`, padding: '1px 6px', marginLeft: 8, whiteSpace: 'nowrap', verticalAlign: 1 }}>Example</span>;
+
+  // One typed number. `mark` = it still holds an example; `onSame` = they typed the example's own number, so it's theirs now.
+  function NumBox({ f, value, onChange, mark, onSame, note, ask, hint, exKey }) {
+    return (
+      <div data-ex={exKey} data-box="" style={{ padding: '0 0 26px' }}>
+        <div style={labelStyle}>{f.label}{mark && <Tag />}</div>
+        {f.help && <div style={{ ...soft, marginTop: 2 }}>{f.help}</div>}
+        <window.NumericStepper label={f.label} value={value} onChange={onChange} onSame={onSame} min={f.min} max={f.max} step={f.step} precision={f.precision != null ? f.precision : f.f === 'pct' ? undefined : 0}
+          format={FMT[f.f]} suffix={f.f === 'pct' ? '%' : ''} belowMin={f.low} aboveMax={f.high === 'share' ? 'This box is a share of your pay, not an amount.' : undefined} buttonStyle={roundBtn}
+          rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: `1px solid ${cs.ink}`, padding: '8px 0' }}
+          inputStyle={{ width: '100%', minWidth: 0, margin: '0 10px', padding: '3px 4px', border: 'none', borderRadius: 2, textAlign: 'center', fontFamily: cs.display, fontSize: 28, color: mark ? cs.ink50 : cs.ink, fontVariantNumeric: 'tabular-nums', cursor: 'text' }}
+          errorStyle={{ marginTop: 7, color: cs.clay, lineHeight: 1.4 }} />
+        {note && <div role="note" style={{ ...text, marginTop: 9, borderLeft: `2px solid ${cs.clay}`, paddingLeft: 10, fontSize: 14, lineHeight: 1.45 }}>{note}</div>}
+        <window.BoxAsk ask={ask} />
+        <window.BoxHint text={hint} />
+      </div>
+    );
+  }
+  // Two or more choices. value null = nobody has answered yet; `held` = Next is waiting for it.
+  function PickBox({ f, value, onChange, held, exKey }) {
+    const on = (v) => value !== null && value !== undefined && String(v) === String(value);
+    return (
+      <div data-ex={exKey} data-pick={f.k} role="group" aria-label={f.label} style={{ padding: '0 0 26px', ...(held ? { borderLeft: `3px solid ${cs.clay}`, paddingLeft: 13, marginLeft: -16 } : null) }}>
+        <div style={labelStyle}>{f.label}</div>
+        {f.help && <div style={{ ...soft, marginTop: 2 }}>{f.help}</div>}
+        {f.tall
+          ? f.list.map(o => <button key={String(o[0])} type="button" aria-pressed={on(o[0])} onClick={() => onChange(o[0])} style={{ ...plainBtn, display: 'block', width: '100%', minHeight: 54, padding: '9px 14px', marginTop: 8, fontSize: 15,
+              border: `1px solid ${on(o[0]) ? cs.ink : 'rgba(26,24,21,0.45)'}`, background: on(o[0]) ? cs.paperWarm : 'transparent' }}><span style={{ display: 'block', fontWeight: 600 }}>{o[1]}</span>{o[2] && <span style={{ ...soft, display: 'block' }}>{o[2]}</span>}</button>)
+          : <div style={{ display: 'flex', border: `1px solid ${cs.ink}`, marginTop: 10 }}>{f.list.map((o, n) => <button key={String(o[0])} type="button" aria-pressed={on(o[0])} onClick={() => onChange(o[0])}
+              style={{ ...plainBtn, flex: '1 1 0', minWidth: 0, minHeight: 48, padding: '6px 6px', fontSize: 15, fontWeight: 600, lineHeight: 1.25, textAlign: 'center', borderLeft: n ? `1px solid ${cs.ink}` : 'none',
+                background: on(o[0]) ? cs.ink : 'transparent', color: on(o[0]) ? cs.paper : cs.ink }}>{o[1]}</button>)}</div>}
+        {held && <div style={{ ...text, marginTop: 8, fontSize: 14, fontWeight: 500, color: cs.clay }}>Still needs an answer.</div>}
+        {value === 'unsure' && <div style={{ ...soft, marginTop: 8 }}>We&rsquo;ll leave it out for now.</div>}
+      </div>
+    );
+  }
+
+  // ---- the five steps --------------------------------------------------------------------
+  function loadStep() { try { const n = parseInt(sessionStorage.getItem(STEP_KEY), 10); if (n >= 0 && n < S.STEPS.length) return n; } catch (e) {} return 0; }
+  function healthLead(p) {
+    const e = window.MockEngine.healthCosts(p).early;
+    return e.length ? null : p.hasPartner ? 'You\u2019ll both have Medicare by then, so there\u2019s nothing you have to answer here.' : 'You\u2019ll have Medicare by the time you stop work, so there\u2019s nothing you have to answer here.';
+  }
+  const LEAD0 = (left) => (left ? 'Numbers marked Example are made up. Change them to yours.' : 'Change anything that\u2019s different now.');
+
+  function ShortNumbers({ params, setParams, compact, onFinish, resultsReady, adjustNote, freshStart, onEvery }) {
+    const plan = useContext(window.CvPlan), root = useRef(null), foot = useRef(null), then = useRef(null);
+    const [step, setStep] = useState(loadStep), [held, setHeld] = useState(false), [stop, setStop] = useState(null), [round, setRound] = useState(0);
+    const [seen, setSeen] = useState([]);
+    useEffect(() => { if (plan.begin) plan.begin(); }, []);          // someone typing over the built-in sample starts a plan of their own
+    const open = (k) => plan.isOpen(k), miss = S.missing(step, params, open), waiting = held && miss.length > 0, conflicts = PR.findConflicts(params);
+    const put = (k, v) => {
+      if (k.slice(0, 2) === 'q:') { const u = 'u:' + k.slice(2); plan.mark([k].concat(v === 'unsure' ? [u] : []), v === 'unsure' ? [] : [u]); }
+      setParams(p => S.write(p, k, v));
+    };
+    const go = (i, wait) => {
+      try { sessionStorage.setItem(STEP_KEY, String(i)); } catch (e) {}
+      setSeen(s => (s.includes(step) ? s : [...s, step])); setStop(null); setHeld(!!wait); setStep(i); then.current = wait ? 'missing' : 'top';
+    };
+    window.useAimedBox(root);
+    useEffect(() => { setStop(null); }, [params]);          // the number is right now, or something else was answered
+    // After a step opens or an answer is given beside Next, the page and the cursor go where the eye should.
+    useEffect(() => {
+      const what = then.current, el = root.current; then.current = null; if (!what || !el) return;
+      const first = S.missing(step, params, open)[0], box = (k) => el.querySelector(`[data-ex="${k}"]`);
+      if (what === 'top') { el.scrollTop = 0; window.cvFocus(el.querySelector('h1')); return; }
+      const aim = what === 'missing' ? first && box(first.k) : box(first ? first.k : what); if (aim) aim.scrollIntoView({ block: aim.getBoundingClientRect().height > el.clientHeight ? 'start' : 'center' });
+      if (what === 'missing') { const b = foot.current && foot.current.querySelector('[data-hold]'); if (b) window.cvFocus(b); }
+      else { const b = foot.current && foot.current.querySelector('[data-hold] button,[data-next]'); if (b) b.focus({ preventScroll: true }); }
+    });
+    // A number that wasn't kept is said once, right beside the button that was tapped. A second tap goes on.
+    const refused = () => {
+      if (!NE.takeRejection()) return false;
+      const msg = root.current && root.current.querySelector('[data-box] [role="alert"]'), b = msg && msg.closest('[data-box]');
+      setStop(msg ? { label: b.firstChild.textContent.replace(/Example$/, ''), text: msg.textContent } : null); return true;
+    };
+    const leave = (i) => { if (!refused()) go(i); };
+    const next = () => {
+      if (refused()) return; setStop(null);
+      if (miss.length) { setHeld(true); then.current = 'missing'; setRound(n => n + 1); return; }
+      if (step < S.STEPS.length - 1 && !resultsReady) return go(step + 1);
+      const bad = S.firstMissing(params, open); if (bad !== -1) return go(bad, true);
+      if (window._coverNav) window._coverNav('cover'); if (onFinish) onFinish();
+    };
+    const answer = (f, v) => { then.current = f.k; if (f.t === 'health') { setParams(p => window.MockEngine.healthAnswer(p, 'unsure', [null, null])); setRound(n => n + 1); } else put(f.k, v); };
+
+    const askFor = (f) => {
+      const v = params[f.k], set = (n) => put(f.k, n);
+      if (f.ask === 'ss') return window.cvAskMonthlySS(params, f.k, set);
+      if (f.ask === 'pension') return window.cvAskMonthlyPension(params, f.k, set);
+      if (f.ask === 'rent') return window.cvAskYearlyRent(params, set);
+      const n = f.ask && PR.monthlyYearNote(v, f.ask === 'pay' ? 200 : 500);
+      return n ? { key: f.k, value: v, text: n.text, button: 'Yes, use ' + money(n.yearly) + ' a year', apply: () => set(n.yearly) } : null;
+    };
+    const hintFor = (f) => f.hint === 'topup' ? window.cvTopUpHint(params, f.k) : f.hint === 'early' ? PR.earlyPensionNote(params, f.k === 'pensionStartAge' ? 'user' : 'spouse') : f.hint === 'home' ? window.cvHousingHint(params)
+      : f.ask === 'spending' && params.spending >= 10000 ? money(params.spending) + ' a year is about ' + money(params.spending / 12) + ' a month.' : null;
+    const noteFor = (f) => f.note ? S.relabel(PR.conflictNote(conflicts, f.k)) || (f.k === 'propertyTax' ? PR.homeCostNote(params.propertyTax) : null) : null;
+    const draw = (f) => {
+      if (f.t === 'part') return <h2 key={'part-' + f.label} style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 22, lineHeight: 1.2, margin: '4px 0 18px', borderTop: `1px solid ${cs.rule}`, paddingTop: 14 }}>{f.label}</h2>;
+      if (f.t === 'health') return <window.HealthCosts key={'health' + round} params={params} setParams={setParams} compact={compact} brief boxes={<React.Fragment>
+        {window.MockEngine.healthCosts(params).early.length > 0 && <NumBox f={{ k: 'healthcare', label: 'Health costs a year, until 65', help: 'For each person: premiums plus what they pay for care.', f: 'usd', min: 0, max: 60000, step: 500 }} value={params.healthcare} onChange={v => put('healthcare', v)} />}
+        <NumBox f={{ k: 'healthcare65', label: 'Health costs a year, from 65', help: 'For each person, Medicare\u2019s premium included.', f: 'usd', min: 0, max: 60000, step: 100 }} exKey="healthcare65" value={params.healthcare65} onChange={v => put('healthcare65', v)} note={window.cvHealth65Note(params.healthcare65)} mark={plan.isExample('healthcare65')} onSame={plan.isExample('healthcare65') ? () => plan.confirm('healthcare65') : undefined} />
+      </React.Fragment>} />;
+      if (f.t === 'pick') {
+        const k = f.k.slice(2), amount = f.q ? params[k === 'tax' ? 'stateTaxRate' : k] : 0;
+        const value = f.q ? (amount > 0 ? 'yes' : open(f.k) ? null : plan.isUnsure(k) ? 'unsure' : 'no') : f.need ? null : params[f.k];
+        return <PickBox key={f.k} f={f.q && !plan.tracked ? { ...f, list: f.list.filter(o => o[0] !== 'unsure') } : f} exKey={f.k} value={value} held={waiting && !!f.need} onChange={v => put(f.k, v)} />;
+      }
+      const ex = plan.isExample(f.k);
+      return <NumBox key={f.k} f={f} exKey={f.k} value={params[f.k]} onChange={v => put(f.k, v)} mark={ex} onSame={ex ? () => plan.confirm(f.k) : undefined} note={noteFor(f)} ask={askFor(f)} hint={hintFor(f)} />;
+    };
+    const st = S.STEPS[step], list = S.fields(step, params, open), cut = list.findIndex((f, n) => n > 0 && f.t === 'part'), last = step === S.STEPS.length - 1;
+    const lead = step === 0 ? LEAD0(plan.left.length > 0) : step === 3 ? healthLead(params) : st.lead;
+    const seeing = resultsReady || last, first = waiting ? miss[0] : null;
+
+    const body = (
+      <div ref={root} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: compact ? '24px 20px 12px' : 'clamp(20px, 4vh, 38px) clamp(24px, 5vw, 56px) 12px' }}>
+        <div style={{ maxWidth: compact ? 'none' : cut > 0 ? 900 : 600 }}>
+          {adjustNote && adjustNote.length > 0 && <div style={{ ...text, marginBottom: 20, padding: '10px 14px', border: `1px solid ${cs.amber}`, background: cs.amberSoft, fontSize: 14, lineHeight: 1.5 }}>{window.cvAdjustMessage(adjustNote)}</div>}
+          {!freshStart && step === 0 && <div style={{ marginBottom: 24 }}><window.CoverSaveLoadCallout params={params} setParams={setParams} prompt="Returning? Load your saved plan instead of typing it again." primary="load" compact /></div>}
+          <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: compact ? 30 : 38, lineHeight: 1.08, letterSpacing: '-0.01em', margin: '0 0 8px' }}>{st.title}</h1>
+          {lead && <p style={{ ...soft, fontSize: 15.5, margin: '0 0 26px' }}>{lead}</p>}
+          {!compact && cut > 0 ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '0 56px', alignItems: 'start' }}><div>{list.slice(0, cut).map(draw)}</div><div>{list.slice(cut).map(draw)}</div></div> : list.map(draw)}
+          {step === 0 && <p style={{ ...soft, margin: '0 0 10px' }}>{window.CV_PRIVACY_NOTE}</p>}
+          {onEvery && (resultsReady || step === 0) && compact && <button type="button" onClick={() => { if (!refused()) onEvery(step); }} style={linkBtn}>{resultsReady ? 'See every setting' : 'Rather answer everything now? See every setting'}</button>}
+        </div>
+      </div>
+    );
+    const hold = first ? (
+      <div data-hold="" role="group" aria-label="Before you go on" style={holdStyle(compact)}>
+        <div role="alert"><div style={{ ...text, fontSize: 14, fontWeight: 600, color: cs.clay }}>{miss.length === 1 ? 'One question left on this page' : miss.length + ' questions left on this page'}</div>
+          <div style={{ ...text, fontSize: 17, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{first.label}</div></div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          {first.t === 'health'
+            ? <React.Fragment><button type="button" onClick={() => { const q = root.current && (root.current.querySelector('[data-hq]') || root.current.querySelector('[data-ex="healthAsk"]')); if (q) { q.scrollIntoView({ block: 'start' }); window.cvFocus(q); } }} style={holdBtn}>Show me the choices</button>
+                <button type="button" onClick={() => answer(first)} style={holdBtn}>Not sure yet</button></React.Fragment>
+            : first.list.map(o => <button key={String(o[0])} type="button" onClick={() => answer(first, o[0])} style={holdBtn}>{o[1]}</button>)}
+        </div>
+      </div>
+    ) : stop ? (
+      <div data-hold="" role="alert" style={holdStyle(compact)}>
+        <div style={{ ...text, fontSize: 14, fontWeight: 600, color: cs.clay }}>{stop.label}</div>
+        <div style={{ ...text, fontSize: 16, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{stop.text}</div>
+        <div style={{ ...soft, marginTop: 4 }}>Change it, or tap again to go on with the number shown.</div>
+      </div>
+    ) : null;
+    const footer = (
+      <div ref={foot} style={{ flex: '0 0 auto', borderTop: `1px solid ${cs.rule}`, background: cs.paper }}>
+        {hold}
+        <div className="cv-tiny-wrap" style={{ display: 'flex', alignItems: 'center', gap: 16, justifyContent: compact ? 'stretch' : 'space-between', padding: compact ? '10px 20px calc(12px + env(safe-area-inset-bottom, 0px))' : '14px clamp(24px, 5vw, 56px)' }}>
+          <button type="button" onClick={() => leave(step - 1)} style={{ ...plainBtn, minHeight: 48, fontSize: 15.5, fontWeight: 600, flex: '0 0 auto', visibility: step ? 'visible' : 'hidden', display: compact && (!step || resultsReady) ? 'none' : 'block' }}>Back</button>
+          <button type="button" data-next="" onClick={next} style={{ ...bigBtn(true), ...(compact ? { flex: '1 1 0' } : { minWidth: 260 }) }}>{seeing ? 'See my score' : 'Next: ' + S.STEPS[step + 1].title}</button>
+        </div>
+      </div>
+    );
+    const bar = <div style={{ height: 4, background: 'rgba(26,24,21,0.12)', flex: '0 0 auto' }}><div style={{ height: 4, width: (step + 1) * 20 + '%', background: cs.ink, transition: 'width 300ms' }} /></div>;
+    if (compact) return (
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        {resultsReady
+          ? <nav aria-label="Parts of my numbers" style={{ display: 'flex', justifyContent: 'space-between', borderBottom: `1px solid ${cs.rule}`, background: cs.paperWarm, padding: '0 10px', overflowX: 'auto', flex: '0 0 auto' }}>
+              {S.STEPS.map((x, i) => <button key={x.name} type="button" onClick={() => leave(i)} aria-current={i === step ? 'step' : undefined} style={{ ...plainBtn, flex: 'none', minHeight: 44, padding: '0 8px', fontSize: 14, fontWeight: i === step ? 600 : 400, color: i === step ? cs.ink : cs.ink70, boxShadow: i === step ? `inset 0 -3px 0 ${cs.ink}` : 'none' }}>{x.name}</button>)}</nav>
+          : <React.Fragment>{bar}<div style={{ ...text, fontSize: 14, color: cs.ink70, background: cs.paperWarm, borderBottom: `1px solid ${cs.rule}`, padding: '9px 20px', flex: '0 0 auto' }}>Step {step + 1} of {S.STEPS.length}</div></React.Fragment>}
+        {body}{footer}
+      </div>
+    );
+    return (
+      <window.CoverChrome active="quiz" fill right={<window.CoverSaveCompact params={params} setParams={setParams} saveOnly />}>
+        {bar}
+        <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+          <nav aria-label="Parts of my numbers" style={{ width: 248, flex: '0 0 auto', borderRight: `1px solid ${cs.rule}`, padding: '28px 0 22px', display: 'flex', flexDirection: 'column', overflowY: 'auto', boxSizing: 'border-box' }}>
+            {S.STEPS.map((x, i) => {
+              const cur = i === step, toGo = plan.left.filter(e => e.step === i).length, done = !cur && (seen.includes(i) || resultsReady) && !toGo && !S.missing(i, params, open).length;
+              return <button key={x.name} type="button" onClick={() => leave(i)} aria-current={cur ? 'step' : undefined} style={{ ...plainBtn, display: 'flex', alignItems: 'center', gap: 12, minHeight: 46, padding: '6px 22px', background: cur ? cs.paperWarm : 'transparent', borderLeft: `3px solid ${cur ? cs.ink : 'transparent'}` }}>
+                <span aria-hidden="true" style={{ fontFamily: cs.display, fontSize: 15, width: 16, color: done ? cs.sage : cs.ink50 }}>{done ? '\u2713' : i + 1}</span>
+                <span style={{ fontFamily: cs.display, fontSize: 17.5, lineHeight: 1.2, color: cur ? cs.ink : cs.ink70 }}>{x.title}</span>{done && <span style={srOnly}>, done</span>}</button>;
+            })}
+            {onEvery && <div style={{ marginTop: 'auto', padding: '22px 25px 0' }}><button type="button" onClick={() => { if (!refused()) onEvery(step); }} style={linkBtn}>See every setting</button>
+              <div style={{ ...soft, fontSize: 13 }}>All of it, in eight chapters. Your answers stay as they are.</div></div>}
+            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.7</div>
+          </nav>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>{body}{footer}</div>
+        </div>
+      </window.CoverChrome>
+    );
+  }
+  const holdStyle = (compact) => ({ background: cs.paperWarm, borderTop: `4px solid ${cs.clay}`, padding: compact ? '12px 20px 14px' : '14px clamp(24px, 5vw, 56px) 16px', maxHeight: '55vh', overflowY: 'auto', outline: 'none' });
+  const holdBtn = { ...plainBtn, flex: '1 1 auto', maxWidth: 320, minHeight: 48, padding: '8px 14px', border: `1px solid ${cs.ink}`, background: cs.paper, textAlign: 'center', fontSize: 15, fontWeight: 600, lineHeight: 1.25 };
+  const srOnly = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
+
+  // Which view of My numbers is up: the short path or the eight chapters. A new plan opens short; a plan from before V20.7, or a file
+  // from an older version, opens on the chapters it was entered in. A note on Results that sends someone to a box only one of them
+  // has opens that one, for this visit.
+  function useNumbersView(params) {
+    const plan = useContext(window.CvPlan);
+    const [view, setView] = useState(() => {
+      let key = null, was = null; try { key = sessionStorage.getItem('compassFocusBox'); was = sessionStorage.getItem('compassChapter'); } catch (e) {}
+      if (plan.view !== 'short' || !key) return plan.view;
+      const at = S.stepFor(key, params); if (at === null) return 'all';
+      try { sessionStorage.setItem(STEP_KEY, String(at)); if (was === null) sessionStorage.removeItem('compassChapter'); } catch (e) {}
+      return 'short';
+    });
+    const swap = (to, from) => {
+      if (NE.takeRejection()) return;                               // a number that wasn't kept is read first, as at every other way out
+      try { if (to === 'all') sessionStorage.setItem('compassChapter', String(S.CHAPTER_OF[from] || 0)); else sessionStorage.setItem(STEP_KEY, String(S.STEP_OF[from] || 0)); } catch (e) {}
+      plan.setView(to); setView(to);
+    };
+    return [view, swap];
+  }
+  // The laptop's My numbers.
+  function CoverNumbers(props) {
+    const [view, swap] = useNumbersView(props.params);
+    return view === 'short' ? <ShortNumbers {...props} onEvery={(i) => swap('all', i)} /> : <window.CoverInputs {...props} onShort={(i) => swap('short', i)} />;
+  }
+
+  // ---- after the score ----------------------------------------------------------------------
+  const Points = ({ m }) => (
+    <span style={{ flex: '0 0 auto', textAlign: 'right', fontFamily: cs.body, fontSize: 13, color: m === 0 || m == null ? cs.ink70 : m > 0 ? cs.sage : cs.clay, minWidth: 52 }}>
+      {m == null ? '\u2026' : m === 0 ? <span>under<br />1 point</span> : <React.Fragment><strong style={{ display: 'block', fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1 }}>{m > 0 ? '+' : '\u2212'}{Math.abs(m)}</strong>{Math.abs(m) === 1 ? 'point' : 'points'}</React.Fragment>}</span>
+  );
+  const spoken = (m) => m == null ? '' : m === 0 ? 'moves your score less than 1 point' : 'could ' + (m > 0 ? 'add ' : 'take off ') + 'about ' + many(Math.abs(m), 'point');
+  const signed = (m) => m === 0 ? 'under 1 point' : (m > 0 ? '+' : '\u2212') + many(Math.abs(m), 'point');
+  const rowBtn = { ...plainBtn, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, width: '100%', minHeight: 62, padding: '10px 0', borderBottom: `1px solid ${cs.rule}` };
+  const Head = ({ children }) => <h2 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 25, lineHeight: 1.15, margin: '0 0 8px' }}>{children}</h2>;
+  const Fold = ({ title, children }) => <details style={{ marginTop: 10 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 7, minHeight: 48, cursor: 'pointer', fontSize: 15, fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>{title}</span></summary>{children}</details>;
+
+  // Every score this part of the page needs, asked for in the background and redrawn as they land, never under a finger.
+  function useScores(plans) {
+    const [, draw] = useState(0), key = plans.length + ':' + plans.map(p => JSON.stringify(p)).join('|');
+    useEffect(() => {
+      let down = false, timer = 0, off = false;
+      const tick = () => { if (timer || off) return; timer = setTimeout(function again() { if (down) { timer = setTimeout(again, 150); return; } timer = 0; if (!off) draw(n => n + 1); }, 60); };
+      const press = () => { down = true; }, lift = () => { setTimeout(() => { down = false; }, 350); };
+      const stop = Pool.on(tick); window.addEventListener('pointerdown', press, true); ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, lift, true));
+      return () => { off = true; stop(); clearTimeout(timer); window.removeEventListener('pointerdown', press, true); ['pointerup', 'pointercancel'].forEach(t => window.removeEventListener(t, lift, true)); };
+    }, []);
+    // After the first paint, so the score itself is on screen before this starts.
+    useEffect(() => { const t = setTimeout(() => plans.forEach(p => Pool.want(p)), 30); return () => { clearTimeout(t); Pool.clear(); }; }, [key]);
+    return (p) => { const r = Pool.peek(p); return r && !r.failed ? r.score : null; };
+  }
+
+  function ShortResults({ params, setParams, results, compact, goQuiz }) {
+    const plan = useContext(window.CvPlan), [open, setOpen] = useState(null), back = useRef(null), root = useRef(null);
+    const sample = plan.isSample, base = results.successRate, p = useMemo(() => S.norm(params), [params]);
+    const list = useMemo(() => {
+      if (sample) return { more: [], asm: [], plans: [] };
+      const more = S.left(p).map(id => ({ id, plan: S.withExample(id, p) })), asm = S.filled(p).map(id => ({ id, fx: S.examples(id, p) }));
+      return { more, asm, plans: more.map(x => x.plan).concat(...asm.map(x => x.fx.map(y => y.plan).filter(Boolean))) };
+    }, [p, sample]);
+    const score = useScores(list.plans);
+    // Closing a detail puts the reader back where they were, or on what changed.
+    const close = (saved) => { setOpen(null); then.current = saved ? 'did' : 'row'; }, then = useRef(null);
+    useEffect(() => {
+      if (open || !then.current) return; const what = then.current; then.current = null;
+      if (what === 'row') { const b = root.current && root.current.querySelector(`[data-item="${back.current}"]`); if (b) b.focus({ preventScroll: true }); return; }
+      const did = document.querySelector('[data-did]') || document.querySelector('[data-score]'); if (did) { (document.querySelector('[data-score]') || did).scrollIntoView({ block: 'start' }); window.cvFocus(did); }
+    });
+    if (sample) return null;
+    const show = (id) => { back.current = id; setOpen(id); };
+    const move = (q) => { if (!q) return 0; const s = score(q); return s == null ? null : s - base; };
+    const more = list.more.map(x => ({ id: x.id, say: S.ITEMS[x.id].say(x.plan, p), m: move(x.plan) })), ready = more.filter(x => x.m != null).length;
+    const row = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${x.say}: ${spoken(x.m)}`} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(x.id, p)}</span><span style={{ ...soft, display: 'block' }}>{x.say}</span></span><Points m={x.m} /></button>;
+    let details;
+    if (!more.length) details = <p style={soft}>You&rsquo;ve added every detail Compass has.</p>;
+    else if (ready < more.length) details = <div role="status" style={{ ...soft, padding: '14px 0' }}>Working out what each detail would do to your score: {ready} of {more.length}<div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: ready / more.length * 100 + '%', background: cs.sage }} /></div></div>;
+    else {
+      const all = S.rank(more), big = all.filter(x => Math.abs(x.m) >= 3), tiny = all.filter(x => Math.abs(x.m) < 3);
+      details = <React.Fragment>
+        {base >= 97 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>Your score is near the top already, so most details can only lower it or leave it alone.</p>}
+        {big.length ? <div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 14 }}>{big.map(row)}</div> : <p style={{ ...soft, color: cs.ink }}><strong>None of these would move your score by 3 points or more.</strong> You can skip them all.</p>}
+        {tiny.length > 0 && <Fold title={many(tiny.length, big.length ? 'more detail' : 'detail') + ' you can skip'}><div style={soft}>Each one moves your score by 2 points or less.</div>{tiny.map(row)}</Fold>}</React.Fragment>;
+    }
+    const on = S.added(p);
+    const asm = list.asm.map(x => { const fx = x.fx.map(y => ({ words: y.words, m: move(y.plan) })); return { id: x.id, fx, wait: fx.some(y => y.m == null), top: fx.length ? Math.max(...fx.map(y => Math.abs(y.m || 0))) : 0 }; }), wait = asm.some(x => x.wait);
+    const sorted = wait ? asm : asm.slice().sort((a, b) => b.top - a.top), big = wait ? sorted.slice(0, 4) : sorted.filter(x => x.top >= 3).slice(0, 4), rest = sorted.filter(x => !big.includes(x));
+    const asmRow = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 15.5, lineHeight: 1.3 }}>{S.title(x.id, p)}</span>
+      {x.fx.length > 0 && <span style={{ ...soft, fontSize: 13.5, display: 'block' }}>{wait ? '\u2026' : x.top === 0 ? 'Barely matters' : x.fx.map((y, n) => <span key={n} style={{ display: 'block' }}>{y.words}: {signed(y.m)}</span>)}</span>}</span>
+      <span style={{ flex: '0 1 auto', textAlign: 'right', fontSize: 15, fontWeight: 600, maxWidth: '48%' }}>{S.ITEMS[x.id].val(p)}{plan.short && S.isOwn(x.id, p) && <span style={{ ...soft, fontSize: 12.5, fontWeight: 400, display: 'block' }}>Changed by you</span>}</span></button>;
+    const box = { marginBottom: compact ? 30 : 0, minWidth: 0 };
+    const every = () => { try { sessionStorage.setItem('compassChapter', '7'); } catch (e) {} plan.setView('all'); if (goQuiz) goQuiz(); else if (window._coverNav) window._coverNav('quiz'); };
+    return (
+      <div ref={root} data-short="" style={compact ? { borderBottom: `1px solid ${cs.rule}`, marginBottom: 24 } : { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 56, alignItems: 'start', paddingBottom: 56, borderBottom: `1px solid ${cs.rule}`, marginBottom: 56 }}>
+        <div>
+          <section style={box}><Head>Want to sharpen your score?</Head>
+            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, your main answers matter more.' : 'You can stop here. These details are optional, with the biggest first.'} Each line shows what its example would do to <em>your</em> score, up or down.</p>
+            {results.verdict === 'red' && document.querySelector && <button type="button" onClick={() => { const m = document.querySelector('[data-moves]'); if (m) { m.scrollIntoView({ block: 'start' }); window.cvFocus(m); } }} style={linkBtn}>See which main answers move it most</button>}
+            {details}</section>
+          {on.length > 0 && <section style={{ ...box, marginTop: 30 }}><Head>Details you&rsquo;ve added</Head><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 12 }}>{on.map(id => <button key={id} type="button" data-item={id} onClick={() => show(id)} style={rowBtn}><span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(id, p)}</span><span style={{ fontSize: 15, textAlign: 'right', maxWidth: '50%' }}>{S.ITEMS[id].val(p)}</span></button>)}</div></section>}
+        </div>
+        <section style={box}><Head>{plan.short ? 'What we filled in for you' : 'What your plan assumes'}</Head>
+          <p style={{ ...soft, fontSize: 15, margin: 0 }}>{plan.short ? 'We didn\u2019t ask about these, so Compass used its usual numbers.' : 'These are Compass\u2019s usual numbers unless you changed them.'} Tap any of them to change it.</p>
+          {big.length ? <React.Fragment><h3 style={{ ...text, fontSize: 14, fontWeight: 600, margin: '18px 0 0' }}>The ones that matter most</h3><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 8 }}>{big.map(asmRow)}</div></React.Fragment> : <p style={{ ...soft, color: cs.ink }}><strong>None of them changes your score by 3 points or more.</strong></p>}
+          <Fold title={big.length ? rest.length + ' more, with less effect' : 'See them all'}>{rest.map(asmRow)}
+            {[['Nursing home or long-term care', 'Not counted'], ['Futures tested', p.numPaths.toLocaleString('en-US')]].map(x => <div key={x[0]} style={{ ...rowBtn, cursor: 'default', minHeight: 48, ...text, fontSize: 15.5 }}><span>{x[0]}</span><span style={{ fontWeight: 600, textAlign: 'right' }}>{x[1]}</span></div>)}</Fold>
+          <p style={{ ...soft, margin: '10px 0 0' }}>Part-time work, money from an employer, a one-time sum and the other extras count only once you add them.</p>
+          <button type="button" onClick={every} style={linkBtn}>See every setting</button></section>
+        {open && <Detail key={open} id={open} params={p} setParams={setParams} base={base} score={score} onClose={close} compact={compact} />}
+      </div>
+    );
+  }
+
+  // One detail or one filled-in number, on its own page, with the score it would give before anything changes.
+  function Detail({ id, params: p, setParams, base, onClose, compact }) {
+    const it = S.ITEMS[id], has = it.grp === 'more' && S.isOn(id, p), asm = it.grp === 'assume' , own = asm && S.isOwn(id, p), root = useRef(null);
+    const [d, setD] = useState(() => { const s = it.grp === 'more' && !has ? { ...p, ...it.eg(p) } : p; return it.fix && it.grp === 'more' ? it.fix(s) : s; }), [mine, setMine] = useState([]), [busy, setBusy] = useState(false);
+    const t = S.trying(id, d), same = S.same(t, p), live = useScores(same ? [] : [t]), now = same ? base : live(t), diff = now == null ? null : now - base;
+    const fx = asm && same ? S.examples(id, p).filter(x => x.plan).map(x => ({ words: x.words, r: Pool.peek(x.plan) })).filter(x => x.r && !x.r.failed) : [];
+    useEffect(() => { const h = root.current && root.current.querySelector('h1'); window.cvFocus(h); return () => NE.clearRejection(); }, []);
+    const set = (k, v) => { setMine(m => (m.includes(k) ? m : [...m, k])); setD(x => (it.fix ? it.fix({ ...x, [k]: v }) : { ...x, [k]: v })); };
+    const keys = (e) => {
+      if (e.key === 'Escape' && e.target.tagName !== 'INPUT') { e.stopPropagation(); onClose(); return; }
+      if (e.key !== 'Tab') return;
+      const all = [...root.current.querySelectorAll('button:not([disabled]),input')], a = all[0], z = all[all.length - 1];
+      if (e.shiftKey ? document.activeElement === a || !root.current.contains(document.activeElement) || document.activeElement.tagName === 'H1' : document.activeElement === z) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
+    };
+    // Working out the whole Results page again takes a moment on a phone, so the button says so before it starts.
+    const use = (patch, say) => { if (NE.takeRejection()) return; setBusy(true); setTimeout(() => { window.CompassIO._did = { before: p, after: null, say, score: base }; setParams(q => ({ ...q, ...patch })); onClose(true); }, 40); };
+    const name = '\u201c' + S.title(id, p) + '\u201d', col = (m) => (m > 0 ? cs.sage : cs.clay);
+    return (
+      <div onClick={(e) => { if (e.target === e.currentTarget && !compact) onClose(); }} style={{ position: 'fixed', inset: 0, zIndex: 60, background: compact ? cs.paper : 'rgba(26,24,21,0.45)', display: 'flex', justifyContent: 'center', alignItems: compact ? 'stretch' : 'flex-start', padding: compact ? 0 : '5vh 24px' }}>
+        <div ref={root} role="dialog" aria-modal="true" aria-label={S.title(id, p)} onKeyDown={keys} style={{ background: cs.paper, width: '100%', maxWidth: compact ? 'none' : 560, maxHeight: compact ? 'none' : '90vh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: compact ? '10px 20px 32px' : '14px 36px 34px', boxSizing: 'border-box', border: compact ? 'none' : `1px solid ${cs.ink}` }}>
+          <button type="button" onClick={() => onClose()} style={linkBtn}>&larr; Back to my results</button>
+          <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 30, lineHeight: 1.1, margin: '10px 0 8px' }}>{S.title(id, p)}</h1>
+          <p style={{ ...soft, fontSize: 15.5, margin: '0 0 20px' }}>{S.why(id, p)}</p>
+          <div aria-live="polite" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: `1px solid ${cs.ink}`, marginBottom: 26 }}>
+            <div style={{ padding: '12px 14px' }}><div style={{ ...soft, fontSize: 13.5 }}>Your score now</div><div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{base}</div></div>
+            <div style={{ padding: '12px 14px', borderLeft: `1px solid ${cs.ink}`, background: cs.paperWarm }}><div style={{ ...soft, fontSize: 13.5 }}>{same ? (has || asm ? 'No change yet' : 'With this') : has || asm ? 'With this change' : 'With this added'}</div>
+              {now == null ? <div style={{ ...text, fontSize: 15, minHeight: 48, display: 'flex', alignItems: 'center' }}>Working it out&hellip;</div> : <div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{now}</div>}
+              {diff ? <div style={{ ...text, fontSize: 14, fontWeight: 600, color: col(diff) }}>{diff > 0 ? 'Up' : 'Down'} {many(Math.abs(diff), 'point')}</div> : !same && diff === 0 ? <div style={{ ...soft }}>No real change</div> : null}</div>
+          </div>
+          {fx.length > 0 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>{fx.map((x, n) => <span key={n} style={{ display: 'block' }}>{x.words}, your score would be {x.r.score}.</span>)}</p>}
+          {it.fields(d, p).filter(Boolean).map(f => f.t === 'pick' ? <PickBox key={f.k} f={f} value={f.now !== undefined ? f.now : d[f.k]} onChange={v => set(f.k, v)} />
+            : <NumBox key={f.k} f={f} value={d[f.k]} onChange={v => set(f.k, v)} mark={!has && !asm && !mine.includes(f.k) && !(f.f === 'usd' && d[f.k] === 0)} onSame={!has && !asm && !mine.includes(f.k) ? () => set(f.k, d[f.k]) : undefined} />)}
+          <div style={{ display: 'grid', gap: 10, marginTop: 4 }}>
+            <button type="button" disabled={same || busy} onClick={() => use(S.patchOf(p, t), (has || asm ? 'You changed ' : 'You added ') + name + '.')} style={{ ...bigBtn(true), opacity: same ? 0.4 : 1, cursor: same ? 'default' : 'pointer' }}>{busy ? 'Updating your score\u2026' : asm ? 'Use this' : has ? 'Save this change' : 'Add this to my plan'}</button>
+            {has ? <button type="button" disabled={busy} onClick={() => use(it.off, 'You took out ' + name + '.')} style={bigBtn(false)}>Take it out of my plan</button>
+              : own ? <button type="button" disabled={busy} onClick={() => use(S.resetPatch(id, p), 'You put ' + name + ' back.')} style={bigBtn(false)}>Go back to Compass&rsquo;s usual number</button>
+              : <button type="button" onClick={() => onClose()} style={bigBtn(false)}>{asm ? 'Keep it as it was' : 'Leave it out'}</button>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Under the score: what the last change did to it, with a way back. Kept in memory only, and only while it is still true.
+  function DidNote({ params, setParams, results, compact }) {
+    const plan = useContext(window.CvPlan), io = window.CompassIO, json = JSON.stringify(params), sample = plan.isSample;
+    if (io._did && io._did.after === null && JSON.stringify(io._did.before) !== json) io._did.after = json;                         // the change has landed
+    if (!sample && io._seen && io._seen.json !== json && !(io._did && io._did.after === json)) io._did = { before: io._seen.params, after: json, say: 'You changed your numbers.', score: io._seen.score };
+    if (!sample) io._seen = { json, params, score: results.successRate };
+    const did = !sample && io._did && io._did.after === json ? io._did : null; if (!did) return null;
+    const a = did.score, b = results.successRate;
+    return (
+      <div data-did="" role="status" style={{ ...text, fontSize: compact ? 14.5 : 15, lineHeight: 1.5, background: cs.paperWarm, border: `1px solid ${cs.rule}`, padding: '10px 14px 4px', margin: compact ? '0 0 16px' : '18px auto 0', maxWidth: compact ? 'none' : 460, textAlign: 'center' }}>
+        {did.say} {a === b ? 'Your score is still ' + b + '.' : <React.Fragment>Your score went from {a} to <strong>{b}</strong>.</React.Fragment>}
+        <div><button type="button" onClick={() => { io._did = null; io._seen = null; window.cvFocus(document.querySelector('[data-score]')); setParams(did.before); }} style={linkBtn}>Undo</button></div>
+      </div>
+    );
+  }
+
+  Object.assign(window, { ShortNumbers, CoverNumbers, useNumbersView, ShortResults, ShortDidNote: DidNote });
+})();
