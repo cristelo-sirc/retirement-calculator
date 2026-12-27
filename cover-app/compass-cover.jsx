@@ -954,11 +954,11 @@ window.CoverHelpNote = CoverHelpNote;
 
 // V20.3: the note at the top of Results while a new plan still holds example numbers, and the one-time note on
 // what this release changed for a plan saved before it. Both read the shell's shared state (CvPlan).
-function CvTopNote({ kicker, compact, children }) {
+function CvTopNote({ kicker, compact, children, above }) {
   return (
     <div role="note" data-note="" style={{ borderLeft: `3px solid ${cvStyles.clay}`, background: cvStyles.paperWarm, padding: compact ? '12px 14px' : '14px 18px',
       position: 'relative', zIndex: 1,          // V20.7: the big score below is taller than its own line, and took the taps meant for a note above it
-      textAlign: 'left', margin: compact ? '0 0 14px' : '20px auto 0', maxWidth: compact ? 'none' : 520,
+      textAlign: 'left', margin: compact ? '0 0 14px' : above ? '0 auto 26px' : '20px auto 0', maxWidth: compact ? 'none' : 520,
       fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink }}>
       <div style={{ fontSize: 13, color: cvStyles.clay, fontWeight: 600, marginBottom: 4 }}>{kicker}</div>
       {children}
@@ -975,6 +975,7 @@ function cvExamplesText(left) {
 window.cvExamplesText = cvExamplesText;
 // The verdict sentence, held back while the score still leans on examples ("You can likely retire as planned").
 function cvBlurb(plan, results) {
+  if (plan && !plan.isSample && plan.left.length && plan.left.every(function (e) { return e.key.slice(0, 2) === 'q:'; })) return 'There\u2019s still something to answer, so don\u2019t lean on the score yet.';   // V20.7
   return plan && plan.left.length && !plan.isSample ? 'Part of this plan is still our example, so don\u2019t lean on the score yet.' : results.verdictBlurb;
 }
 window.cvBlurb = cvBlurb;
@@ -987,7 +988,7 @@ window.cvLifelongHint = cvLifelongHint;
 // V20.7: the short path's open yes-or-no questions aren't numbers, so they're named on their own, every one of them.
 function cvOpenText(open) {
   var w = open.map(function (e) { return e.label; });
-  return 'You haven\u2019t said ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1] : w[0]) + ', so the score counts ' + (w.length > 1 ? 'none of them.' : 'none.');
+  return 'You haven\u2019t said ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1] : w[0]) + ', so ' + (w.length > 2 ? 'none of them is counted.' : w.length > 1 ? 'neither is counted.' : 'none is counted.');
 }
 window.cvOpenText = cvOpenText;
 // `above` = the copy over the score, for a new plan that still leans on our numbers: a big score from an example comes with its warning first.
@@ -999,7 +1000,7 @@ function CoverExamplesNote({ compact, onFill, above }) {
     if (onFill) onFill(); else if (window._coverNav) window._coverNav('quiz');
   };
   return (
-    <CvTopNote compact={compact} kicker={!left.length ? (open.length === 1 ? 'One question isn\u2019t answered yet' : open.length + ' questions aren\u2019t answered yet')
+    <CvTopNote compact={compact} above={above} kicker={!left.length ? (open.length === 1 ? 'One question isn\u2019t answered yet' : open.length + ' questions aren\u2019t answered yet')
       : (above ? 'Not your score yet: ' : '') + (left.length === 1 ? (above ? 'one number isn\u2019t yours' : 'One number isn\u2019t yours yet') : left.length + (above ? ' numbers aren\u2019t yours' : ' numbers aren\u2019t yours yet'))}>
       {left.length > 0 && cvExamplesText(left)}{open.length > 0 && (left.length ? ' ' : '') + cvOpenText(open)}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
@@ -1498,7 +1499,7 @@ function CoverDesktop(props) {
 
           <div style={{ textAlign: 'center', position: 'relative' }}>
             {!dirty && (
-              <div style={{ display: 'inline-block', marginBottom: 14, padding: '5px 12px',
+              <div style={{ display: 'table', margin: '0 auto 14px', padding: '5px 12px',
                 border: `1px solid ${cvStyles.clay}`, color: cvStyles.clay, background: cvStyles.claySoft,
                 fontFamily: cvStyles.body, fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
                 Sample plan · not your numbers yet</div>

@@ -14,6 +14,7 @@ A shorter start. A new plan is five short steps instead of eight chapters: 19 qu
 - **Want to sharpen your score?** Up to 14 optional details, biggest first, up or down: part-time work, spending less later, money an employer adds, a different Medicare plan and so on. Each opens on its own page with your score now and with the change, before anything is added. Under 3 points, it says you can skip it.
 - **What we filled in for you** lists what Compass assumed (how long the plan lasts, prices, returns, taxes), what one step either way would do, and that a nursing home isn&rsquo;t counted.
 - After any change, one line says what the score went from and to, with Undo and a way to put it back.
+- A number a box refused is repeated beside Next, even when other boxes were filled in after it.
 - While a new plan still holds our example numbers, the note that says so sits above the score, and questions nobody answered are named one by one. &ldquo;They&rsquo;re right for me&rdquo; no longer answers them.
 
 **Every setting** is still there: the eight chapters, one tap away on a phone and a laptop, with the same answers. Plans saved before this version, and files from older ones, open on the chapters. Either view can be switched at any time.
@@ -22,7 +23,9 @@ A shorter start. A new plan is five short steps instead of eight chapters: 19 qu
 
 **Known limits:** the points for each detail are for that one detail; two together can move the score more or less than their sum. While one of you still works and earns more than the bills, extra income such as a pension doesn&rsquo;t change the score, because leftover pay isn&rsquo;t added to savings (as before). The short path doesn&rsquo;t ask about these, and Results lists them: money an employer adds, how savings are invested, a job that skips Social Security tax. V20.6 opens a plan made here with the same answers and score.
 
-**Tests:** 17 new checks.
+**Also:** the &ldquo;Sample plan&rdquo; tag no longer touches the words beside it on a laptop.
+
+**Tests:** 18 new checks.
 
 ## 20.6.0 &mdash; 2026-12-26
 
