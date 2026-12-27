@@ -40,7 +40,7 @@ if(s==='new'){localStorage.clear();sessionStorage.clear();}
 
 // &f=375x553,320x568 shows several sizes side by side, all with the same plan.
 const sizes=(q.get('f')||w+'x'+h).split(',').map(x=>x.split('x'));
-document.write('<style>body{display:flex;gap:14px;align-items:flex-start}iframe{flex:0 0 auto}</style>'+sizes.map(x=>'<iframe title="Compass '+x[0]+'" src="index.html" style="width:'+x[0]+'px;height:'+x[1]+'px"></iframe>').join(''));
+document.write('<style>body{display:flex;gap:14px;align-items:flex-start}iframe{flex:0 0 auto}</style>'+sizes.map(x=>'<iframe aria-hidden="true" title="Compass '+x[0]+'" src="index.html" style="width:'+x[0]+'px;height:'+x[1]+'px"></iframe>').join(''));
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 Promise.all([...document.querySelectorAll('iframe')].map(async f=>{const st=()=>{const d=f.contentDocument;if(d&&d.head&&!d.getElementById('nobar')){const e=d.createElement('style');e.id='nobar';e.textContent='::-webkit-scrollbar{display:none}';d.head.appendChild(e)}};
 for(const t of (q.get('t')||'').split('|').filter(Boolean)){for(let i=0;i<300;i++){await wait(60);st();const d=f.contentDocument,b=d&&[...d.querySelectorAll('button,summary')].find(x=>x.textContent.includes(t));if(b){b.click();break;}}}
