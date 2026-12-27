@@ -5,7 +5,9 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.9 &mdash; released 2026-12-27 (Cris: "Ship it")
+**Current Version:** 20.9 &mdash; released 2026-12-27 (Cris: "Ship it"). 20.10 is built on branch `v20.10` and **not released**: it waits for Cris's "ship it".
+**V20.10 (2026-12-27):** a couple's second score at the top of Results, and changes ranked by both (see the V20.10 contract). Look picked by Cris: "One big score" (mockup: https://claude.ai/artifact/RFLZFvw3NQMaGMZWbbve2K).
+When he says "ship it": date CHANGELOG 20.10.0 and README, change these lines, open the pull request, merge, check the live site. Rollback = V20.9 (main `2a8b899`). Never merge `v20.10-preview`.
 **Resume point (2026-12-27):** V20.9 is live: nine small fixes (see the V20.9 contract). No score changed. Four independent reviewers in two rounds; two last small lines were tested, not reviewed again.
 Rollback = V20.8 (main `e2e9314`).
 Not checked: Cris's own iPhone, Safari's engine, his own plan. Next, none of it approved: the "Known limits" lines in CHANGELOG 20.9.0, 20.8.0 and 20.7.0. Never merge
@@ -441,6 +443,18 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **A detail is a patch**, laid over the plan as it is when it's stored (another tab can change it meanwhile). `opening` / `change` / `trying` / `patchOf` in that order.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
+
+### V20.10 contract (not released)
+
+- **Rules and words** are in `cover-app/two-scores.js` (plain JS, tested in node); the screens in `two-scores.jsx`, one set for both layouts. The math is `scoreAsync` and `survivorAsync`: neither file scores anything.
+- **The second score is `survivorCases`' harder case** by the unrounded rate, first on a tie: the figure `extrasAsync` has in `whatIf.survivor`. `noSurvivor` skips it there when the page has it already.
+- **`TwoScores.read(plan, first, peek, opts)`** is the one answer to "what does this couple see". It asks for nothing itself: what isn't known goes on `want`. `moves` stays null until every change has both scores, so the order never jumps.
+- **`changes()` must match `computeMoves`:** same changes, words and patches (tested). A couple's screens never call `computeMoves`; one person's still do. Change one, change both.
+- **`rank`:** a point on either score earns a place; anything that leaves the lower score lower than today is out, of "all together" too; the highest lower score comes first.
+- **Never reassure past the lower score.** `blurb` and `headline` speak for both, and say "still working out" while the second isn't known. A line about the first score alone says "together" (`cvPair(params)` tells you when).
+- **A card on Results stages its own `patch`** (`stageLever` is an object for couples, an id for one person).
+- **`ScorePool` has kinds:** `'left'` = the list of cases, anything else = one score. Keys are apart, and a non-list answer to `'left'` is a failure (an older worker file).
+- **Nothing is defined when a neighbor file is missing or old** (the guard at the top of `two-scores.jsx`). Everything else checks `window.useTwoScores`, then falls back to the page as it was in V20.9.
 
 ### V20.9 contract (2026-12-27)
 

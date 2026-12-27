@@ -1,5 +1,21 @@
 # Change log
 
+## 20.10.0 &mdash; not released
+
+A couple now sees two scores on Results: one for the two of you together, and right under it one for the one who would be left. No plan&rsquo;s first score changes. A page for one person looks and works as before.
+
+- **The second score** is the check that Results has shown since V20.3 as &ldquo;If you died at 80&rdquo;, moved up from the &ldquo;What if&rdquo; list. It has its own verdict word and color, says whose it is, and says in a sentence what that person would live on. When both cases are tested, it is the lower of the two. &ldquo;What the second score counts&rdquo; opens a page with both cases, what is assumed and what is left out.
+- **One sentence for both.** &ldquo;You can likely retire as planned without changes&rdquo; is now only said when both scores allow it. With money to leave behind, the sentence says when it is that money, not the bills, that falls short.
+- **Suggested changes show both scores** and sit right under them. The one that leaves the lower score highest comes first. A change is listed if it adds a point to either score. One that helps one score and costs the other is marked as a trade, with any verdict it would drop. One that would take the lower score down further is not offered, and isn&rsquo;t in &ldquo;All together&rdquo;. Before, a change was judged by the first score alone, so one worth 28 points to the partner left alone was never offered because it cost 2 on the other.
+- **Who waits for Social Security** (you, your partner or both) is picked by the lower score too, so this suggestion can differ from V20.9&rsquo;s.
+- **Try Changes** (on a laptop) shows the second score for what you&rsquo;re trying, and lists the same changes with both scores, one at a time and all together.
+- **Lines about the first score say so.** &ldquo;Safe to spend together&rdquo;, the &ldquo;What if&rdquo; rows, the optional details and their points, and the opening screen.
+- **A plan that stops before your partner reaches your plan-to age** says &ldquo;Together, until your partner is 79&rdquo; instead of &ldquo;if you both live long lives&rdquo;, and that the two scores cover different years.
+
+**Under the hood:** `engine.js` is unchanged. Both scores and the changes are worked out in the background, so Results freezes for less time than before. If one of the new files is missing or an older one is still held by the browser, Results shows one score and the old list.
+
+**Known limits:** the optional details are still ranked, and give their points, by the first score only, though some can matter far more to the one left (cutting back after bad years, for one). &ldquo;Safe to spend&rdquo; is the amount for the two of you. The opening screen shows only the first score. Charts and the saved file have only the first score. The second score starts the death at 80, or later for someone older; there is no way to test another age. Phones can&rsquo;t try a change and undo it yet.
+
 ## 20.9.0 &mdash; 2026-12-27
 
 Nine small fixes. No plan&rsquo;s score changes, and nothing new is asked.
