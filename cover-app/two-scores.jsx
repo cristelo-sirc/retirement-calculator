@@ -96,7 +96,7 @@
       <div>
         <Head>{title || t.title}</Head>
         <p style={{ ...soft, fontSize: 15, margin: 0 }}>{t.lead}</p>
-        {!t.none && <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0, borderBottom: `1px solid ${cs.rule}` }}>
+        {!t.none && <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
           {two.moves.map(m => <li key={m.id} style={row}><div style={name}>{m.title}</div><div style={soft}>{m.detail}</div><Pair m={m} />{say(T.trade(m))}{say(T.turned(m, two.second))}
             {onTry && <button type="button" onClick={() => onTry(m)} aria-label={'Try this on Try Changes: ' + m.title} style={{ ...linkBtn, marginTop: 2 }}>Try this on Try Changes &rarr;</button>}</li>)}
           {all && two.moves.length > 1 && <li style={row}><div style={name}>All together</div>{two.all ? <Pair m={two.all} /> : <div role="status" style={{ ...soft, marginTop: 6 }}>{two.all === false ? 'We couldn\u2019t work this one out here.' : 'Working it out\u2026'}</div>}</li>}</ul>}
