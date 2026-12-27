@@ -70,7 +70,7 @@
 
   function ShortNumbers({ params, setParams, compact, onFinish, resultsReady, adjustNote, freshStart, onEvery }) {
     const plan = useContext(window.CvPlan), root = useRef(null), foot = useRef(null), then = useRef(null);
-    const [step, setStep] = useState(loadStep), [held, setHeld] = useState(false), [stop, setStop] = useState(null), [round, setRound] = useState(0), [healthRound, setHealthRound] = useState(0), told = useRef(null);
+    const [step, setStep] = useState(() => (plan.isSample ? 0 : loadStep())), [held, setHeld] = useState(false), [stop, setStop] = useState(null), [round, setRound] = useState(0), [healthRound, setHealthRound] = useState(0), told = useRef(null);
     const [seen, setSeen] = useState([]);
     useEffect(() => { if (plan.begin) plan.begin(); }, []);          // someone typing over the built-in sample starts a plan of their own
     const open = (k) => plan.isOpen(k), conflicts = PR.findConflicts(params);
@@ -86,6 +86,7 @@
         if (v !== 'yes' && amount > 0) was[k] = { set: Object.fromEntries(own.map(x => [x, params[x]])), marks: own.filter(x => !plan.isExample(x)) };
         const back = v === 'yes' && !(amount > 0) ? was[k] : null;
         plan.mark([k].concat(v === 'unsure' ? [u] : [], back ? back.marks : []), v === 'yes' ? (back || amount > 0 ? [u] : [u].concat(own)) : v === 'no' ? [u].concat(own) : own);
+        io._filled = v === 'yes' && !back && !(amount > 0) ? own[0] : null;
         setParams(p => S.write(p, k, v, back && back.set)); return;
       }
       // A partner with no pay follows your date (see settle). When the pay comes back, so does the date they had.
@@ -145,7 +146,7 @@
       return f.ask ? window.cvAskMonthlyYear(params, f.k, f.ask === 'pay' ? 200 : 500, set) : null;
     };
     const miss = missing(step), waiting = held && miss.length > 0, isHeld = (f) => waiting && miss.some(x => x.k === f.k);
-    const hintFor = (f) => f.hint === 'topup' ? window.cvTopUpHint(params, f.k) : f.hint === 'early' ? PR.earlyPensionNote(params, f.k === 'pensionStartAge' ? 'user' : 'spouse') : f.hint === 'home' ? window.cvHousingHint(params)
+    const hintFor = (f) => !plan.short && PR.SHORT_EX[f.k] === params[f.k] ? 'This is our example. Type yours over it.' : f.hint === 'topup' ? window.cvTopUpHint(params, f.k) : f.hint === 'early' ? PR.earlyPensionNote(params, f.k === 'pensionStartAge' ? 'user' : 'spouse') : f.hint === 'home' ? window.cvHousingHint(params)
       : f.ask === 'spending' && params.spending >= 10000 ? money(params.spending) + ' a year is about ' + money(params.spending / 12) + ' a month.' : null;
     const noteFor = (f) => f.note ? S.relabel(PR.conflictNote(conflicts, f.k)) || (f.k === 'propertyTax' ? PR.homeCostNote(params.propertyTax) : null) : null;
     const draw = (f) => {
@@ -172,7 +173,7 @@
       <div ref={root} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: compact ? '24px 20px 12px' : 'clamp(20px, 4vh, 38px) clamp(24px, 5vw, 56px) 12px' }}>
         <div style={{ maxWidth: compact ? 'none' : cut > 0 ? 900 : 600 }}>
           {adjustNote && adjustNote.length > 0 && <div style={{ ...text, marginBottom: 20, padding: '10px 14px', border: `1px solid ${cs.amber}`, background: cs.amberSoft, fontSize: 14, lineHeight: 1.5 }}>{window.cvAdjustMessage(adjustNote)}</div>}
-          {!freshStart && step === 0 && !plan.short && <div style={{ marginBottom: 24 }}><window.CoverSaveLoadCallout params={params} setParams={setParams} prompt="Returning? Load your saved plan instead of typing it again." primary="load" compact /></div>}
+          {!freshStart && step === 0 && plan.isSample && !plan.short && <div style={{ marginBottom: 24 }}><window.CoverSaveLoadCallout params={params} setParams={setParams} prompt="Returning? Load your saved plan instead of typing it again." primary="load" compact /></div>}
           <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: compact ? 30 : 38, lineHeight: 1.08, letterSpacing: '-0.01em', margin: '0 0 8px' }}>{st.title}</h1>
           {lead && <p style={{ ...soft, fontSize: 15.5, margin: '0 0 26px' }}>{lead}</p>}
           {!compact && cut > 0 ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '0 56px', alignItems: 'start' }}><div>{list.slice(0, cut).map(draw)}</div><div>{list.slice(cut).map(draw)}</div></div> : list.map(draw)}
@@ -183,7 +184,7 @@
     );
     const hold = first ? (
       <div data-hold="" role="group" aria-label="Before you go on" style={holdStyle(compact)}>
-        <div role="alert"><div style={{ ...text, fontSize: 14, fontWeight: 600, color: cs.clay }}>{miss.length === 1 ? 'One question left on this page' : miss.length + ' questions left on this page'}</div>
+        <div role="alert"><div style={{ ...text, fontSize: 14, fontWeight: 600, color: cs.clay }}>{miss.length === 1 ? 'One answer needed before you go on' : miss.length + ' answers needed before you go on'}</div>
           <div style={{ ...text, fontSize: 17, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{first.asking ? first.asking.text : first.t !== 'num' ? first.label : ours.length === 1 ? first.label + ' is still our example, ' + money(params[first.k]) + '.' : 'These are still our examples: ' + ours.map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1) + ' (' + money(params[f.k]) + ')').join(', ') + '.'}</div></div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
           {first.asking
@@ -347,7 +348,7 @@
       <div ref={root} data-short="" style={compact ? { borderBottom: `1px solid ${cs.rule}`, marginBottom: 24 } : { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 56, alignItems: 'start', paddingBottom: 56, borderBottom: `1px solid ${cs.rule}`, marginBottom: 56 }}>
         <div>
           <section style={box}><Head>Want to sharpen your score?</Head>
-            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, your main answers matter more.' : 'You can stop here. These details are optional, with the biggest first.'} Each line shows what its example would do to <em>your</em> score, up or down.</p>
+            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, start with the main answers: when you stop, what you spend and when Social Security starts.' : 'You can stop here. These details are optional, with the biggest first.'} Each line shows what its example would do to <em>your</em> score, up or down.</p>
             {results.verdict === 'red' && document.querySelector && <button type="button" onClick={() => { const m = document.querySelector('[data-moves]'); if (m) { m.scrollIntoView({ block: 'start' }); window.cvFocus(m); } }} style={linkBtn}>See which main answers move it most</button>}
             {details}</section>
           {on.length > 0 && <section style={{ ...box, marginTop: 30 }}><Head>Details you&rsquo;ve added</Head><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 12 }}>{on.map(id => <button key={id} type="button" data-item={id} onClick={() => show(id)} style={rowBtn}><span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(id, p)}</span><span style={{ fontSize: 15, textAlign: 'right', maxWidth: '50%' }}>{S.ITEMS[id].val(p)}</span></button>)}</div></section>}

@@ -25,6 +25,8 @@ A shorter start. A new plan is five short steps instead of eight chapters: 19 qu
 
 **Also:** the &ldquo;Sample plan&rdquo; tag no longer touches the words beside it on a laptop.
 
+**Reviewed** in three rounds by independent reviewers (numbers and saved plans; code and data safety; first-time use on a phone and a laptop). More than 160 saved plans opened side by side with V20.6 kept their answers and score. Fixed from their findings: a list of points that stopped filling in when a detail was opened early, a button a laptop couldn&rsquo;t press, a month&rsquo;s spending typed in the yearly box scoring 100 with no word, a first score built on our example spending, and questions marked answered that nobody answered. The last few small fixes came after the final round and were tested but not reviewed again.
+
 **Tests:** 18 new checks.
 
 ## 20.6.0 &mdash; 2026-12-26
