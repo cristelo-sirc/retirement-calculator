@@ -71,12 +71,12 @@
       <div data-ex={k} style={{ padding: '0 0 26px', ...(wide ? { gridColumn: '1 / -1', maxWidth: 600 } : null) }}>
         <div role="group" aria-label={S.leftLabel(params, mate)}>
           <div data-hq="" style={{ ...labelStyle, outline: 'none' }}>{S.leftLabel(params, mate)}</div>
-          <div style={{ ...soft, marginTop: 2 }}>{pen ? 'You choose this when the pension starts. One that goes on is usually smaller from the first check, so make sure the amount above is the smaller one.' : 'Rent usually goes on. For an annuity, the contract says.'}{both ? ' One answer covers the pension and the other income, so use the share of the two together.' : ''} This only changes the score for one of you alone.</div>
+          <div style={{ ...soft, marginTop: 2 }}>{pen ? 'You choose this when the pension starts. One that goes on usually pays less from the first check, so the amount above should be that smaller one.' : 'Rent usually goes on. For an annuity, the contract says.'}{both ? ' One answer covers the pension and the other income, so use the share of the two together.' : ''} This only changes the score for one of you alone.</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, marginTop: 10 }}>{S.LEFT.map(o => <button key={String(o[0])} type="button" aria-pressed={on(o[0])} onClick={() => tap(o[0])}
             style={{ ...plainBtn, minHeight: 48, padding: '6px 4px', fontSize: 15, fontWeight: 600, lineHeight: 1.2, textAlign: 'center', border: `1px solid ${cs.ink}`, background: on(o[0]) ? cs.ink : 'transparent', color: on(o[0]) ? cs.paper : cs.ink }}>{o[1]}</button>)}</div>
         </div>
         {v === null && !typed && <div role="note" style={{ ...soft, marginTop: 8 }}>We count half until you know. {pen ? 'Haven\u2019t chosen yet? Try an answer and see what it does to that score.' : ''}</div>}
-        {typed && <div style={{ marginTop: 16, marginBottom: -20 }}><NumBox f={{ label: 'The share that goes on', help: S.LEFT_OTHER + '% is the military\u2019s full coverage. Type yours if it\u2019s different.', f: 'pct', min: 0, max: 100, step: 5, precision: 2 }} value={v === null ? S.LEFT_OTHER : v} onChange={x => { setOther(true); onChange(x); }} /></div>}
+        {typed && <div style={{ marginTop: 16, marginBottom: -20 }}><NumBox f={{ label: 'The share that goes on', help: pen ? S.LEFT_OTHER + '% is the military\u2019s full coverage. Type yours if it\u2019s different.' : 'Type yours over ours.', f: 'pct', min: 0, max: 100, step: 5, precision: 2 }} value={v === null ? S.LEFT_OTHER : v} onChange={x => { setOther(true); onChange(x); }} /></div>}
         {pen && <Fold title="Which one is mine?">{S.LEFT_HELP.map(h => <p key={h[0]} style={{ ...soft, margin: '0 0 8px' }}><strong style={{ color: cs.ink, fontWeight: 600 }}>{h[0]}:</strong> {h[1]}</p>)}</Fold>}
       </div>
     );
