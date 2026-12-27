@@ -77,7 +77,7 @@
     // What Next waits for on a page: a question with no fair guess, and an amount that looks like a month's in a yearly box.
     // V20.8: once a plan has been on Results, its new questions wait there, as for any saved plan. V20.7 let those numbers through.
     const later = (f) => resultsReady && (f.ask === 'home' || f.ask === 'payment' || (f.ask === 'pension' && !PR.monthlySSNote(params[f.k])));
-    const asked = (f) => { const a = plan.short && f.ask && !later(f) ? askFor(f) : null; return a && !PR.isKept(plan.kept, a.key, a.value) ? a : null; };
+    const asked = (f) => { const a = plan.short && f.ask && !later(f) && (f.ask === 'home' || !plan.isExample(f.k)) ? askFor(f) : null; return a && !PR.isKept(plan.kept, a.key, a.value) ? a : null; };
     // Only for a plan begun here. One from before is never held up: Results asks what it has to, as it did.
     const missing = (i) => (!plan.short ? [] : S.fields(i, params, open)).map(f => { const a = asked(f); return a ? { ...f, asking: a } : f.need ? f : null; }).filter(Boolean);
     const put = (k, v) => {
