@@ -347,7 +347,7 @@
     function pump() {
       if (mode === 'fast') pool.forEach(function (w) {
         if (!w.ok || w.busy || !queue.length) return;
-        w.busy = queue.shift(); w.late = win.setTimeout(fail, 60000); w.w.postMessage({ key: w.busy.key, plan: w.busy.plan, kind: w.busy.kind });
+        w.busy = queue.shift(); w.late = win.setTimeout(fail, w.busy.kind === 'left' ? 120000 : 60000); w.w.postMessage({ key: w.busy.key, plan: w.busy.plan, kind: w.busy.kind });
       });
       if (mode === 'slow' && !small && queue.length) {
         var q = small = queue.shift();
@@ -355,6 +355,7 @@
       }
     }
     return {
+      kinds: true,                                        // V20.10: understands `kind`. two-scores.jsx stays out of the way of an older copy of this file.
       setup: function (url) { src = url; },
       on: function (f) { heard.push(f); return function () { heard = heard.filter(function (g) { return g !== f; }); }; },
       peek: function (p, kind) { return done.get(key(p, kind)) || null; },
@@ -363,7 +364,8 @@
         var k = key(p, kind), r = done.get(k); if (r) { done.delete(k); done.set(k, r); return r; }
         if (mode === 'off') boot();
         var q = queue.concat(small || [], pool.map(function (w) { return w.busy; })).filter(function (x) { return x && x.key === k; })[0];
-        if (q) { if (q.who.indexOf(who) === -1) q.who.push(who); if (first && queue.indexOf(q) > 0) { queue.splice(queue.indexOf(q), 1); queue.unshift(q); } }
+        // Only a new asker moves it up: the couple's list asks again on every redraw, and used to push ahead of a detail someone had open.
+        if (q) { var had = q.who.indexOf(who) !== -1; if (!had) q.who.push(who); if (first && !had && queue.indexOf(q) > 0) { queue.splice(queue.indexOf(q), 1); queue.unshift(q); } }
         else { q = { key: k, plan: p, kind: kind, who: [who] }; if (first) queue.unshift(q); else queue.push(q); pump(); }
         return null;
       },

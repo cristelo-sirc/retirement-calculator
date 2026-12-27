@@ -1162,6 +1162,7 @@
     for (var i = 0; i < cases.length; i++) {
       var res = await runPathsAsync(survivorReal(real, cases[i], m), tok), exact = successExactOf(res, goal), v = verdictFor(exact, outcomeCountsOf(res, goal), goal);
       out.push({ who: cases[i].who, age: cases[i].age, otherAge: cases[i].otherAge, endAge: cases[i].endAge, score: successOf(res, goal), exact: exact, verdict: v.verdict, word: v.verdictWord });
+      if (goal > 0) Object.assign(out[i], { goal: goal, cause: v.failCause || null });      // what falls short may be the money to leave, not the bills
     }
     return out;
   }

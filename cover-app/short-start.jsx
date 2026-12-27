@@ -339,19 +339,19 @@
     const row = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${x.say}: ${spoken(x.m)}`} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(x.id, p)}</span><span style={{ ...soft, display: 'block' }}>{x.say}</span></span><Points m={x.m} /></button>;
     let details;
     if (!more.length) details = <p style={soft}>You&rsquo;ve added every detail Compass has.</p>;
-    else if (ready < more.length) details = <div role="status" style={{ ...soft, padding: '14px 0' }}>Working out what each detail would do to your score: {ready} of {more.length}<div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: ready / more.length * 100 + '%', background: cs.sage }} /></div></div>;
+    else if (ready < more.length) details = <div role="status" style={{ ...soft, padding: '14px 0' }}>Working out what each detail would do to your score{two ? ' together' : ''}: {ready} of {more.length}<div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: ready / more.length * 100 + '%', background: cs.sage }} /></div></div>;
     else {
       const all = S.rank(more), big = all.filter(x => Math.abs(x.m) >= 3), tiny = all.filter(x => Math.abs(x.m) < 3);
       details = <React.Fragment>
-        {base >= 97 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>Your score is near the top already, so most details can only lower it or leave it alone.</p>}
-        {big.length ? <div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 14 }}>{big.map(row)}</div> : <p style={{ ...soft, color: cs.ink }}><strong>None of these would move your score by 3 points or more.</strong> You can skip them all.</p>}
-        {tiny.length > 0 && <Fold title={many(tiny.length, big.length ? 'more detail' : 'detail') + ' you can skip'}><div style={soft}>Each one moves your score by 2 points or less as your plan stands now.</div>{tiny.map(row)}</Fold>}</React.Fragment>;
+        {base >= 97 && (!two || (two.second && two.second.score >= 97)) && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>Your score is near the top already, so most details can only lower it or leave it alone.</p>}
+        {big.length ? <div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 14 }}>{big.map(row)}</div> : <p style={{ ...soft, color: cs.ink }}><strong>None of these would move your score{two ? ' together' : ''} by 3 points or more.</strong> {two ? 'Some could matter more for one of you alone.' : 'You can skip them all.'}</p>}
+        {tiny.length > 0 && <Fold title={many(tiny.length, big.length ? 'more detail' : 'detail') + (two ? ' with little effect together' : ' you can skip')}><div style={soft}>{two ? 'Each one moves your score together by 2 points or less as your plan stands now. Some could matter more for one of you alone.' : 'Each one moves your score by 2 points or less as your plan stands now.'}</div>{tiny.map(row)}</Fold>}</React.Fragment>;
     }
     const on = S.added(p);
     const asm = list.asm.map(x => { const fx = x.fx.map(y => ({ words: y.words, m: move(y.plan) })); return { id: x.id, fx, wait: fx.some(y => y.m === null), top: fx.length ? Math.max(...fx.map(y => Math.abs(y.m || 0))) : 0 }; }), wait = asm.some(x => x.wait);
     const sorted = wait ? asm : asm.slice().sort((a, b) => b.top - a.top), big = wait ? sorted.slice(0, 4) : sorted.filter(x => x.top >= 3).slice(0, 4), rest = sorted.filter(x => !big.includes(x));
     const asmRow = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 15.5, lineHeight: 1.3 }}>{S.title(x.id, p)}</span>
-      {x.fx.length > 0 && <span style={{ ...soft, fontSize: 13.5, display: 'block' }}>{wait ? '\u2026' : x.top === 0 ? 'Barely matters' : x.fx.map((y, n) => <span key={n} style={{ display: 'block' }}>{y.words}: {signed(y.m)}</span>)}</span>}</span>
+      {x.fx.length > 0 && <span style={{ ...soft, fontSize: 13.5, display: 'block' }}>{wait ? '\u2026' : x.top === 0 ? (two ? 'Under 1 point together' : 'Barely matters') : x.fx.map((y, n) => <span key={n} style={{ display: 'block' }}>{y.words}: {signed(y.m)}</span>)}</span>}</span>
       <span style={{ flex: '0 1 auto', textAlign: 'right', fontSize: 15, fontWeight: 600, maxWidth: '48%' }}>{S.ITEMS[x.id].val(p)}{plan.short && S.isOwn(x.id, p) && <span style={{ ...soft, fontSize: 12.5, fontWeight: 400, display: 'block' }}>Changed by you</span>}</span></button>;
     const box = { marginBottom: compact ? 30 : 0, minWidth: 0 };
     const every = () => { try { sessionStorage.setItem('compassChapter', '7'); } catch (e) {} plan.setView('all'); if (goQuiz) goQuiz(); else if (window._coverNav) window._coverNav('quiz'); };
@@ -372,13 +372,13 @@
 </Fold>
           <p style={{ ...soft, margin: '10px 0 0' }}>Part-time work, money from an employer, a one-time sum and the other extras count only once you add them.</p>
           <button type="button" onClick={every} style={linkBtn}>See every setting</button></section>
-        {open && <Detail key={open} id={open} params={p} setParams={setParams} base={base} onClose={close} compact={compact} />}
+        {open && <Detail key={open} id={open} params={p} setParams={setParams} base={base} onClose={close} compact={compact} two={two} />}
       </div>
     );
   }
 
   // One detail or one filled-in number, on its own page, with the score it would give before anything changes.
-  function Detail({ id, params: p, setParams, base, onClose, compact }) {
+  function Detail({ id, params: p, setParams, base, onClose, compact, two }) {
     const plan = useContext(window.CvPlan), it = S.ITEMS[id], has = it.grp === 'more' && S.isOn(id, p), asm = it.grp === 'assume' , own = asm && S.isOwn(id, p), root = useRef(null);
     // c = only what this page has changed, laid over the plan as it is now. from = what "no change" means here.
     const [first] = useState(() => S.opening(id, p)), [c, setC] = useState(first), [mine, setMine] = useState([]), [busy, setBusy] = useState(false);
@@ -404,12 +404,12 @@
           <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 30, lineHeight: 1.1, margin: '10px 0 8px' }}>{S.title(id, p)}</h1>
           <p style={{ ...soft, fontSize: 15.5, margin: '0 0 20px' }}>{S.why(id, p)}</p>
           <div aria-live="polite" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: `1px solid ${cs.ink}`, marginBottom: 26 }}>
-            <div style={{ padding: '12px 14px' }}><div style={{ ...soft, fontSize: 13.5 }}>Your score now</div><div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{base}</div></div>
+            <div style={{ padding: '12px 14px' }}><div style={{ ...soft, fontSize: 13.5 }}>{two ? 'Your score together now' : 'Your score now'}</div><div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{base}</div></div>
             <div style={{ padding: '12px 14px', borderLeft: `1px solid ${cs.ink}`, background: cs.paperWarm }}><div style={{ ...soft, fontSize: 13.5 }}>{same ? (has || asm ? 'No change yet' : 'With this') : has || asm ? 'With this change' : 'With this added'}</div>
               {now == null ? <div style={{ ...text, fontSize: 15, minHeight: 48, display: 'flex', alignItems: 'center' }}>{got === false ? 'We couldn\u2019t work this one out here.' : <span>Working it out&hellip;</span>}</div> : <div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{now}</div>}
               {diff ? <div style={{ ...text, fontSize: 14, fontWeight: 600, color: col(diff) }}>{diff > 0 ? 'Up' : 'Down'} {many(Math.abs(diff), 'point')}</div> : !same && diff === 0 ? <div style={{ ...soft }}>No real change</div> : null}</div>
           </div>
-          {fx.length > 0 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>{fx.map((x, n) => <span key={n} style={{ display: 'block' }}>{x.words}, your score would be {x.r.score}.</span>)}</p>}
+          {fx.length > 0 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>{fx.map((x, n) => <span key={n} style={{ display: 'block' }}>{x.words}, your score{two ? ' together' : ''} would be {x.r.score}.</span>)}</p>}
           {it.fields(d, p).filter(Boolean).map(f => f.t === 'pick' ? <PickBox key={f.k} f={f} value={f.now !== undefined ? f.now : d[f.k]} onChange={v => set(f.k, v)} />
             : <NumBox key={f.k} f={f} value={d[f.k]} onChange={v => set(f.k, v)} mark={!has && !asm && !mine.includes(f.k) && !(f.f === 'usd' && d[f.k] === 0)} onSame={!has && !asm && !mine.includes(f.k) ? () => set(f.k, d[f.k]) : undefined} />)}
           <div style={{ display: 'grid', gap: 10, marginTop: 4 }}>
@@ -431,10 +431,10 @@
     if (!sample) io._seen = { json, params, marks: plan.marks, score: results.successRate };
     if (io._did && io._did.after === json && !io._did.landed) io._did.landed = plan.marks || [];      // what was answered by the time this was in the plan
     const did = !sample && io._did && io._did.after === json ? io._did : null; if (!did) return null;
-    const a = did.score, b = results.successRate;
+    const a = did.score, b = results.successRate, yours = window.cvPair && window.cvPair(params) && window.cvPair(io._did.before) ? 'Your score together' : 'Your score';      // V20.10
     return (
       <div data-did="" role="status" style={{ ...text, fontSize: compact ? 14.5 : 15, lineHeight: 1.5, background: cs.paperWarm, border: `1px solid ${cs.rule}`, padding: '10px 14px 4px', margin: compact ? '0 0 16px' : '18px auto 0', maxWidth: compact ? 'none' : 460, textAlign: 'center' }}>
-        {did.say} {a === b ? 'Your score is still ' + b + '.' : <React.Fragment>Your score went from {a} to <strong>{b}</strong>.</React.Fragment>}
+        {did.say} {a === b ? yours + ' is still ' + b + '.' : <React.Fragment>{yours} went from {a} to <strong>{b}</strong>.</React.Fragment>}
         <div><button type="button" onClick={() => {
           io._did = { before: params, marks: plan.marks, after: JSON.stringify(did.before), say: did.back ? 'It\u2019s back in.' : 'That\u2019s undone.', score: b, back: !did.back }; io._seen = null;
           // Whatever was answered since stays answered.

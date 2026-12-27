@@ -72,7 +72,7 @@ test('V20.10: each change is the one computeMoves tests: same words, same first 
 test('V20.10: a change that helps the one left is offered even when it costs the first score a little', async () => {
   const r = await finish(GAP), cm = ME.computeMoves(GAP, r.first.score).moves.find(m => m.id === 'ss'), mine = r.moves.find(m => m.id === 'ss');
   assert.ok(cm.delta < 1, 'V20.9 left it out'); assert.ok(mine.d1 < 0 && mine.d2 > 20, `${mine.d1} ${mine.d2}`);
-  assert.equal(T.trade(mine), `A trade: it takes ${T.pts(mine.d1)} off the first score and adds ${mine.d2} to the second.`);
+  assert.ok(T.trade(mine, r).startsWith(`A trade: ${T.pts(mine.d1)} less together, ${mine.d2} more for your partner alone.`)); if (mine.both.verdict !== r.first.verdict) assert.match(T.trade(mine, r), / Together would go from .+ to .+\.$/);
   assert.deepEqual(r.moves.map(m => m.low), r.moves.map(m => m.low).sort((a, b) => b - a), 'the lower score decides the order');
 });
 test('V20.10: who waits for Social Security is picked by the lower score', async () => {
@@ -85,7 +85,10 @@ test('V20.10: the rank rule', () => {
   const m = (id, d1, d2, low) => ({ id, d1, d2, low });
   assert.deepEqual(T.rank([m('a', 9, 1, 60), m('b', -2, 28, 88), m('c', 0, 0, 90), m('d', 0, 1, 61)]).map(x => x.id), ['b', 'd', 'a']);
   assert.deepEqual(T.rank([m('a', 1, 1, 80), m('b', 5, 5, 80)]).map(x => x.id), ['b', 'a'], 'a tie goes to the bigger gain');
-  assert.equal(T.trade(m('x', 4, -3)), 'A trade: it adds 4 points to the first score and takes 3 off the second.'); assert.equal(T.trade(m('x', 4, 0)), '');
+  assert.equal(T.trade(m('x', 4, -3)), 'A trade: 4 points more together, 3 less for your partner alone.'); assert.equal(T.trade(m('x', 4, 0)), '');
+  // 93 / 82 today: +6 together that leaves the partner 11 worse off isn't help. -2 / +28 is, and so is a change that costs only the higher score.
+  const least = (id, low) => ({ ...m(id, 6, -11, low), least: low });
+  assert.deepEqual(T.rank([least('hurts', 71), least('level', 82), least('helps', 90)], 82).map(x => x.id), ['helps', 'level']);
 });
 test('V20.10: the list waits for every score, and says so when one can\u2019t be worked out', async () => {
   const p = GAP, first = { score: 90, exact: 90.5, verdict: 'green', word: 'On Track' }, c = { who: 'user', age: 80, otherAge: 67, endAge: 105, score: 60, exact: 60.2, verdict: 'red', word: 'At Risk' };
@@ -95,6 +98,13 @@ test('V20.10: the list waits for every score, and says so when one can\u2019t be
   const some = (q, k) => k === 'left' ? [c] : q.spending !== p.spending ? { failed: true } : first;
   r = T.read(p, first, some); assert.equal(r.lost, true); assert.ok(!r.moves.some(m => m.id === 'spend')); assert.equal(r.done, 3);
   r = T.read(p, first, () => null, { list: false }); assert.deepEqual(r.want.map(w => w.kind), ['left']);
+});
+test('V20.10: a change that takes the lower score down is not offered, and not in "All together"', () => {
+  const now = { who: 'user', age: 80, otherAge: 78, endAge: 92, score: 82, exact: 82, verdict: 'yellow', word: 'Tight' }, first = { score: 93, exact: 93, verdict: 'green', word: 'On Track' };
+  const say = (q, k) => { const hurt = q.ssClaimAge === 70 || q.spouseClaimAge === 70; return k === 'left' ? [q === PENSION ? now : { ...now, score: hurt ? 71 : 98, exact: hurt ? 71 : 98 }] : { ...first, score: 99, exact: 99 }; };
+  const r = T.read(PENSION, first, say, { all: true }); assert.deepEqual(r.moves.map(x => x.id).sort(), ['delay', 'spend']); assert.equal(r.held, true); assert.equal(r.all.second.score, 98);
+  const none = T.read(PENSION, first, (q, k) => k === 'left' ? [q === PENSION ? now : { ...now, score: 71, exact: 71 }] : { ...first, score: 99, exact: 99 }); assert.equal(none.moves.length, 0);
+  assert.match(T.movesTitle(none).lead, /^Every change we test would take your lower score down further\./);
 });
 test('V20.10: "All together" is every listed change at once', async () => {
   const r = await finish(SAME, { all: true }), p = Object.assign({}, SAME, ...r.moves.map(m => m.patch));
@@ -114,18 +124,30 @@ test('V20.10: no sentence reassures a couple whose second score is low', () => {
   assert.equal(T.headline({ verdict: 'green' }, null), 'On track together.');
   assert.equal(T.blurb({ verdict: 'green' }, { ...at('red'), score: 0 }, own).includes('almost every simulation'), true);
 });
+test('V20.10: with money to leave, a low second score says it may be that money and not a bill', async () => {
+  const p = norm({ currentAge: 66, spouseAge: 65, retireAge: 67, spouseRetireAge: 66, endAge: 90, userPreTax: 900000, taxable: 200000, userRoth: 0, spousePreTax: 0, spouseRoth: 0, salary: 0, spouseSalary: 0, spending: 88000, propertyTax: 4000, legacyGoal: 1500000, ssBenefit: 34000, spouseSS: 24000, ssClaimAge: 67, spouseClaimAge: 67, pension: 30000, enablePensionCOLA: true, numPaths: 600 });
+  const c = T.harder(await left(p)); assert.equal(c.goal, 1500000); assert.equal(c.cause, 'legacy');
+  assert.match(T.blurb({ verdict: 'green' }, c, ''), /Your partner alone would miss a bill or the \$1\.50M you want to leave in about \d+ of 100 simulations\. It\u2019s mostly the \$1\.50M\./);
+  assert.equal((await left(GAP))[0].goal, undefined);
+});
 test('V20.10: why the second score differs, and when the two can\u2019t be compared', () => {
   const c = ME.survivorCases(PENSION).map(x => ({ ...x, score: 55, exact: 55 }));
-  assert.equal(T.why(PENSION, c[0], { score: 98 }), 'On their own, your partner would have one Social Security check instead of two and half of your pension, and spend 20% less.');
-  assert.equal(T.why(PENSION, c[1], { score: 40 }), 'On your own, you would have one Social Security check instead of two, and spend 20% less.', 'no comparison when the years differ');
-  assert.match(T.why(PENSION, c[0], { score: 40 }), / The second score is higher because one person spends less\.$/);
-  assert.match(T.years(PENSION, c[1]), /The first covers 2 years more\.$/);
+  assert.equal(T.why(PENSION, c[0], { score: 98 }, true), 'Your partner, then 78, would keep the bigger Social Security check and half of your pension, spend 20% less, and need the money to last to age 92. This is the harder of the two cases.');
+  assert.equal(T.why(PENSION, c[1], { score: 40 }), 'You, then 82, would keep the bigger Social Security check, spend 20% less, and need the money to last to age 92.', 'no comparison when the years differ');
+  assert.match(T.why(PENSION, c[0], { score: 40 }), / It\u2019s higher only because one person\u2019s costs are lower\.$/);
+  assert.equal(T.years(PENSION, c[1]), 'The first score covers 2 years more than this one.');
+  // An annuity or rent is halved too, while it's still coming in; pay from work just stops.
+  const rent = (o) => T.why(norm({ ...PENSION, pension: 0, enablePartTime: true, partTimeIncome: 20000, partTimeStartAge: 66, partTimeEndAge: 92, partTimeType: 'other', ...o }), c[0]);
+  assert.match(rent({}), /check and half of your other income,/); assert.match(rent({ pension: 9000 }), /half of your pension and other income,/); assert.doesNotMatch(rent({ partTimeType: 'work' }), /half/); assert.doesNotMatch(rent({ partTimeEndAge: 75 }), /half/);
+  // No survivor's check before 60.
+  const far = norm({ ...GAP, currentAge: 70, retireAge: 71, spouseAge: 46, spouseRetireAge: 47 }); assert.match(T.why(far, ME.survivorCases(far)[0]), /^Your partner, then 56, would get no Social Security check until 60 at the earliest, spend 20% less, and need/);
   assert.equal(T.years(GAP, ME.survivorCases(GAP)[0]), '');
-  const old = norm({ ...GAP, coverPartner: false }); assert.equal(T.years(old, ME.survivorCases(old)[0]), 'The two scores don\u2019t cover the same years, so don\u2019t compare them. The first stops 13 years sooner, when your partner is 79.');
+  const old = norm({ ...GAP, coverPartner: false }); assert.equal(T.years(old, ME.survivorCases(old)[0]), 'The first score stops when your partner is 79. This one goes on until they\u2019re 92, so it has 13 years more to cover.');
+  assert.equal(T.span(old), 'until your partner is 79'); assert.equal(T.span(GAP), 'if you both live long lives'); assert.equal(T.span(norm({ ...PENSION, coverPartner: false })), 'until your partner is 90');
 });
 test('V20.10: what the second score counts, one case or two', () => {
   const one = T.about(GAP, { second: { ...ME.survivorCases(GAP)[0], score: 60 }, cases: ME.survivorCases(GAP).map(x => ({ ...x, score: 60 })) });
-  assert.match(one.pick, /^Compass tests only this one\. By the time your partner reached 80, you would be 93, and you\u2019re planning to age 92\.$/); assert.ok(!one.facts.some(f => f[0] === 'Pension'));
+  assert.match(one.pick, /^We test only this one\. We don\u2019t test your partner dying first, because you would be 93 by the time they reached 80, and this plan runs to age 92\.$/); assert.ok(!one.facts.some(f => f[0] === 'Pension'));
   const two = T.about(PENSION, { second: { ...ME.survivorCases(PENSION)[0], score: 55 }, cases: ME.survivorCases(PENSION).map(x => ({ ...x, score: 55 })) });
   assert.equal(two.cases.length, 2); assert.equal(two.pick, 'Results shows the lower of the two.'); assert.ok(two.facts.some(f => f[0] === 'Pension')); assert.match(two.out, /Life insurance/);
 });
@@ -142,17 +164,37 @@ test('V20.10: the "If you died at 80" row left the what-if list for the top of t
   UI.useTwoScores = () => {}; assert.deepEqual(plain(UI.cvWhatIfRows(r).map(x => x.key)), ['ssCut', 'health']);
   const b = UI.cvBlurb; UI.TwoScores = T; const own = { verdictBlurb: 'OWN' }, plan = { left: [], isSample: false };
   assert.equal(b(plan, own, null), 'OWN'); assert.equal(b(plan, own, { on: false }), 'OWN'); assert.match(b(plan, own, { on: true, first: { verdict: 'green' }, second: at('red') }), /fall short/);
+  assert.match(b({ left: [{ key: 'salary' }], isSample: false }, own, { on: true }), /either score yet/);
   assert.match(b({ left: [{ key: 'salary' }], isSample: false }, own, { on: true }), /still our example/, 'an unfinished plan still says so first');
 });
 test('V20.10: both layouts and Try Changes draw the same pieces, for couples only', () => {
   const lap = read('cover-app', 'compass-cover.jsx'), ph = read('cover-app', 'cover-mobile.jsx');
   for (const [name, src] of [['laptop', lap], ['phone', ph]]) {
-    assert.match(src, /\{pair && <window\.SecondBlock two=\{two\} params=\{params\}/, name); assert.match(src, /\{pair && <(section|div) data-moves=""[^\n]*<window\.TwoMoves two=\{two\}/, name);
-    assert.match(src, /pair \? \{ moves: \[\] \} : (window\.MockEngine|ME)\.computeMoves\(/, name + ': one person\u2019s moves still come from computeMoves');
+    assert.match(src, /\{pair && <window\.SecondBlock two=\{two\} params=\{params\}/, name); assert.match(src, /\{listed && <(section|div) data-moves=""[^\n]*<window\.TwoMoves two=\{two\}/, name);
+    assert.match(src, /listed \? \{ moves: \[\] \} : (window\.MockEngine|ME)\.computeMoves\(/, name + ': one person\u2019s moves still come from computeMoves');
     assert.ok(src.indexOf('window.SecondBlock') < src.indexOf('{pair && <strong'), name + ': the second score comes right after the first verdict');
   }
   assert.match(lap, /const card = typeof props\.stageLever === 'object'/, 'a card stages the change it scored');
   assert.match(lap, /tryTwo\.on && <window\.SecondScore c=\{tryTwo\.second\}/);
+});
+test('V20.10: the lines lower down say when they are about the two of you together', () => {
+  const UI = loadBuilders(ME).window, r = { sustainableChecked: true, sustainableSpending: 64000 };
+  assert.equal(UI.cvSafeFact(GAP, r).label, 'Safe to spend', 'no second score on the page, no change');
+  UI.useTwoScores = () => {}; UI.TwoScores = T; assert.equal(UI.cvPair(GAP), true); assert.equal(UI.cvPair(norm({ hasPartner: false })), false);
+  const f = UI.cvSafeFact(GAP, r); assert.equal(f.label, 'Safe to spend together'); assert.match(f.sub, /one of you alone may need to spend less$/); assert.equal(f.value, '$64,000/yr');
+  assert.equal(UI.cvSafeFact(norm({ hasPartner: false }), r).label, 'Safe to spend');
+});
+test('V20.10: with an old or missing file beside it, the second score stays away instead of breaking Results', () => {
+  const code = require('../vendor/babel.min.js').transform(read('cover-app', 'two-scores.jsx'), { presets: ['react'] }).code, all = () => ({ TwoScores: T, ScorePool: { kinds: true }, cvStyles: {}, cvUsePoolTick() {}, MockEngine: { survivorAsync() {} } });
+  const load = (w) => { new Function('window', 'React', code)(w, {}); return typeof w.useTwoScores; };
+  assert.equal(load(all()), 'function');
+  for (const gone of [w => { delete w.TwoScores; }, w => { delete w.ScorePool; }, w => { w.ScorePool = {}; }, w => { delete w.cvUsePoolTick; }, w => { w.MockEngine = {}; }]) { const w = all(); gone(w); assert.equal(load(w), 'undefined'); }
+});
+test('V20.10: a detail someone opens goes ahead of the couple\u2019s list, which asks again on every redraw', () => {
+  const sent = [], win = { setTimeout: () => 0, clearTimeout() {}, Worker: class { postMessage(m) { if (m === 'hello') { this.onmessage({ data: { ready: true } }); return; } sent.push(m); this.last = m; sent.w = this; } terminate() {} } };
+  const m = { exports: {} }; new Function('window', 'module', read('cover-app', 'short-start.js'))(win, m); const P = m.exports.ScorePool, plan = (n) => ({ n }), list = {}, detail = {};
+  const ask = () => [1, 2, 3, 4].map(n => P.want(plan(n), list, true)); ask(); P.want(plan(9), detail, true); ask();
+  sent.w.onmessage({ data: { key: sent[0].key, r: { score: 1 } } }); assert.equal(sent[1].plan.n, 9);
 });
 test('V20.10: the background scorer answers both kinds, and an old worker\u2019s answer is not taken for a list', async () => {
   const dir = path.join(__dirname, '..', 'cover-app'), shim = `const { parentPort } = require('node:worker_threads'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
