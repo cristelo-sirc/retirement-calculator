@@ -67,7 +67,8 @@ test('V20.7: about 20 questions for one person and 30 for two, as the opening sc
 // ---- Next -----------------------------------------------------------------------------------------------
 test('V20.7: Next waits only for questions with no fair guess, and says which', () => {
   const p = fresh({ retireAge: 62, mortgagePayment: 1500 }), left = PR.examplesLeft(p, ['short'], D), open = (k) => left.some(e => e.key === k);
-  assert.deepEqual([0, 1, 2, 3, 4].map(i => S.missing(i, p, open).map(f => f.k)), [[], [], ['paymentIncludes'], ['healthAsk'], ['q:pension', 'q:spousePension', 'q:tax']]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(i => S.missing(i, p, open).map(f => f.k)), [[], [], ['spending', 'paymentIncludes'], ['healthAsk'], ['q:pension', 'q:spousePension', 'q:tax']]);
+  assert.deepEqual(S.missing(2, fresh({ housingType: 'rent' }), (k) => PR.examplesLeft(fresh({ housingType: 'rent' }), ['short', 'spending'], D).some(e => e.key === k)).map(f => f.k), ['monthlyRent']);
   assert.equal(S.firstMissing(p, open), 2);
   const said = norm(ME.healthAnswer({ ...p, paymentIncludes: 'yes' }, 'unsure', [null, null]));
   assert.equal(S.firstMissing(said, () => false), -1); assert.equal(S.missing(3, said, open).length, 0, 'not sure is an answer');
@@ -113,7 +114,7 @@ test('V20.7: examples on the short path: marked, answered, saved and opened agai
 });
 test('V20.7: saved plans open on the chapters, new ones on the short path', () => {
   const html = read('index.html');
-  assert.match(html, /return own && !window\.PlanRefresh\.isShort\(touchedRef\.current\) \? 'all' : 'short';/);
+  assert.match(html, /return \(hasSession \|\| unreadable\.current\) && !window\.PlanRefresh\.isShort\(touchedRef\.current\) \? 'all' : 'short';/);
   assert.match(html, /storeTouched\(\['short'\]\); setView\('short'\)/); assert.match(html, /setView\(window\.PlanRefresh\.isShort\(io\._pendingTouched\) \? 'short' : 'all'\)/);
   for (const k of Object.keys(D)) { const at = S.stepFor(k, fresh({ mortgagePayment: 1, pension: 1, spousePension: 1, stateTaxRate: 1 })); assert.ok(at === null || (at >= 0 && at < 5)); }
   assert.equal(S.stepFor('healthAsk', norm({})), 3); assert.equal(S.stepFor('healthHelp', norm({})), null, 'only the chapters have it, so a link to it opens them');
@@ -132,7 +133,7 @@ test('V20.7: every detail can be added, taken out, and leaves everything else al
       assert.ok(!S.isOn(id, norm({ ...d, ...it.off })), `${id} can be taken out`); assert.ok(S.added(d).includes(id) && !S.left(d).includes(id));
       for (const w of [S.title(id, d), S.why(id, p), it.say(d, p), it.val(d)]) assert.ok(typeof w === 'string' && w.length > 1 && !/undefined|NaN|null|false/.test(w), `${id}: ${w}`);
       for (const f of it.fields(d, p).filter(Boolean)) if (f.t === 'num') assert.ok(d[f.k] >= f.min && d[f.k] <= f.max, `${id} ${f.k}: ${d[f.k]} fits its own box ${f.min}-${f.max}`);
-      assert.deepEqual(plain(S.trying(id, d)), plain(d), `${id}: opening it changes nothing by itself`);
+      assert.deepEqual(plain(S.trying(id, p, S.opening(id, p))), plain(d), `${id}: opening it shows its example`); assert.deepEqual(plain(S.trying(id, d, S.opening(id, d))), plain(d), `${id}: opening it again changes nothing`);
     }
     for (const id of S.added(p)) { const it = S.ITEMS[id]; assert.deepEqual(plain(it.grp === 'more' ? S.norm(p) : p), plain(p)); assert.ok(!/undefined|NaN|null/.test(it.val(p) + S.why(id, p)), id); }
     for (const id of S.filled(p)) { assert.ok(it_ok(S.ITEMS[id].val(p)), id); for (const x of S.examples(id, p)) assert.ok(it_ok(x.words), id); if (S.ITEMS[id].grp === 'assume' && S.isOwn(id, p)) assert.ok(!S.isOwn(id, norm({ ...p, ...S.resetPatch(id, p) })), `${id} goes back`); }
@@ -144,6 +145,34 @@ test('V20.7: biggest first, whichever way it moves the score', () => {
   assert.deepEqual(S.rank([{ id: 'a', m: 2 }, { id: 'b', m: -22 }, { id: 'c', m: 13 }]).map(x => x.id), ['b', 'c', 'a']);
   const ui = read('cover-app', 'short-start.jsx'); assert.match(ui, /Math\.abs\(x\.m\) >= 3/); assert.match(ui, /Each one moves your score by 2 points or less/);
   assert.match(S.why('trim', norm({})), /only because you\u2019d be living on less/, 'the one that is easy to add for the points says what it costs');
+});
+
+// ---- what the first review round found -------------------------------------------------------------------
+test('V20.7: a file answers only what was on screen', () => {
+  const ex = (t, p) => PR.examplesLeft(p, t, D).map(e => e.key), trip = (t, p) => PR.touchedFromFile(ex(t, p).concat('short', t.filter(k => PR.UNSURE.includes(k))), p, D);
+  const all = Object.keys(D).concat('short', 'q:pension', 'q:spousePension', 'q:tax'), solo = fresh({ hasPartner: false, retireAge: 66, spending: 60000 }), back = trip(all, solo);
+  assert.deepEqual(ex(back, solo), [], 'a finished plan stays finished');
+  const two = norm({ ...solo, hasPartner: true }); for (const k of ['q:spousePension', 'spouseClaimAge']) assert.ok(ex(back, two).includes(k), k + ' is still asked when a partner is added later');
+  const yes = S.write(solo, 'q:pension', 'yes'); assert.ok(ex(PR.touch(back, solo, yes, D), yes).includes('pension') && ex(PR.touch(back, solo, yes, D), yes).includes('pensionStartAge'), 'our amount and our age are tagged after a round trip too');
+  assert.ok(trip(['short', 'spending', 'q:pension', 'u:pension'], solo).includes('u:pension'), '"Not sure" is still "Not sure"');
+  const own = { ...yes, pension: 30000, pensionStartAge: 60 }; assert.deepEqual(ex(trip(all, own), own), []);
+});
+test('V20.7: the age a pension starts is an example until it is set', () => {
+  const p = fresh({ hasPartner: false, retireAge: 66 }), yes = S.write(p, 'q:pension', 'yes'), t = PR.touch(['short', 'q:pension'], p, yes, D), left = (l, q) => PR.examplesLeft(q, l, D).map(e => e.key).filter(k => /ension/.test(k));
+  assert.deepEqual(left(t, yes), ['pension', 'pensionStartAge']); const typed = { ...yes, pensionStartAge: 60 }; assert.deepEqual(left(PR.touch(t, yes, typed, D), typed), ['pension']);
+  const later = { ...yes, retireAge: 68 }; assert.ok(left(PR.touch(t, yes, later, D), later).includes('pensionStartAge'));
+});
+test('V20.7: a month of spending in the yearly box is asked about on Results until it is answered', () => {
+  const ids = (p, kept) => PR.openConflicts(norm(p), kept).map(c => c.id);
+  assert.ok(ids({ spending: 4000 }).includes('spendingMonthly')); assert.ok(!ids({ spending: 4000 }, { spending: 4000 }).includes('spendingMonthly')); assert.ok(!ids({ spending: 10000 }).includes('spendingMonthly'));
+});
+test('V20.7: opening a detail never switches on what someone switched off, and stores only what it changed', () => {
+  const p = norm({ hasPartner: true, retireAge: 62, partTimeIncome: 40000, enablePartTime: false, spouseEnablePartTime: true, spousePartTimeIncome: 10000 }), c = S.opening('part', p), from = S.trying('part', p, c);
+  assert.equal(from.enablePartTime, false); assert.equal(from.partTimeIncome, 0);
+  const t = S.trying('part', p, S.change('part', p, c, 'spousePartTimeIncome', 12000)); assert.deepEqual(plain(S.patchOf(from, t)), { spousePartTimeIncome: 12000 });
+  // The plan changed meanwhile, in another tab: the detail is laid over it.
+  const q = { ...p, spending: 50000 }; assert.equal(S.trying('part', q, c).spending, 50000);
+  const job = (o) => S.examples('ssjob', norm(o)).map(x => x.words); assert.deepEqual(job({}), ['If your job skips it', 'If your partner\u2019s job skips it']); assert.deepEqual(job({ hasPartner: false, jobNoSS: true }), ['If your job takes it out']);
 });
 
 // ---- scores in the background ----------------------------------------------------------------------------
@@ -162,11 +191,11 @@ test('V20.7: the background worker gives the app\u2019s own score', async () => 
 });
 test('V20.7: without workers the page works through the list itself, and what is no longer wanted is dropped', async () => {
   const text = read('cover-app', 'short-start.js'), run = (win) => { const m = { exports: {} }; new Function('window', 'module', text)(win, m); m.exports.engine = win.MockEngine; m.exports.refresh = PR; return m.exports.ScorePool; };
-  const calls = [], win = { setTimeout, MockEngine: { scoreAsync: (p, cb) => { calls.push(p.n); const t = setTimeout(() => cb({ successRate: p.n }), 5); return () => clearTimeout(t); } } };
+  const calls = [], win = { setTimeout, clearTimeout, MockEngine: { scoreAsync: (p, cb) => { calls.push(p.n); const t = setTimeout(() => cb({ successRate: p.n }), 5); return () => clearTimeout(t); } } };
   const pool = run(win), landed = () => new Promise(res => { const off = pool.on(() => { off(); res(); }); });
-  let l = landed(); assert.equal(pool.want({ n: 1 }), null); assert.equal(pool.mode(), 'slow'); await l; assert.equal(pool.peek({ n: 1 }).score, 1);
-  l = landed(); pool.want({ n: 2 }); pool.want({ n: 3 }); pool.clear(); pool.want({ n: 4 }); await l; assert.equal(pool.peek({ n: 4 }).score, 4); assert.equal(pool.peek({ n: 3 }), null); assert.deepEqual(calls, [1, 2, 4]);
+  let l = landed(); assert.equal(pool.want({ n: 1 }, 'a'), null); assert.equal(pool.mode(), 'slow'); await l; assert.equal(pool.peek({ n: 1 }).score, 1);
+  l = landed(); pool.want({ n: 2 }, 'a'); pool.want({ n: 3 }, 'a'); pool.want({ n: 5 }, 'a'); pool.want({ n: 5 }, 'b'); pool.drop('a'); pool.want({ n: 4 }, 'b', true); await l; await landed(); assert.equal(pool.peek({ n: 4 }).score, 4); assert.equal(pool.peek({ n: 3 }), null); assert.equal(pool.peek({ n: 5 }).score, 5, 'someone else still wanted it');
   // A worker that breaks hands its plan back.
-  const broken = run({ setTimeout, navigator: { hardwareConcurrency: 2 }, Worker: class { postMessage(m) { setTimeout(() => (m === 'hello' ? this.onmessage({ data: { ready: true } }) : this.onerror()), 1); } terminate() {} }, MockEngine: win.MockEngine });
-  l = new Promise(res => broken.on(res)); broken.want({ n: 9 }); await l; assert.equal(broken.peek({ n: 9 }).score, 9);
+  const broken = run({ setTimeout, clearTimeout, navigator: { hardwareConcurrency: 2 }, Worker: class { postMessage(m) { setTimeout(() => (m === 'hello' ? this.onmessage({ data: { ready: true } }) : this.onerror()), 1); } terminate() {} }, MockEngine: win.MockEngine });
+  l = new Promise(res => broken.on(res)); broken.want({ n: 9 }, 'a'); await l; assert.equal(broken.peek({ n: 9 }).score, 9);
 });

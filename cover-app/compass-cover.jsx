@@ -983,19 +983,28 @@ function cvLifelongHint(p) {
   return window.MockEngine.lifelongIncome(p, false) && end > p.endAge ? 'Counted for life: it goes on to the end of the plan, when you\u2019re ' + end + '.' : null;
 }
 window.cvLifelongHint = cvLifelongHint;
-function CoverExamplesNote({ compact, onFill }) {
-  const plan = React.useContext(window.CvPlan), left = plan ? plan.left : [];
-  if (!left.length || plan.isSample) return null;
+// V20.7: the short path's open yes-or-no questions aren't numbers, so they're named on their own, every one of them.
+function cvOpenText(open) {
+  var w = open.map(function (e) { return e.label; });
+  return 'You haven\u2019t said ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1] : w[0]) + ', so the score counts ' + (w.length > 1 ? 'none of them.' : 'none.');
+}
+window.cvOpenText = cvOpenText;
+// `above` = the copy over the score, for a new plan that still leans on our numbers: a big score from an example comes with its warning first.
+function CoverExamplesNote({ compact, onFill, above }) {
+  const plan = React.useContext(window.CvPlan), all = plan ? plan.left : [], left = all.filter(e => e.key.slice(0, 2) !== 'q:'), open = all.filter(e => e.key.slice(0, 2) === 'q:');
+  if (!all.length || plan.isSample || !!above !== !!(plan.short && left.length)) return null;
   const fill = () => {
-    window.cvAimAtExample(left);
+    window.cvAimAtExample(all);
     if (onFill) onFill(); else if (window._coverNav) window._coverNav('quiz');
   };
   return (
-    <CvTopNote compact={compact} kicker={left.length === 1 ? 'One number isn\u2019t yours yet' : left.length + ' numbers aren\u2019t yours yet'}>
-      {cvExamplesText(left)}
+    <CvTopNote compact={compact} kicker={!left.length ? (open.length === 1 ? 'One question isn\u2019t answered yet' : open.length + ' questions aren\u2019t answered yet')
+      : (above ? 'Not your score yet: ' : '') + (left.length === 1 ? (above ? 'one number isn\u2019t yours' : 'One number isn\u2019t yours yet') : left.length + (above ? ' numbers aren\u2019t yours' : ' numbers aren\u2019t yours yet'))}>
+      {left.length > 0 && cvExamplesText(left)}{open.length > 0 && (left.length ? ' ' : '') + cvOpenText(open)}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
-        <button type="button" onClick={fill} style={cvNoteBtn(true)}>Enter mine</button>
-        <button type="button" onClick={() => { window.cvFocus(document.querySelector('[data-score]')); plan.confirmAll(); }} style={cvNoteBtn(false)}>{left.length === 1 ? 'It\u2019s right for me' : 'They\u2019re right for me'}</button>
+        <button type="button" onClick={fill} style={cvNoteBtn(true)}>{left.length ? 'Enter mine' : open.length === 1 ? 'Answer it' : 'Answer them'}</button>
+        {left.length ? <button type="button" onClick={() => { window.cvFocus(document.querySelector('[data-score]')); plan.confirmAll(); }} style={cvNoteBtn(false)}>{left.length === 1 ? 'It\u2019s right for me' : 'They\u2019re right for me'}</button>
+          : <button type="button" onClick={() => { window.cvFocus(document.querySelector('[data-score]')); plan.mark(open.map(e => e.key), []); }} style={cvNoteBtn(false)}>{open.length === 1 ? 'The answer is no' : 'No to all of them'}</button>}
       </div>
     </CvTopNote>
   );
@@ -1493,6 +1502,7 @@ function CoverDesktop(props) {
                 fontFamily: cvStyles.body, fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
                 Sample plan · not your numbers yet</div>
             )}
+            <CoverExamplesNote above />
             <div style={{ ...cvKicker, marginBottom: -6, display: 'inline-flex', alignItems: 'center',
               gap: 6, justifyContent: 'center' }}>
               {cvChanceLabel(params)}
@@ -2331,6 +2341,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
           letterSpacing: '-0.01em', margin: '0 0 16px' }}>{nearly ? 'Your plan is nearly done.' : 'You\u2019ve started a plan.'}</h1>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 430, margin: '0 0 32px' }}>
           {partnerOnly && left.length > 3 ? left.length + ' of your partner\u2019s numbers are still our examples.'
+            : left.every(e => e.key.slice(0, 2) === 'q:') ? cvOpenText(left)
             : left.length === 1 ? 'One number is still our example: ' + left[0].label + '.'
             : left.length + ' numbers are still our examples' + (left.length < 4 ? ': ' + left.map(e => e.label).join(', ') + '.' : '.')}
           {nearly ? ' Everything else is as you left it.' : ' Add yours and the score will be about you.'}

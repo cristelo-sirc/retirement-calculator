@@ -9,8 +9,8 @@
   // whatever is about to change the screen asks takeRejection() first and stays put once when it is true.
   // A second tap goes on, with the previous number, which the message has said is still there. The box is
   // brought back into view when someone is held, and nobody is held for a box that is no longer on the page.
-  var rejected = false, rejectedBox = null;
-  function noteRejection(box) { rejected = true; rejectedBox = box || null; }
+  var rejected = false, rejectedBox = null, lastBox = null;       // V20.7: lastBox = the one that said no most recently, so its words can be repeated beside Next
+  function noteRejection(box) { rejected = true; rejectedBox = lastBox = box || null; }
   function clearRejection() { rejected = false; rejectedBox = null; }
   function takeRejection() {
     var was = rejected, box = rejectedBox;
@@ -72,6 +72,7 @@
     parseDraft: parseDraft,
     stepPrecision: stepPrecision,
     validateDraft: validateDraft,
+    lastRejected: function () { return lastBox; },
     noteRejection: noteRejection, clearRejection: clearRejection, takeRejection: takeRejection   // V20.3
   };
 });
