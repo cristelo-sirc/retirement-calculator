@@ -31,9 +31,9 @@ test('V20.11: each share is used for its own person, and checked against engine.
   const of = (l, w) => l.find(x => x.who === w).exact;
   assert.ok(of(mine, 'user') < of(was, 'user')); assert.equal(of(mine, 'spouse'), of(was, 'spouse'), 'your partner dying first has nothing to do with your pension');
   assert.ok(of(theirs, 'spouse') > of(was, 'spouse')); assert.equal(of(theirs, 'user'), of(was, 'user'));
-  // The money itself: $30,000 + $24,000 a year in today's dollars, then the share of the one who died plus all of the other's.
+  // The money itself, with both pensions already paying: $30,000 + $24,000 a year in today's dollars, then the share of the one who died plus all of the other's.
   for (const [who, key, own, other] of [['user', 'pensionLeft', 30000, 24000], ['spouse', 'spousePensionLeft', 24000, 30000]]) for (const n of [0, 25, 55, 75, 100]) {
-    const m = norm({ ...BOTH, [key]: n }), real = Object.assign(A.mapToReal(m, 1), { stockVol: 0, bondVol: 0, survivorWho: who, survivorAge: 80, survivorSpending: 0.8, survivorPension: ME.goesOn(m, who).share / 100 });
+    const m = norm({ ...BOTH, pensionStartAge: 62, spousePensionStartAge: 60, [key]: n }), real = Object.assign(A.mapToReal(m, 1), { stockVol: 0, bondVol: 0, survivorWho: who, survivorAge: 80, survivorSpending: 0.8, survivorPension: ME.goesOn(m, who).share / 100 });
     const log = A.simulatePath(real).log, y = log.find(x => x.age === 85); assert.ok(Math.abs(y.pensionIncome / y.inflation - (own * n / 100 + other)) < 1, `${who} ${n}: ${y.pensionIncome / y.inflation}`);
   }
 });
