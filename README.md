@@ -8,6 +8,8 @@ projection with a plain-English verdict.
 
 ## Current release
 
+**V20.9** (not released) is nine small fixes: Try Changes keeps what you were trying, a partner with no pay stops when you do, the score and its sentences agree, state tax takes two decimals, and the "i" buttons are easier to tap. No score changes.
+
 **V20.8** (2026-12-27) questions four typing mistakes that could skew a score with nothing said: $0 of tax and insurance on a paid-off home, a year's house payment in the monthly box, and a month's pay or a large monthly pension in the yearly box. No score changes.
 
 **V20.7** (2026-12-27) gives new plans a five-step start, then offers the details it skipped with the points each would move the score, and lists what Compass filled in. No saved plan changes score.

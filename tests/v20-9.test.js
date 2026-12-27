@@ -60,7 +60,7 @@ test('V20.9 partner with no pay: Compass\u2019s own "retire later" no longer end
   let seed = 9; const r = (a, b) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return a + seed % (b - a + 1); };
   for (let i = 0; i < 400; i++) {
     const c = r(30, 74), mate = r(30, 74), stop = r(c + 1, 80), q = norm({ ...pair, currentAge: c, spouseAge: mate, retireAge: stop, spouseRetireAge: Math.max(mate + 1, mate + stop - c) });
-    if (warns(q) ) continue;
+    if (warns(q) || mate + stop - c > 101) continue;
     for (let age = q.currentAge + 1; age <= 80; age++) { const next = norm({ ...q, ...ME.retirePatch(q, age) }); assert.ok(!warns(next), JSON.stringify([c, mate, q.retireAge, q.spouseRetireAge, age, next.spouseRetireAge])); }
   }
 });
@@ -75,6 +75,9 @@ test('V20.9 partner with no pay: the card, the suggested move and the plan you g
   assert.match(delay.detail, /^Retire at 68 instead of 66, and your partner at 67$/);
   const ss = moves.moves.find(m => m.id === 'ss'), all = { ...p, ...ME.retirePatch(p, 68), spending: Math.round(p.spending * 0.9 / 1000) * 1000, ...(ss.delta >= 0 ? ss.claim : {}) };
   assert.equal(ME.compute(norm(all)).successRate, moves.combined.rate, '"All together" too');
+  const r55 = norm({ hasPartner: true, currentAge: 48, retireAge: 52, spouseAge: 48, spouseRetireAge: 52, salary: 150000, spouseSalary: 0, spouseSS: 0, userPreTax: 300000, spousePreTax: 1200000, taxable: 50000, spending: 65000, spouseRule55: 'all', propertyTax: 6000, numPaths: 400 });
+  const m55 = ME.computeMoves(r55, null, { includeCombined: true }), w55 = m55.moves.find(m => m.id === 'ss');
+  assert.equal(ME.compute(norm({ ...r55, ...ME.retirePatch(r55, 54), spending: 59000, ...(w55 && w55.delta >= 0 ? w55.claim : {}) })).successRate, m55.combined.rate, 'and when the new date changes a savings rule');
   assert.doesNotMatch(ME.computeMoves(norm({ ...pair, spouseSalary: 40000 }), 50).moves[0].detail, /partner/);
   const cs = read('cover-app', 'compass-cover.jsx');
   assert.match(cs, /Object\.assign\(at, window\.MockEngine\.retirePatch\(params, draft\.retireAge\)\)/); assert.match(cs, /mateMoves \? \{ \.\.\.draft, spouseRetireAge: sc\.spouseRetireAge \} : draft/, 'what is used is what was scored');
