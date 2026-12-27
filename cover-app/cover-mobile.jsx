@@ -257,13 +257,14 @@
               fontFamily: cm.body, fontSize: 9, letterSpacing: '0.14em', textTransform: 'uppercase' }}>
               Sample · not your numbers yet</div>
           )}
+          <window.CoverExamplesNote compact above onFill={goQuiz} />
           <div style={{ ...mKick, marginBottom: 4, display: 'inline-flex', alignItems: 'center', gap: 5,
             justifyContent: 'center' }}>
             {window.cvChanceLabel ? window.cvChanceLabel(params) : 'Chance of never running out'}
             {window.InfoTip && window.CV_CHANCE_TOOLTIP && <window.InfoTip text={window.cvChanceTooltip ? window.cvChanceTooltip(params) : window.CV_CHANCE_TOOLTIP} label="how the score counts" theme={cm} />}
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
-            <span data-score="" style={{ fontFamily: cm.display, fontSize: 'min(150px, 42vw)', lineHeight: 0.84, color: cm.ink,
+            <span data-score="" style={{ pointerEvents: 'none', fontFamily: cm.display, fontSize: 'min(150px, 42vw)', lineHeight: 0.84, color: cm.ink,
               letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', transition: 'color 300ms' }}>{results.successRate}</span>
             <span style={{ fontFamily: cm.display, fontSize: 30, color: cm.ink50, marginTop: 14 }}>/100</span>
           </div>
@@ -278,6 +279,7 @@
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
               {window.cvGuardrailLine(results)}</p>
           )}
+          {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} compact />}
           <window.CoverExamplesNote compact onFill={goQuiz} />
           <window.CoverHealthOpenNote params={params} compact onFill={goQuiz} />
           {window.CoverHelpNote && <window.CoverHelpNote results={results} compact onFill={goQuiz} />}
@@ -296,6 +298,8 @@
           )}
         </div>
 
+        {/* V20.7: details worth adding, by points, and what Compass filled in */}
+        {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} />}
 
         <MGlance params={params} results={results} />
 
@@ -318,7 +322,7 @@
         <window.CoverHealthCosts params={params} compact onFill={goQuiz} />
         <window.CoverWhatIf results={results} compact />
 
-        <section>
+        <section data-moves="">
           {/* V19.13 (Release 2a): dynamic count + honest empty state, matching desktop. */}
           <div style={{ ...mKick, marginBottom: 12 }}>
             {moveCards.length > 0
@@ -382,7 +386,7 @@
       sessionStorage.setItem(VISITED_KEY, JSON.stringify(visited)); } catch (e) {}
   }
 
-  function WizardView({ params, update, setParams, partner, hideReturning, adjustNote, onFinish, resultsReady }) {
+  function WizardView({ params, update, setParams, partner, hideReturning, adjustNote, onFinish, resultsReady, onShort }) {
     const chapters = CHAPTERS();
     // V19.22 (F9): settings that contradict each other, shown under the box to fix.
     const conflicts = window.PlanRefresh.findConflicts(params);
@@ -561,7 +565,7 @@
           {/* ── Chapter 4 · Spending ── */}
           {chapter === 3 && (<React.Fragment>
             <MSub title="Everyday spending">
-              <MStep ex="spending" field="spending" label="Other spending / yr" value={params.spending} step={5000} min={10000} max={250000} onChange={v => update('spending', v)} format={money} />
+              <MStep ex="spending" field="spending" label="Other spending / yr" value={params.spending} step={5000} min={10000} max={250000} onChange={v => update('spending', v)} format={money} ask={window.cvAskMonthlyYear(params, 'spending', 500, v => update('spending', v))} />
             </MSub>
             <MSub title="Healthcare">
               {/* V20.5: a cost for each person (retire-ui.jsx HealthCosts). The two boxes are for a plan that hasn’t answered yet. */}
@@ -587,20 +591,20 @@
             <MSub title="Social Security">
               <MStep ex="ssBenefit" field="ssBenefit" label={partner ? 'Your SS / yr (at 67)' : 'SS / yr (at 67)'} value={params.ssBenefit} step={1000} min={0} max={80000} onChange={v => update('ssBenefit', v)} format={v => '$' + v.toLocaleString()}
                   ask={window.cvAskMonthlySS(params, 'ssBenefit', v => update('ssBenefit', v))} hint={window.cvTopUpHint(params, 'ssBenefit')} />
-              <MStep field="ssClaimAge" label="You claim SS at" value={params.ssClaimAge} min={62} max={70} onChange={v => update('ssClaimAge', v)} />
+              <MStep ex="ssClaimAge" field="ssClaimAge" label="You claim SS at" value={params.ssClaimAge} min={62} max={70} onChange={v => update('ssClaimAge', v)} />
               {partner && <MStep ex="spouseSS" field="spouseSS" label="Partner's SS / yr" value={params.spouseSS} step={1000} min={0} max={80000} onChange={v => update('spouseSS', v)} format={v => '$' + v.toLocaleString()}
                   ask={window.cvAskMonthlySS(params, 'spouseSS', v => update('spouseSS', v))} hint={window.cvTopUpHint(params, 'spouseSS')} />}
-              {partner && <MStep field="spouseClaimAge" label="Partner claims at" value={params.spouseClaimAge} min={62} max={70} onChange={v => update('spouseClaimAge', v)} />}
+              {partner && <MStep ex="spouseClaimAge" field="spouseClaimAge" label="Partner claims at" value={params.spouseClaimAge} min={62} max={70} onChange={v => update('spouseClaimAge', v)} />}
             </MSub>
             <MSub title="Your pension">
-              <MStep field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'pension', v => update('pension', v))} />
-              {params.pension > 0 && <MStep field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
+              <MStep ex="pension" field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'pension', v => update('pension', v))} />
+              {params.pension > 0 && <MStep ex="pensionStartAge" field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
               {params.pension > 0 && <MToggle field="pensionCOLA" label="Your pension has COLA" value={params.enablePensionCOLA} onChange={v => update('enablePensionCOLA', v)} />}
             </MSub>
             {partner && (
               <MSub title="Partner's pension">
-                <MStep field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'spousePension', v => update('spousePension', v))} />
-                {params.spousePension > 0 && <MStep field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
+                <MStep ex="spousePension" field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'spousePension', v => update('spousePension', v))} />
+                {params.spousePension > 0 && <MStep ex="spousePensionStartAge" field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
                 {params.spousePension > 0 && <MToggle field="pensionCOLA" label="Partner's pension has COLA" value={params.enableSpousePensionCOLA} onChange={v => update('enableSpousePensionCOLA', v)} />}
               </MSub>
             )}
@@ -628,7 +632,7 @@
           {chapter === 5 && (<React.Fragment>
             <MSelect field="housingType" label="Own or rent" value={params.housingType} onChange={v => update('housingType', v)}
               options={[{ v: 'own', label: 'Own your home' }, { v: 'rent', label: 'Rent' }]} />
-            {params.housingType === 'own' && <MStep field="mortgagePayment" label="House payment / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} />}
+            {params.housingType === 'own' && <MStep ex="mortgagePayment" field="mortgagePayment" label="House payment / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} />}
             {params.housingType === 'own' && params.mortgagePayment > 0 && <MSelect field="paymentIncludes" label="Does it include property tax and insurance?" value={params.paymentIncludes} onChange={v => update('paymentIncludes', v)} note={noteFor('paymentIncludes')} options={window.CV_PAYMENT_OPTIONS} />}
             {params.housingType === 'own' && params.mortgagePayment > 0 && <MStep ex="mortgageLastAge" field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={lastAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} />}
             {params.housingType === 'own' && <MStep ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={noteFor('propertyTax') || window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} hint={window.cvHousingHint(params)} format={v => '$' + v.toLocaleString()} />}
@@ -656,7 +660,7 @@
           {/* ── Chapter 8 · Fine-tuning ── */}
           {chapter === 7 && (<React.Fragment>
             <MSub title="Tax & residence">
-              <MStep field="stateTaxRate" label="State tax rate" value={params.stateTaxRate} step={0.5} min={0} max={14} onChange={v => update('stateTaxRate', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
+              <MStep ex="stateTaxRate" field="stateTaxRate" label="State tax rate" value={params.stateTaxRate} step={0.5} min={0} max={14} onChange={v => update('stateTaxRate', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
               <MStep field="taxableGainRatio" label="Taxable account gain %" value={params.taxableGainRatio} step={5} min={0} max={100} onChange={v => update('taxableGainRatio', v)} suffix="%" />
               <MStep field="bracketGrowth" label="Tax bracket growth" value={params.bracketGrowth} step={0.1} min={0} max={5} onChange={v => update('bracketGrowth', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
               <MToggle field="tcjaSunset" label="Assume higher future tax rates" value={params.enableTCJASunset} onChange={v => update('enableTCJASunset', v)} />
@@ -743,12 +747,23 @@
                     </button>
                   );
                 })}
+                {/* V20.7: back to the five short steps. Same plan, same answers. */}
+                {onShort && <button type="button" onClick={() => onShort(chapter)} style={{ margin: '6px 20px 0', padding: 0, minHeight: 44, background: 'none', border: 'none', cursor: 'pointer',
+                  fontFamily: cm.body, fontSize: 15, fontWeight: 600, color: cm.ink, textDecoration: 'underline', textUnderlineOffset: 3 }}>See the short version</button>}
               </div>
             </div>
           </div>
         )}
       </div>
     );
+  }
+
+  // V20.7: My numbers on the phone: the short path or the eight chapters (short-start.jsx).
+  function MNumbers(props) {
+    const [view, swap] = window.useNumbersView(props.params);
+    return view === 'short'
+      ? <window.ShortNumbers params={props.params} setParams={props.setParams} compact onFinish={props.onFinish} resultsReady={props.resultsReady} adjustNote={props.adjustNote} freshStart={props.hideReturning} onEvery={(i) => swap('all', i)} />
+      : <WizardView {...props} onShort={(i) => swap('short', i)} />;
   }
 
   // ── Shell ─────────────────────────────────────────────────────────────────
@@ -795,7 +810,7 @@
                 goQuiz={() => setTab('quiz')} params={params} setParams={setParams}
                 retireWarnings={props.retireWarnings} />
             </main>
-          : <WizardView params={params} update={update} setParams={setParams} partner={partner}
+          : <MNumbers params={params} update={update} setParams={setParams} partner={partner}
               hideReturning={suppressReturning} adjustNote={props.adjustNote} resultsReady={props.resultsReady}
               onFinish={() => setTab('cover')} />}
       </div>

@@ -1,5 +1,34 @@
 # Change log
 
+## 20.7.0 &mdash; 2026-12-27
+
+A shorter start. A new plan is five short steps instead of eight chapters: 19 questions for one person and about 30 for two. After the score, Compass offers the details it skipped, each with the points it would move your own score, and lists every number it filled in for you. No saved plan changes score.
+
+**The short path**
+- Five steps: about you, work and savings, spending and home, health costs, income you can count on. They write the same settings as the chapters, with the same limits.
+- Next waits only for questions with no fair guess: who covers your health before 65, whether the house payment includes tax and insurance, whether there&rsquo;s a pension, whether your state taxes retirement income, and what your home and everyday life cost, while those boxes still hold our example. What it&rsquo;s waiting for, with its answers, shows right above the button. Pensions, state tax and health take &ldquo;Not sure&rdquo;.
+- A month&rsquo;s pay or spending typed in a yearly box is questioned, as Social Security and pensions already were. Results asks about spending too, saved plans included: only amounts under $10,000 a year, and once.
+- A partner with no pay isn&rsquo;t asked when they stop work. Compass uses their age in the year you stop, which it already advised.
+
+**After the score**
+- **Want to sharpen your score?** Up to 14 optional details, biggest first, up or down: part-time work, spending less later, money an employer adds, a different Medicare plan and so on. Each opens on its own page with your score now and with the change, before anything is added. Under 3 points, it says you can skip it.
+- **What we filled in for you** lists what Compass assumed (how long the plan lasts, prices, returns, taxes), what one step either way would do, and that a nursing home isn&rsquo;t counted.
+- After any change, one line says what the score went from and to, with Undo and a way to put it back.
+- A number a box refused is repeated beside Next, even when other boxes were filled in after it.
+- While a new plan still holds our example numbers, the note that says so sits above the score, and questions nobody answered are named one by one. &ldquo;They&rsquo;re right for me&rdquo; no longer answers them.
+
+**Every setting** is still there: the eight chapters, one tap away on a phone and a laptop, with the same answers. Plans saved before this version, and files from older ones, open on the chapters. Either view can be switched at any time.
+
+**Under the hood:** the points are worked out in the background by the same scoring the page uses. `engine.js` is unchanged, and so are the defaults and every limit.
+
+**Known limits:** the points for each detail are for that one detail; two together can move the score more or less than their sum. While one of you still works and earns more than the bills, extra income such as a pension doesn&rsquo;t change the score, because leftover pay isn&rsquo;t added to savings (as before). The short path doesn&rsquo;t ask about these, and Results lists them: money an employer adds, how savings are invested, a job that skips Social Security tax. V20.6 opens a plan made here with the same answers and score.
+
+**Also:** the &ldquo;Sample plan&rdquo; tag no longer touches the words beside it on a laptop.
+
+**Reviewed** in three rounds by independent reviewers (numbers and saved plans; code and data safety; first-time use on a phone and a laptop). More than 160 saved plans opened side by side with V20.6 kept their answers and score. Fixed from their findings: a list of points that stopped filling in when a detail was opened early, a button a laptop couldn&rsquo;t press, a month&rsquo;s spending typed in the yearly box scoring 100 with no word, a first score built on our example spending, and questions marked answered that nobody answered. The last few small fixes came after the final round and were tested but not reviewed again.
+
+**Tests:** 18 new checks.
+
 ## 20.6.0 &mdash; 2026-12-26
 
 Four small fixes. No plan&rsquo;s score changes, and no new required questions.

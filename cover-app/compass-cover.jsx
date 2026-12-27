@@ -397,6 +397,7 @@ window.cvConflictNote = cvConflictNote;
 function CoverConflictNote({ params, compact, onFill }) {
   var plan = React.useContext(window.CvPlan), n = cvConflictNote(params, plan && plan.kept);
   if (!n) return null;
+  if (plan && plan.view === 'short' && window.ShortStart) n.items = n.items.map(window.ShortStart.relabel);   // V20.7: the box names of the view they'll open
   var body = { fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink };
   return (
     <div role="note" style={{ borderLeft: `3px solid ${cvStyles.clay}`, background: cvStyles.paperWarm,
@@ -512,7 +513,7 @@ window.cvGlanceFacts = cvGlanceFacts;
 function cvStateTaxFact(p) {
   var rate = Number(p.stateTaxRate) || 0;
   return { label: 'State income tax', value: rate > 0 ? Number(rate.toFixed(2)) + '%' : 'None',
-    sub: rate > 0 ? 'one flat rate on income and gains' : 'right for states without one, like Texas. If your state taxes retirement income, add a rate in My numbers, under Fine-tuning' };
+    sub: rate > 0 ? 'one flat rate on income and gains' : (window.CompassIO || {})._tax === 'no' ? 'you said your state doesn\u2019t tax retirement income' : (window.CompassIO || {})._tax === 'unsure' ? 'you weren\u2019t sure, so none is counted. If your state taxes retirement income, the real score is lower' : 'right for states without one, like Texas. If your state taxes retirement income, add a rate in My numbers, under ' + ((window.CompassIO || {})._short ? 'Income' : 'Fine-tuning') };
 }
 window.cvStateTaxFact = cvStateTaxFact;
 // V20.3: how long the plan runs, and the assumption nothing on screen used to mention: both people live to
@@ -894,7 +895,7 @@ function cvHealthNotes(params) {
   cvHealthRows(params).forEach(function (x) { if (x.late) out.push((x.who === 'You' ? 'Your' : 'Your partner\u2019s') + ' cost stays higher until ' + (x.who === 'You' ? 'your partner turns' : 'you turn') + ' 65, because the teacher\u2019s age sets the price.'); });
   if (c.buying.length && inc !== null && inc <= ME.healthHelpLimit(params) && inc >= ME.HEALTH.poverty[params.hasPartner ? 1 : 0])
     out.push('This counts help with the premium, at the income you entered (' + ME.formatCurrency(inc) + ' a year). Over ' + ME.formatCurrency(ME.healthHelpLimit(params)) + ', all of it goes away.');
-  else if (c.buying.length) out.push('Buying a plan is counted at its full price. There can be help at incomes up to ' + ME.formatCurrency(ME.healthHelpLimit(params)) + ' a year. You can count it under Spending.');
+  else if (c.buying.length) out.push('Buying a plan is counted at its full price. There can be help at incomes up to ' + ME.formatCurrency(ME.healthHelpLimit(params)) + ' a year. You can count it ' + ((window.CompassIO || {})._short ? 'with the details under your score.' : 'under Spending.'));
   return out;
 }
 window.cvHealthNotes = cvHealthNotes;
@@ -914,10 +915,10 @@ window.cvHealthOpenText = cvHealthOpenText;
 // Try Changes: an earlier age brings in the price of buying a plan, and the score alone wouldn't say why it fell so far.
 function cvHealthTryText(draft, kept) {
   if (!draft.healthEach && window.PlanRefresh && window.PlanRefresh.openConflicts(draft, kept).some(function (x) { return x.id === 'healthOld'; }))
-    return 'Counts the ' + window.MockEngine.formatCurrency(draft.healthcare) + ' a year already in your plan for health costs before 65, for each person. The real cost can be under $1,000 or close to $20,000. You can say who covers you under Spending.';
+    return 'Counts the ' + window.MockEngine.formatCurrency(draft.healthcare) + ' a year already in your plan for health costs before 65, for each person. The real cost can be under $1,000 or close to $20,000. You can say who covers you under ' + ((window.CompassIO || {})._short ? 'Health costs' : 'Spending') + '.';
   if (!cvHealthOpenText(draft)) return null;
   var ME = window.MockEngine, c = ME.healthCosts(draft), i = c.open.concat(c.unsure)[0], cost = (i ? c.partner : c.you).before;
-  return 'Counts about ' + ME.formatCurrency(Math.round(cost.average / 100) * 100) + ' a year' + (c.open.concat(c.unsure).length > 1 ? ' for each of you' : i ? ' for your partner' : '') + ' for health insurance and care until 65, the full price. You can say who covers you under Spending.';
+  return 'Counts about ' + ME.formatCurrency(Math.round(cost.average / 100) * 100) + ' a year' + (c.open.concat(c.unsure).length > 1 ? ' for each of you' : i ? ' for your partner' : '') + ' for health insurance and care until 65, the full price. You can say who covers you under ' + ((window.CompassIO || {})._short ? 'Health costs' : 'Spending') + '.';
 }
 window.cvHealthTryText = cvHealthTryText;
 function cvGoHealth(onFill, box, reask) {
@@ -953,10 +954,11 @@ window.CoverHelpNote = CoverHelpNote;
 
 // V20.3: the note at the top of Results while a new plan still holds example numbers, and the one-time note on
 // what this release changed for a plan saved before it. Both read the shell's shared state (CvPlan).
-function CvTopNote({ kicker, compact, children }) {
+function CvTopNote({ kicker, compact, children, above }) {
   return (
     <div role="note" data-note="" style={{ borderLeft: `3px solid ${cvStyles.clay}`, background: cvStyles.paperWarm, padding: compact ? '12px 14px' : '14px 18px',
-      textAlign: 'left', margin: compact ? '0 0 14px' : '20px auto 0', maxWidth: compact ? 'none' : 520,
+      position: 'relative', zIndex: 1,          // V20.7: the big score below is taller than its own line, and took the taps meant for a note above it
+      textAlign: 'left', margin: compact ? '0 0 14px' : above ? '0 auto 26px' : '20px auto 0', maxWidth: compact ? 'none' : 520,
       fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink }}>
       <div style={{ fontSize: 13, color: cvStyles.clay, fontWeight: 600, marginBottom: 4 }}>{kicker}</div>
       {children}
@@ -973,6 +975,7 @@ function cvExamplesText(left) {
 window.cvExamplesText = cvExamplesText;
 // The verdict sentence, held back while the score still leans on examples ("You can likely retire as planned").
 function cvBlurb(plan, results) {
+  if (plan && !plan.isSample && plan.left.length && plan.left.every(function (e) { return e.key.slice(0, 2) === 'q:'; })) return 'There\u2019s still something to answer, so don\u2019t lean on the score yet.';   // V20.7
   return plan && plan.left.length && !plan.isSample ? 'Part of this plan is still our example, so don\u2019t lean on the score yet.' : results.verdictBlurb;
 }
 window.cvBlurb = cvBlurb;
@@ -982,19 +985,36 @@ function cvLifelongHint(p) {
   return window.MockEngine.lifelongIncome(p, false) && end > p.endAge ? 'Counted for life: it goes on to the end of the plan, when you\u2019re ' + end + '.' : null;
 }
 window.cvLifelongHint = cvLifelongHint;
-function CoverExamplesNote({ compact, onFill }) {
-  const plan = React.useContext(window.CvPlan), left = plan ? plan.left : [];
-  if (!left.length || plan.isSample) return null;
+// V20.7: the short path's open yes-or-no questions aren't numbers, so they're named on their own, every one of them.
+function cvOpenText(open) {
+  var w = open.map(function (e) { return e.label; });
+  return 'You haven\u2019t said ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1] : w[0]) + ', so ' + (w.length > 2 ? 'none of them is counted.' : w.length > 1 ? 'neither is counted.' : 'none is counted.');
+}
+window.cvOpenText = cvOpenText;
+// The opening screen's line about an unfinished plan: numbers that are still ours, and questions nobody answered.
+function cvLeftText(left) {
+  var nums = left.filter(function (e) { return e.key.slice(0, 2) !== 'q:'; }), open = left.filter(function (e) { return e.key.slice(0, 2) === 'q:'; });
+  var a = !nums.length ? '' : nums.length === 1 ? 'One number is still our example: ' + nums[0].label + '.' : nums.length + ' numbers are still our examples' + (nums.length < 4 ? ': ' + nums.map(function (e) { return e.label; }).join(', ') + '.' : '.');
+  var b = !open.length ? '' : nums.length > 3 ? (open.length === 1 ? 'One question isn\u2019t answered.' : open.length + ' questions aren\u2019t answered.') : cvOpenText(open);
+  return [a, b].filter(Boolean).join(' ');
+}
+window.cvLeftText = cvLeftText;
+// `above` = the copy over the score, for a new plan that still leans on our numbers: a big score from an example comes with its warning first.
+function CoverExamplesNote({ compact, onFill, above }) {
+  const plan = React.useContext(window.CvPlan), all = plan ? plan.left : [], left = all.filter(e => e.key.slice(0, 2) !== 'q:'), open = all.filter(e => e.key.slice(0, 2) === 'q:');
+  if (!all.length || plan.isSample || !!above !== !!(plan.short && left.length)) return null;
   const fill = () => {
-    window.cvAimAtExample(left);
+    window.cvAimAtExample(all);
     if (onFill) onFill(); else if (window._coverNav) window._coverNav('quiz');
   };
   return (
-    <CvTopNote compact={compact} kicker={left.length === 1 ? 'One number isn\u2019t yours yet' : left.length + ' numbers aren\u2019t yours yet'}>
-      {cvExamplesText(left)}
+    <CvTopNote compact={compact} above={above} kicker={!left.length ? (open.length === 1 ? 'One question isn\u2019t answered yet' : open.length + ' questions aren\u2019t answered yet')
+      : (above ? 'Not your score yet: ' : '') + (left.length === 1 ? (above ? 'one number isn\u2019t yours' : 'One number isn\u2019t yours yet') : left.length + (above ? ' numbers aren\u2019t yours' : ' numbers aren\u2019t yours yet'))}>
+      {left.length > 0 && cvExamplesText(left)}{open.length > 0 && (left.length ? ' ' : '') + cvOpenText(open)}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
-        <button type="button" onClick={fill} style={cvNoteBtn(true)}>Enter mine</button>
-        <button type="button" onClick={() => { window.cvFocus(document.querySelector('[data-score]')); plan.confirmAll(); }} style={cvNoteBtn(false)}>{left.length === 1 ? 'It\u2019s right for me' : 'They\u2019re right for me'}</button>
+        <button type="button" onClick={fill} style={cvNoteBtn(true)}>{left.length ? 'Enter mine' : open.length === 1 ? 'Answer it' : 'Answer them'}</button>
+        {left.length ? <button type="button" onClick={() => { window.cvFocus(document.querySelector('[data-score]')); plan.confirmAll(); }} style={cvNoteBtn(false)}>{left.length === 1 ? 'It\u2019s right for me' : 'They\u2019re right for me'}</button>
+          : <button type="button" onClick={() => { window.cvFocus(document.querySelector('[data-score]')); plan.mark(open.map(e => e.key), []); }} style={cvNoteBtn(false)}>{open.length === 1 ? 'The answer is no' : 'No to all of them'}</button>}
       </div>
     </CvTopNote>
   );
@@ -1097,7 +1117,7 @@ window.CompassIO = {
     try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.6',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.7',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
@@ -1487,11 +1507,12 @@ function CoverDesktop(props) {
 
           <div style={{ textAlign: 'center', position: 'relative' }}>
             {!dirty && (
-              <div style={{ display: 'inline-block', marginBottom: 14, padding: '5px 12px',
+              <div style={{ display: 'table', margin: '0 auto 14px', padding: '5px 12px',
                 border: `1px solid ${cvStyles.clay}`, color: cvStyles.clay, background: cvStyles.claySoft,
                 fontFamily: cvStyles.body, fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
                 Sample plan · not your numbers yet</div>
             )}
+            <CoverExamplesNote above />
             <div style={{ ...cvKicker, marginBottom: -6, display: 'inline-flex', alignItems: 'center',
               gap: 6, justifyContent: 'center' }}>
               {cvChanceLabel(params)}
@@ -1501,7 +1522,7 @@ function CoverDesktop(props) {
               {/* V19.9 (A6): clamp the giant score so it scales down toward the 769px breakpoint
                   (where a fixed 360px dominated the two-column layout) but still reads 360px on a
                   wide desktop. */}
-              <div data-score="" style={{ fontFamily: cvStyles.display, fontSize: 'clamp(200px, 26vw, 360px)', lineHeight: 0.82,
+              <div data-score="" style={{ pointerEvents: 'none', fontFamily: cvStyles.display, fontSize: 'clamp(200px, 26vw, 360px)', lineHeight: 0.82,
                 color: cvStyles.ink, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums',
                 transition: 'color 300ms' }}>{results.successRate}</div>
               <div style={{ fontFamily: cvStyles.display, fontSize: 'clamp(40px, 5vw, 64px)', color: cvStyles.ink50,
@@ -1524,6 +1545,7 @@ function CoverDesktop(props) {
               </div>
             )}
             <CoverShortfallLink results={results} />
+            {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} />}
             <CoverExamplesNote />
             <CoverHealthOpenNote params={params} />
             <CoverHelpNote results={results} />
@@ -1542,6 +1564,8 @@ function CoverDesktop(props) {
       <section style={{ background: cvStyles.paperWarm, borderTop: `1px solid ${cvStyles.ink}`,
         padding: '56px 64px 64px' }}>
         <div style={{ maxWidth: 940, margin: '0 auto' }}>
+          {/* V20.7: details worth adding, by points, and what Compass filled in (short-start.jsx) */}
+          {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} />}
           <div style={{ ...cvKicker, marginBottom: 18 }}>Feature · Your Paycheck in Retirement</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 48, alignItems: 'center',
             marginBottom: 64 }}>
@@ -1573,7 +1597,7 @@ function CoverDesktop(props) {
             <CoverWhatIf results={results} />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 56,
+          <div data-moves="" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 56,
             alignItems: 'start' }}>
             <div>
               <div style={{ ...cvKicker, marginBottom: 18 }}>{window.cvMovesRankedKicker(moveCards.length, results.successRate)}</div>
@@ -1638,7 +1662,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.6</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.7</div>
         </div>
       </section>
     </div>
@@ -1957,7 +1981,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.6" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
+    <CoverChrome active="rework" tag="V20.7" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -2082,7 +2106,7 @@ function CoverCharts(props) {
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   return (
-    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.6" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
+    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.7" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
         {!dirty && (
@@ -2297,7 +2321,11 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 'clamp(34px,8vw,54px)', lineHeight: 1.05,
           letterSpacing: '-0.01em', margin: '0 0 16px' }}>Let&rsquo;s build your plan.</h1>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 430, margin: '0 0 32px' }}>
-          Answer a few questions and your results fill in with your real numbers &mdash; about 3&ndash;5 minutes.
+          Answer about 20 questions, or about 30 if you&rsquo;re planning with a partner, and get a score out of 100. Then Compass shows which
+          extra details could move your score, and by how much, so you can stop there or go on.
+        </p>
+        <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 430, margin: '-18px 0 32px' }}>
+          It helps to have your latest account balances and your Social Security statement handy. Your best guess works too.
         </p>
         <div role="note" style={{ borderLeft: `3px solid ${cvStyles.clay}`, paddingLeft: 12, fontSize: 15, lineHeight: 1.55,
           maxWidth: 430, margin: '-12px 0 28px' }}>{CV_RETIRED_NOTE}</div>
@@ -2309,7 +2337,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.6</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.7</div>
       </div>
     );
   }
@@ -2323,13 +2351,12 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
           letterSpacing: '-0.01em', margin: '0 0 16px' }}>{nearly ? 'Your plan is nearly done.' : 'You\u2019ve started a plan.'}</h1>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 430, margin: '0 0 32px' }}>
           {partnerOnly && left.length > 3 ? left.length + ' of your partner\u2019s numbers are still our examples.'
-            : left.length === 1 ? 'One number is still our example: ' + left[0].label + '.'
-            : left.length + ' numbers are still our examples' + (left.length < 4 ? ': ' + left.map(e => e.label).join(', ') + '.' : '.')}
+            : cvLeftText(left)}
           {nearly ? ' Everything else is as you left it.' : ' Add yours and the score will be about you.'}
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 430 }}>
           <ActionButton primary onClick={onResume} title="Keep going" note={'Next: ' + left[0].label} glyph="&rarr;" />
-          <ActionButton primary={false} onClick={onContinue} title="See results anyway" note="Uses our examples for the rest" glyph="&rarr;" />
+          <ActionButton primary={false} onClick={onContinue} title="See results anyway" note={left.every(e => e.key.slice(0, 2) === 'q:') ? 'Counts what you haven\u2019t answered as none' : 'Uses our examples for the rest'} glyph="&rarr;" />
         </div>
         <div style={{ marginTop: 16, display: 'flex', gap: 20, flexWrap: 'wrap' }}>
           {nearly && resultsReady && <button onClick={onUpdate} style={cvWelcomeLink}>Update my numbers</button>}
@@ -2338,7 +2365,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.6</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.7</div>
       </div>
     );
   }
@@ -2444,7 +2471,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.6</span>
+        <span style={{ ...cvKicker }}>V20.7</span>
       </div>
     </div>
   );

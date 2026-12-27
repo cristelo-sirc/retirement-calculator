@@ -172,13 +172,13 @@ window.BoxHint = BoxHint; window.BoxAsk = BoxAsk;
 // still holds an example, with the cursor in it. The chapter page picks the box up when it appears.
 const CV_FOCUS_KEY = 'compassFocusBox';
 function cvAimAtExample(left) {
-  try { sessionStorage.setItem('compassChapter', String(left[0].chapter)); sessionStorage.setItem(CV_FOCUS_KEY, left[0].key); } catch (e) {}
+  try { sessionStorage.setItem('compassChapter', String(left[0].chapter)); sessionStorage.setItem(CV_FOCUS_KEY, left[0].key); } catch (e) {}   // V20.7: the short path finds its own step from the box
 }
-function useAimedBox(ref) {
+function useAimedBox(ref, again) {        // again changes = look once more (V20.7: "Next example")
   React.useEffect(() => {
     let key = null;
     try { key = sessionStorage.getItem(CV_FOCUS_KEY); sessionStorage.removeItem(CV_FOCUS_KEY); } catch (e) {}
-    const box = key && ref.current && ref.current.querySelector(`[data-ex="${key}"]`);
+    const find = (k) => ref.current && ref.current.querySelector(`[data-ex="${k}"]`), box = key && (find(key) || (key.slice(0, 2) === 'q:' && find(key === 'q:tax' ? 'stateTaxRate' : key.slice(2))));   // V20.7: a yes-or-no question of the short path, in the chapters
     if (!box) return;
     const input = box.querySelector('input'), ask = box.querySelector('[data-hq]');
     // V20.6: a box taller than the screen lands on its top. Centered, "Change these" on Results opened partway down the health costs.
@@ -187,7 +187,7 @@ function useAimedBox(ref) {
     // The first answer in a tall box, not its first number: that can be far below, and a phone scrolls to whatever has the cursor.
     const first = ask || (tall && box.querySelector('[data-hrecap],[data-hcard]'));
     if (first) cvFocus(first); else if (input) input.focus({ preventScroll: true });
-  }, []);
+  }, [again]);
 }
 // One line at the top of the questions, only while something is marked.
 function ExampleLegend({ style }) {
@@ -223,7 +223,12 @@ function cvHousingHint(p) {
   const loan = Math.round(window.MockEngine.loanPart(p));                // the two add up to the payment on screen
   return 'Of your ' + usd(p.mortgagePayment) + ' payment, about ' + usd(loan) + ' is the loan, which ends at ' + p.mortgageLastAge + '. The other ' + usd(p.mortgagePayment - loan) + ' goes on.';
 }
-Object.assign(window, { cvAskMonthlyPension, cvAskYearlyRent, cvHousingHint });
+// V20.7: and for a year's everyday spending or pay (from = the smallest amount worth asking about).
+function cvAskMonthlyYear(params, key, from, set) {
+  const n = window.PlanRefresh.monthlyYearNote(params[key], from);
+  return n ? { key, value: params[key], text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
+}
+Object.assign(window, { cvAskMonthlyPension, cvAskYearlyRent, cvAskMonthlyYear, cvHousingHint });
 // V20.4 (Cris, 2026-12-25): under the after-65 health box: what the example stands for, one tap for a Medigap supplement, and how to
 // adjust it for the care someone expects. Reading it is optional; it adds no question. Both layouts.
 function HealthNeeds({ value, onUse }) {
@@ -368,7 +373,7 @@ function HcRecap({ both, early, who, onChange }) {
     <span>{both ? 'One plan for you both?' : 'Whose plan?'} <strong>{who === 'sep' ? 'No, one each' : names[who]}</strong></span><HcLink onClick={onChange}>Change</HcLink></div>;
 }
 // One person's two costs. set(patch) writes settings of the plan.
-function HealthCard({ params, i, set, compact, onOne, onMove }) {
+function HealthCard({ params, i, set, compact, onOne, onMove, brief }) {
   const ME = window.MockEngine, c = ME.healthCosts(params), side = i ? c.partner : c.you, you = i === 0, key = (k) => (i ? 'spouse' + k.charAt(0).toUpperCase() + k.slice(1) : k);
   const plan = params[key('healthPlan')], level = params[key('healthLevel')], ctx = { level: level, plan: plan, help: hcHelped(params) && c.buying.indexOf(i) !== -1, first: !!side.before };
   const first = side.before && side.before.phases[0].kind, last = side.after.phases.length ? side.after.phases[side.after.phases.length - 1].kind : 'advantage65';
@@ -414,7 +419,7 @@ function HealthCard({ params, i, set, compact, onOne, onMove }) {
         {onOne && <HcLink aria-label={'Change ' + (you ? 'your' : 'your partner\u2019s') + ' plan'} onClick={onOne}>Change</HcLink>}</div>
       {!side.before && !side.after.phases.length && <p style={{ ...HC_FONT, color: HC_SOFT }}>The plan ends before {you ? 'you stop' : 'they stop'} work, so there&rsquo;s nothing to count.</p>}
       {block(side.before, false)}{block(side.after, true)}
-      <details style={{ ...HC_FONT, borderTop: '1px solid ' + HC_RULE, marginTop: 4 }}>
+      {!brief && <details style={{ ...HC_FONT, borderTop: '1px solid ' + HC_RULE, marginTop: 4 }}>
         <summary style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Adjust it for {you ? 'your' : 'their'} health or Medicare plan</span></summary>
         {levelled && <React.Fragment>
           <div style={{ color: HC_SOFT, marginBottom: 6 }}>Optional. Compared with other people {you ? 'your' : 'their'} age, will {you ? 'you' : 'they'} pay for care, medicines and dental:</div>
@@ -427,7 +432,7 @@ function HealthCard({ params, i, set, compact, onOne, onMove }) {
             style={{ ...HC_FONT, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, width: '100%', minHeight: 44, padding: '6px 10px', marginTop: 6, cursor: 'pointer', textAlign: 'left', border: '1px solid ' + (now === o[0] ? '#1a1815' : HC_RULE), background: now === o[0] ? '#efe9dc' : 'transparent' }}>
             <span style={{ fontWeight: now === o[0] ? 600 : 400 }}>{o[1]}{o[2] && <span style={{ display: 'block', color: HC_SOFT, fontWeight: 400 }}>{o[2]}</span>}</span><span style={{ whiteSpace: 'nowrap' }}>{hcUsd(price(o[0]))}</span></button>)}</div></React.Fragment>}
         <p style={{ margin: '10px 0' }}>Leave out nursing homes and long-term help at home: Compass doesn&rsquo;t count those. It does add the extra Medicare premium for higher incomes by itself. With a Medicare drug plan, the most you&rsquo;d pay for covered drugs in 2027 is $2,400.</p>
-      </details>
+      </details>}
     </div>
   );
 }
@@ -454,7 +459,8 @@ function HealthHelp({ params, set }) {
     <HcLink onClick={() => { cvFocus(ref.current); set({ healthIncome: null }); }}>Don&rsquo;t count any help</HcLink></div>;
 }
 // The healthcare part of the Spending chapter. `boxes` = the two boxes every plan had until V20.5, which a plan keeps until it's answered.
-function HealthCosts({ params, setParams, compact, boxes }) {
+// `brief` (V20.7) = on the short first path: the finer choices are offered after the score instead.
+function HealthCosts({ params, setParams, compact, boxes, brief }) {
   const ME = window.MockEngine, plan = React.useContext(CvPlan), c = ME.healthCosts(params), early = c.early, two = !!params.hasPartner, each = params.healthEach, was = ME.healthAsked(params);
   // "Change my answer" on Results opens the question itself.
   const [ask, setAsk] = React.useState(() => { try { if (sessionStorage.getItem('compassHealthReask') === '1') { sessionStorage.removeItem('compassHealthReask'); return { who: null, kinds: [null, null] }; } } catch (e) {} return null; }), root = React.useRef(null), moved = React.useRef(false);
@@ -489,10 +495,10 @@ function HealthCosts({ params, setParams, compact, boxes }) {
         {back && <div role="note" style={{ ...HC_FONT, borderLeft: '2px solid #9c4b3e', paddingLeft: 12, margin: '10px 0 14px', maxWidth: 680 }}>These replace the amounts your plan had: {hcUsd(back.healthcare)} before 65 and {hcUsd(back.healthcare65)} from 65{two ? ', for each of you' : ''}. You can put them back until you close Compass.
           <div><HcLink onClick={() => { const b = io._healthBefore; io._healthBefore = null; go(null); set({ healthEach: false, healthcare: b.healthcare, healthcare65: b.healthcare65 }); }}>Put them back</HcLink></div></div>}
         <div style={compact ? {} : { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20, alignItems: 'start', maxWidth: two ? 900 : 460, marginTop: 12 }}>
-          {[0, 1].slice(0, two ? 2 : 1).map(i => <HealthCard key={i} i={i} params={params} set={set} compact={compact} onMove={() => { moved.current = true; }} onOne={was && early.indexOf(i) !== -1 && (was.who === 'sep') ? () => { const kinds = was.kinds.slice(); kinds[i] = null; go({ who: two ? 'sep' : null, kinds: kinds }); } : null} />)}</div>
-        {c.buying.length > 0 && <HealthHelp params={params} set={set} />}
+          {[0, 1].slice(0, two ? 2 : 1).map(i => <HealthCard key={i} i={i} params={params} set={set} compact={compact} brief={brief} onMove={() => { moved.current = true; }} onOne={was && early.indexOf(i) !== -1 && (was.who === 'sep') ? () => { const kinds = was.kinds.slice(); kinds[i] = null; go({ who: two ? 'sep' : null, kinds: kinds }); } : null} />)}</div>
+        {c.buying.length > 0 && !brief && <HealthHelp params={params} set={set} />}
       </React.Fragment>}
-      <p style={{ ...HC_FONT, color: HC_SOFT, margin: '14px 0 0' }}>In today&rsquo;s dollars. Health costs grow {params.healthcareInflation}% a year here. You can change that under Fine-tuning.</p>
+      <p style={{ ...HC_FONT, color: HC_SOFT, margin: '14px 0 0' }}>In today&rsquo;s dollars. {brief ? 'After your score, you can adjust these for your health and your Medicare plan.' : 'Health costs grow ' + params.healthcareInflation + '% a year here. You can change that under Fine-tuning.'}</p>
     </div>
   );
 }
@@ -647,7 +653,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
     const per = /\/ ?yr\b/i.test(label) ? 'yearly amount' : /\/ ?mo\b/i.test(label) ? 'monthly amount' : null;
     if (per && format) return `Enter a ${per} from ${format(min)} to ${format(max)}.` + (aboveMax && typedValue > max ? ' ' + aboveMax : '') + kept;   // V20.6: aboveMax
     // V20.4: a retired 70-year-old who typed 65 was only told "from 71 to 80".
-    return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}.` + (belowMin && typedValue < min ? ' ' + belowMin : '') + kept;
+    return `Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}.` + (belowMin && typedValue < min ? ' ' + belowMin : '') + (aboveMax && typedValue > max ? ' ' + aboveMax : '') + kept;
   };
 
   const commit = () => {

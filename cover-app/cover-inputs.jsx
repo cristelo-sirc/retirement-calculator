@@ -209,7 +209,7 @@ function cvStoreChapter(n, visited) {
     sessionStorage.setItem(CV_VISITED_KEY, JSON.stringify(visited)); } catch (e) {}
 }
 
-function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart, adjustNote, resultsReady } = props || {};
+function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart, adjustNote, resultsReady, onShort } = props || {};
   const [localParams, setLocalParams] = React.useState(window.MockEngine.DEFAULTS); const params = extP || localParams; const setParams = extSP || setLocalParams;
   const update = (k, v) => setParams(p => ({ ...p, [k]: v }));
   const fmt = window.MockEngine.formatCurrency;
@@ -293,9 +293,12 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               );
             })}
           </div>
+          {/* V20.7: back to the five short steps. Same plan, same answers. */}
+          {onShort && <button type="button" onClick={() => onShort(chapter)} style={{ marginTop: 'auto', padding: '0 26px', minHeight: 44, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
+            fontFamily: cvi.body, fontSize: 14, fontWeight: 600, color: cvi.ink, textDecoration: 'underline', textUnderlineOffset: 3 }}>See the short version</button>}
           {/* On-screen version stamp (lives here since fill-mode chrome has no footer tag). */}
-          <div style={{ marginTop: 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
-            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.6</div>
+          <div style={{ marginTop: onShort ? 0 : 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
+            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.7</div>
         </div>
 
         {/* Chapter content + pinned footer */}
@@ -428,7 +431,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             {/* ── Chapter 4 · Spending ── */}
             {chapter === 3 && (<React.Fragment>
               <CSub title="Everyday spending">
-                <CField ex="spending" field="spending" label="Other spending / yr" value={params.spending} step={5000} min={10000} max={250000} onChange={v => update('spending', v)} format={money} theme={theme} />
+                <CField ex="spending" field="spending" label="Other spending / yr" value={params.spending} step={5000} min={10000} max={250000} onChange={v => update('spending', v)} format={money} theme={theme} ask={window.cvAskMonthlyYear(params, 'spending', 500, v => update('spending', v))} />
               </CSub>
               <CSub title="Healthcare">
                 {/* V20.5: a cost for each person (retire-ui.jsx HealthCosts). The two boxes are for a plan that hasn’t answered yet. */}
@@ -454,20 +457,20 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               <CSub title="Social Security">
                 <CField ex="ssBenefit" field="ssBenefit" label={partner ? 'Your SS / yr (at 67)' : 'SS / yr (at 67)'} value={params.ssBenefit} step={1000} min={0} max={80000} onChange={v => update('ssBenefit', v)} format={v => '$' + v.toLocaleString()} theme={theme}
                   ask={window.cvAskMonthlySS(params, 'ssBenefit', v => update('ssBenefit', v))} hint={window.cvTopUpHint(params, 'ssBenefit')} />
-                <CField field="ssClaimAge" label="You claim SS at" value={params.ssClaimAge} min={62} max={70} onChange={v => update('ssClaimAge', v)} theme={theme} />
+                <CField ex="ssClaimAge" field="ssClaimAge" label="You claim SS at" value={params.ssClaimAge} min={62} max={70} onChange={v => update('ssClaimAge', v)} theme={theme} />
                 {partner && <CField ex="spouseSS" field="spouseSS" label="Partner's SS / yr" value={params.spouseSS} step={1000} min={0} max={80000} onChange={v => update('spouseSS', v)} format={v => '$' + v.toLocaleString()} theme={theme}
                   ask={window.cvAskMonthlySS(params, 'spouseSS', v => update('spouseSS', v))} hint={window.cvTopUpHint(params, 'spouseSS')} />}
-                {partner && <CField field="spouseClaimAge" label="Partner claims at" value={params.spouseClaimAge} min={62} max={70} onChange={v => update('spouseClaimAge', v)} theme={theme} />}
+                {partner && <CField ex="spouseClaimAge" field="spouseClaimAge" label="Partner claims at" value={params.spouseClaimAge} min={62} max={70} onChange={v => update('spouseClaimAge', v)} theme={theme} />}
               </CSub>
               <CSub title="Your pension">
-                <CField field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'pension', v => update('pension', v))} theme={theme} />
-                {params.pension > 0 && <CField field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
+                <CField ex="pension" field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'pension', v => update('pension', v))} theme={theme} />
+                {params.pension > 0 && <CField ex="pensionStartAge" field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
                 {params.pension > 0 && <CToggle field="pensionCOLA" label="Your pension has COLA" value={params.enablePensionCOLA} onChange={v => update('enablePensionCOLA', v)} theme={theme} />}
               </CSub>
               {partner && (
                 <CSub title="Partner's pension">
-                  <CField field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'spousePension', v => update('spousePension', v))} theme={theme} />
-                  {params.spousePension > 0 && <CField field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
+                  <CField ex="spousePension" field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'spousePension', v => update('spousePension', v))} theme={theme} />
+                  {params.spousePension > 0 && <CField ex="spousePensionStartAge" field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
                   {params.spousePension > 0 && <CToggle field="pensionCOLA" label="Partner's pension has COLA" value={params.enableSpousePensionCOLA} onChange={v => update('enableSpousePensionCOLA', v)} theme={theme} />}
                 </CSub>
               )}
@@ -498,7 +501,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               <div style={grid3}>
                 <CSelect field="housingType" label="Own or rent" value={params.housingType} onChange={v => update('housingType', v)} theme={theme}
                   options={[{ v: 'own', label: 'Own your home' }, { v: 'rent', label: 'Rent' }]} />
-                {params.housingType === 'own' && <CField field="mortgagePayment" label="House payment / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
+                {params.housingType === 'own' && <CField ex="mortgagePayment" field="mortgagePayment" label="House payment / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
                 {params.housingType === 'own' && params.mortgagePayment > 0 && <CSelect field="paymentIncludes" label="Does it include property tax and insurance?" value={params.paymentIncludes} onChange={v => update('paymentIncludes', v)} note={noteFor('paymentIncludes')} options={window.CV_PAYMENT_OPTIONS} theme={theme} />}
                 {params.housingType === 'own' && params.mortgagePayment > 0 && <CField ex="mortgageLastAge" field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={lastAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} theme={theme} />}
                 {params.housingType === 'own' && <CField ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={noteFor('propertyTax') || window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} hint={window.cvHousingHint(params)} format={v => '$' + v.toLocaleString()} theme={theme} />}
@@ -527,7 +530,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             {/* ── Chapter 8 · Fine-tuning ── */}
             {chapter === 7 && (<React.Fragment>
               <CSub title="Tax & residence">
-                <CField field="stateTaxRate" label="State tax rate" value={params.stateTaxRate} step={0.5} min={0} max={14}
+                <CField ex="stateTaxRate" field="stateTaxRate" label="State tax rate" value={params.stateTaxRate} step={0.5} min={0} max={14}
                   onChange={v => update('stateTaxRate', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" theme={theme} />
                 <CField field="taxableGainRatio" label="Taxable account gain %" value={params.taxableGainRatio} step={5} min={0} max={100}
                   onChange={v => update('taxableGainRatio', v)} suffix="%" theme={theme} />
