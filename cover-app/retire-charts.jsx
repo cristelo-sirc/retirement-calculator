@@ -1,6 +1,6 @@
 // retire-charts.jsx — Shared, themeable charts for Compass + Cover.
 // Every chart takes a `theme` object so it adopts each concept's palette + type:
-//   { paper, paperWarm, ink, ink70, ink50, rule, sage, sageSoft, amber,
+//   { paper, paperWarm, ink, ink70, ink50, rule, sage, sageInk (small text), sageSoft, amber,
 //     amberSoft, rust, rustSoft, clay, claySoft, display, body, accent }
 //
 // Charts:
@@ -261,7 +261,7 @@ function ScenarioCompareChart({ data, theme: th, labelWidth = 168, baseLabel }) 
               <span style={{ fontFamily: th.display, fontSize: 22, color: th.ink,
                 fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{r.rate}</span>
               {r.id !== 'base' && delta !== 0 && (
-                <span style={{ fontSize: 11.5, fontWeight: 600, color: delta > 0 ? th.sage : th.clay }}>
+                <span style={{ fontSize: 11.5, fontWeight: 600, color: delta > 0 ? th.sageInk : th.clay }}>
                   {delta > 0 ? `+${delta}` : delta}
                 </span>
               )}
@@ -449,11 +449,11 @@ function YearByYearTable({ results, theme: th }) {
                   <td style={tdStyle}>{money(r.taxes, r.inflation)}</td>
                   <td style={tdStyle}>{money(r.payrollTax, r.inflation)}</td>
                   <td style={{ ...tdStyle, color: short ? th.clay : th.ink, fontWeight: short ? 700 : 400 }}>{money(r.unpaid, r.inflation)}</td>
-                  <td style={{ ...tdStyle, color: r.savedBack > 0.5 ? th.sage : th.ink }}>{r.savedBack > 0.5 ? '+' + fmt$(d(r.savedBack, r.inflation)) : '—'}</td>
+                  <td style={{ ...tdStyle, color: r.savedBack > 0.5 ? th.sageInk : th.ink }}>{r.savedBack > 0.5 ? '+' + fmt$(d(r.savedBack, r.inflation)) : '—'}</td>
                   <td style={tdStyle}>{money(r.contributions, r.inflation)}</td>
                   <td style={tdStyle}>{money(r.growth, r.inflation)}</td>
                   <td style={{ ...tdStyle, fontWeight: 600 }}>{fmt$(d(r.endBalance, endFactor(i)))}</td>
-                  <td style={{ ...tdStyle, textAlign: 'center', color: chk.ok || rcPayLeft(r) ? th.sage : th.clay }} title={chk.ok ? 'Money in equals money out (checked in future dollars)' : rcPayLeft(r) ? 'Adds up, with pay left over that isn’t counted as savings' : 'Does not reconcile'}>{chk.ok ? '✓' : rcPayLeft(r) ? '✓*' : '!'}</td>
+                  <td style={{ ...tdStyle, textAlign: 'center', color: !(chk.ok || rcPayLeft(r)) ? th.clay : short ? th.ink : th.sageInk }} title={chk.ok ? 'Money in equals money out (checked in future dollars)' : rcPayLeft(r) ? 'Adds up, with pay left over that isn’t counted as savings' : 'Does not reconcile'}>{chk.ok ? '✓' : rcPayLeft(r) ? '✓*' : '!'}</td>
                 </tr>
               );
             })}

@@ -1170,10 +1170,11 @@
             }
 
             // Check for saved dark mode preference on load
-            if (localStorage.getItem('darkMode') === 'enabled') {
+            // V20.9: a browser that blocks storage throws here, which stopped the rest of this file from loading. No math.
+            try { if (localStorage.getItem('darkMode') === 'enabled') {
                 document.body.classList.add('dark-mode');
                 document.getElementById('darkModeIcon').className = 'ph ph-sun';
-            }
+            } } catch (e) {}
 
             // --- Input Panel Toggle ---
             function toggleInputPanel() {

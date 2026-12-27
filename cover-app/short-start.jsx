@@ -30,7 +30,7 @@
         <div style={labelStyle}>{f.label}{mark && <Tag />}</div>
         {f.help && <div style={{ ...soft, marginTop: 2 }}>{f.help}</div>}
         <window.NumericStepper label={f.label} value={value} onChange={onChange} onSame={onSame} min={f.min} max={f.max} step={f.step} precision={f.precision != null ? f.precision : f.f === 'pct' ? undefined : 0}
-          format={FMT[f.f]} suffix={f.f === 'pct' ? '%' : ''} belowMin={f.low} aboveMax={f.high === 'share' ? 'This box is a share of your pay, not an amount.' : f.high === 'year' ? 'For a yearly payment, divide it by 12.' : undefined} buttonStyle={roundBtn}
+          format={FMT[f.f]} suffix={f.f === 'pct' ? '%' : ''} belowMin={f.low} aboveMax={f.high === 'share' ? 'This box is a share of your pay, not an amount.' : f.high === 'year' ? 'For a yearly payment, divide it by 12.' : f.high === 'rent' ? 'For a yearly rent, divide it by 12.' : undefined} buttonStyle={roundBtn}
           rowStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: `1px solid ${cs.ink}`, padding: '8px 0' }}
           inputStyle={{ width: '100%', minWidth: 0, margin: '0 10px', padding: '3px 4px', border: 'none', borderRadius: 2, textAlign: 'center', fontFamily: cs.display, fontSize: 28, color: mark ? cs.ink50 : cs.ink, fontVariantNumeric: 'tabular-nums', cursor: 'text' }}
           errorStyle={{ marginTop: 7, color: cs.clay, lineHeight: 1.4 }} />
@@ -238,12 +238,12 @@
             {S.STEPS.map((x, i) => {
               const cur = i === step, toGo = plan.left.filter(e => e.step === i).length, done = !cur && (seen.includes(i) || resultsReady) && !toGo && !S.missing(i, params, open).length;
               return <button key={x.name} type="button" onClick={() => leave(i)} aria-current={cur ? 'step' : undefined} style={{ ...plainBtn, display: 'flex', alignItems: 'center', gap: 12, minHeight: 46, padding: '6px 22px', background: cur ? cs.paperWarm : 'transparent', borderLeft: `3px solid ${cur ? cs.ink : 'transparent'}` }}>
-                <span aria-hidden="true" style={{ fontFamily: cs.display, fontSize: 15, width: 16, color: done ? cs.sage : cs.ink50 }}>{done ? '\u2713' : i + 1}</span>
+                <span aria-hidden="true" style={{ fontFamily: cs.display, fontSize: 15, width: 16, color: done ? cs.sageInk : cs.ink50 }}>{done ? '\u2713' : i + 1}</span>
                 <span style={{ fontFamily: cs.display, fontSize: 17.5, lineHeight: 1.2, color: cur ? cs.ink : cs.ink70 }}>{x.title}</span>{done && <span style={srOnly}>, done</span>}</button>;
             })}
             {onEvery && <div style={{ marginTop: 'auto', padding: '22px 25px 0' }}><button type="button" onClick={() => { if (!refused()) onEvery(step); }} style={linkBtn}>See every setting</button>
               <div style={{ ...soft, fontSize: 13 }}>All of it, in eight chapters. Your answers stay as they are.</div></div>}
-            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.8</div>
+            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.9</div>
           </nav>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>{body}{footer}</div>
         </div>
@@ -283,7 +283,7 @@
 
   // ---- after the score ----------------------------------------------------------------------
   const Points = ({ m }) => (
-    <span style={{ flex: '0 0 auto', textAlign: 'right', fontFamily: cs.body, fontSize: 13, color: m === 0 || m == null ? cs.ink70 : m > 0 ? cs.sage : cs.clay, minWidth: 52 }}>
+    <span style={{ flex: '0 0 auto', textAlign: 'right', fontFamily: cs.body, fontSize: 13, color: m === 0 || m == null ? cs.ink70 : m > 0 ? cs.sageInk : cs.clay, minWidth: 52 }}>
       {m == null ? '\u2026' : m === false ? <span>Couldn&rsquo;t<br />work it out</span> : m === 0 ? <span>under<br />1 point</span> : <React.Fragment><strong style={{ display: 'block', fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1 }}>{m > 0 ? '+' : '\u2212'}{Math.abs(m)}</strong>{Math.abs(m) === 1 ? 'point' : 'points'}</React.Fragment>}</span>
   );
   const spoken = (m) => m == null ? '' : m === false ? 'its points couldn\u2019t be worked out' : m === 0 ? 'moves your score less than 1 point' : 'could ' + (m > 0 ? 'add ' : 'take off ') + 'about ' + many(Math.abs(m), 'point');
@@ -389,7 +389,7 @@
     };
     // Working out the whole Results page again takes a moment on a phone, so the button says so before it starts.
     const use = (patch, say) => { if (NE.takeRejection()) return; setBusy(true); setTimeout(() => { window.CompassIO._did = { before: p, marks: plan.marks, after: null, say, score: base }; setParams(q => ({ ...q, ...patch })); onClose(true); }, 40); };
-    const name = '\u201c' + S.title(id, p) + '\u201d', col = (m) => (m > 0 ? cs.sage : cs.clay);
+    const name = '\u201c' + S.title(id, p) + '\u201d', col = (m) => (m > 0 ? cs.sageInk : cs.clay);
     return (
       <div onClick={(e) => { if (e.target === e.currentTarget && !compact) onClose(); }} style={{ position: 'fixed', inset: 0, zIndex: 60, background: compact ? cs.paper : 'rgba(26,24,21,0.45)', display: 'flex', justifyContent: 'center', alignItems: compact ? 'stretch' : 'flex-start', padding: compact ? 0 : '5vh 24px' }}>
         <div ref={root} role="dialog" aria-modal="true" aria-label={S.title(id, p)} onKeyDown={keys} style={{ background: cs.paper, width: '100%', maxWidth: compact ? 'none' : 560, maxHeight: compact ? 'none' : '90vh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: compact ? '10px 20px 32px' : '14px 36px 34px', boxSizing: 'border-box', border: compact ? 'none' : `1px solid ${cs.ink}` }}>

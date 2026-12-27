@@ -285,7 +285,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                     borderLeft: `3px solid ${current ? cvi.ink : 'transparent'}`, cursor: 'pointer',
                     textAlign: 'left', fontFamily: cvi.body }}>
                   <span style={{ fontFamily: cvi.display, fontSize: 13, width: 18, flex: '0 0 auto',
-                    color: done ? cvi.sage : cvi.ink50 }}>{done ? '✓' : String(i + 1).padStart(2, '0')}</span>
+                    color: done ? cvi.sageInk : cvi.ink50 }}>{done ? '✓' : String(i + 1).padStart(2, '0')}</span>
                   <span style={{ fontFamily: cvi.display, fontSize: 16.5,
                     color: current ? cvi.ink : cvi.ink70 }}>{c.title}</span>
                   {toGo > 0 && <span style={{ marginLeft: 'auto', fontSize: 12, color: cvi.clay, whiteSpace: 'nowrap' }}>{toGo} left</span>}
@@ -298,7 +298,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             fontFamily: cvi.body, fontSize: 14, fontWeight: 600, color: cvi.ink, textDecoration: 'underline', textUnderlineOffset: 3 }}>See the short version</button>}
           {/* On-screen version stamp (lives here since fill-mode chrome has no footer tag). */}
           <div style={{ marginTop: onShort ? 0 : 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
-            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.8</div>
+            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.9</div>
         </div>
 
         {/* Chapter content + pinned footer */}
@@ -530,8 +530,8 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             {/* ── Chapter 8 · Fine-tuning ── */}
             {chapter === 7 && (<React.Fragment>
               <CSub title="Tax & residence">
-                <CField ex="stateTaxRate" field="stateTaxRate" label="State tax rate" value={params.stateTaxRate} step={0.5} min={0} max={14}
-                  onChange={v => update('stateTaxRate', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" theme={theme} />
+                <CField ex="stateTaxRate" field="stateTaxRate" label="State tax rate" value={params.stateTaxRate} step={0.5} precision={2} min={0} max={14}
+                  onChange={v => update('stateTaxRate', Math.round(v * 100) / 100)} format={window.cvTaxRate} suffix="%" theme={theme} />
                 <CField field="taxableGainRatio" label="Taxable account gain %" value={params.taxableGainRatio} step={5} min={0} max={100}
                   onChange={v => update('taxableGainRatio', v)} suffix="%" theme={theme} />
                 <CField field="bracketGrowth" label="Tax bracket growth" value={params.bracketGrowth} step={0.1} min={0} max={5}
