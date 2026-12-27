@@ -65,7 +65,7 @@
         pays && pick('paymentIncludes', 'Does that include property tax and home insurance?', 'It often does. Your mortgage statement shows it as escrow.', [['yes', 'Yes, both'], ['no', 'No, I pay them myself']], { need: p.paymentIncludes === 'ask' }),
         pays && age('mortgageLastAge', 'Your age when the house is paid off', '', p.currentAge, lastAge(p), { note: 1 }),
         own && num('propertyTax', 'Property tax and home insurance a year', pays ? 'These go on after the house is paid off.' : '', { max: 60000, step: 100, note: 1, ask: 'home', hint: 'home', need: open('propertyTax') }),
-        !own && num('monthlyRent', 'Rent a month', '', { max: 20000, step: 50, ask: 'rent', need: open('monthlyRent') })
+        !own && num('monthlyRent', 'Rent a month', '', { max: 20000, step: 50, ask: 'rent', high: 'rent', need: open('monthlyRent') })
       ];
     } },
     { name: 'Health', title: 'Health costs', fields: function (p) { return [{ t: 'health', k: 'healthAsk', label: healthLabel(p), need: healthOpen(p) }]; } },
@@ -83,7 +83,7 @@
       };
       return ss(0).concat(p.hasPartner ? ss(1) : [], pension(0), p.hasPartner ? pension(1) : [], [
         pick('q:tax', 'Does your state tax retirement income?', 'No in states without an income tax, like Texas and Florida. Illinois, Pennsylvania, Mississippi and Iowa don\u2019t tax most of it either.', [['no', 'No'], ['yes', 'Yes'], ['unsure', 'Not sure']], { need: !(p.stateTaxRate > 0) && open('q:tax'), q: 1 }),
-        p.stateTaxRate > 0 && pct('stateTaxRate', 'About what share of your income will go to state tax?', 'Once you\u2019ve stopped work. A rough rate is fine: last year\u2019s state tax divided by your income, or less if your state goes easy on retirement income.', 0, 14, 0.5, { precision: 1 })]);
+        p.stateTaxRate > 0 && pct('stateTaxRate', 'About what share of your income will go to state tax?', 'Once you\u2019ve stopped work. A rough rate is fine: last year\u2019s state tax divided by your income, or less if your state goes easy on retirement income.', 0, 14, 0.5, { precision: 2 })]);
     } }];
   // The statement counts on work right up to 67. Someone who stops well before that gets a smaller check than it says.
   function early(p, i) {

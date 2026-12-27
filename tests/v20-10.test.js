@@ -56,7 +56,7 @@ test('V20.10: when the page shows that score at the top, the later checks skip i
 });
 test('V20.10: each change is the one computeMoves tests: same words, same first score', async () => {
   let ss = 0;
-  for (const p of couples(8, 3)) {
+  for (const p of couples(7, 3).concat(GAP)) {     // GAP: a partner with no pay, whose date moves too (V20.9)
     const cm = ME.computeMoves(p, (await score(p)).score).moves, mine = T.changes(p);
     assert.deepEqual(plain(mine.map(x => x.id)), plain(cm.map(m => m.id)));
     for (const m of cm) {

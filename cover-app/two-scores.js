@@ -22,9 +22,9 @@
     var out = [], k = function (n) { return '$' + Math.round(n / 1000) + 'k'; }, m = ME();
     var at = Math.min(80, p.retireAge + 2), yrs = at - p.retireAge;
     if (yrs > 0) {
-      var later = norm(Object.assign({}, p, m.retirePatch ? m.retirePatch(p, at) : { retireAge: at }));
+      var later = norm(Object.assign({}, p, m.retirePatch(p, at)));
       out.push({ id: 'delay', title: 'Delay retirement ' + yrs + (yrs === 1 ? ' year' : ' years'), patch: { retireAge: at }, plan: later,
-        detail: 'Retire at ' + at + ' instead of ' + p.retireAge + (later.spouseRetireAge !== p.spouseRetireAge ? '; your partner’s date moves too' : '') +
+        detail: 'Retire at ' + at + ' instead of ' + p.retireAge + (later.spouseRetireAge !== p.spouseRetireAge ? ', and your partner at ' + later.spouseRetireAge : '') +
           (later.endAge !== p.endAge ? ' (also extends the plan to age ' + m.planEndAge(later) + ')' : '') });
     }
     var cut = Math.round((p.spending || 0) * 0.9 / 1000) * 1000;
@@ -80,7 +80,7 @@
     if (r.done < r.of) return r;
     r.moves = rank(got, Math.min(first.score, r.second.score)); r.held = got.filter(gains).length > r.moves.length;
     if (opts.all && r.moves.length > 1) {
-      var together = r.moves.reduce(function (q, m) { return Object.assign(q, m.id === 'delay' && ME().retirePatch ? ME().retirePatch(p, m.patch.retireAge) : m.patch); }, Object.assign({}, p)), y = pair(api.normOf(together));
+      var together = r.moves.reduce(function (q, m) { return Object.assign(q, m.id === 'delay' ? ME().retirePatch(p, m.patch.retireAge) : m.patch); }, Object.assign({}, p)), y = pair(api.normOf(together));
       if (y && !y.failed) r.all = { both: y.both, second: y.second, d1: y.both.score - first.score, d2: y.second.score - r.second.score };
       else if (y) r.all = false;
     }
