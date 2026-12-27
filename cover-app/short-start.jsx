@@ -395,7 +395,7 @@
       if (e.shiftKey ? document.activeElement === a || !root.current.contains(document.activeElement) || document.activeElement.tagName === 'H1' : document.activeElement === z) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
     };
     // Working out the whole Results page again takes a moment on a phone, so the button says so before it starts.
-    const use = (patch, say) => { if (NE.takeRejection()) return; setBusy(true); setTimeout(() => { window.CompassIO._did = { before: p, marks: plan.marks, after: null, say, score: base }; setParams(q => ({ ...q, ...patch })); onClose(true); }, 40); };
+    const use = (patch, say) => { if (NE.takeRejection()) return; setBusy(true); setTimeout(() => { window.CompassIO._did = { before: p, marks: plan.marks, after: null, say, score: base, second: two && two.second }; setParams(q => ({ ...q, ...patch })); onClose(true); }, 40); };
     const name = '\u201c' + S.title(id, p) + '\u201d', col = (m) => (m > 0 ? cs.sageInk : cs.clay);
     return (
       <div onClick={(e) => { if (e.target === e.currentTarget && !compact) onClose(); }} style={{ position: 'fixed', inset: 0, zIndex: 60, background: compact ? cs.paper : 'rgba(26,24,21,0.45)', display: 'flex', justifyContent: 'center', alignItems: compact ? 'stretch' : 'flex-start', padding: compact ? 0 : '5vh 24px' }}>
@@ -424,19 +424,20 @@
   }
 
   // Under the score: what the last change did to it, with a way back. Kept in memory only, and only while it is still true.
-  function DidNote({ params, setParams, results, compact }) {
+  function DidNote({ params, setParams, results, compact, two }) {
     const plan = useContext(window.CvPlan), io = window.CompassIO, json = JSON.stringify(params), sample = plan.isSample;
     if (io._did && io._did.after === null && JSON.stringify(io._did.before) !== json) io._did.after = json;                         // the change has landed
-    if (!sample && io._seen && io._seen.json !== json && !(io._did && io._did.after === json)) io._did = { before: io._seen.params, marks: io._seen.marks, after: json, say: 'You changed your numbers.', score: io._seen.score };
-    if (!sample) io._seen = { json, params, marks: plan.marks, score: results.successRate };
+    if (!sample && io._seen && io._seen.json !== json && !(io._did && io._did.after === json)) io._did = { before: io._seen.params, marks: io._seen.marks, after: json, say: 'You changed your numbers.', score: io._seen.score, second: io._seen.second };
+    if (!sample) io._seen = { json, params, marks: plan.marks, score: results.successRate, second: two && two.second };
     if (io._did && io._did.after === json && !io._did.landed) io._did.landed = plan.marks || [];      // what was answered by the time this was in the plan
     const did = !sample && io._did && io._did.after === json ? io._did : null; if (!did) return null;
-    const a = did.score, b = results.successRate, yours = window.cvPair && window.cvPair(params) && window.cvPair(io._did.before) ? 'Your score together' : 'Your score';      // V20.10
+    const a = did.score, b = results.successRate, yours = window.cvPair && window.cvPair(params) && window.cvPair(io._did.before) ? 'Your score together' : 'Your score', was = did.second, is = two && two.second;      // V20.10: and the second score, once it's known
     return (
       <div data-did="" role="status" style={{ ...text, fontSize: compact ? 14.5 : 15, lineHeight: 1.5, background: cs.paperWarm, border: `1px solid ${cs.rule}`, padding: '10px 14px 4px', margin: compact ? '0 0 16px' : '18px auto 0', maxWidth: compact ? 'none' : 460, textAlign: 'center' }}>
         {did.say} {a === b ? yours + ' is still ' + b + '.' : <React.Fragment>{yours} went from {a} to <strong>{b}</strong>.</React.Fragment>}
+        {was && is && was.who === is.who ? ' ' + window.TwoScores.label(is) + ': ' + (was.score === is.score ? 'still ' + is.score + '.' : was.score + ' to ' + is.score + '.') : ''}
         <div><button type="button" onClick={() => {
-          io._did = { before: params, marks: plan.marks, after: JSON.stringify(did.before), say: did.back ? 'It\u2019s back in.' : 'That\u2019s undone.', score: b, back: !did.back }; io._seen = null;
+          io._did = { before: params, marks: plan.marks, after: JSON.stringify(did.before), say: did.back ? 'It\u2019s back in.' : 'That\u2019s undone.', score: b, second: is, back: !did.back }; io._seen = null;
           // Whatever was answered since stays answered.
           io._restore = { marks: did.marks && plan.marks ? did.marks.concat(plan.marks.filter(k => !did.landed.includes(k) && !did.marks.includes(k))) : did.marks }; window.cvFocus(document.querySelector('[data-score]')); setParams(did.before); }} style={linkBtn}>{did.back ? 'Put it back' : 'Undo'}</button></div>
       </div>
