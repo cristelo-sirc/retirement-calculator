@@ -31,7 +31,7 @@ test('V20.9 Try Changes: an old plan\u2019s figure is never shown as something b
   const two = { ...mine, hasPartner: true, spouseAge: 55 }, k2 = UI.cvTriedKeep({ spouseClaimAge: 70 }, norm(two));
   assert.deepEqual(now(k2, norm(two)), { spouseClaimAge: 70 }); assert.deepEqual(now(k2, norm({ ...two, spouseAge: 56 })), {}); assert.deepEqual(now(k2, norm(mine)), {});
   assert.deepEqual(now(UI.cvTriedKeep({ retireAge: 70 }, norm({})), norm({ salary: 90000 })), {}, 'tried on the sample, which this no longer is');
-  assert.deepEqual(plain(Object.keys(kept)), ['on', 'from', 'set', 'held']); assert.deepEqual(plain(Object.keys(kept.set)), ['retireAge', 'spending'], 'only the dials, never a copy of the plan');
+  assert.deepEqual(plain(Object.keys(kept)), ['on', 'from', 'set', 'held', 'card']); assert.deepEqual(plain(Object.keys(kept.set)), ['retireAge', 'spending'], 'only the dials, never a copy of the plan');
 });
 test('V20.9 Try Changes: a dial dropped because the plan changed is gone for good', () => {
   const p = norm(mine), kept = UI.cvTriedKeep({ retireAge: 70, spending: 60000 }, p), at63 = norm({ ...mine, retireAge: 63 }), pruned = UI.cvTriedPrune(kept, at63);
@@ -40,9 +40,10 @@ test('V20.9 Try Changes: a dial dropped because the plan changed is gone for goo
   assert.equal(UI.cvTriedPrune(kept, norm({ ...mine, currentAge: 50 })), null, 'someone else');
 });
 test('V20.9 Try Changes: "already trying" is said only while both the card\u2019s change and an earlier one are on', () => {
-  const p = norm(mine), held = (set, was) => plain((UI.cvTriedKeep(set, p, was) || { held: null }).held);
-  assert.deepEqual(held({ spending: 65000, retireAge: 68 }, ['spending']), ['spending']); assert.deepEqual(held({ retireAge: 68 }, ['spending']), [], 'the earlier one put back');
-  assert.deepEqual(held({ spending: 65000 }, ['spending']), [], 'the card\u2019s put back'); assert.equal(held({}, ['spending']), null); assert.deepEqual(held({ spending: 1 }), [], 'after Reset all, a new dial');
+  const p = norm(mine), at = { on: 'x', set: { spending: 65000, retireAge: 68 }, held: ['spending'], card: ['retireAge'] }, said = (set, was = at) => { const k = UI.cvTriedKeep(set, p, was); return !!(k && k.held.length && k.card.length); };
+  assert.ok(said({ spending: 65000, retireAge: 68 })); assert.ok(said({ spending: 65000, retireAge: 68, ssClaimAge: 69 }), 'a third dial changes nothing');
+  assert.ok(!said({ retireAge: 68 }), 'the earlier one put back'); assert.ok(!said({ spending: 61000, retireAge: 68 }), 'or typed again');
+  assert.ok(!said({ spending: 65000, ssClaimAge: 69 }), 'the card\u2019s put back, another moved'); assert.ok(!said({})); assert.ok(!said({ spending: 1 }, null), 'after Reset all, a new dial');
 });
 test('V20.9 Try Changes: the app shell holds it in memory, and a file or a new plan clears it', () => {
   const page = read('index.html');
