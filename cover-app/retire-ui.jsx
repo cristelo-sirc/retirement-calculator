@@ -157,13 +157,14 @@ window.cvFocus = cvFocus;
 function BoxAsk({ ask }) {
   const plan = React.useContext(CvPlan);
   if (!ask || (plan && window.PlanRefresh.isKept(plan.kept, ask.key, ask.value))) return null;
+  if (ask.type && plan && (plan.isSample || plan.isExample(ask.key))) return null;      // V20.8: not about an amount nobody has given yet
   return (
     <div role="note" style={{ marginTop: 8, borderLeft: '2px solid #9c4b3e', paddingLeft: 9, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13, lineHeight: 1.45, color: '#1a1815' }}>
       {ask.text}
-      <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); ask.apply(); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: '0 14px', cursor: 'pointer',
+      <button type="button" onClick={(e) => { const box = e.currentTarget.closest('[data-box]'); if (ask.type) { box.querySelector('input').focus(); return; } cvFocus(box); ask.apply(); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: '0 14px', cursor: 'pointer',
         border: '1px solid #1a1815', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}>{ask.button}</button>
       {plan && plan.keep && <button type="button" onClick={(e) => { cvFocus(e.currentTarget.closest('[data-box]')); plan.keep(ask.key, ask.value); }} style={{ display: 'block', marginTop: 6, minHeight: 44, padding: 0, cursor: 'pointer',
-        border: 'none', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>No, that&rsquo;s the {ask.period || 'yearly'} amount</button>}
+        border: 'none', background: 'transparent', color: '#1a1815', fontFamily: 'inherit', fontSize: 13, textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}>{ask.right || 'No, that\u2019s the ' + (ask.period || 'yearly') + ' amount'}</button>}
     </div>
   );
 }
@@ -206,13 +207,23 @@ function cvAskMonthlySS(params, key, set) {
 }
 // V20.4: the same question for a pension box.
 function cvAskMonthlyPension(params, key, set) {
-  const n = window.PlanRefresh.monthlyPensionNote(params[key]);
+  const n = window.PlanRefresh.monthlyPensionNote(params[key], params, key);
   return n ? { key, value: params[key], text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
 }
 // V20.6: the same question the other way round, for the monthly rent box.
 function cvAskYearlyRent(params, set) {
   const n = window.PlanRefresh.yearlyRentNote(params.monthlyRent);
   return n ? { key: 'monthlyRent', value: params.monthlyRent, text: n.text, period: 'monthly', button: 'Yes, use $' + n.monthly.toLocaleString('en-US') + ' a month', apply: () => set(n.monthly) } : null;
+}
+// V20.8: for the monthly house payment box.
+function cvAskYearlyPayment(params, set) {
+  const n = window.PlanRefresh.yearlyPaymentNote(params);
+  return n ? { key: 'mortgagePayment', value: params.mortgagePayment, text: n.text, period: 'monthly', button: 'Yes, use $' + n.monthly.toLocaleString('en-US') + ' a month', apply: () => set(n.monthly) } : null;
+}
+// V20.8: $0 of tax and insurance on a home with no house payment. There is no amount to offer, so `type` puts the cursor in the box instead.
+function cvAskZeroHome(params) {
+  const n = window.PlanRefresh.zeroHomeCostNote(params);
+  return n ? { key: 'propertyTax', value: params.propertyTax, text: n.text, type: true, button: 'Enter my yearly cost', right: 'Yes, it\u2019s $0' } : null;
 }
 // V20.4: under the tax and insurance box, how the house payment was split, or that this comes on top of it.
 function cvHousingHint(p) {
@@ -224,11 +235,12 @@ function cvHousingHint(p) {
   return 'Of your ' + usd(p.mortgagePayment) + ' payment, about ' + usd(loan) + ' is the loan, which ends at ' + p.mortgageLastAge + '. The other ' + usd(p.mortgagePayment - loan) + ' goes on.';
 }
 // V20.7: and for a year's everyday spending or pay (from = the smallest amount worth asking about).
+function cvAskMonthlyPay(params, key, set) { return cvAskMonthlyYear(params, key, window.PlanRefresh.PAY_MONTHLY_MIN, set); }      // V20.8
 function cvAskMonthlyYear(params, key, from, set) {
   const n = window.PlanRefresh.monthlyYearNote(params[key], from);
   return n ? { key, value: params[key], text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
 }
-Object.assign(window, { cvAskMonthlyPension, cvAskYearlyRent, cvAskMonthlyYear, cvHousingHint });
+Object.assign(window, { cvAskMonthlyPension, cvAskYearlyRent, cvAskYearlyPayment, cvAskZeroHome, cvAskMonthlyYear, cvAskMonthlyPay, cvHousingHint });
 // V20.4 (Cris, 2026-12-25): under the after-65 health box: what the example stands for, one tap for a Medigap supplement, and how to
 // adjust it for the care someone expects. Reading it is optional; it adds no question. Both layouts.
 function HealthNeeds({ value, onUse }) {

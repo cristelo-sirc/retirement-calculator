@@ -92,7 +92,7 @@ const CVU_STEPS = {
 // ---------------------------------------------------------------------------
 // One field. Pre-filled, grey until touched, select-all on focus.
 // ---------------------------------------------------------------------------
-function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
+function CvuField({ name, raw, check, onChange, onBlur, isMobile, params }) {
   const meta = CVU_FIELDS[name];
   const money = meta.kind === 'money';
   const status = check ? check.status : 'unchanged';
@@ -140,7 +140,11 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
         <window.BoxAsk ask={window.cvAskMonthlySS({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
       )}
       {(name === 'pension' || name === 'spousePension') && status === 'changed' && !inBox && (
-        <window.BoxAsk ask={window.cvAskMonthlyPension({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
+        <window.BoxAsk ask={window.cvAskMonthlyPension({ ...params, [name]: check.value }, name, (v) => onChange(name, String(v)))} />
+      )}
+      {/* V20.8: and a month's pay */}
+      {(name === 'salary' || name === 'spouseSalary') && status === 'changed' && !inBox && (
+        <window.BoxAsk ask={window.cvAskMonthlyPay({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
       )}
     </div>
   );
@@ -301,7 +305,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
         <div style={{ borderTop: `1px solid ${cvu.ink}` }}>
           {step.fields.map(f => (
             <CvuField key={f} name={f} raw={raw[f]} check={checkOf(f)}
-              onChange={onChange} onBlur={onBlur} isMobile={isMobile} />
+              onChange={onChange} onBlur={onBlur} isMobile={isMobile} params={params} />
           ))}
         </div>
         <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>

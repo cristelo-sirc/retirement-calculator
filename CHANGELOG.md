@@ -1,5 +1,24 @@
 # Change log
 
+## 20.8.0 &mdash; not released yet
+
+Four typing mistakes that could skew a score with nothing said now get a question. No plan&rsquo;s score changes, and a plan with ordinary numbers is asked nothing new.
+
+- **A home with no house payment and $0 a year for property tax and insurance.** Compass asks whether it&rsquo;s really $0: under the box, on Results for saved plans, and before Next on the short path. &ldquo;Yes, it&rsquo;s $0&rdquo; settles it. The $0 a new plan starts with is our example, and is listed as one, not questioned. On the short path, &ldquo;They&rsquo;re right for me&rdquo; no longer accepts that $0 along with the other examples.
+- **A year&rsquo;s house payment in the monthly box.** From $5,000 up, the same question as for rent: one tap uses a twelfth of it, one says the monthly amount is right. The box stops at $20,000, so a larger yearly payment is refused as before, and now says to divide it by 12.
+- **A month&rsquo;s pay in the yearly box.** The short path already asked, for amounts from $200 to $9,999. The eight chapters, Results and Update my numbers now ask too, for each partner.
+- **A large monthly pension in the yearly box.** The question used to stop at $5,500. Above that, up to $16,666 (twelve times more is past the box&rsquo;s limit), it is asked only when the plan shows a career that pays a pension that size: health cover from the military or a teacher or government career, a job outside Social Security, or no Social Security of their own. Except for the military, it is not asked when twelve times the amount would be more than that person&rsquo;s pay.
+
+**Why the pension question isn&rsquo;t simply asked up to a higher amount:** the amount alone can&rsquo;t tell. About 3 in 10 people with a pension really get $5,500 to $16,666 a year (Social Security Administration, Income of the Population 55 or Older, 2014, table 6.A1), and every one of them would be asked. With the rule above the most it could reach is about 1 in 10, those with a small government pension, and only if their plan also shows one of the signs and enough pay.
+
+**Once is enough.** An answer is remembered as before. For a house payment, pay, and a pension above $5,500, it also covers amounts within a quarter of the one confirmed, so a raise or a tap on + doesn&rsquo;t bring the question back. Loading a file or starting a new plan does.
+
+**Known limits:** a large monthly pension in a plan with none of those signs still gets no question. Neither does a month&rsquo;s pay of $10,000 or more, or a yearly house payment under $5,000. A real monthly house payment of $5,000 or more is asked about once.
+
+**Under the hood:** `engine.js` and the scoring are unchanged.
+
+**Tests:** 16 new checks.
+
 ## 20.7.0 &mdash; 2026-12-27
 
 A shorter start. A new plan is five short steps instead of eight chapters: 19 questions for one person and about 30 for two. After the score, Compass offers the details it skipped, each with the points it would move your own score, and lists every number it filled in for you. No saved plan changes score.

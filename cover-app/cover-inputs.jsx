@@ -298,7 +298,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             fontFamily: cvi.body, fontSize: 14, fontWeight: 600, color: cvi.ink, textDecoration: 'underline', textUnderlineOffset: 3 }}>See the short version</button>}
           {/* On-screen version stamp (lives here since fill-mode chrome has no footer tag). */}
           <div style={{ marginTop: onShort ? 0 : 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
-            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.7</div>
+            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.8</div>
         </div>
 
         {/* Chapter content + pinned footer */}
@@ -392,7 +392,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             {/* ── Chapter 3 · Salary & contributions ── */}
             {chapter === 2 && (<React.Fragment>
               <CSub title="You">
-                <CField ex="salary" field="salary" label={partner ? 'Your salary' : 'Salary'} value={params.salary} step={5000} min={0} max={1000000} onChange={v => update('salary', v)} note={!(params.salary > 0) ? noteFor('retireAge') : undefined} format={money} theme={theme} />
+                <CField ex="salary" field="salary" label={partner ? 'Your salary' : 'Salary'} value={params.salary} step={5000} min={0} max={1000000} onChange={v => update('salary', v)} ask={window.cvAskMonthlyPay(params, 'salary', v => update('salary', v))} note={!(params.salary > 0) ? noteFor('retireAge') : undefined} format={money} theme={theme} />
                 {params.salary > 0 && <CToggle field="jobNoSS" label="This job doesn't pay into Social Security" value={params.jobNoSS} onChange={v => update('jobNoSS', v)} theme={theme} />}
                 <CField field="salaryGrowth" label={partner ? 'Your expected annual pay increase' : 'Expected annual pay increase'} value={params.salaryGrowth} step={0.1} min={0} max={10} onChange={v => update('salaryGrowth', Math.round(v * 10) / 10)} suffix="%" theme={theme} />
                 <CField ex="savingsRate" field="savingsRate" label="Your contribution rate" value={params.savingsRate} min={0} max={60} precision={2} onChange={v => update('savingsRate', v)} suffix="%" theme={theme} />
@@ -410,7 +410,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               </CSub>
               {partner && (
                 <CSub title="Your partner">
-                  <CField ex="spouseSalary" field="spouseSalary" label="Partner's salary" value={params.spouseSalary} step={5000} min={0} max={1000000} onChange={v => update('spouseSalary', v)} note={!(params.spouseSalary > 0) ? noteFor('spouseRetireAge') : undefined} format={money} theme={theme} />
+                  <CField ex="spouseSalary" field="spouseSalary" label="Partner's salary" value={params.spouseSalary} step={5000} min={0} max={1000000} onChange={v => update('spouseSalary', v)} ask={window.cvAskMonthlyPay(params, 'spouseSalary', v => update('spouseSalary', v))} note={!(params.spouseSalary > 0) ? noteFor('spouseRetireAge') : undefined} format={money} theme={theme} />
                   {params.spouseSalary > 0 && <CToggle field="jobNoSS" label="Partner's job doesn't pay into Social Security" value={params.spouseJobNoSS} onChange={v => update('spouseJobNoSS', v)} theme={theme} />}
                   <CField field="spouseSalaryGrowth" label="Partner's expected annual pay increase" value={params.spouseSalaryGrowth} step={0.1} min={0} max={10} onChange={v => update('spouseSalaryGrowth', Math.round(v * 10) / 10)} suffix="%" theme={theme} />
                   <CField ex="spouseSavingsRate" field="spouseSavingsRate" label="Partner's contribution rate" value={params.spouseSavingsRate} min={0} max={60} precision={2} onChange={v => update('spouseSavingsRate', v)} suffix="%" theme={theme} />
@@ -501,10 +501,10 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               <div style={grid3}>
                 <CSelect field="housingType" label="Own or rent" value={params.housingType} onChange={v => update('housingType', v)} theme={theme}
                   options={[{ v: 'own', label: 'Own your home' }, { v: 'rent', label: 'Rent' }]} />
-                {params.housingType === 'own' && <CField ex="mortgagePayment" field="mortgagePayment" label="House payment / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} format={v => '$' + v.toLocaleString()} theme={theme} />}
+                {params.housingType === 'own' && <CField ex="mortgagePayment" field="mortgagePayment" label="House payment / mo" value={params.mortgagePayment} step={250} min={0} max={20000} onChange={v => update('mortgagePayment', v)} aboveMax="For a yearly payment, divide it by 12." ask={window.cvAskYearlyPayment(params, v => update('mortgagePayment', v))} format={v => '$' + v.toLocaleString()} theme={theme} />}
                 {params.housingType === 'own' && params.mortgagePayment > 0 && <CSelect field="paymentIncludes" label="Does it include property tax and insurance?" value={params.paymentIncludes} onChange={v => update('paymentIncludes', v)} note={noteFor('paymentIncludes')} options={window.CV_PAYMENT_OPTIONS} theme={theme} />}
                 {params.housingType === 'own' && params.mortgagePayment > 0 && <CField ex="mortgageLastAge" field="mortgageLastAge" label="Mortgage paid off at" value={params.mortgageLastAge} min={params.currentAge} max={lastAge} onChange={v => update('mortgageLastAge', v)} note={noteFor('mortgageLastAge')} theme={theme} />}
-                {params.housingType === 'own' && <CField ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={noteFor('propertyTax') || window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} hint={window.cvHousingHint(params)} format={v => '$' + v.toLocaleString()} theme={theme} />}
+                {params.housingType === 'own' && <CField ex="propertyTax" field="propertyTax" label="Tax + home insurance / yr" value={params.propertyTax} step={500} min={0} max={60000} onChange={v => update('propertyTax', v)} note={noteFor('propertyTax') || window.PlanRefresh.homeCostNote(params.propertyTax) || undefined} hint={window.cvHousingHint(params)} ask={window.cvAskZeroHome(params)} format={v => '$' + v.toLocaleString()} theme={theme} />}
                 {params.housingType === 'rent' && <CField ex="monthlyRent" field="monthlyRent" label="Rent / mo" value={params.monthlyRent} step={250} min={0} max={20000} onChange={v => update('monthlyRent', v)} format={v => '$' + v.toLocaleString()} aboveMax="For a yearly rent, divide it by 12."
                   ask={window.cvAskYearlyRent(params, v => update('monthlyRent', v))} theme={theme} />}
               </div>
