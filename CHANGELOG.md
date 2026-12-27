@@ -1,6 +1,6 @@
 # Change log
 
-## 20.10.0 &mdash; not released
+## 20.10.0 &mdash; 2026-12-27
 
 A couple now sees two scores on Results: one for the two of you together, and right under it one for the one who would be left. No plan&rsquo;s first score changes. A page for one person looks and works as before.
 

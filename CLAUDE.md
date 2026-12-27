@@ -5,13 +5,12 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.9 &mdash; released 2026-12-27 (Cris: "Ship it"). 20.10 is built on branch `v20.10` and **not released**: it waits for Cris's "ship it".
-**V20.10 (2026-12-27):** a couple's second score at the top of Results, and changes ranked by both (see the V20.10 contract). Look picked by Cris: "One big score" (mockup: https://claude.ai/artifact/RFLZFvw3NQMaGMZWbbve2K).
-When he says "ship it": date CHANGELOG 20.10.0 and README, change these lines, open the pull request, merge, check the live site. Rollback = V20.9 (main `2a8b899`). Never merge `v20.10-preview`.
-**Resume point (2026-12-27):** V20.9 is live: nine small fixes (see the V20.9 contract). No score changed. Four independent reviewers in two rounds; two last small lines were tested, not reviewed again.
-Rollback = V20.8 (main `e2e9314`).
-Not checked: Cris's own iPhone, Safari's engine, his own plan. Next, none of it approved: the "Known limits" lines in CHANGELOG 20.9.0, 20.8.0 and 20.7.0. Never merge
-`v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Current Version:** 20.10 &mdash; released 2026-12-27 (Cris: "Ship it")
+**Resume point (2026-12-27):** V20.10 is live: a couple's second score at the top of Results, and changes ranked by both (see the V20.10 contract). Look picked by Cris: "One big score" (mockup: https://claude.ai/artifact/RFLZFvw3NQMaGMZWbbve2K).
+No plan's first score changed. Five independent reviewers in two rounds; the fixes after the second were tested, not reviewed again. Rollback = V20.9 (main `2a8b899`).
+Not checked: Cris's own iPhone, Safari's engine, his own plan. Next, none of it approved: the "Known limits" lines in CHANGELOG 20.10.0, 20.9.0, 20.8.0 and 20.7.0. Never merge
+`v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-27):** V20.9, nine small fixes. No score changed. Rollback = V20.8 (main `e2e9314`).
 **Released before that (2026-12-27):** V20.8, a question for four typing mistakes that could skew a score with nothing said. No score changed. Rollback = V20.7 (main `4c887a2`).
 **Released before that (2026-12-27):** V20.7, the shorter start: new plans open five short steps, then a score, then optional details ranked by points; saved plans keep the eight chapters and can
 switch (mockup: https://claude.ai/artifact/MdXMUbSor3fED3CtF71uUJ). No saved plan's score changed. Rollback = V20.6 (main `234d952`).
@@ -444,7 +443,7 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
-### V20.10 contract (not released)
+### V20.10 contract (2026-12-27)
 
 - **Rules and words** are in `cover-app/two-scores.js` (plain JS, tested in node); the screens in `two-scores.jsx`, one set for both layouts. The math is `scoreAsync` and `survivorAsync`: neither file scores anything.
 - **The second score is `survivorCases`' harder case** by the unrounded rate, first on a tie: the figure `extrasAsync` has in `whatIf.survivor`. `noSurvivor` skips it there when the page has it already.
