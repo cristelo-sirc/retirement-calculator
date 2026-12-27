@@ -45,7 +45,7 @@ test('V20.8 home: our own $0 is never questioned, on Results or under the box', 
   const ask = BOX.cvAskZeroHome(norm({ propertyTax: 0 }));
   shared = { kept: {}, keep() {}, isSample: true, isExample: () => false }; assert.equal(BOX.BoxAsk({ ask }), null);
   shared = { kept: {}, keep() {}, isSample: false, isExample: () => true }; assert.equal(BOX.BoxAsk({ ask }), null);
-  shared = { kept: {}, keep() {}, ...mine }; assert.match(words(BOX.BoxAsk({ ask })), /Is yours really \$0 a year\?Enter my yearly costYes, it\u2019s \$0$/);
+  shared = { kept: {}, keep() {}, ...mine }; assert.match(words(BOX.BoxAsk({ ask })), /Is it really \$0 a year\?Enter my yearly costYes, it\u2019s \$0$/);
   shared = { kept: { propertyTax: 0 }, keep() {}, ...mine }; assert.equal(BOX.BoxAsk({ ask }), null);
 });
 test('V20.8 home: the first button puts the cursor in the box and changes nothing', () => {
@@ -54,7 +54,7 @@ test('V20.8 home: the first button puts the cursor in the box and changes nothin
   first.props.onClick({ currentTarget: { closest: () => ({ querySelector: (q) => ({ focus() { went = q; } }) }) } }); assert.equal(went, 'input');
 });
 test('V20.8 home: saying $0 is right about our example makes it theirs', () => {
-  assert.match(read('index.html'), /storeOrDrop\(KEPT_KEY, next\); if \(examples\.some\(x => x\.key === k\)\) plan\.confirm\(k\); \}/);
+  assert.match(read('index.html'), /storeOrDrop\(KEPT_KEY, next\); lastKept\.current = keptText\(\); if \(examples\.some\(x => x\.key === k\)\) plan\.confirm\(k\); \}/);
 });
 
 // ---- 2. Large pensions ---------------------------------------------------------------------------------------
@@ -87,7 +87,8 @@ test('V20.8 pension: up to $5,500 nothing changed, and the box reads the whole p
   for (const v of [200, 1100, 5500]) assert.equal(PR.monthlyPensionNote(v).yearly, v * 12); for (const v of [0, 199, 5501]) assert.equal(PR.monthlyPensionNote(v), null);
   let got = null; const ask = BOX.cvAskMonthlyPension(norm({ salary: 90000, jobNoSS: true, pension: 7000 }), 'pension', v => { got = v; });
   assert.equal(ask.button, 'Yes, use $84,000 a year'); ask.apply(); assert.equal(got, 84000);
-  assert.match(read('cover-app', 'cover-update.jsx'), /cvAskMonthlyPension\(\{ \.\.\.params, \[name\]: check\.value \}, name,/, 'Update my numbers passes the other answers too');
+  const up = read('cover-app', 'cover-update.jsx'); assert.match(up, /cvAskMonthlyPension\(params, name,/); assert.match(up, /isMobile=\{isMobile\} params=\{now\} \/>/, 'Update my numbers passes the other answers too');
+  assert.match(up, /if \(c\.status === 'changed'\) now\[f\] = c\.value;/, 'the ones just typed included');
 });
 
 // ---- 3. A year's house payment in the monthly box ------------------------------------------------------------
@@ -137,4 +138,44 @@ test('V20.8: asking changes nothing in the plan', () => {
   for (const o of [{ propertyTax: 0 }, { ...owner, salary: 7500 }, { ...owner, mortgagePayment: 18000 }, { ...owner, salary: 90000, jobNoSS: true, pension: 7000 }]) {
     const p = Object.freeze(norm(o)), before = JSON.stringify(p); PR.openConflicts(p, {}, mine); BOX.cvAskZeroHome(p); BOX.cvAskYearlyPayment(p); BOX.cvAskMonthlyPay(p, 'salary'); BOX.cvAskMonthlyPension(p, 'pension'); assert.equal(JSON.stringify(p), before);
   }
+});
+
+test('V20.8: an amount set by "Yes" is never questioned in turn', () => {
+  // Found in review: $1,200 a month became $14,400, which looked like a month's pension again, and a second Yes stored $172,800.
+  const military = { ...owner, salary: 90000, retireAge: 60, healthEach: true, healthPlan: 'military' };
+  const run = (o, key, make) => { let p = norm(o), kept = {}, taps = 0, ask;
+    const plan = { ...mine, keep: (k, v) => { kept = { ...kept, [k]: v }; } };
+    while ((ask = make(p, (v) => { p = norm({ ...p, [key]: v }); })) && !PR.isKept(kept, ask.key, ask.value)) { if (++taps > 2) break; BOX.cvUseAmount(plan, ask); }
+    return { taps, value: p[key], left: PR.openConflicts(p, kept, plan).map(c => c.field).filter(f => f === key).length }; };
+  for (let v = 200; v <= 5500; v += 100) assert.deepEqual(run({ ...military, pension: v }, 'pension', (p, set) => BOX.cvAskMonthlyPension(p, 'pension', set)), { taps: 1, value: v * 12, left: 0 });
+  for (let v = 200; v < 10000; v += 100) assert.deepEqual(run({ ...owner, salary: v }, 'salary', (p, set) => BOX.cvAskMonthlyPay(p, 'salary', set)), { taps: 1, value: v * 12, left: 0 });
+  for (let v = 5000; v <= 20000; v += 500) assert.deepEqual(run({ ...owner, paymentIncludes: 'no', mortgagePayment: v }, 'mortgagePayment', BOX.cvAskYearlyPayment), { taps: 1, value: Math.round(v / 12), left: 0 });
+  for (let v = 200; v <= 5500; v += 100) assert.equal(run({ ...owner, ssBenefit: v }, 'ssBenefit', (p, set) => BOX.cvAskMonthlySS(p, 'ssBenefit', set)).taps, 1);
+  // Both places with a Yes button use it.
+  let used = 0; shared = { kept: {}, keep: () => { used++; }, ...mine };
+  BOX.BoxAsk({ ask: BOX.cvAskMonthlyPay(norm({ ...owner, salary: 800 }), 'salary', () => { used += 10; }) }).kids.find(k => k && k.type === 'button').props.onClick({ currentTarget: { closest: () => null } }); assert.equal(used, 11);
+  assert.match(read('cover-app', 'short-start.jsx'), /window\.cvUseAmount\(plan, first\.asking\); \}\} style=\{holdBtn\}>\{first\.asking\.button\}/);
+});
+test('V20.8: each question is wired to its box, in both views and both layouts', () => {
+  const asks = (i) => Object.fromEntries(S.ShortStart.fields(i, norm({ pension: 7000 })).filter(f => f.ask).map(f => [f.k, f.ask]));
+  assert.deepEqual(asks(2), { spending: 'spending', mortgagePayment: 'payment', propertyTax: 'home' }); assert.deepEqual(asks(1), { salary: 'pay', spouseSalary: 'pay' }); assert.equal(asks(4).pension, 'pension');
+  const short = read('cover-app', 'short-start.jsx');
+  assert.match(short, /if \(f\.ask === 'payment'\) return window\.cvAskYearlyPayment\(params, set\);/); assert.match(short, /if \(f\.ask === 'home'\) return window\.cvAskZeroHome\(params\);/);
+  assert.match(short, /const a = asked\(f\); return a \? \{ \.\.\.f, asking: a \} : f\.need \? f : null;/, 'the question comes before "is our example"');
+  assert.match(short, /if \(first\.asking\.type\) \{ type\(first\); return; \}/); assert.match(short, /\{first\.asking\.right \|\| 'No, that/); assert.match(short, /first\.asking \? first\.label \+ ': ' \+ first\.asking\.text/, 'the panel names the box: two partners can both be asked');
+  for (const f of LAYOUTS) assert.match(read('cover-app', f), /label="Tax \+ home insurance \/ yr"[^\n]*ask=\{window\.cvAskZeroHome\(params\)\}/, f);
+});
+test('V20.8: a finished plan is not held at Next for the new questions', () => {
+  assert.match(read('cover-app', 'short-start.jsx'), /const later = \(f\) => resultsReady && \(f\.ask === 'home' \|\| f\.ask === 'payment' \|\| \(f\.ask === 'pension' && !PR\.monthlySSNote\(params\[f\.k\]\)\)\);/);
+});
+test('V20.8 pension: with no sign, the box only says what it comes to by the month', () => {
+  const p = norm({ ...owner, pension: 6800 }); assert.equal(PR.pensionHint(6800, p, 'pension'), '$6,800 a year is about $567 a month.');
+  for (const v of [0, 1100, 5500, 16667, 24000]) assert.equal(PR.pensionHint(v, p, 'pension'), null, String(v)); assert.equal(PR.pensionHint(6800, norm({ ...owner, ssBenefit: 0, pension: 6800 }), 'pension'), null, 'never beside the question');
+  for (const f of LAYOUTS) for (const k of ['pension', 'spousePension']) assert.ok(read('cover-app', f).includes(`hint={window.PlanRefresh.pensionHint(params.${k}, params, '${k}')}`), f + k);
+});
+test('V20.8 Results: each question names the page its box is on, in the words of the view', () => {
+  const titles = [...read('cover-app', 'cover-inputs.jsx').matchAll(/\{ title: (?:'([^']+)'|"([^"]+)"),/g)].map(m => m[1] || m[2]); assert.equal(titles.length, 8);
+  for (const [k, t] of Object.entries(PR.BOX_CHAPTER)) assert.ok(titles.includes(t), k);
+  const say = (o) => PR.openConflicts(norm(o), {}, mine)[0].text, both = (o, long, short) => { assert.ok(say(o).endsWith('in \u201c' + long + '\u201d.'), say(o)); assert.ok(S.ShortStart.relabel(say(o)).endsWith('in \u201c' + short + '\u201d.')); };
+  both({ propertyTax: 0 }, 'Your home', 'Spending and home'); both({ ...owner, salary: 7500 }, 'Salary & contributions', 'Work and savings'); both({ ...owner, pension: 1100 }, 'Guaranteed income', 'Income you can count on'); both({ ...owner, spending: 4000 }, 'Spending', 'Spending and home');
 });

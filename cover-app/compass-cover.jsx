@@ -390,7 +390,7 @@ function cvConflictNote(params, kept, plan) {
   if (!list.length) return null;
   return { health: list.some(function (c) { return c.id === 'healthOld'; }), kicker: list.length > 1 ? 'Check these settings' : 'Check this setting',
     items: list.map(function (c) { return c.text; }),
-    footer: 'The score uses these settings as entered. Fix them in My numbers to clear this note.' };
+    footer: 'The score uses these settings as entered. Fix or confirm them in My numbers to clear this note.' };
 }
 window.cvConflictNote = cvConflictNote;
 

@@ -493,7 +493,7 @@
       if (w[0] === 'spouseSS' && !p.hasPartner) return;
       if (monthlySSNote(p[w[0]])) out.push({ id: w[0] + 'Monthly', field: w[0],
         text: w[1] + ' Social Security is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
-          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, say so under the box.', keep: true });
+          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, ' + saySo(w[0]), keep: true });
     });
     // V20.4: a plan still holding the after-65 figure Compass used to fill in, the Medicare premium alone. The plan keeps it.
     // (V20.5: once each person has a cost of their own, that amount is only a mirror, unless it was carried over as theirs.)
@@ -510,29 +510,29 @@
       if (w[0] === 'spousePension' && !p.hasPartner) return;
       if (monthlyPensionNote(p[w[0]], p, w[0])) out.push({ id: w[0] + 'Monthly', field: w[0],
         text: w[1] + ' pension is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. The box is yearly, so if ' +
-          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, say so under the box.', keep: true });
+          usd(p[w[0]]) + ' is the monthly amount, enter ' + usd(p[w[0]] * 12) + '. If it’s right, ' + saySo(w[0]), keep: true });
     });
     // V20.8: and a month's pay. The short path has asked since V20.7; the chapters and saved plans didn't.
     [['salary', 'Your'], ['spouseSalary', 'Your partner’s']].forEach(function (w) {
       if (w[0] === 'spouseSalary' && !p.hasPartner) return;
       if (monthlyYearNote(p[w[0]], PAY_MONTHLY_MIN)) out.push({ id: w[0] + 'Monthly', field: w[0],
         text: w[1] + ' pay is set to ' + usd(p[w[0]]) + ' a year, about ' + usd(p[w[0]] / 12) + ' a month. If ' + usd(p[w[0]]) + ' is the monthly amount, enter ' +
-          usd(p[w[0]] * 12) + '. If it’s right, say so under the box.', keep: true });
+          usd(p[w[0]] * 12) + '. If it’s right, ' + saySo(w[0]), keep: true });
     });
     // V20.8: a year's house payment in the monthly box (see yearlyPaymentNote).
     var pay = yearlyPaymentNote(p);
     if (pay) out.push({ id: 'mortgagePaymentYearly', field: 'mortgagePayment',
       text: 'Your house payment is set to ' + usd(p.mortgagePayment) + ' a month, which is ' + usd(p.mortgagePayment * 12) + ' a year. If ' + usd(p.mortgagePayment) + ' is the yearly amount, enter ' +
-        usd(pay.monthly) + '. If it’s right, say so under the box.', keep: true });
+        usd(pay.monthly) + '. If it’s right, ' + saySo('mortgagePayment'), keep: true });
     // V20.6: and a yearly rent in the monthly box (see yearlyRentNote).
     var rent = p.housingType === 'rent' ? yearlyRentNote(p.monthlyRent) : null;
     // V20.7: and a month's everyday spending in the yearly box. $4,000 a year scored 100 with nothing said about it.
     if (monthlyYearNote(p.spending, 500)) out.push({ id: 'spendingMonthly', field: 'spending',
       text: 'Your everyday spending is set to ' + usd(p.spending) + ' a year, about ' + usd(p.spending / 12) + ' a month. If ' + usd(p.spending) + ' is the monthly amount, enter ' +
-        usd(p.spending * 12) + '. If it’s right, say so under the box.', keep: true });
+        usd(p.spending * 12) + '. If it’s right, ' + saySo('spending'), keep: true });
     if (rent) out.push({ id: 'monthlyRentYearly', field: 'monthlyRent',
       text: 'Your rent is set to ' + usd(p.monthlyRent) + ' a month, which is ' + usd(p.monthlyRent * 12) + ' a year. If ' + usd(p.monthlyRent) + ' is the yearly amount, enter ' +
-        usd(rent.monthly) + '. If it’s right, say so under the box.', keep: true });
+        usd(rent.monthly) + '. If it’s right, ' + saySo('monthlyRent'), keep: true });
     return out;
   }
   // V20.4: amounts a person has said are right, as { setting: amount }. An amount that changes is asked about again. Kept in its
@@ -551,13 +551,17 @@
     if (!num(was) || !num(value)) return false;
     return (KEPT_NEARBY.indexOf(field) !== -1 || (/ension$/.test(field) && was > SS_MONTHLY_MAX)) && Math.abs(value - was) <= was * 0.25;
   }
+  // V20.8: where the box is, in the chapters' own titles (a test compares them). ShortStart.relabel turns them into the short path's.
+  var BOX_CHAPTER = { salary: 'Salary & contributions', spouseSalary: 'Salary & contributions', spending: 'Spending', ssBenefit: 'Guaranteed income', spouseSS: 'Guaranteed income', pension: 'Guaranteed income', spousePension: 'Guaranteed income',
+    mortgagePayment: 'Your home', propertyTax: 'Your home', monthlyRent: 'Your home' };
+  function saySo(field) { return 'say so under the box, in “' + BOX_CHAPTER[field] + '”.'; }
   // What Results lists. `plan` = what the screens share. V20.8: with it, a home with no costs at all is questioned too (see zeroHomeCostNote). It isn't in
   // findConflicts because the sample, and every new plan, starts that way: only the marks beside the plan tell our $0 from theirs.
   function openConflicts(p, kept, plan) {
     var list = findConflicts(p);
     if (plan && !plan.isSample && !plan.isExample('propertyTax') && zeroHomeCostNote(p)) list.push({ id: 'homeCostNone', field: 'propertyTax',
       text: 'This plan has no house payment and $0 a year for property tax and home insurance. Most owners still pay those after the house is paid off. ' +
-        'Enter their yearly cost. If it’s really $0, say so under the box.', keep: true });
+        'Enter their yearly cost, and take them out of everyday spending if you counted them there. If it’s really $0, ' + saySo('propertyTax'), keep: true });
     return list.filter(function (c) { return !(c.keep && isKept(kept, c.field, p[c.field])); });
   }
   function usd(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
@@ -579,7 +583,7 @@
     return num(value) && value >= SS_MONTHLY_MIN && value <= SS_MONTHLY_MAX ? yearlyNote(value) : null;
   }
   function yearlyNote(value) {
-    return { yearly: value * 12, text: usd(value) + ' a year is only about ' + usd(value / 12) + ' a month. This box is yearly. Is ' + usd(value) + ' your monthly amount?' };
+    return { yearly: value * 12, text: usd(value) + ' a year is only about ' + usd(value / 12) + ' a month. This box is yearly. Is ' + usd(value) + ' the monthly amount?' };
   }
 
   // V20.4: the same figures as real-engine.js, which this file can't load (a test keeps them equal).
@@ -591,7 +595,7 @@
   // V20.7: the short path asks for a year's pay and a year's spending, and people think of both by the month. Same idea: it only asks.
   function monthlyYearNote(value, min) {
     if (!num(value) || value < min || value >= 10000) return null;
-    return { yearly: value * 12, text: usd(value) + ' a year is only about ' + usd(value / 12) + ' a month. Is ' + usd(value) + ' your monthly amount?' };
+    return yearlyNote(value);
   }
 
   // V20.4: a pension is quoted by the month too, and $1,100 typed as a year's worth took a test plan from 90 to 39. Same
@@ -601,6 +605,10 @@
   function monthlyPensionNote(value, p, key) {
     var small = monthlySSNote(value);
     return small || (p && num(value) && value > SS_MONTHLY_MAX && value * 12 <= PENSION_MAX && careerPension(value, p, key === 'spousePension') ? yearlyNote(value) : null);
+  }
+  // With no sign there is no question, only the amount by the month, so that someone can see a slip for themselves.
+  function pensionHint(value, p, key) {
+    return num(value) && value > SS_MONTHLY_MAX && value * 12 <= PENSION_MAX && !monthlyPensionNote(value, p, key) ? usd(value) + ' a year is about ' + usd(value / 12) + ' a month.' : null;
   }
   // PENSION_MAX is the box's own limit (a test compares them). The signs: health cover from a military, teacher or government career, a job outside
   // Social Security, or no Social Security of their own. Twelve times the amount must also not pass their pay: a pension rarely does. A military
@@ -630,7 +638,7 @@
   // V20.8: a home with no house payment and no property tax or insurance. The house gets paid off; those go on. Returns { text } or null.
   function zeroHomeCostNote(p) {
     if (p.housingType !== 'own' || p.mortgagePayment > 0 || p.propertyTax > 0) return null;
-    return { text: 'Most owners still pay property tax and insurance after the house is paid off. Is yours really $0 a year?' };
+    return { text: 'Most owners still pay property tax and insurance after the house is paid off. If yours is in your everyday spending, move it here. Is it really $0 a year?' };
   }
 
   // ---- V20.3: a pension that starts while everyone still works ------------------------
@@ -877,7 +885,7 @@
     conflictNote: conflictNote,
     homeCostNote: homeCostNote,              // V20.2
     planEndAge: planEndAge, partnerAgeAtEnd: partnerAgeAtEnd, monthlySSNote: monthlySSNote,   // V20.3
-    monthlyPensionNote: monthlyPensionNote, yearlyRentNote: yearlyRentNote, yearlyPaymentNote: yearlyPaymentNote, zeroHomeCostNote: zeroHomeCostNote, PENSION_MAX: PENSION_MAX, PAY_MONTHLY_MIN: PAY_MONTHLY_MIN, HEALTH65: HEALTH65, OLD_HEALTH65: OLD_HEALTH65, OLD_HEALTH: OLD_HEALTH,   // V20.4, V20.5
+    monthlyPensionNote: monthlyPensionNote, yearlyRentNote: yearlyRentNote, yearlyPaymentNote: yearlyPaymentNote, zeroHomeCostNote: zeroHomeCostNote, pensionHint: pensionHint, BOX_CHAPTER: BOX_CHAPTER, PENSION_MAX: PENSION_MAX, PAY_MONTHLY_MIN: PAY_MONTHLY_MIN, HEALTH65: HEALTH65, OLD_HEALTH65: OLD_HEALTH65, OLD_HEALTH: OLD_HEALTH,   // V20.4, V20.5
     earlyPensionNote: earlyPensionNote, examplesLeft: examplesLeft, touch: touch, readTouched: readTouched, touchedFromFile: touchedFromFile,
     isShort: isShort, questionOf: questionOf, UNSURE: UNSURE, SHORT_EX: SHORT_EX, monthlyYearNote: monthlyYearNote,   // V20.7
     whatChanged: whatChanged, changeText: changeText,

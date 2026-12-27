@@ -93,7 +93,7 @@ test('V20.7: a partner with no pay follows your date, and a date someone chose i
   assert.ok(!PR.findConflicts(none).some(c => c.id === 'partnerNoPay'));
 });
 test('V20.7: a month\u2019s pay or spending in a yearly box is asked about', () => {
-  assert.equal(PR.monthlyYearNote(4000, 200).yearly, 48000); assert.match(PR.monthlyYearNote(2300, 500).text, /Is \$2,300 your monthly amount/);
+  assert.equal(PR.monthlyYearNote(4000, 200).yearly, 48000); assert.match(PR.monthlyYearNote(2300, 500).text, /Is \$2,300 the monthly amount/);
   for (const v of [0, 199, 10000, 85000, NaN]) assert.equal(PR.monthlyYearNote(v, 200), null);
 });
 

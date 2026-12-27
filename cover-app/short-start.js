@@ -307,7 +307,8 @@
   // The count of questions a person meets, for the opening screen's promise (tested). Recaps and headings aren't questions.
   function count(p, open) { var n = 0; STEPS.forEach(function (s, i) { fields(i, p, open).forEach(function (f) { n += f.t === 'part' ? 0 : f.t === 'health' ? (p.hasPartner ? 2 : 1) : 1; }); }); return n; }
   // Notes written for the eight chapters name their boxes. The short path words two of those boxes differently.
-  function relabel(text) { return text && text.replace(/\u201cPartner retires at\u201d/g, '\u201cThe age they\u2019ll stop working\u201d').replace(/\u201cYou retire at\u201d/g, '\u201cThe age you\u2019ll stop working\u201d'); }
+  function relabel(text) { return text && text.replace(/\u201cPartner retires at\u201d/g, '\u201cThe age they\u2019ll stop working\u201d').replace(/\u201cYou retire at\u201d/g, '\u201cThe age you\u2019ll stop working\u201d')
+    .replace(/in \u201c(Salary & contributions|Your home|Spending|Guaranteed income)\u201d/g, function (m, c) { return 'in \u201c' + STEPS[c === 'Salary & contributions' ? 1 : c === 'Guaranteed income' ? 4 : 2].title + '\u201d'; }); }   // V20.8
   var CHAPTER_OF = [0, 1, 3, 3, 4], STEP_OF = [0, 1, 1, 2, 4, 2, 0, 0];   // switching between the two views keeps your place
 
   // ---- scores in the background --------------------------------------------------------

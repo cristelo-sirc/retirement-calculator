@@ -41,8 +41,8 @@ const CVU_FIELDS = {
   spousePreTax:  { label: 'Spouse pre-tax', kind: 'money' },
   spouseRoth:    { label: 'Spouse Roth', kind: 'money' },
   taxable:       { label: 'Taxable — brokerage, savings', kind: 'money' },
-  salary:        { label: 'Your salary', kind: 'money' },
-  spouseSalary:  { label: 'Your spouse’s salary', kind: 'money' },
+  salary:        { label: 'Your salary, per year', kind: 'money' },
+  spouseSalary:  { label: 'Your spouse’s salary, per year', kind: 'money' },
   ssBenefit:     { label: 'Your benefit at 67, per year', kind: 'money' },
   spouseSS:      { label: 'Your spouse’s benefit at 67, per year', kind: 'money' },
   pension:       { label: 'Your pension, per year', kind: 'money' },
@@ -140,7 +140,8 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile, params }) {
         <window.BoxAsk ask={window.cvAskMonthlySS({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
       )}
       {(name === 'pension' || name === 'spousePension') && status === 'changed' && !inBox && (
-        <window.BoxAsk ask={window.cvAskMonthlyPension({ ...params, [name]: check.value }, name, (v) => onChange(name, String(v)))} />
+        <React.Fragment><window.BoxAsk ask={window.cvAskMonthlyPension(params, name, (v) => onChange(name, String(v)))} />
+          <window.BoxHint text={window.PlanRefresh.pensionHint(check.value, params, name)} /></React.Fragment>
       )}
       {/* V20.8: and a month's pay */}
       {(name === 'salary' || name === 'spouseSalary') && status === 'changed' && !inBox && (
@@ -199,6 +200,9 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
     setRaw(r => ({ ...r, [name]: String(startParams[name] != null ? startParams[name] : '') }));
     setTouched(t => { const n = { ...t }; delete n[name]; return n; });
   };
+  // V20.8: the plan with what has been typed so far, for a question about one box that depends on the others.
+  const now = { ...params };
+  Object.keys(touched).forEach(f => { const c = checkOf(f); if (c.status === 'changed') now[f] = c.value; });
   const stepInvalid = (st) => st.fields.some(f => checkOf(f).status === 'invalid');
 
   // Collect only the boxes the user typed in, hand them to the tested writer, then keep
@@ -305,7 +309,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
         <div style={{ borderTop: `1px solid ${cvu.ink}` }}>
           {step.fields.map(f => (
             <CvuField key={f} name={f} raw={raw[f]} check={checkOf(f)}
-              onChange={onChange} onBlur={onBlur} isMobile={isMobile} params={params} />
+              onChange={onChange} onBlur={onBlur} isMobile={isMobile} params={now} />
           ))}
         </div>
         <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>

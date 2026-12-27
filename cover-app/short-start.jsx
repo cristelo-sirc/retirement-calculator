@@ -75,7 +75,9 @@
     useEffect(() => { if (plan.begin) plan.begin(); }, []);          // someone typing over the built-in sample starts a plan of their own
     const open = (k) => plan.isOpen(k), conflicts = PR.findConflicts(params);
     // What Next waits for on a page: a question with no fair guess, and an amount that looks like a month's in a yearly box.
-    const asked = (f) => { const a = plan.short && f.ask ? askFor(f) : null; return a && !PR.isKept(plan.kept, a.key, a.value) ? a : null; };
+    // V20.8: once a plan has been on Results, its new questions wait there, as for any saved plan. V20.7 let those numbers through.
+    const later = (f) => resultsReady && (f.ask === 'home' || f.ask === 'payment' || (f.ask === 'pension' && !PR.monthlySSNote(params[f.k])));
+    const asked = (f) => { const a = plan.short && f.ask && !later(f) ? askFor(f) : null; return a && !PR.isKept(plan.kept, a.key, a.value) ? a : null; };
     // Only for a plan begun here. One from before is never held up: Results asks what it has to, as it did.
     const missing = (i) => (!plan.short ? [] : S.fields(i, params, open)).map(f => { const a = asked(f); return a ? { ...f, asking: a } : f.need ? f : null; }).filter(Boolean);
     const put = (k, v) => {
@@ -148,7 +150,7 @@
       return f.ask === 'pay' ? window.cvAskMonthlyPay(params, f.k, set) : f.ask ? window.cvAskMonthlyYear(params, f.k, 500, set) : null;
     };
     const miss = missing(step), waiting = held && miss.length > 0, isHeld = (f) => waiting && miss.some(x => x.k === f.k);
-    const hintFor = (f) => !plan.short && PR.SHORT_EX[f.k] === params[f.k] ? 'This is our example. Type yours over it.' : f.hint === 'topup' ? window.cvTopUpHint(params, f.k) : f.hint === 'early' ? PR.earlyPensionNote(params, f.k === 'pensionStartAge' ? 'user' : 'spouse') : f.hint === 'home' ? window.cvHousingHint(params)
+    const hintFor = (f) => !plan.short && PR.SHORT_EX[f.k] === params[f.k] ? 'This is our example. Type yours over it.' : f.hint === 'topup' ? window.cvTopUpHint(params, f.k) : f.hint === 'early' ? PR.earlyPensionNote(params, f.k === 'pensionStartAge' ? 'user' : 'spouse') : f.hint === 'home' ? window.cvHousingHint(params) : f.ask === 'pension' ? PR.pensionHint(params[f.k], params, f.k)
       : f.ask === 'spending' && params.spending >= 10000 ? money(params.spending) + ' a year is about ' + money(params.spending / 12) + ' a month.' : null;
     const noteFor = (f) => f.note ? S.relabel(PR.conflictNote(conflicts, f.k)) || (f.k === 'propertyTax' ? PR.homeCostNote(params.propertyTax) : null) : null;
     const draw = (f) => {
@@ -187,10 +189,10 @@
     const hold = first ? (
       <div data-hold="" role="group" aria-label="Before you go on" style={holdStyle(compact)}>
         <div role="alert"><div style={{ ...text, fontSize: 14, fontWeight: 600, color: cs.clay }}>{miss.length === 1 ? 'One answer needed before you go on' : miss.length + ' answers needed before you go on'}</div>
-          <div style={{ ...text, fontSize: 17, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{first.asking ? first.asking.text : first.t !== 'num' ? first.label : ours.length === 1 ? first.label + ' is still our example, ' + money(params[first.k]) + '.' : 'These are still our examples: ' + ours.map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1) + ' (' + money(params[f.k]) + ')').join(', ') + '.'}</div></div>
+          <div style={{ ...text, fontSize: 17, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{first.asking ? first.label + ': ' + first.asking.text : first.t !== 'num' ? first.label : ours.length === 1 ? first.label + ' is still our example, ' + money(params[first.k]) + '.' : 'These are still our examples: ' + ours.map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1) + ' (' + money(params[f.k]) + ')').join(', ') + '.'}</div></div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
           {first.asking
-            ? <React.Fragment><button type="button" onClick={() => { if (first.asking.type) { type(first); return; } then.current = first.k; first.asking.apply(); }} style={holdBtn}>{first.asking.button}</button>
+            ? <React.Fragment><button type="button" onClick={() => { if (first.asking.type) { type(first); return; } then.current = first.k; window.cvUseAmount(plan, first.asking); }} style={holdBtn}>{first.asking.button}</button>
                 <button type="button" onClick={() => { then.current = first.k; plan.keep(first.asking.key, first.asking.value); }} style={holdBtn}>{first.asking.right || 'No, that\u2019s the ' + (first.asking.period || 'yearly') + ' amount'}</button></React.Fragment>
             : first.t === 'num'
             ? <React.Fragment><button type="button" onClick={() => type(first)} style={holdBtn}>Type mine</button>
