@@ -283,7 +283,7 @@
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
               {window.cvGuardrailLine(results)}</p>
           )}
-          {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} compact />}
+          {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} compact two={pair ? two : null} />}
           <window.CoverExamplesNote compact onFill={goQuiz} />
           <window.CoverHealthOpenNote params={params} compact onFill={goQuiz} />
           {window.CoverHelpNote && <window.CoverHelpNote results={results} compact onFill={goQuiz} />}

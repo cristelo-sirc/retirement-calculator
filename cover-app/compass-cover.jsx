@@ -1499,7 +1499,7 @@ function CoverDesktop(props) {
           alignItems: 'center', gap: 40 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 34 }}>
             <CoverLine kicker={dirty ? 'The Verdict' : 'Sample Verdict'}
-              title={pair ? window.TwoScores.headline(two.first, two.second) : `${dirty ? 'Your plan' : 'This sample plan'} is ${results.verdictWord.toLowerCase()}${cvCutsMeaningful(results) ? ', with spending cuts' : ''}.`}
+              title={pair ? window.TwoScores.headline(two.first, two.second, cvCutsMeaningful(results)) : `${dirty ? 'Your plan' : 'This sample plan'} is ${results.verdictWord.toLowerCase()}${cvCutsMeaningful(results) ? ', with spending cuts' : ''}.`}
               body={dirty ? cvBlurb(plan, results, two) : 'These are example numbers, not yours yet. Enter your data and these results fill in with your real plan.'}
               accent={pair && !two.second ? cvStyles.ink : pair && two.second.exact < two.first.exact ? window.cvSecondInk[two.second.verdict] : vc} big />
             <CoverGlance params={params} results={results} />
@@ -1564,7 +1564,7 @@ function CoverDesktop(props) {
               </div>
             )}
             <CoverShortfallLink results={results} />
-            {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} />}
+            {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} two={pair ? two : null} />}
             <CoverExamplesNote />
             <CoverHealthOpenNote params={params} />
             <CoverHelpNote results={results} />
@@ -1583,7 +1583,7 @@ function CoverDesktop(props) {
       <section style={{ background: cvStyles.paperWarm, borderTop: `1px solid ${cvStyles.ink}`,
         padding: '56px 64px 64px' }}>
         <div style={{ maxWidth: 940, margin: '0 auto' }}>
-          {listed && <div data-moves="" style={{ paddingBottom: 48, marginBottom: 48, borderBottom: `1px solid ${cvStyles.rule}`, maxWidth: 620 }}><window.TwoMoves two={two} onTry={openMove} /></div>}
+          {listed && <div data-moves="" style={{ paddingBottom: 48, marginBottom: 48, borderBottom: `1px solid ${cvStyles.rule}` }}><div style={{ maxWidth: 620 }}><window.TwoMoves two={two} onTry={openMove} /></div></div>}
           {/* V20.7: details worth adding, by points, and what Compass filled in (short-start.jsx) */}
           {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} two={pair ? two : null} />}
           <div style={{ ...cvKicker, marginBottom: 18 }}>Feature · Your Paycheck in Retirement</div>
@@ -2077,8 +2077,10 @@ function CoverAdjust(props) {
                 : `Same ${filedShort} (${base.successRate})`}
             </div>
             {tryTwo && tryTwo.on && <window.SecondScore c={tryTwo.second} note={(() => {
-              if (!tryTwo.second || !pair || !two.second) return null; const d = tryTwo.second.score - two.second.score;
-              return <div style={{ fontFamily: cvStyles.body, fontSize: 14, fontWeight: 600, marginTop: 6, color: d >= 0 ? window.cvSecondInk.green : window.cvSecondInk.red }}>{d > 0 ? `\u2191 ${d} better than ${filedShort} (${two.second.score})` : d < 0 ? `\u2193 ${-d} worse than ${filedShort} (${two.second.score})` : `Same ${filedShort} (${two.second.score})`}</div>;
+              if (!tryTwo.second || !pair || !two.second) return null; const was = window.TwoScores.now(two, tryTwo.second), line = { fontFamily: cvStyles.body, fontSize: 14, fontWeight: 600, marginTop: 6 };
+              if (!was) return null; const d = tryTwo.second.score - was.score;                    // the same person as filed, even when the harder case changes hands
+              return <div style={{ ...line, color: d >= 0 ? window.cvSecondInk.green : window.cvSecondInk.red }}>{d > 0 ? `\u2191 ${d} better than ${filedShort} (${was.score})` : d < 0 ? `\u2193 ${-d} worse than ${filedShort} (${was.score})` : `Same ${filedShort} (${was.score})`}
+                {was.who !== two.second.who && <span style={{ display: 'block', fontWeight: 400, color: cvStyles.ink70 }}>Before this, the lower one was {window.TwoScores.who(two.second)} alone ({two.second.score}).</span>}</div>;
             })()} />}
           </div>
 

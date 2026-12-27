@@ -52,7 +52,8 @@
     return (
       <div style={{ margin: compact ? '0 0 14px' : '0 auto', maxWidth: compact ? 'none' : 440 }}>
         <SecondScore c={c} compact={compact} />
-        {c && <p style={{ ...soft, margin: 0, textAlign: 'left' }}>{T.why(params, c, two.first, two.cases.length > 1)}</p>}
+        {c && <p style={{ ...soft, margin: 0, textAlign: 'left' }}>{T.why(params, c, two.first, two.cases)}</p>}
+        {c && two.half && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{T.guess(params, c)}</p>}
         {years && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{years}</p>}
         {c && <div style={{ textAlign: 'left' }}><button ref={back} type="button" onClick={() => setOpen(params)} style={linkBtn}>What the second score counts</button></div>}
         {open && c && <About two={two} params={params} compact={compact} onClose={() => { setOpen(null); setTimeout(() => { if (back.current) back.current.focus({ preventScroll: true }); }, 0); }} />}
@@ -94,11 +95,11 @@
   function Moves({ two, compact, onTry, title, all }) {
     if (!two.second) return two.second === false ? <div><Head>What would help</Head><p style={{ ...soft, margin: 0 }}>We couldn&rsquo;t work out the second score here, so there&rsquo;s nothing to compare. Reload the page to try again.</p></div> : <Waiting two={two} />;
     if (!two.moves) return <Waiting two={two} />;
-    const t = T.movesTitle(two), who = T.label(two.second).replace('Your partner', 'Partner');
-    const Pair = ({ m }) => <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 9 }}>{[['Together', m.both, m.d1], [who, m.second, m.d2]].map(([name, s, d], n) =>
+    const t = T.movesTitle(two);
+    const Pair = ({ m }) => <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 9 }}>{[['Together', m.both, m.d1], [T.label(m.second).replace('Your partner', 'Partner'), m.second, T.change(m, two)]].map(([name, s, d], n) =>
       <div key={name} style={n ? { borderLeft: `1px solid ${cs.rule}`, paddingLeft: 16 } : undefined}><span style={{ ...soft, display: 'block', lineHeight: 1.3 }}>{name}</span>
         <span style={{ fontFamily: cs.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: cs.ink }}>{s.score}</span>
-        <span style={{ fontFamily: cs.body, fontSize: 15, fontWeight: 600, marginLeft: 8, whiteSpace: 'nowrap', color: d > 0 ? up : d < 0 ? down : cs.ink70 }}>{d > 0 ? '+' + d : d < 0 ? '\u2212' + -d : 'same'}</span></div>)}</div>;
+        <span style={{ fontFamily: cs.body, fontSize: 15, fontWeight: 600, marginLeft: 8, whiteSpace: 'nowrap', color: d > 0 ? up : d < 0 ? down : cs.ink70 }}>{d > 0 ? '+' + d : d < 0 ? '\u2212' + -d : d === 0 ? 'same' : ''}</span></div>)}</div>;
     const say = (text) => text ? <p style={{ ...soft, margin: '9px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 11 }}>{text}</p> : null;
     const row = { borderTop: `1px solid ${cs.rule}`, padding: '13px 0 15px' }, name = { fontFamily: cs.display, fontSize: 20, lineHeight: 1.2 };
     return (
@@ -106,9 +107,9 @@
         <Head>{title || t.title}</Head>
         <p style={{ ...soft, fontSize: 15, margin: 0 }}>{t.lead}</p>
         {!t.none && <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
-          {two.moves.map(m => <li key={m.id} style={row}><div style={name}>{m.title}</div><div style={soft}>{m.detail}</div><Pair m={m} />{say(T.trade(m, two))}{say(T.turned(m, two.second))}
+          {two.moves.map(m => <li key={m.id} style={row}><div style={name}>{m.title}</div><div style={soft}>{m.detail}</div><Pair m={m} />{say(T.trade(m, two))}{say(T.turned(m, two))}
             {onTry && <button type="button" onClick={() => onTry(m)} aria-label={'Try this on Try Changes: ' + m.title} style={{ ...linkBtn, marginTop: 2 }}>Try this on Try Changes &rarr;</button>}</li>)}
-          {all && two.moves.length > 1 && <li style={row}><div style={name}>All together</div>{two.all ? <Pair m={two.all} /> : <div style={{ ...soft, marginTop: 6 }}>{two.all === false ? 'We couldn\u2019t work this one out here.' : 'Working it out\u2026'}</div>}</li>}</ul>}
+          {all && two.moves.length > 1 && <li style={row}><div style={name}>All together</div>{two.all ? <><Pair m={two.all} />{say(T.turned(two.all, two))}</> : <div style={{ ...soft, marginTop: 6 }}>{two.all === false ? 'We couldn\u2019t work this one out here.' : 'Working it out\u2026'}</div>}</li>}</ul>}
         {two.lost && <p style={{ ...soft, margin: '10px 0 0' }}>One change couldn&rsquo;t be worked out here, so it isn&rsquo;t listed.</p>}
       </div>
     );

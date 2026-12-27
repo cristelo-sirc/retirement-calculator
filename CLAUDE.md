@@ -451,6 +451,7 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`TwoScores.read(plan, first, peek, opts)`** is the one answer to "what does this couple see". It asks for nothing itself: what isn't known goes on `want`. `moves` stays null until every change has both scores, so the order never jumps.
 - **`changes()` must match `computeMoves`:** same changes, words and patches (tested). A couple's screens never call `computeMoves`; one person's still do. Change one, change both.
 - **`rank`:** a point on either score earns a place; anything that leaves the lower score lower than today is out, of "all together" too; the highest lower score comes first.
+- **The harder case can change hands** after a change. Compare a person only with their own case today (`now`, `change`, `turned`), never the new harder case with the old one.
 - **Never reassure past the lower score.** `blurb` and `headline` speak for both, and say "still working out" while the second isn't known. A line about the first score alone says "together" (`cvPair(params)` tells you when).
 - **A card on Results stages its own `patch`** (`stageLever` is an object for couples, an id for one person).
 - **`ScorePool` has kinds:** `'left'` = the list of cases, anything else = one score. Keys are apart, and a non-list answer to `'left'` is a failure (an older worker file).
@@ -753,7 +754,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 555 checks (V20.9). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 576 checks (V20.10). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

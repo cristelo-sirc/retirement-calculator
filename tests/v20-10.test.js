@@ -99,12 +99,21 @@ test('V20.10: the list waits for every score, and says so when one can\u2019t be
   r = T.read(p, first, some); assert.equal(r.lost, true); assert.ok(!r.moves.some(m => m.id === 'spend')); assert.equal(r.done, 3);
   r = T.read(p, first, () => null, { list: false }); assert.deepEqual(r.want.map(w => w.kind), ['left']);
 });
+test('V20.10: when a change makes the other one the harder case, each person is compared with their own score', () => {
+  const x = (who, score, v) => ({ who, age: 80, otherAge: 78, endAge: 92, score, exact: score, verdict: v, word: A.verdictForRate(score).verdictWord }), first = { score: 86, exact: 86, verdict: 'yellow', word: 'Tight' };
+  const before = [x('user', 81, 'yellow'), x('spouse', 86, 'yellow')], after = [x('user', 95, 'green'), x('spouse', 82, 'yellow')];
+  const r = T.read(PENSION, first, (q, k) => k === 'left' ? (q === PENSION ? before : after) : { ...first, score: 82, exact: 82 }, { all: true }), m = r.moves[0];
+  assert.equal(m.second.who, 'spouse'); assert.equal(T.change(m, r), -4, 'not +1, which is somebody else\u2019s 81');
+  assert.equal(T.trade(m, r), 'A trade: 4 points less together.'); assert.equal(T.turned(m, r), 'After this, the harder case is you alone, at 82 instead of 86. Your partner alone would go from 81 to 95.');
+  assert.equal(T.change(r.all, r), -4); assert.equal(T.turned(r.all, r), T.turned(m, r)); assert.equal(T.now(r, { who: 'spouse' }).score, 86); assert.equal(T.now({ cases: [before[0]] }, { who: 'spouse' }), null);
+  assert.equal(T.turned({ ...m, second: after[0] }, r), '');
+});
 test('V20.10: a change that takes the lower score down is not offered, and not in "All together"', () => {
   const now = { who: 'user', age: 80, otherAge: 78, endAge: 92, score: 82, exact: 82, verdict: 'yellow', word: 'Tight' }, first = { score: 93, exact: 93, verdict: 'green', word: 'On Track' };
   const say = (q, k) => { const hurt = q.ssClaimAge === 70 || q.spouseClaimAge === 70; return k === 'left' ? [q === PENSION ? now : { ...now, score: hurt ? 71 : 98, exact: hurt ? 71 : 98 }] : { ...first, score: 99, exact: 99 }; };
   const r = T.read(PENSION, first, say, { all: true }); assert.deepEqual(r.moves.map(x => x.id).sort(), ['delay', 'spend']); assert.equal(r.held, true); assert.equal(r.all.second.score, 98);
   const none = T.read(PENSION, first, (q, k) => k === 'left' ? [q === PENSION ? now : { ...now, score: 71, exact: 71 }] : { ...first, score: 99, exact: 99 }); assert.equal(none.moves.length, 0);
-  assert.match(T.movesTitle(none).lead, /^Every change we test would take your lower score down further\./);
+  assert.match(T.movesTitle(none).lead, /^No change we test helps without taking your lower score down\./);
 });
 test('V20.10: "All together" is every listed change at once', async () => {
   const r = await finish(SAME, { all: true }), p = Object.assign({}, SAME, ...r.moves.map(m => m.patch));
@@ -117,30 +126,39 @@ test('V20.10: no sentence reassures a couple whose second score is low', () => {
   const own = A.verdictForRate(95).verdictBlurb; assert.match(own, /without changes/);
   for (const a of Object.keys(V)) for (const b of Object.keys(V)) for (const who of ['user', 'spouse']) {
     const f = { score: V[a], exact: V[a] + 0.4, verdict: a }, s = at(b, who), said = T.blurb(f, s, own), head = T.headline(f, s);
-    if (b !== 'green' && V[b] <= V[a]) { assert.doesNotMatch(said, a === 'green' ? /without changes/ : /^$/); assert.match(said, new RegExp('alone would fall short in about ' + (100 - V[b]) + ' of 100 simulations')); }
+    if (b !== 'green' && V[b] <= V[a]) { assert.doesNotMatch(said, a === 'green' ? /without changes/ : /^$/); assert.match(said, new RegExp('alone would fall short in about ' + (100 - V[b]) + ' of 100 simulations')); if (a === 'green') assert.match(said, /^Together, your plan has strong odds\. /); }
     if (a !== b) assert.match(head, new RegExp('for ' + (who === 'user' ? 'your partner' : 'you') + ' alone\\.$')); else assert.match(head, /either way\.$/);
   }
   assert.doesNotMatch(T.blurb({ verdict: 'green' }, null, own), /without changes|strong/, 'nor while the second is on its way');
   assert.equal(T.headline({ verdict: 'green' }, null), 'On track together.');
+  // Results used to say both of these to a couple (V20.9), and one person's page still does.
+  assert.equal(T.headline({ verdict: 'green' }, at('orange'), true), 'On track together, with spending cuts. Shaky for your partner alone.'); assert.equal(T.headline({ verdict: 'green' }, at('green'), true), 'On track either way, with spending cuts.');
+  assert.match(T.blurb({ verdict: 'green' }, at('orange'), 'Your plan has strong odds. Automatic adjustments reduced spending in 60% of simulations.'), /^Together, your plan has strong odds\. Automatic adjustments reduced spending in 60% of simulations\. Your partner alone would fall short/);
+  assert.equal(T.blurb({ verdict: 'green' }, false, own), 'Together, your plan has strong odds. We couldn\u2019t work out the score for one of you alone.');
   assert.equal(T.blurb({ verdict: 'green' }, { ...at('red'), score: 0 }, own).includes('almost every simulation'), true);
 });
 test('V20.10: with money to leave, a low second score says it may be that money and not a bill', async () => {
   const p = norm({ currentAge: 66, spouseAge: 65, retireAge: 67, spouseRetireAge: 66, endAge: 90, userPreTax: 900000, taxable: 200000, userRoth: 0, spousePreTax: 0, spouseRoth: 0, salary: 0, spouseSalary: 0, spending: 88000, propertyTax: 4000, legacyGoal: 1500000, ssBenefit: 34000, spouseSS: 24000, ssClaimAge: 67, spouseClaimAge: 67, pension: 30000, enablePensionCOLA: true, numPaths: 600 });
   const c = T.harder(await left(p)); assert.equal(c.goal, 1500000); assert.equal(c.cause, 'legacy');
-  assert.match(T.blurb({ verdict: 'green' }, c, ''), /Your partner alone would miss a bill or the \$1\.50M you want to leave in about \d+ of 100 simulations\. It\u2019s mostly the \$1\.50M\./);
+  assert.match(T.blurb({ verdict: 'green' }, c, ''), /In about \d+ of 100 simulations, your partner alone couldn\u2019t pay every bill and still leave \$1\.50M\. Mostly it\u2019s the \$1\.50M that falls short, not the bills\./);
   assert.equal((await left(GAP))[0].goal, undefined);
 });
 test('V20.10: why the second score differs, and when the two can\u2019t be compared', () => {
   const c = ME.survivorCases(PENSION).map(x => ({ ...x, score: 55, exact: 55 }));
-  assert.equal(T.why(PENSION, c[0], { score: 98 }, true), 'Your partner, then 78, would keep the bigger Social Security check and half of your pension, spend 20% less, and need the money to last to age 92. This is the harder of the two cases.');
-  assert.equal(T.why(PENSION, c[1], { score: 40 }), 'You, then 82, would keep the bigger Social Security check, spend 20% less, and need the money to last to age 92.', 'no comparison when the years differ');
-  assert.match(T.why(PENSION, c[0], { score: 40 }), / It\u2019s higher only because one person\u2019s costs are lower\.$/);
-  assert.equal(T.years(PENSION, c[1]), 'The first score covers 2 years more than this one.');
+  assert.equal(T.why(PENSION, c[0], { score: 98 }, [c[0], { ...c[1], score: 99 }]), 'Your partner, then 78, would keep the bigger Social Security check and half of your pension, spend 20% less day to day, and need the money to last to age 92. If your partner died at 80 instead, you alone would score 99.');
+  assert.match(T.why(PENSION, c[0], { score: 98 }, c), / you alone would score the same\.$/);
+  assert.equal(T.guess(PENSION, c[0]), 'We assume half of your pension goes on to them. It could be all or none, and that can change this score a lot. The pension papers say which.'); assert.equal(T.guess(PENSION, c[1]), '');
+  assert.equal(T.why(PENSION, c[1], { score: 40 }), 'You, then 82, would keep the bigger Social Security check, spend 20% less day to day, and need the money to last to age 92.', 'no comparison when the years differ');
+  assert.match(T.why(PENSION, c[0], { score: 40 }), / This score is higher than the one together because one person costs less to support\.$/);
+  assert.equal(T.years(PENSION, c[1]), 'The first score covers 2 years more than this one, which stops when you\u2019re 92.');
+  // Nothing to keep from someone who had none: the one left's own check, once it starts.
+  const none = (o) => { const q = norm({ ...GAP, ssBenefit: 0, spouseSS: 15000, ...o }); return T.why(q, ME.survivorCases(q)[0]); };
+  assert.match(none({}), /keep their own Social Security check,/); assert.match(none({ spouseClaimAge: 70 }), /would get their own Social Security from 70, spend/); assert.doesNotMatch(none({ spouseSS: 0 }), /Social Security/);
   // An annuity or rent is halved too, while it's still coming in; pay from work just stops.
   const rent = (o) => T.why(norm({ ...PENSION, pension: 0, enablePartTime: true, partTimeIncome: 20000, partTimeStartAge: 66, partTimeEndAge: 92, partTimeType: 'other', ...o }), c[0]);
   assert.match(rent({}), /check and half of your other income,/); assert.match(rent({ pension: 9000 }), /half of your pension and other income,/); assert.doesNotMatch(rent({ partTimeType: 'work' }), /half/); assert.doesNotMatch(rent({ partTimeEndAge: 75 }), /half/);
   // No survivor's check before 60.
-  const far = norm({ ...GAP, currentAge: 70, retireAge: 71, spouseAge: 46, spouseRetireAge: 47 }); assert.match(T.why(far, ME.survivorCases(far)[0]), /^Your partner, then 56, would get no Social Security check until 60 at the earliest, spend 20% less, and need/);
+  const far = norm({ ...GAP, currentAge: 70, retireAge: 71, spouseAge: 46, spouseRetireAge: 47 }); assert.match(T.why(far, ME.survivorCases(far)[0]), /^Your partner, then 56, would get no Social Security check until 60 at the earliest, spend 20% less day to day, and need/);
   assert.equal(T.years(GAP, ME.survivorCases(GAP)[0]), '');
   const old = norm({ ...GAP, coverPartner: false }); assert.equal(T.years(old, ME.survivorCases(old)[0]), 'The first score stops when your partner is 79. This one goes on until they\u2019re 92, so it has 13 years more to cover.');
   assert.equal(T.span(old), 'until your partner is 79'); assert.equal(T.span(GAP), 'if you both live long lives'); assert.equal(T.span(norm({ ...PENSION, coverPartner: false })), 'until your partner is 90');
