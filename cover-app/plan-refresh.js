@@ -840,7 +840,8 @@
     'spouseEmployerContributionDest', 'spouseEnablePartTime', 'spousePartTimeIncome',
     'spousePartTimeStartAge', 'spousePartTimeEndAge', 'numPaths', 'coverPartner', 'paymentIncludes',
     'healthEach', 'healthPlan', 'spouseHealthPlan', 'health65Plan', 'spouseHealth65Plan', 'healthLevel', 'spouseHealthLevel',
-    'healthBefore', 'spouseHealthBefore', 'healthFrom65', 'spouseHealthFrom65', 'healthIncome'];   // V20.5
+    'healthBefore', 'spouseHealthBefore', 'healthFrom65', 'spouseHealthFrom65', 'healthIncome',   // V20.5
+    'pensionLeft', 'spousePensionLeft'];   // V20.11
   var PLAN_REQUIRED = ['currentAge', 'retireAge', 'spending'];
   var PLAN_MONEY = ['userPreTax', 'userRoth', 'taxable', 'salary', 'spousePreTax', 'spouseRoth'];
   function checkPlanFile(raw, defaults) {

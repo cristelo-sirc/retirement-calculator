@@ -5,7 +5,7 @@
   const T = window.TwoScores, Pool = window.ScorePool, cs = window.cvStyles;
   // A browser can hold one old file for a moment during a release, and a download can fail. Then nothing here is defined, and both
   // layouts show one score and the list from before, as they do for one person.
-  if (!T || !Pool || !Pool.kinds || !window.cvUsePoolTick || !window.MockEngine || !window.MockEngine.survivorAsync) return;
+  if (!T || !Pool || !Pool.kinds || !window.cvUsePoolTick || !window.MockEngine || !window.MockEngine.survivorAsync || !window.MockEngine.goesOn) return;
   const soft = { fontFamily: cs.body, fontSize: 14, lineHeight: 1.5, color: cs.ink70, textWrap: 'pretty' };
   const linkBtn = { background: 'none', border: 'none', padding: 0, minHeight: 44, cursor: 'pointer', fontFamily: cs.body, fontSize: 14.5, fontWeight: 600, color: cs.ink, textDecoration: 'underline', textUnderlineOffset: 3, textAlign: 'left' };
   // The verdict colors, dark enough to read as words this size (the big one keeps Compass's own).
@@ -47,13 +47,14 @@
     );
   }
   // The second score, why it differs, and the way to what it counts.
-  function SecondBlock({ two, params, compact }) {
+  function SecondBlock({ two, params, compact, goQuiz }) {
     const [on, setOpen] = useState(null), open = on === params, c = two.second, back = useRef(null), years = c ? T.years(params, c) : '';
     return (
       <div style={{ margin: compact ? '0 0 14px' : '0 auto', maxWidth: compact ? 'none' : 440 }}>
         <SecondScore c={c} compact={compact} />
         {c && <p style={{ ...soft, margin: 0, textAlign: 'left' }}>{T.why(params, c, two.first, two.cases)}</p>}
         {c && two.half && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{T.guess(params, c)}</p>}
+        {c && two.half && <div style={{ textAlign: 'left' }}><button type="button" onClick={() => { window.cvAimAtExample([{ chapter: 4, key: c.who === 'spouse' ? 'spousePensionLeft' : 'pensionLeft' }]); if (goQuiz) goQuiz(); else window._coverNav('quiz'); }} style={linkBtn}>Say how much goes on</button></div>}
         {years && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{years}</p>}
         {c && <div style={{ textAlign: 'left' }}><button ref={back} type="button" onClick={() => setOpen(params)} style={linkBtn}>What the second score counts</button></div>}
         {open && c && <About two={two} params={params} compact={compact} onClose={() => { setOpen(null); setTimeout(() => { if (back.current) back.current.focus({ preventScroll: true }); }, 0); }} />}

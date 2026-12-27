@@ -60,6 +60,29 @@
     );
   }
 
+  // V20.11: how much of a pension (or annuity, or rent) goes on to the one left. One component for the short path and the chapters.
+  // mate = whose income it is: 0 yours, 1 your partner's. The value is a share, or null for "Not sure", which counts half and says so.
+  function PensionLeft({ params, mate, onChange, wide }) {
+    const k = mate ? 'spousePensionLeft' : 'pensionLeft', v = params[k], g = window.MockEngine.goesOn(params, mate ? 'spouse' : 'user'), [other, setOther] = useState(false);
+    if (!g) return null;
+    const typed = other || (v !== null && !S.LEFT.some(o => o[0] === v)), pen = /pension/.test(g.what), both = / and /.test(g.what);
+    const on = (o) => (typed ? o === 'other' : o === v), tap = (o) => { setOther(o === 'other'); onChange(o === 'other' ? S.LEFT_OTHER : o); };
+    return (
+      <div data-ex={k} style={{ padding: '0 0 26px', ...(wide ? { gridColumn: '1 / -1', maxWidth: 600 } : null) }}>
+        <div role="group" aria-label={S.leftLabel(params, mate)}>
+          <div data-hq="" style={{ ...labelStyle, outline: 'none' }}>{S.leftLabel(params, mate)}</div>
+          <div style={{ ...soft, marginTop: 2 }}>{pen ? 'You choose this when the pension starts. One that goes on is usually smaller from the first check, so make sure the amount above is the smaller one.' : 'Rent usually goes on. For an annuity, the contract says.'}{both ? ' One answer covers the pension and the other income, so use the share of the two together.' : ''} This only changes the score for one of you alone.</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, marginTop: 10 }}>{S.LEFT.map(o => <button key={String(o[0])} type="button" aria-pressed={on(o[0])} onClick={() => tap(o[0])}
+            style={{ ...plainBtn, minHeight: 48, padding: '6px 4px', fontSize: 15, fontWeight: 600, lineHeight: 1.2, textAlign: 'center', border: `1px solid ${cs.ink}`, background: on(o[0]) ? cs.ink : 'transparent', color: on(o[0]) ? cs.paper : cs.ink }}>{o[1]}</button>)}</div>
+        </div>
+        {v === null && !typed && <div role="note" style={{ ...soft, marginTop: 8 }}>We count half until you know. {pen ? 'Haven\u2019t chosen yet? Try an answer and see what it does to that score.' : ''}</div>}
+        {typed && <div style={{ marginTop: 16, marginBottom: -20 }}><NumBox f={{ label: 'The share that goes on', help: S.LEFT_OTHER + '% is the military\u2019s full coverage. Type yours if it\u2019s different.', f: 'pct', min: 0, max: 100, step: 5, precision: 2 }} value={v === null ? S.LEFT_OTHER : v} onChange={x => { setOther(true); onChange(x); }} /></div>}
+        {pen && <Fold title="Which one is mine?">{S.LEFT_HELP.map(h => <p key={h[0]} style={{ ...soft, margin: '0 0 8px' }}><strong style={{ color: cs.ink, fontWeight: 600 }}>{h[0]}:</strong> {h[1]}</p>)}</Fold>}
+      </div>
+    );
+  }
+  const Fold = ({ title, children }) => <details style={{ marginTop: 10 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 7, minHeight: 48, cursor: 'pointer', fontSize: 15, fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>{title}</span></summary>{children}</details>;
+
   // ---- the five steps --------------------------------------------------------------------
   function loadStep() { try { const n = parseInt(sessionStorage.getItem(STEP_KEY), 10); if (n >= 0 && n < S.STEPS.length) return n; } catch (e) {} return 0; }
   function healthLead(p) {
@@ -159,6 +182,7 @@
         {window.MockEngine.healthCosts(params).early.length > 0 && <NumBox f={{ k: 'healthcare', label: 'Health costs a year, until 65', help: 'For each person: premiums plus what they pay for care.', f: 'usd', min: 0, max: 60000, step: 500 }} value={params.healthcare} onChange={v => put('healthcare', v)} />}
         <NumBox f={{ k: 'healthcare65', label: 'Health costs a year, from 65', help: 'For each person, Medicare\u2019s premium included.', f: 'usd', min: 0, max: 60000, step: 100 }} exKey="healthcare65" value={params.healthcare65} onChange={v => put('healthcare65', v)} note={window.cvHealth65Note(params.healthcare65)} mark={plan.isExample('healthcare65')} onSame={plan.isExample('healthcare65') ? () => plan.confirm('healthcare65') : undefined} />
       </React.Fragment>} />;
+      if (f.t === 'left') return <PensionLeft key={f.k} params={params} mate={f.k === 'spousePensionLeft' ? 1 : 0} onChange={v => put(f.k, v)} />;
       if (f.t === 'pick') {
         const k = f.k.slice(2), amount = f.q ? params[k === 'tax' ? 'stateTaxRate' : k] : 0;
         const value = f.q ? (amount > 0 ? 'yes' : open(f.k) ? null : plan.isUnsure(k) ? 'unsure' : 'no') : f.need ? null : params[f.k];
@@ -243,7 +267,7 @@
             })}
             {onEvery && <div style={{ marginTop: 'auto', padding: '22px 25px 0' }}><button type="button" onClick={() => { if (!refused()) onEvery(step); }} style={linkBtn}>See every setting</button>
               <div style={{ ...soft, fontSize: 13 }}>All of it, in eight chapters. Your answers stay as they are.</div></div>}
-            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.10</div>
+            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.11</div>
           </nav>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>{body}{footer}</div>
         </div>
@@ -290,15 +314,15 @@
   const signed = (m) => m === false ? 'couldn\u2019t work it out' : m === 0 ? 'under 1 point' : (m > 0 ? '+' : '\u2212') + many(Math.abs(m), 'point');
   const rowBtn = { ...plainBtn, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, width: '100%', minHeight: 62, padding: '10px 0', borderBottom: `1px solid ${cs.rule}` };
   const Head = ({ children }) => <h2 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 25, lineHeight: 1.15, margin: '0 0 8px' }}>{children}</h2>;
-  const Fold = ({ title, children }) => <details style={{ marginTop: 10 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 7, minHeight: 48, cursor: 'pointer', fontSize: 15, fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>{title}</span></summary>{children}</details>;
 
   // Every score this part of the page needs, asked for in the background and redrawn as they land, never under a finger.
   // A score is null while it's being worked out and false if it can't be.
-  function useScores(plans, first) {
-    const who = useRef({}).current, key = plans.length + ':' + plans.map(p => JSON.stringify(p)).join('|');
+  // V20.11: pair = the plans at the front of the list that need the score for one of a couple alone as well, right after their own.
+  function useScores(plans, first, pair) {
+    const who = useRef({}).current, key = (pair || 0) + ':' + plans.length + ':' + plans.map(p => JSON.stringify(p)).join('|');
     usePoolTick(true);
     // After the first paint, so the score itself is on screen before this starts.
-    useEffect(() => { const t = setTimeout(() => plans.forEach(p => Pool.want(p, who, first)), first ? 0 : 30); return () => { clearTimeout(t); Pool.drop(who); }; }, [key]);
+    useEffect(() => { const t = setTimeout(() => { const all = []; plans.forEach((p, n) => { all.push([p]); if (n < pair) all.push([p, 'left']); }); (first ? all.reverse() : all).forEach(x => Pool.want(x[0], who, first, x[1])); }, first ? 0 : 30); return () => { clearTimeout(t); Pool.drop(who); }; }, [key]);
     return (p) => { const r = Pool.peek(p); return !r ? null : r.failed ? false : r.score; };
   }
   // Draws the caller again when a score lands, but never under a finger. V20.10: two-scores.jsx uses it too.
@@ -324,7 +348,10 @@
       const more = S.left(p).map(id => ({ id, plan: S.withExample(id, p) })), asm = S.filled(p).map(id => ({ id, fx: S.examples(id, p) }));
       return { more, asm, plans: more.map(x => x.plan).concat(...asm.map(x => x.fx.map(y => y.plan).filter(Boolean))) };
     }, [p, sample]);
-    const score = useScores(list.plans);
+    // V20.11: a couple's details are worked out, shown and ordered by both scores. `one` = the page for one person, and for a couple whose
+    // second score can't be worked out: the first score only, as before.
+    const one = !two || two.second === false, T = window.TwoScores;
+    const score = useScores(list.plans, false, one ? 0 : list.more.length), both = one ? null : T.details(two, list.more, Pool.peek);
     // Closing a detail puts the reader back where they were, or on what changed.
     const close = (saved) => { setOpen(null); then.current = saved ? 'did' : 'row'; }, then = useRef(null);
     useEffect(() => {
@@ -335,12 +362,21 @@
     if (sample) return null;
     const show = (id) => { back.current = id; setOpen(id); };
     const move = (q) => { if (!q) return 0; const s = score(q); return s == null || s === false ? s : s - base; };
-    const more = list.more.map(x => ({ id: x.id, say: S.ITEMS[x.id].say(x.plan, p), m: move(x.plan) })), ready = more.filter(x => x.m !== null).length;
+    const more = list.more.map(x => ({ id: x.id, say: S.ITEMS[x.id].say(x.plan, p), m: one ? move(x.plan) : null })), ready = one ? more.filter(x => x.m !== null).length : both.done;
+    const pairRow = (x) => { const q = more.find(m => m.id === x.id); return <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${q.say}: ${x.failed ? spoken(false) : T.moved(x)}`} style={{ ...rowBtn, display: 'block' }}>
+      <span style={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(x.id, p)}</span><span style={{ ...soft, display: 'block' }}>{q.say}</span>
+      {x.failed ? <span style={{ ...soft, display: 'block' }}>We couldn&rsquo;t work this one out here.</span> : <span style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 18px', marginTop: 5 }}>{[{ who: '', d: x.d1 }].concat(x.alone).map(a => <span key={a.who} style={{ ...soft, whiteSpace: 'nowrap' }}>{a.who ? T.label(a).replace('Your partner', 'Partner') : 'Together'} <strong style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 22, marginLeft: 3, color: a.d > 0 ? cs.sageInk : a.d < 0 ? cs.clay : cs.ink70 }}>{a.d > 0 ? '+' + a.d : a.d < 0 ? '\u2212' + -a.d : 'same'}</strong></span>)}</span>}</button>; };
     const row = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${x.say}: ${spoken(x.m)}`} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(x.id, p)}</span><span style={{ ...soft, display: 'block' }}>{x.say}</span></span><Points m={x.m} /></button>;
     let details;
     if (!more.length) details = <p style={soft}>You&rsquo;ve added every detail Compass has.</p>;
-    else if (ready < more.length) details = <div role="status" style={{ ...soft, padding: '14px 0' }}>Working out what each detail would do to your score{two ? ' together' : ''}: {ready} of {more.length}<div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: ready / more.length * 100 + '%', background: cs.sage }} /></div></div>;
-    else {
+    else if (ready < more.length) details = <div role="status" style={{ ...soft, padding: '14px 0' }}>Working out what each detail would do to {one ? 'your score' + (two ? ' together' : '') : 'both scores'}: {ready} of {more.length}<div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: ready / more.length * 100 + '%', background: cs.sage }} /></div></div>;
+    else if (!one) {
+      const big = both.rows.filter(x => x.most >= 3), tiny = both.rows.filter(x => x.most < 3);
+      details = <React.Fragment>
+        {base >= 97 && two.second.score >= 97 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>Both scores are near the top already, so most details can only lower them or leave them alone.</p>}
+        {big.length ? <div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 14 }}>{big.map(pairRow)}</div> : <p style={{ ...soft, color: cs.ink }}><strong>None of these would move either score by 3 points or more.</strong> You can skip them all.</p>}
+        {tiny.length > 0 && <Fold title={many(tiny.length, big.length ? 'more detail' : 'detail') + ' you can skip'}><div style={soft}>Each one moves both scores by 2 points or less as your plan stands now.</div>{tiny.map(pairRow)}</Fold>}</React.Fragment>;
+    } else {
       const all = S.rank(more), big = all.filter(x => Math.abs(x.m) >= 3), tiny = all.filter(x => Math.abs(x.m) < 3);
       details = <React.Fragment>
         {base >= 97 && (!two || (two.second && two.second.score >= 97)) && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>Your score is near the top already, so most details can only lower it or leave it alone.</p>}
@@ -359,13 +395,13 @@
       <div ref={root} data-short="" style={compact ? { borderBottom: `1px solid ${cs.rule}`, marginBottom: 24 } : { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 56, alignItems: 'start', paddingBottom: 56, borderBottom: `1px solid ${cs.rule}`, marginBottom: 56 }}>
         <div>
           <section style={box}><Head>Want to sharpen your score?</Head>
-            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, start with the main answers: when you stop, what you spend and when Social Security starts.' : two && !(two.second && two.second.verdict === 'green') ? 'These details are optional, with the biggest first. The changes above come first.' : 'You can stop here. These details are optional, with the biggest first.'} Each line shows what its example would do to {two ? 'your score together' : <em>your</em>}{two ? '' : ' score'}, up or down.</p>
+            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, start with the main answers: when you stop, what you spend and when Social Security starts.' : two && !(two.second && two.second.verdict === 'green') ? 'These details are optional. The changes above come first.' : 'You can stop here. These details are optional' + (one ? ', with the biggest first.' : '.')} {one ? <>Each line shows what its example would do to {two ? 'your score together' : <em>your</em>}{two ? '' : ' score'}, up or down.</> : 'Each line shows what its example would do to both scores, up or down. The one that moves your lower score the most comes first.'}</p>
             {results.verdict === 'red' && document.querySelector && <button type="button" onClick={() => { const m = document.querySelector('[data-moves]'); if (m) { m.scrollIntoView({ block: 'start' }); window.cvFocus(m); } }} style={linkBtn}>See which main answers move it most</button>}
             {details}</section>
           {on.length > 0 && <section style={{ ...box, marginTop: 30 }}><Head>Details you&rsquo;ve added</Head><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 12 }}>{on.map(id => <button key={id} type="button" data-item={id} onClick={() => show(id)} style={rowBtn}><span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(id, p)}</span><span style={{ fontSize: 15, textAlign: 'right', maxWidth: '50%' }}>{S.ITEMS[id].val(p)}</span></button>)}</div></section>}
         </div>
         <section style={box}><Head>{plan.short ? 'What we filled in for you' : 'What your plan assumes'}</Head>
-          <p style={{ ...soft, fontSize: 15, margin: 0 }}>{plan.short ? 'We didn\u2019t ask about these, so Compass used its usual numbers.' : 'These are Compass\u2019s usual numbers unless you changed them.'} Tap any of them to change it.</p>
+          <p style={{ ...soft, fontSize: 15, margin: 0 }}>{plan.short ? 'We didn\u2019t ask about these, so Compass used its usual numbers.' : 'These are Compass\u2019s usual numbers unless you changed them.'} Tap any of them to change it.{one ? '' : ' The points here are for your score together. Tap one to see both.'}</p>
           <p style={{ ...soft, margin: '8px 0 0' }}>One thing isn&rsquo;t counted at all: a nursing home or other long-term care. It can cost a lot, so keep it in mind when you read your score.</p>
           {big.length ? <React.Fragment><h3 style={{ ...text, fontSize: 14, fontWeight: 600, margin: '18px 0 0' }}>The ones that matter most</h3><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 8 }}>{big.map(asmRow)}</div></React.Fragment> : <p style={{ ...soft, color: cs.ink }}><strong>None of them changes your score by 3 points or more.</strong></p>}
           <Fold title={big.length ? rest.length + ' more, with less effect' : 'See them all'}>{rest.map(asmRow)}
@@ -377,12 +413,29 @@
     );
   }
 
+  // V20.11: a couple's two scores on a detail's page, today and with the detail. Someone whose score this makes the lower one gets a line too.
+  function PairScores({ two, base, now, left, same, head }) {
+    const T = window.TwoScores, lost = !!(left && (left.failed || !T.harder(left))), list = left && !lost ? T.sides(two, left) : [], ready = same || (now !== null && now !== undefined && !!left);
+    const rows = [{ name: 'Together', was: base, is: same ? base : now === false ? false : now }].concat(list.length ? list.map(x => ({ name: T.label(x), was: x.was.score, is: x.is.score })) : [{ name: T.label(two.second), was: two.second.score, is: same ? two.second.score : lost ? false : null }]);
+    const num = { fontFamily: cs.display, fontSize: 36, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }, cell = { padding: '9px 14px' }, warm = { ...cell, borderLeft: `1px solid ${cs.ink}`, background: cs.paperWarm };
+    return (
+      <div style={{ marginBottom: 26 }}><div role="status" style={srOnly}>{same ? '' : ready ? rows.map(r => r.name + ': ' + (r.is === false ? 'couldn\u2019t be worked out' : r.was === r.is ? 'still ' + r.was : r.was + ' to ' + r.is)).join('. ') + '.' : 'Working out both scores.'}</div>
+        <div data-pair="" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', border: `1px solid ${cs.ink}` }}>
+          <div style={{ ...cell, ...soft, fontSize: 13.5, paddingBottom: 0 }}>Your scores now</div><div style={{ ...warm, ...soft, fontSize: 13.5, paddingBottom: 0 }}>{head}</div>
+          {rows.map(r => { const d = ready && typeof r.is === 'number' ? r.is - r.was : null; return <React.Fragment key={r.name}>
+            <div style={cell}><div style={{ ...text, fontSize: 14, fontWeight: 600 }}>{r.name}</div><div style={num}>{r.was}</div></div>
+            <div style={warm}><div style={{ ...text, fontSize: 14, fontWeight: 600, color: d > 0 ? cs.sageInk : d < 0 ? cs.clay : cs.ink70, minHeight: 21 }}>{d ? (d > 0 ? 'Up ' : 'Down ') + many(Math.abs(d), 'point') : !same && d === 0 ? 'No real change' : ''}</div>
+              {!ready ? <div style={{ ...text, fontSize: 15, minHeight: 40, display: 'flex', alignItems: 'center' }}>Working it out&hellip;</div> : r.is === false ? <div style={{ ...text, fontSize: 14 }}>We couldn&rsquo;t work this one out here.</div> : <div style={num}>{r.is}</div>}</div></React.Fragment>; })}
+        </div></div>
+    );
+  }
+
   // One detail or one filled-in number, on its own page, with the score it would give before anything changes.
   function Detail({ id, params: p, setParams, base, onClose, compact, two }) {
     const plan = useContext(window.CvPlan), it = S.ITEMS[id], has = it.grp === 'more' && S.isOn(id, p), asm = it.grp === 'assume' , own = asm && S.isOwn(id, p), root = useRef(null);
     // c = only what this page has changed, laid over the plan as it is now. from = what "no change" means here.
     const [first] = useState(() => S.opening(id, p)), [c, setC] = useState(first), [mine, setMine] = useState([]), [busy, setBusy] = useState(false);
-    const d = { ...p, ...c }, t = S.trying(id, p, c), from = has || asm ? S.trying(id, p, first) : p, same = S.same(t, from) || (it.grp === 'more' && !has && !S.isOn(id, t)), live = useScores(same ? [] : [t], true);
+    const d = { ...p, ...c }, t = S.trying(id, p, c), from = has || asm ? S.trying(id, p, first) : p, same = S.same(t, from) || (it.grp === 'more' && !has && !S.isOn(id, t)), pair = two && two.second ? window.TwoScores : null, live = useScores(same ? [] : [t], true, pair ? 1 : 0);
     const got = same ? base : live(t), now = got === false ? null : got, diff = now == null ? null : now - base, shut = useRef(onClose); shut.current = onClose;
     const fx = asm && same ? S.examples(id, p).filter(x => x.plan).map(x => ({ words: x.words, r: Pool.peek(x.plan) })).filter(x => x.r && !x.r.failed) : [];
     useEffect(() => { const h = root.current && root.current.querySelector('h1'); window.cvFocus(h);
@@ -403,12 +456,13 @@
           <button type="button" onClick={() => onClose()} style={linkBtn}>&larr; Back to my results</button>
           <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 30, lineHeight: 1.1, margin: '10px 0 8px' }}>{S.title(id, p)}</h1>
           <p style={{ ...soft, fontSize: 15.5, margin: '0 0 20px' }}>{S.why(id, p)}</p>
-          <div aria-live="polite" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: `1px solid ${cs.ink}`, marginBottom: 26 }}>
+          {pair ? <PairScores two={two} base={base} now={got} left={same ? null : Pool.peek(t, 'left')} same={same} head={same ? (has || asm ? 'No change yet' : 'With this') : has || asm ? 'With this change' : 'With this added'} />
+          : <div aria-live="polite" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: `1px solid ${cs.ink}`, marginBottom: 26 }}>
             <div style={{ padding: '12px 14px' }}><div style={{ ...soft, fontSize: 13.5 }}>{two ? 'Your score together now' : 'Your score now'}</div><div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{base}</div></div>
             <div style={{ padding: '12px 14px', borderLeft: `1px solid ${cs.ink}`, background: cs.paperWarm }}><div style={{ ...soft, fontSize: 13.5 }}>{same ? (has || asm ? 'No change yet' : 'With this') : has || asm ? 'With this change' : 'With this added'}</div>
               {now == null ? <div style={{ ...text, fontSize: 15, minHeight: 48, display: 'flex', alignItems: 'center' }}>{got === false ? 'We couldn\u2019t work this one out here.' : <span>Working it out&hellip;</span>}</div> : <div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{now}</div>}
               {diff ? <div style={{ ...text, fontSize: 14, fontWeight: 600, color: col(diff) }}>{diff > 0 ? 'Up' : 'Down'} {many(Math.abs(diff), 'point')}</div> : !same && diff === 0 ? <div style={{ ...soft }}>No real change</div> : null}</div>
-          </div>
+          </div>}
           {fx.length > 0 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>{fx.map((x, n) => <span key={n} style={{ display: 'block' }}>{x.words}, your score{two ? ' together' : ''} would be {x.r.score}.</span>)}</p>}
           {it.fields(d, p).filter(Boolean).map(f => f.t === 'pick' ? <PickBox key={f.k} f={f} value={f.now !== undefined ? f.now : d[f.k]} onChange={v => set(f.k, v)} />
             : <NumBox key={f.k} f={f} value={d[f.k]} onChange={v => set(f.k, v)} mark={!has && !asm && !mine.includes(f.k) && !(f.f === 'usd' && d[f.k] === 0)} onSame={!has && !asm && !mine.includes(f.k) ? () => set(f.k, d[f.k]) : undefined} />)}
@@ -444,5 +498,5 @@
     );
   }
 
-  Object.assign(window, { ShortNumbers, CoverNumbers, useNumbersView, ShortResults, ShortDidNote: DidNote });
+  Object.assign(window, { PensionLeft, ShortNumbers, CoverNumbers, useNumbersView, ShortResults, ShortDidNote: DidNote });
 })();

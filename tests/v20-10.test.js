@@ -203,7 +203,7 @@ test('V20.10: the lines lower down say when they are about the two of you togeth
   assert.equal(UI.cvSafeFact(norm({ hasPartner: false }), r).label, 'Safe to spend');
 });
 test('V20.10: with an old or missing file beside it, the second score stays away instead of breaking Results', () => {
-  const code = require('../vendor/babel.min.js').transform(read('cover-app', 'two-scores.jsx'), { presets: ['react'] }).code, all = () => ({ TwoScores: T, ScorePool: { kinds: true }, cvStyles: {}, cvUsePoolTick() {}, MockEngine: { survivorAsync() {} } });
+  const code = require('../vendor/babel.min.js').transform(read('cover-app', 'two-scores.jsx'), { presets: ['react'] }).code, all = () => ({ TwoScores: T, ScorePool: { kinds: true }, cvStyles: {}, cvUsePoolTick() {}, MockEngine: { survivorAsync() {}, goesOn() {} } });
   const load = (w) => { new Function('window', 'React', code)(w, {}); return typeof w.useTwoScores; };
   assert.equal(load(all()), 'function');
   for (const gone of [w => { delete w.TwoScores; }, w => { delete w.ScorePool; }, w => { w.ScorePool = {}; }, w => { delete w.cvUsePoolTick; }, w => { w.MockEngine = {}; }]) { const w = all(); gone(w); assert.equal(load(w), 'undefined'); }

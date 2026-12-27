@@ -79,7 +79,8 @@
           pick(q, i ? 'Will your partner get a pension?' : 'Will you get a pension?', i ? '' : 'Monthly pay for life from an employer or the military. Social Security and 401(k)s don\u2019t count.', [['no', 'No'], ['yes', 'Yes'], ['unsure', 'Not sure']], { need: !on && open(q), q: 1 }),
           on && num(k, i ? 'Their pension a year' : 'Your pension a year', 'What the statement says ' + (i ? 'they' : 'you') + '\u2019ll get when it starts.', { max: 200000, step: 1000, ask: 'pension' }),
           on && age(k + 'StartAge', i ? 'The age theirs starts' : 'The age it starts', '', 50, 75, { hint: 'early' }),
-          on && pick(cola, 'Does it go up as prices rise?', 'Many military and government pensions do. Most company ones, and Texas teachers\u2019, don\u2019t.', YESNO)];
+          on && pick(cola, 'Does it go up as prices rise?', 'Many military and government pensions do. Most company ones, and Texas teachers\u2019, don\u2019t.', YESNO),
+          on && goesOn(p, i) && { t: 'left', k: i ? 'spousePensionLeft' : 'pensionLeft', label: leftLabel(p, i) }];
       };
       return ss(0).concat(p.hasPartner ? ss(1) : [], pension(0), p.hasPartner ? pension(1) : [], [
         pick('q:tax', 'Does your state tax retirement income?', 'No in states without an income tax, like Texas and Florida. Illinois, Pennsylvania, Mississippi and Iowa don\u2019t tax most of it either.', [['no', 'No'], ['yes', 'Yes'], ['unsure', 'Not sure']], { need: !(p.stateTaxRate > 0) && open('q:tax'), q: 1 }),
@@ -121,6 +122,17 @@
     } else o[k] = v;
     return settle(p, merge(p, o));
   }
+  // V20.11: how much of a pension goes on to the one left (the second score). Asked only where that death is one Compass tests. "Not sure"
+  // is where it starts, and Next never waits for it. short-start.jsx draws it (PensionLeft), and the chapters use the same one.
+  function goesOn(p, i) { return ME().goesOn ? ME().goesOn(p, i ? 'spouse' : 'user') : null; }
+  function leftLabel(p, i) { var g = goesOn(p, i), what = g ? g.what : 'pension'; return i ? 'If your partner dies first, how much of their ' + what + ' goes on to you?' : 'If you die first, how much of your ' + what + ' goes on to your partner?'; }
+  var LEFT = [[100, 'All of it'], [75, 'Three quarters'], [50, 'Half'], [0, 'None'], ['other', 'Another share'], [null, 'Not sure']], LEFT_OTHER = 55;
+  // Where people find their share. TRS: trs.texas.gov, annuity payment options. Military: militarypay.defense.gov, Survivor Benefit Plan.
+  // Federal: opm.gov, survivor benefits. Company: 26 U.S.C. 417(b), and irs.gov on qualified joint and survivor annuities. Checked Dec 27, 2026.
+  var LEFT_HELP = [['Texas teachers (TRS)', 'The standard payment stops when the teacher dies. Option 1 goes on in full, Option 5 at three quarters and Option 2 at half. Options 3 and 4 only promise the first 5 or 10 years, so choose None.'],
+    ['Military', '55% with full Survivor Benefit Plan coverage. Choose Another share. Nothing goes on without the plan.'],
+    ['Federal', 'About half with the full survivor benefit, or 55% under the older system (CSRS). A partial one pays less.'],
+    ['Company', 'For a married worker it\u2019s at least half, unless you both sign for something else.']];
   function healthOpen(p) { return !!p.healthEach && ME().healthCosts(p).open.length > 0; }
   function healthLabel(p) { var e = ME().healthCosts(p).early; return e.length === 2 ? 'Who will cover you both until 65?' : e[0] ? 'Who will cover your partner until 65?' : 'Who will cover you until 65?'; }
 
@@ -381,7 +393,7 @@
 
   var api = { engine: null, refresh: null, ScorePool: Pool, ShortStart: {
     STEPS: STEPS, ITEMS: ITEMS, ORDER: ORDER, ELSEWHERE: ELSEWHERE, CHAPTER_OF: CHAPTER_OF, STEP_OF: STEP_OF,
-    fields: fields, missing: missing, firstMissing: firstMissing, stepFor: stepFor, write: write, settle: settle, healthOpen: healthOpen, count: count, relabel: relabel,
+    fields: fields, missing: missing, firstMissing: firstMissing, stepFor: stepFor, write: write, settle: settle, healthOpen: healthOpen, count: count, relabel: relabel, leftLabel: leftLabel, LEFT: LEFT, LEFT_OTHER: LEFT_OTHER, LEFT_HELP: LEFT_HELP,
     rel: rel, isOn: isOn, isOwn: isOwn, resetPatch: resetPatch, added: added, left: left, filled: filled, title: title, why: why, withExample: withExample, examples: examples,
     opening: opening, trying: trying, change: change, patchOf: patchOf, rank: rank, same: same, norm: norm, usd: usd } };
   return api;

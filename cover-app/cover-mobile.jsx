@@ -274,7 +274,7 @@
           <div style={{ width: 130, height: 4, background: vc, margin: pair ? '4px auto 8px' : '6px auto 12px', transition: 'background 300ms' }} />
           <div style={{ fontFamily: cm.display, fontSize: pair ? 32 : 38, color: vc, lineHeight: 1, marginBottom: 10,
             transition: 'color 300ms' }}>{results.verdictWord}.</div>
-          {pair && <window.SecondBlock two={two} params={params} compact />}
+          {pair && <window.SecondBlock two={two} params={params} compact goQuiz={goQuiz} />}
           {window.cvDangerLine && window.cvDangerLine(results) && (
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
               {pair && <strong style={{ color: cm.ink, fontWeight: 600 }}>Together: </strong>}{window.cvDangerLine(results)}</p>
@@ -605,12 +605,14 @@
               <MStep ex="pension" field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'pension', v => update('pension', v))} hint={window.PlanRefresh.pensionHint(params.pension, params, 'pension')} />
               {params.pension > 0 && <MStep ex="pensionStartAge" field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
               {params.pension > 0 && <MToggle field="pensionCOLA" label="Your pension has COLA" value={params.enablePensionCOLA} onChange={v => update('enablePensionCOLA', v)} />}
+              {params.pension > 0 && window.PensionLeft && <window.PensionLeft params={params} mate={0} onChange={v => update('pensionLeft', v)} wide />}
             </MSub>
             {partner && (
               <MSub title="Partner's pension">
                 <MStep ex="spousePension" field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'spousePension', v => update('spousePension', v))} hint={window.PlanRefresh.pensionHint(params.spousePension, params, 'spousePension')} />
                 {params.spousePension > 0 && <MStep ex="spousePensionStartAge" field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
                 {params.spousePension > 0 && <MToggle field="pensionCOLA" label="Partner's pension has COLA" value={params.enableSpousePensionCOLA} onChange={v => update('enableSpousePensionCOLA', v)} />}
+                {params.spousePension > 0 && window.PensionLeft && <window.PensionLeft params={params} mate={1} onChange={v => update('spousePensionLeft', v)} wide />}
               </MSub>
             )}
             <MSub title="Part-time / other income">
@@ -620,6 +622,7 @@
                 options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
               {params.enablePartTime && <MStep field="partTimeStartAge" label="From your age" value={params.partTimeStartAge} min={params.currentAge} max={lastAge} onChange={v => update('partTimeStartAge', v)} />}
               {params.enablePartTime && <MStep field="partTimeEndAge" label="To your age" value={params.partTimeEndAge} min={params.partTimeStartAge} max={lastAge} onChange={v => update('partTimeEndAge', v)} note={noteFor('partTimeEndAge')} hint={window.cvLifelongHint(params)} />}
+              {!(params.pension > 0) && window.PensionLeft && <window.PensionLeft params={params} mate={0} onChange={v => update('pensionLeft', v)} wide />}
             </MSub>
             {partner && (
               <MSub title="Partner's part-time income">
@@ -629,6 +632,7 @@
                   options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
                 {params.spouseEnablePartTime && <MStep field="partTimeStartAge" label="From partner's age" value={params.spousePartTimeStartAge} min={params.spouseAge} max={partnerLastAge} onChange={v => update('spousePartTimeStartAge', v)} />}
                 {params.spouseEnablePartTime && <MStep field="partTimeEndAge" label="To partner's age" value={params.spousePartTimeEndAge} min={params.spousePartTimeStartAge} max={partnerLastAge} onChange={v => update('spousePartTimeEndAge', v)} note={noteFor('spousePartTimeEndAge')} />}
+                {!(params.spousePension > 0) && window.PensionLeft && <window.PensionLeft params={params} mate={1} onChange={v => update('spousePensionLeft', v)} wide />}
               </MSub>
             )}
           </React.Fragment>)}

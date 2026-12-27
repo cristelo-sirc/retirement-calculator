@@ -298,7 +298,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             fontFamily: cvi.body, fontSize: 14, fontWeight: 600, color: cvi.ink, textDecoration: 'underline', textUnderlineOffset: 3 }}>See the short version</button>}
           {/* On-screen version stamp (lives here since fill-mode chrome has no footer tag). */}
           <div style={{ marginTop: onShort ? 0 : 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
-            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.10</div>
+            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.11</div>
         </div>
 
         {/* Chapter content + pinned footer */}
@@ -466,12 +466,14 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                 <CField ex="pension" field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'pension', v => update('pension', v))} hint={window.PlanRefresh.pensionHint(params.pension, params, 'pension')} theme={theme} />
                 {params.pension > 0 && <CField ex="pensionStartAge" field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
                 {params.pension > 0 && <CToggle field="pensionCOLA" label="Your pension has COLA" value={params.enablePensionCOLA} onChange={v => update('enablePensionCOLA', v)} theme={theme} />}
+                {params.pension > 0 && window.PensionLeft && <window.PensionLeft params={params} mate={0} onChange={v => update('pensionLeft', v)} wide />}
               </CSub>
               {partner && (
                 <CSub title="Partner's pension">
                   <CField ex="spousePension" field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'spousePension', v => update('spousePension', v))} hint={window.PlanRefresh.pensionHint(params.spousePension, params, 'spousePension')} theme={theme} />
                   {params.spousePension > 0 && <CField ex="spousePensionStartAge" field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
                   {params.spousePension > 0 && <CToggle field="pensionCOLA" label="Partner's pension has COLA" value={params.enableSpousePensionCOLA} onChange={v => update('enableSpousePensionCOLA', v)} theme={theme} />}
+                  {params.spousePension > 0 && window.PensionLeft && <window.PensionLeft params={params} mate={1} onChange={v => update('spousePensionLeft', v)} wide />}
                 </CSub>
               )}
               {/* Amount/yr labels below stay owner-prefixed ("Your" / "Partner's") — the
@@ -483,6 +485,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                   options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
                 {params.enablePartTime && <CField field="partTimeStartAge" label="From your age" value={params.partTimeStartAge} min={params.currentAge} max={lastAge} onChange={v => update('partTimeStartAge', v)} theme={theme} />}
                 {params.enablePartTime && <CField field="partTimeEndAge" label="To your age" value={params.partTimeEndAge} min={params.partTimeStartAge} max={lastAge} onChange={v => update('partTimeEndAge', v)} theme={theme} note={noteFor('partTimeEndAge')} hint={window.cvLifelongHint(params)} />}
+                {!(params.pension > 0) && window.PensionLeft && <window.PensionLeft params={params} mate={0} onChange={v => update('pensionLeft', v)} wide />}
               </CSub>
               {partner && (
                 <CSub title="Partner's part-time income">
@@ -492,6 +495,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
                     options={[{ v: 'work', label: 'Work pay (job, consulting)' }, { v: 'other', label: 'Pension, annuity or rental' }]} />}
                   {params.spouseEnablePartTime && <CField field="partTimeStartAge" label="From partner's age" value={params.spousePartTimeStartAge} min={params.spouseAge} max={partnerLastAge} onChange={v => update('spousePartTimeStartAge', v)} theme={theme} />}
                   {params.spouseEnablePartTime && <CField field="partTimeEndAge" label="To partner's age" value={params.spousePartTimeEndAge} min={params.spousePartTimeStartAge} max={partnerLastAge} onChange={v => update('spousePartTimeEndAge', v)} theme={theme} note={noteFor('spousePartTimeEndAge')} />}
+                  {!(params.spousePension > 0) && window.PensionLeft && <window.PensionLeft params={params} mate={1} onChange={v => update('spousePensionLeft', v)} wide />}
                 </CSub>
               )}
             </React.Fragment>)}

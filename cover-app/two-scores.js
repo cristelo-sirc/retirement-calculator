@@ -95,6 +95,43 @@
       .sort(function (a, b) { return b.low - a.low || (b.d1 + b.d2) - (a.d1 + a.d2); }).slice(0, 3);
   }
 
+  // ---- the optional details (V20.11) ---------------------------------------------------------
+  // What each optional detail would do to both scores, from what is known so far. r = read()'s answer for the plan, list = [{ id, plan }].
+  // rows: null until every one has its scores. d1 = points together. alone = points for each person, compared with their own score today:
+  // the one whose score Results shows, and the other one too if this detail makes theirs the lower. most = the biggest move of any of them.
+  // Order as for the changes: what it does to the LOWER of the two scores first, then to both. But a detail is a fact about someone's life and
+  // can take a score down, so the size counts whichever way it goes, and nothing is left out.
+  function details(r, list, peek) {
+    var out = { rows: null, done: 0, of: list.length, want: [] }, base = r.first && r.second ? Math.min(r.first.score, r.second.score) : 0;
+    var rows = list.map(function (x) {
+      var b = peek(x.plan, 'both'), l = peek(x.plan, 'left');
+      if (!b) out.want.push({ plan: x.plan, kind: 'both' }); if (!l) out.want.push({ plan: x.plan, kind: 'left' });
+      if (!b || !l || !r.first || !r.second) return null;
+      out.done++;
+      return Object.assign({ id: x.id }, effect(r, b, l));
+    });
+    if (out.done === out.of && r.first && r.second) out.rows = rows.sort(function (a, b) { return Math.abs(b.low) - Math.abs(a.low) || b.sum - a.sum; });
+    return out;
+    function effect(r, b, l) {
+      if (b.failed || l.failed || !harder(l)) return { failed: true, d1: 0, alone: [], low: 0, sum: 0, most: 0 };
+      var h = harder(l), alone = sides(r, l).map(function (x) { return { who: x.who, d: x.d }; }), all = [b.score - r.first.score].concat(alone.map(function (x) { return x.d; })).map(Math.abs);
+      return { both: b, second: h, d1: b.score - r.first.score, alone: alone, low: Math.min(b.score, h.score) - base, sum: all.reduce(function (t, n) { return t + n; }, 0), most: Math.max.apply(null, all) };
+    }
+  }
+  // A row of the list for a screen reader.
+  function moved(x) {
+    var say = function (n, d) { return n + (d ? (d > 0 ? ' up ' : ' down ') + pts(d) : ' the same'); };
+    return [say('together', x.d1)].concat(x.alone.map(function (a) { return say(youLeft(a) ? 'you alone' : 'your partner alone', a.d); })).join(', ');
+  }
+  // Each person alone, before and after: the one Results shows today, then the other if they become the harder case.
+  function sides(r, l) {
+    var h = harder(l), names = [r.second.who].concat(h && h.who !== r.second.who ? [h.who] : []);
+    return names.map(function (w) {
+      var was = now(r, { who: w }), is = now({ cases: l }, { who: w });
+      return was && is ? { who: w, was: was, is: is, d: is.score - was.score } : null;
+    }).filter(Boolean);
+  }
+
   // ---- words --------------------------------------------------------------------------------
   var WORD = { green: 'On track', yellow: 'Tight', orange: 'Shaky', red: 'At risk' }, STEP = { green: 3, yellow: 2, orange: 1, red: 0 };
   function pts(n) { n = Math.abs(n); return n + (n === 1 ? ' point' : ' points'); }
@@ -125,13 +162,11 @@
   }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function lines(list) { return list.length < 3 ? list.join(' and ') : list.slice(0, -1).join(', ') + ', and ' + list[list.length - 1]; }
-  // What half goes on of: the pension of the person who died, and any annuity or rent still coming in then (engine.js, goneShare).
-  function halved(p, c) {
-    var mate = youLeft(c), pen = (mate ? p.spousePension : p.pension) > 0;
-    var other = (mate ? p.spouseEnablePartTime && p.spousePartTimeIncome > 0 && p.spousePartTimeType === 'other' : p.enablePartTime && p.partTimeIncome > 0 && p.partTimeType === 'other') &&
-      ((mate ? p.spousePartTimeEndAge : p.partTimeEndAge) >= c.age || ME().lifelongIncome(p, mate));
-    return pen && other ? 'pension and other income' : pen ? 'pension' : other ? 'other income' : '';
-  }
+  // What goes on of the pension of the person who died, and of any annuity or rent still coming in then (MockEngine.goesOn, V20.11).
+  // halved = its name while the share is still our guess, '' once they've said, or when there is none.
+  function goes(p, c) { return ME().goesOn(p, c.who); }
+  function halved(p, c) { var g = goes(p, c); return g && !g.known ? g.what : ''; }
+  function whose(c) { return youLeft(c) ? 'your partner\u2019s ' : 'your '; }
   // The one left's Social Security, in words. Before 60 there is no check on the record of the person who died.
   function check(p, c) {
     var you = youLeft(c), gone = (you ? p.spouseSS : p.ssBenefit) || 0, mine = (you ? p.ssBenefit : p.spouseSS) || 0, from = you ? p.ssClaimAge : p.spouseClaimAge;
@@ -140,14 +175,13 @@
   }
   // Why the second score isn't the first: what the one left lives on, and for how long. cases = every case tested: the other one's score is named too.
   function why(p, c, first, cases) {
-    var you = youLeft(c), half = halved(p, c), ss = check(p, c), other = (cases || []).filter(function (x) { return x.who !== c.who; })[0];
-    if (half) half = 'half of your ' + (you ? 'partner’s ' : '') + half;
-    var keep = (ss && ss.keep ? [ss.keep] : []).concat(half ? [half] : []), bits = (ss && ss.get ? [ss.get] : []).concat(keep.length ? ['keep ' + lines(keep)] : []);
+    var you = youLeft(c), g = goes(p, c), ss = check(p, c), other = (cases || []).filter(function (x) { return x.who !== c.who; })[0];
+    var keep = (ss && ss.keep ? [ss.keep] : []).concat(g && g.share > 0 ? [ME().shareWords(g.share) + ' of ' + whose(c) + g.what] : []), bits = (ss && ss.get ? [ss.get] : []).concat(keep.length ? ['keep ' + lines(keep)] : [], g && !g.share ? ['lose ' + whose(c) + g.what] : []);
     return cap(who(c)) + ', then ' + c.otherAge + ', would ' + lines(bits.concat(['spend ' + (100 - ME().SURVIVOR.spending) + '% less day to day', 'need the money to last to age ' + p.endAge])) + '.' +
       (other ? ' If ' + (you ? 'you' : 'your partner') + ' died at ' + other.age + ' instead, ' + who(other) + ' alone would score ' + (other.score === c.score ? 'the same.' : other.score + '.') : '') +
       (first && c.score > first.score && !years(p, c) ? ' This score is higher than the one together because one person costs less to support.' : '');
   }
-  // Compass doesn't ask what a pension pays the one left. Half is a guess that can move this score by dozens of points, so it's said beside it.
+  // Until they say what goes on (V20.11 asks), half is a guess that can move this score by dozens of points, so it's said beside it.
   function guess(p, c) {
     var half = halved(p, c), you = youLeft(c); if (!half) return '';
     return 'We assume half of your ' + (you ? 'partner’s ' : '') + half + ' goes on to ' + (you ? 'you' : 'them') + '. It could be all or none, and that can change this score a lot.' + (/pension/.test(half) ? ' The pension papers say which.' : '');
@@ -190,16 +224,22 @@
     return 'After this, the harder case is ' + who(m.second) + ' alone, at ' + m.second.score + (was && was.score !== m.second.score ? ' instead of ' + was.score : '') + '.' +
       (then ? ' ' + cap(who(then)) + ' alone would go from ' + r.second.score + ' to ' + then.score + '.' : '');
   }
+  // One person's share in words, once at least one of the two has been answered.
+  function share(x) {
+    var g = x.g, mine = !youLeft(x.c), of = whose(x.c) + g.what;
+    return (mine ? 'If you died, ' : 'If your partner died, ') + (!g.known ? 'we count half of ' + of + '. That\u2019s our guess until you say, and it can change this score a lot.' : !g.share ? of + (g.what === 'pension and other income' ? ' stop' : ' stops') + ', as you told us.' : ME().shareWords(g.share) + ' of ' + of + (/ and /.test(g.what) ? ' go on' : ' goes on') + ', as you told us.');
+  }
   // What the second score counts, for its own page.
   function about(p, r) {
-    var c = r.second, you = youLeft(c), S = ME().SURVIVOR, other = r.cases.some(function (x) { return x.who !== c.who; }), half = r.cases.map(function (x) { return halved(p, x); }).filter(Boolean), pension = half.length > 0, young = r.cases.some(function (x) { return x.otherAge < 60; });
+    var c = r.second, you = youLeft(c), S = ME().SURVIVOR, other = r.cases.some(function (x) { return x.who !== c.who; }), on = r.cases.map(function (x) { return { c: x, g: goes(p, x) }; }).filter(function (x) { return x.g; }), names = on.map(function (x) { return x.g.what; }).join(), young = r.cases.some(function (x) { return x.otherAge < 60; });
     var last = you ? p.currentAge : p.spouseAge, gone = S.age; while (gone <= last + 1) gone += 5;      // the age the other case would have been checked at
     var then = (you ? p.spouseAge - p.currentAge : p.currentAge - p.spouseAge) + gone;
     return {
       cases: r.cases.map(function (x) { return { title: (x.who === 'user' ? 'If you died at ' : 'If your partner died at ') + x.age, body: (x.who === 'user' ? 'Your partner' : 'You') + ' would be ' + x.otherAge + ', carrying on alone', score: x.score, word: x.word, verdict: x.verdict }; }),
       pick: other ? 'Results shows the lower of the two.' : 'We test only this one. We don’t test ' + (you ? 'you' : 'your partner') + ' dying first, because ' + (you ? 'your partner' : 'you') + ' would be ' + then + ' by the time ' + (you ? 'you' : 'they') + ' reached ' + gone + ', and this plan runs to age ' + p.endAge + '.',
       facts: ((p.ssBenefit || 0) > 0 || (p.spouseSS || 0) > 0 ? [['Social Security', 'The one left keeps the bigger of the two checks. The other one stops.' + (young ? ' Before 60, there’s no check at all.' : '')]] : [])
-        .concat(pension ? [[/other/.test(half.join()) ? /pension/.test(half.join()) ? 'Pension and other income' : 'Other income' : 'Pension', 'Half of what the one who died was getting goes on. The real share could be all or nothing, depending on what was chosen when it started. That can change this score a lot.']] : [])
+        .concat(on.length ? [[/other/.test(names) ? /pension/.test(names) ? 'Pension and other income' : 'Other income' : 'Pension', on.some(function (x) { return x.g.known; }) ? on.map(share).join(' ')
+          : 'Half of what the one who died was getting goes on. That\u2019s our guess until you say. The real share could be all or nothing, depending on what was chosen when it started. That can change this score a lot.']] : [])
         .concat([['Spending', 'Everyday spending drops ' + (100 - S.spending) + '%. House costs stay the same.' + (p.enableGuardrails ? ' Your automatic cuts after bad years still come on top.' : '')], ['Health and taxes', 'Counted for one person instead of two.'],
           ['How long', 'The money has to last until ' + (you ? 'you’re ' : 'your partner is ') + p.endAge + '.']]).concat(c.goal ? [['Money to leave', 'Ending with less than ' + ME().formatCurrency(c.goal, { compact: true }) + ' counts as falling short, as it does in the first score.']] : []),
       out: 'Life insurance, selling the house, and a nursing home. Life insurance would make the real picture better than this score.' };
@@ -208,7 +248,7 @@
   // The same plan gives the same changes, and the screens ask again every time a score lands.
   function once(f) { var k = null, v = null; return function (p) { if (p !== k) { v = f(p); k = p; } return v; }; }
   function memo(f, n) { var m = new Map(); return function (p) { var v = m.get(p); if (!v) { v = f(p); m.set(p, v); if (m.size > n) m.delete(m.keys().next().value); } return v; }; }
-  var api = { engine: null, applies: applies, harder: harder, changes: changes, changesOf: once(changes), quickOf: memo(function (p) { return Object.assign({}, p, { numPaths: Math.min(p.numPaths || QUICK, QUICK) }); }, 40), normOf: norm, rank: rank, read: read,
+  var api = { engine: null, applies: applies, harder: harder, changes: changes, changesOf: once(changes), details: details, sides: sides, moved: moved, quickOf: memo(function (p) { return Object.assign({}, p, { numPaths: Math.min(p.numPaths || QUICK, QUICK) }); }, 40), normOf: norm, rank: rank, read: read,
     LONG: LONG, span: span, spoken: spoken, halved: halved, label: label, when: when, who: who, headline: headline, blurb: blurb, why: why, guess: guess, now: now, change: change, years: years, movesTitle: movesTitle, trade: trade, turned: turned, about: about, pts: pts };
   return api;
 });
