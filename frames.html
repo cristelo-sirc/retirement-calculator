@@ -1,0 +1,43 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Compass V20.10 test frame</title>
+<style>body{margin:0;background:#888}iframe{border:0;background:#fff;display:block}</style>
+<!-- Test only, never part of the app: shows this copy of Compass at a phone's width. ?w=393&h=852&s=scenario -->
+<script>
+// Made-up people. Everything not listed is Compass's own starting value.
+(typeof window === 'undefined' ? globalThis : window).PEOPLE = (() => {
+  const home = { housingType: 'own', mortgagePayment: 0, paymentIncludes: 'ask' };
+  return {
+    gap: { name: '13 years apart, one income', p: { ...home, currentAge: 64, retireAge: 65, spouseAge: 51, spouseRetireAge: 52, userPreTax: 300000, userRoth: 0, spousePreTax: 0, spouseRoth: 0, taxable: 40000,
+      salary: 95000, savingsRate: 10, spouseSalary: 0, spouseSavingsRate: 0, spending: 32000, propertyTax: 7500, ssBenefit: 38000, ssClaimAge: 65, spouseSS: 0, spouseClaimAge: 67 } },
+    same: { name: 'Two similar earners', p: { ...home, currentAge: 60, retireAge: 66, spouseAge: 59, spouseRetireAge: 65, userPreTax: 250000, userRoth: 60000, spousePreTax: 210000, spouseRoth: 40000, taxable: 60000,
+      salary: 92000, savingsRate: 10, spouseSalary: 85000, spouseSavingsRate: 10, spending: 70000, propertyTax: 8000, ssBenefit: 34000, spouseSS: 33000 } },
+    pension: { name: 'One has a pension', p: { ...home, currentAge: 62, retireAge: 64, spouseAge: 60, spouseRetireAge: 63, userPreTax: 160000, userRoth: 0, spousePreTax: 60000, spouseRoth: 20000, taxable: 50000,
+      salary: 88000, savingsRate: 6, spouseSalary: 42000, spouseSavingsRate: 5, spending: 62000, propertyTax: 7000, ssBenefit: 24000, spouseSS: 13000, pension: 45000, pensionStartAge: 64, enablePensionCOLA: true } },
+    fine: { name: 'Both scores fine', p: { ...home, currentAge: 60, retireAge: 66, spouseAge: 59, spouseRetireAge: 65, userPreTax: 350000, userRoth: 60000, spousePreTax: 300000, spouseRoth: 40000, taxable: 60000,
+      salary: 92000, savingsRate: 10, spouseSalary: 85000, spouseSavingsRate: 10, spending: 66000, propertyTax: 8000, ssBenefit: 34000, spouseSS: 33000 } },
+    low: { name: 'Both scores low', p: { ...home, currentAge: 62, retireAge: 64, spouseAge: 60, spouseRetireAge: 63, userPreTax: 260000, userRoth: 0, spousePreTax: 90000, spouseRoth: 20000, taxable: 50000,
+      salary: 88000, savingsRate: 6, spouseSalary: 42000, spouseSavingsRate: 5, spending: 68000, propertyTax: 7000, ssBenefit: 28000, spouseSS: 15000, pension: 36000, pensionStartAge: 64 } },
+    higher: { name: 'The second score is higher', p: { ...home, currentAge: 64, retireAge: 65, spouseAge: 51, spouseRetireAge: 52, userPreTax: 520000, userRoth: 0, spousePreTax: 0, spouseRoth: 0, taxable: 40000,
+      salary: 95000, savingsRate: 10, spouseSalary: 0, spouseSavingsRate: 0, spending: 42000, propertyTax: 6500, ssBenefit: 36000, ssClaimAge: 67, spouseSS: 0, spouseClaimAge: 62 } },
+    one: { name: 'One person (no change)', p: { ...home, hasPartner: false, currentAge: 58, retireAge: 66, userPreTax: 420000, userRoth: 40000, taxable: 40000, salary: 85000, savingsRate: 10,
+      spending: 42000, ssBenefit: 30000, mortgagePayment: 1200, paymentIncludes: 'yes', mortgageLastAge: 70, propertyTax: 6000 } }
+  };
+})();
+
+</script>
+<script>
+const q=new URLSearchParams(location.search),w=+q.get('w')||393,h=+q.get('h')||852,s=q.get('s');
+const base={hasPartner:true,currentAge:55,spouseAge:53,retireAge:60,spouseRetireAge:60,endAge:92,userPreTax:520000,userRoth:120000,spousePreTax:180000,spouseRoth:40000,taxable:90000,salary:145000,savingsRate:12,spouseSalary:78000,spouseSavingsRate:6,spending:70000,ssBenefit:33600,spouseSS:22800,healthcare:8000,healthcare65:3600};
+const T=['short','currentAge','retireAge','spouseAge','spouseRetireAge','userPreTax','userRoth','taxable','spousePreTax','spouseRoth','salary','savingsRate','spouseSalary','spouseSavingsRate','spending','mortgagePayment','mortgageLastAge','propertyTax','monthlyRent','healthcare65','ssBenefit','ssClaimAge','spouseSS','spouseClaimAge','q:pension','q:spousePension','q:tax'];
+const one={hasPartner:false,currentAge:58,retireAge:62,userPreTax:620000,userRoth:60000,taxable:80000,salary:85000,savingsRate:10,spending:42000,ssBenefit:30000,mortgagePayment:1200,paymentIncludes:'yes',propertyTax:6000,healthEach:true,healthPlan:'own'},two={mortgagePayment:1800,paymentIncludes:'yes',propertyTax:9000,healthEach:true,healthPlan:'partner',spouseHealthPlan:'retiree',spousePension:38000,spousePensionStartAge:61};
+const hold={mortgagePayment:1800,propertyTax:9000};
+const m={hasPartner:false,currentAge:58,retireAge:66,salary:90000,spending:50000,propertyTax:6000};
+const S={home0:{...m,propertyTax:0},pay12:{...m,mortgagePayment:18000,paymentIncludes:'no'},wage:{...m,salary:7500},pens:{...m,jobNoSS:true,pension:7000},all4:{propertyTax:0,retireAge:65,spouseRetireAge:65,salary:7500,spouseJobNoSS:true,spousePension:6000},hint:{...m,pension:6800},one,two,hold,old:{},oldtyped:{healthcare:12000,healthcare65:5000},single:{hasPartner:false},late:{retireAge:65,spouseRetireAge:65},
+ teacher:{healthEach:true,healthPlan:'partner',spouseHealthPlan:'retiree'},buy:{healthEach:true,healthPlan:'own',spouseHealthPlan:'own'},sep:{healthEach:true,healthPlan:'own',spouseHealthPlan:'retiree'},help:{healthEach:true,healthPlan:'own',spouseHealthPlan:'own',healthIncome:60000,spending:95000,userPreTax:1800000,spousePreTax:500000},unsure:{healthEach:true,healthPlan:'unsure',spouseHealthPlan:'unsure'},ask:{healthEach:true},job:{spouseRetireAge:61,healthEach:true,healthPlan:'partner',spouseHealthPlan:'job'},military:{healthEach:true,healthPlan:'military',spouseHealthPlan:'partner'},rent:{housingType:'rent',monthlyRent:18000,retireAge:65,spouseRetireAge:65},rentok:{housingType:'rent',monthlyRent:1500,retireAge:65,spouseRetireAge:65},ca:{stateTaxRate:4.4,retireAge:65,spouseRetireAge:65},solo:{hasPartner:false,healthEach:true,healthPlan:'military'},typed:{healthEach:true,healthPlan:'own',spouseHealthPlan:'own',healthBefore:12000,spouseHealthBefore:9000,healthIncome:60000}};
+if(s&&S[s]){localStorage.clear();sessionStorage.clear();localStorage.setItem('compassParams',JSON.stringify(Object.assign({},base,S[s])));if(s==='one'||s==='two'||s==='hold'){localStorage.setItem('compassTouched',JSON.stringify(T));if(s!=='hold')localStorage.setItem('compassResultsReady','1');}if(q.get('v'))localStorage.setItem('compassNumbersView',q.get('v'));if(q.get('st'))sessionStorage.setItem('compassShortStep',q.get('st'));if(q.get('c'))sessionStorage.setItem('compassChapter',q.get('c'));}
+if(window.PEOPLE&&PEOPLE[s]){localStorage.clear();sessionStorage.clear();localStorage.setItem('compassParams',JSON.stringify(PEOPLE[s].p));localStorage.setItem('compassResultsReady','1');localStorage.setItem('compassNumbersView','all');}
+if(s==='new'){localStorage.clear();sessionStorage.clear();}
+document.write('<iframe id="f" title="Compass" src="index.html" style="width:'+w+'px;height:'+h+'px"></iframe>');
+// &t=text|text taps buttons that hold those words, one after the other, once each appears. &y=300 scrolls the page inside.
+(async()=>{const f=document.getElementById('f'),wait=ms=>new Promise(r=>setTimeout(r,ms));for(const t of (q.get('t')||'').split('|').filter(Boolean)){for(let i=0;i<200;i++){await wait(60);const d=f.contentDocument,b=d&&[...d.querySelectorAll('button,summary')].find(x=>x.textContent.includes(t));if(b){b.click();break;}}}
+await wait(400);const y=+q.get('y');if(y){const d=f.contentDocument;for(const e of [d.scrollingElement,...d.querySelectorAll('div')])if(e&&e.scrollHeight>e.clientHeight+40&&getComputedStyle(e).overflowY!=='visible')e.scrollTop=y;}document.title='ready';})();
+</script>
