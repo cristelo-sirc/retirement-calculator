@@ -532,8 +532,13 @@ function cvTopUpHint(params, key) {
   return 'Compass adds up to $' + Math.round(t.amount).toLocaleString('en-US') + ' a year in spousal benefits, because half of ' +
     (t.who === 'user' ? 'your partner\u2019s benefit is more than yours' : 'your benefit is more than theirs') + '. It\u2019s less if ' + (t.who === 'user' ? 'you claim' : 'they claim') + ' before 67. This assumes you\u2019re married.';
 }
+// V20.9: a state tax rate can have two decimals (Illinois, 4.95). One that doesn't need them still shows one: 4.0, 5.5.
+function cvTaxRate(v) { return v.toFixed(Math.round(v * 100) % 10 ? 2 : 1); }
+window.cvTaxRate = cvTaxRate;
 window.cvAskMonthlySS = cvAskMonthlySS; window.cvTopUpHint = cvTopUpHint;
 
+// V20.9: the icon still looks 15px and takes 15px of the line. What can be tapped around it is 44px. Only the icon itself opens on hover, so a
+// mouse crossing a label doesn't.
 function InfoTip({ field, label, text, theme }) {
   const t = theme || {};
   const ink = t.ink || '#1a1815';
@@ -560,8 +565,7 @@ function InfoTip({ field, label, text, theme }) {
   return (
     <span
       ref={wrapRef}
-      style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}
-      onMouseEnter={() => setOpen(true)}
+      style={{ position: 'relative', display: 'inline-block', width: 15, height: 15, flex: '0 0 auto', verticalAlign: 'middle' }}
       onMouseLeave={() => setOpen(false)}
     >
       <button
@@ -571,12 +575,12 @@ function InfoTip({ field, label, text, theme }) {
         onBlur={() => setOpen(false)}
         aria-label={`More about ${label || field || 'this input'}`}
         style={{
-          width: 15, height: 15, borderRadius: '50%', border: `1px solid ${ink50}`,
+          position: 'absolute', left: -14.5, top: -14.5, width: 44, height: 44, borderRadius: '50%', border: 'none',
           background: 'transparent', color: ink50, cursor: 'help', padding: 0, lineHeight: 1,
-          fontSize: 10, fontStyle: 'italic', fontFamily: 'Georgia, serif', fontWeight: 700,
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}
-      >i</button>
+      ><span onMouseEnter={() => setOpen(true)} style={{ width: 15, height: 15, boxSizing: 'border-box', borderRadius: '50%', border: `1px solid ${ink50}`,
+        fontSize: 10, fontStyle: 'italic', fontFamily: 'Georgia, serif', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>i</span></button>
       {open && (
         <span
           role="tooltip"
@@ -604,7 +608,7 @@ function DiffChip({ from, to, onReset, theme }) {
   const t = theme || {};
   const ink = t.ink || '#1a1815';
   const ink50 = t.ink50 || 'rgba(26,24,21,0.5)';
-  const accent = t.accent || ink;
+  const accent = (t.accent && t.accent === t.sage && t.sageInk) || t.accent || ink;   // V20.9: small text
   const body = t.body || 'Inter, system-ui, sans-serif';
   return (
     <span style={{
@@ -749,6 +753,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
           value={shown}
           onFocus={(e) => beginEditing(e.currentTarget)}
           onClick={(e) => beginEditing(e.currentTarget)}
+          onInput={() => { typedRef.current = true; }}   /* V20.9: 0 typed over a $0 example. The text is the same, so React sends no onChange, only this. */
           onChange={(e) => {
             setEditing(true);
             typedRef.current = true;

@@ -211,7 +211,7 @@ test('V20.2 paycheck: a windfall that pays the first retired year is named', () 
 });
 test('V20.2 Try Changes: a draft holds only the dials moved there, and a loaded file clears it', () => {
   const cs = read('cover-app', 'compass-cover.jsx');
-  assert.match(cs, /const \[draft, setDraft\] = React\.useState\(\{\}\);/);
+  assert.match(cs, /const draft = React\.useMemo\(\(\) => cvTriedNow\(kept, filed\), \[kept, filed\]\);/);   // V20.9: kept between visits (tests/v20-9.test.js)
   assert.match(cs, /setParams\(p => \(\{ \.\.\.p, \.\.\.mine \}\)\); setDraft\(\{\}\);/);
   assert.match(cs, /if \(n\[k\] === params\[k\]\) delete n\[k\];/, 'a dial put back is no draft');
   assert.match(cs, /const loadPlan = \(next\) => \{ setDraft\(\{\}\); setParams\(next\); \};/);

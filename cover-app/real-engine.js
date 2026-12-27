@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.8';
+      s.src = 'engine.js?v=20.9';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -794,6 +794,21 @@
     return p + '%';
   }
 
+  // V20.9: the same shares beside the score. The score rounds down (successOf), so 68.62% is 68, and a sentence that said 69% looked like
+  // a mistake. coveredText rounds a share that worked the way the score does; unpaidText is what's left of 100, so the two always add up.
+  function coveredText(count, n) {
+    if (!n || count === 0) return '0%';
+    if (count === n) return '100%';
+    return count * 100 < n ? 'under 1%' : Math.floor(count * 100 / n) + '%';
+  }
+  function unpaidText(count, n) {
+    if (!n || count === 0) return '0%';
+    if (count === n) return '100%';
+    if (count * 100 < n) return 'under 1%';
+    var left = 100 - Math.floor((n - count) * 100 / n);
+    return left === 100 ? 'over 99%' : left + '%';
+  }
+
   // V19.6 (2d): plain-English "danger age" summary derived from the sorted results.
   // everDepletedShare = share of paths that ever hit $0 (== 100 - successRate at goal 0,
   // but computed directly so it's robust to a nonzero legacy goal). firstDepletionMedianAge
@@ -838,6 +853,16 @@
     };
   }
 
+  // V20.9: what changes when you retire at `age`. A partner with no pay has no date of their own: theirs is the year you stop
+  // (PlanRefresh 'partnerNoPay'; the short path sets it the same way). So when the two dates match now, theirs moves with yours. Without
+  // this, taking Compass's own "retire 2 years later" brought up a warning about the partner's date. A date that didn't match stays put,
+  // and so does one in a plan where nobody has pay. The move cards, the suggested moves and the Try Changes dial all use it.
+  function retirePatch(m, age) {
+    var theirs = m.spouseAge + age - m.currentAge;
+    return m.hasPartner && m.salary > 0 && !(m.spouseSalary > 0) && m.spouseRetireAge === m.spouseAge + m.retireAge - m.currentAge && theirs > m.spouseAge && theirs <= 80
+      ? { retireAge: age, spouseRetireAge: theirs } : { retireAge: age };
+  }
+
   function computeMoves(params, baseRate, opts) {
     opts = opts || {};
     if (!window.simulatePath) return { base: baseRate || 0, moves: [], combined: null };
@@ -860,15 +885,16 @@
       // V20.0 (S6, audit case 04): score the delay through the SAME normalizer that applying it
       // uses, so the card can't promise a result the applied plan won't deliver. If applying it
       // also moves the plan's end age, the card says so.
-      var mDelay = normalizeParams(Object.assign({}, m, { retireAge: delayedRet })).params;
+      var mDelay = normalizeParams(Object.assign({}, m, retirePatch(m, delayedRet))).params;
       var realDelay = mapToReal(mDelay, real.numPaths);
       var r1 = successOf(runPaths(realDelay), goal);
       var delayYrs = delayedRet - m.retireAge;
       var endMoved = mDelay.endAge !== m.endAge;
       moves.push({ id: 'delay', title: 'Delay retirement ' + delayYrs + (delayYrs === 1 ? ' year' : ' years'),
-        detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge + (endMoved ? ' (also extends the plan to age ' + planEndAge(mDelay) + ')' : ''),
+        detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge + (mDelay.spouseRetireAge !== m.spouseRetireAge ? '; your partner’s date moves too' : '') + (endMoved ? ' (also extends the plan to age ' + planEndAge(mDelay) + ')' : ''),
         note: 'at ' + delayedRet, rate: r1, delta: r1 - base, endAgeMovedTo: endMoved ? mDelay.endAge : null });
       combinedPatch.retireAge = delayedRet;
+      if (mDelay.spouseRetireAge !== m.spouseRetireAge) combinedPatch.spouseRetireAge = realDelay.spouseRetireAge;   // V20.9
       combinedPatch.healthByYear = realDelay.healthByYear; combinedPatch.spouseHealthByYear = realDelay.spouseHealthByYear;   // V20.5: two more years on a job's plan
       if (endMoved) combinedPatch.endAge = planEndAge(mDelay);   // V20.3
     }
@@ -930,14 +956,14 @@
       if (counts.legacyMissedOnly > billFails) {
         var fmtG = formatCurrency(goal, { compact: true });
         v = Object.assign({}, v, { failCause: 'legacy',
-          verdictBlurb: 'Your bills are covered in ' + shareText(counts.funded, counts.n) + ' of simulations. What falls short is the ' +
-            fmtG + ' you want to leave: ' + shareText(counts.success, counts.n) + ' of simulations get there.' });
+          verdictBlurb: 'Your bills are covered in ' + coveredText(counts.funded, counts.n) + ' of simulations. What falls short is the ' +
+            fmtG + ' you want to leave: ' + coveredText(counts.success, counts.n) + ' of simulations get there.' });
       } else if (counts.legacyMissedOnly > 0 && rate < 80) {
         // V20.2: the score is low for BOTH reasons, so the stock sentence ("More than 1 in 5 simulations
         // leave some expenses unpaid") overstated the unpaid share: 17% in the case that exposed it.
         v = Object.assign({}, v, { failCause: 'both',
-          verdictBlurb: 'Your expenses are covered in ' + shareText(counts.funded, counts.n) + ' of simulations, and ' +
-            shareText(counts.success, counts.n) + ' also leave the ' + formatCurrency(goal, { compact: true }) + ' you want. ' +
+          verdictBlurb: 'Your expenses are covered in ' + coveredText(counts.funded, counts.n) + ' of simulations, and ' +
+            coveredText(counts.success, counts.n) + ' also leave the ' + formatCurrency(goal, { compact: true }) + ' you want. ' +
             (rate >= 65 ? 'Worth strengthening before you count on this.' : 'Changes are needed.') });
       }
     }
@@ -1631,6 +1657,7 @@
     extrasAsync: extrasAsync,                                            // V20.0 (S6)
     formatCurrency: formatCurrency, formatPct: formatPct, clone: clone, ssFactor: ssFactor,
     shareText: shareText,   // V20.0 (S6)
+    coveredText: coveredText, unpaidText: unpaidText, retirePatch: retirePatch,   // V20.9
     safeChangeOf: safeChangeOf, sortSensitivity: sortSensitivity,   // RC1 (F2a, F2c)
     isCapped: isCapped, SPEND_CAP: SPEND_CAP, isCutYear: isCutYear,   // RC2 (RC1-04, RC1-06)
     scoreMovedExact: scoreMovedExact,                                 // RC2 (RC1-13)

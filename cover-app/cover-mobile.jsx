@@ -660,7 +660,7 @@
           {/* ── Chapter 8 · Fine-tuning ── */}
           {chapter === 7 && (<React.Fragment>
             <MSub title="Tax & residence">
-              <MStep ex="stateTaxRate" field="stateTaxRate" label="State tax rate" value={params.stateTaxRate} step={0.5} min={0} max={14} onChange={v => update('stateTaxRate', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
+              <MStep ex="stateTaxRate" field="stateTaxRate" label="State tax rate" value={params.stateTaxRate} step={0.5} precision={2} min={0} max={14} onChange={v => update('stateTaxRate', Math.round(v * 100) / 100)} format={window.cvTaxRate} suffix="%" />
               <MStep field="taxableGainRatio" label="Taxable account gain %" value={params.taxableGainRatio} step={5} min={0} max={100} onChange={v => update('taxableGainRatio', v)} suffix="%" />
               <MStep field="bracketGrowth" label="Tax bracket growth" value={params.bracketGrowth} step={0.1} min={0} max={5} onChange={v => update('bracketGrowth', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
               <MToggle field="tcjaSunset" label="Assume higher future tax rates" value={params.enableTCJASunset} onChange={v => update('enableTCJASunset', v)} />
@@ -740,7 +740,7 @@
                         border: 'none', borderLeft: `3px solid ${current ? cm.ink : 'transparent'}`,
                         cursor: 'pointer', textAlign: 'left', fontFamily: cm.body }}>
                       <span style={{ fontFamily: cm.display, fontSize: 14, width: 20, flex: '0 0 auto',
-                        color: done ? cm.sage : cm.ink50 }}>{done ? '✓' : String(i + 1).padStart(2, '0')}</span>
+                        color: done ? cm.sageInk : cm.ink50 }}>{done ? '✓' : String(i + 1).padStart(2, '0')}</span>
                       <span style={{ fontFamily: cm.display, fontSize: 18,
                         color: current ? cm.ink : cm.ink70 }}>{c.title}</span>
                       {toGo > 0 && <span style={{ marginLeft: 'auto', fontSize: 13, color: cm.clay, whiteSpace: 'nowrap' }}>{toGo} left</span>}
