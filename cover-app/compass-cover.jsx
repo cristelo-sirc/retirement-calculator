@@ -1897,12 +1897,14 @@ window.CoverSlider = CoverSlider;
 // something else for it, and all of them once the plan is about someone else: another age, one person or two, or no longer the sample.
 // Loading a file, starting over, "Use this as my plan" and "Reset all" clear it.
 function cvTriedOn(p) { return [!!p.hasPartner, p.currentAge, p.hasPartner ? p.spouseAge : null, JSON.stringify(p) === JSON.stringify(window.MockEngine.DEFAULTS)].join(); }
-// `held`: the dials already moved when a card on Results added its own, while both are still on (the note under "The dials").
-function cvTriedKeep(draft, p, held) {
+// `card`: the dial a card on Results moved, and `held`: the ones already moved by then (the note under "The dials"). Either goes once it is
+// moved again or put back, and one without the other says nothing.
+function cvTriedKeep(draft, p, was) {
   var keys = Object.keys(draft), from = {};
   keys.forEach(function (k) { from[k] = p[k]; });
-  held = (held || []).filter(function (k) { return keys.indexOf(k) !== -1; });
-  return keys.length ? { on: cvTriedOn(p), from: from, set: draft, held: held.length < keys.length ? held : [] } : null;
+  var left = function (list) { return (list || []).filter(function (k) { return draft[k] !== undefined && draft[k] === was.set[k]; }); }, held = left(was && was.held), card = left(was && was.card);
+  if (!held.length || !card.length) held = card = [];
+  return keys.length ? { on: cvTriedOn(p), from: from, set: draft, held: held, card: card } : null;
 }
 function cvTriedNow(kept, p) {
   var out = {};
@@ -1913,7 +1915,7 @@ function cvTriedNow(kept, p) {
 function cvTriedPrune(kept, p) {
   if (!kept) return kept;
   var now = cvTriedNow(kept, p);
-  return Object.keys(now).length === Object.keys(kept.set).length ? kept : cvTriedKeep(now, p, kept.held);
+  return Object.keys(now).length === Object.keys(kept.set).length ? kept : cvTriedKeep(now, p, kept);
 }
 window.cvTriedKeep = cvTriedKeep; window.cvTriedNow = cvTriedNow; window.cvTriedPrune = cvTriedPrune;
 
@@ -1929,7 +1931,7 @@ function CoverAdjust(props) {
   // V20.9: kept by index.html between visits (cvTriedNow).
   const own = React.useState(null), kept = props.onTry ? props.tried : own[0], setKept = props.onTry || own[1];
   const draft = React.useMemo(() => cvTriedNow(kept, filed), [kept, filed]);
-  const setDraft = (next) => setKept(was => cvTriedKeep(typeof next === 'function' ? next(cvTriedNow(was, filed)) : next, filed, was && was.held));
+  const setDraft = (next) => setKept(was => cvTriedKeep(typeof next === 'function' ? next(cvTriedNow(was, filed)) : next, filed, was));
   const sc = React.useMemo(() => {
     const at = {};
     ['retireAge', 'spending', 'ssClaimAge', 'spouseClaimAge'].forEach(k => { at[k] = draft[k] !== undefined ? draft[k] : params[k]; });
@@ -2002,13 +2004,13 @@ function CoverAdjust(props) {
   // card's id. Reuse the exact same "apply" a Rework suggested-move button would run, so
   // staging is always identical to tapping the button by hand. The parent clears the
   // one-shot flag afterward so a later visit to Rework doesn't re-stage it.
-  const carried = !!(kept && kept.held && kept.held.some(k => draft[k] !== undefined));   // V20.9: the card promised its own points, so say it when something else was already being tried
+  const carried = !!(kept && kept.held && kept.held.some(k => draft[k] !== undefined) && kept.card.some(k => draft[k] !== undefined));   // V20.9: the card promised its own points, so say it when something else was already being tried
   React.useEffect(() => {
     if (!props.stageLever) return;
     const match = levers.find(l => l.id === props.stageLever);
     if (match) match.apply();
     const its = props.stageLever === 'delay' ? ['retireAge'] : props.stageLever === 'spend' ? ['spending'] : ['ssClaimAge', 'spouseClaimAge'];
-    if (match) setKept(was => was && { ...was, held: Object.keys(was.set).filter(k => !its.includes(k)) });
+    if (match) setKept(was => was && { ...was, held: Object.keys(was.set).filter(k => !its.includes(k)), card: its.filter(k => was.set[k] !== undefined) });
     if (props.onLeverStaged) props.onLeverStaged();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.stageLever]);
@@ -2067,7 +2069,7 @@ function CoverAdjust(props) {
               <CoverSlider label="Retire at" value={sc.retireAge} onChange={v => setField('retireAge', v)}
                 min={params.currentAge + 1} max={80} display={sc.retireAge} accent={vc} kind="retire" />
               <Chip k="retireAge" fromTxt={params.retireAge} toTxt={sc.retireAge} />
-              {mateMoves && <div style={{ fontSize: 13, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10 }}>Your partner has no pay in this plan, so their retirement age moves with yours, to {sc.spouseRetireAge}.</div>}
+              {mateMoves && sc.spouseRetireAge !== params.spouseRetireAge && <div style={{ fontSize: 13, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10 }}>Your partner has no pay in this plan, so their retirement age moves with yours, to {sc.spouseRetireAge}.</div>}
               {cvHealthTryText({ ...params, ...sc }, shell && shell.kept) && <div style={{ fontSize: 13, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10 }}>{cvHealthTryText({ ...params, ...sc }, shell && shell.kept)}</div>}
               <div style={{ height: 16 }} />
               <CoverSlider label="Other spending / yr" value={sc.spending} onChange={v => setField('spending', v)}

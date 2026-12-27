@@ -6,7 +6,7 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 &mdash; only its DOM init is bypassed.
 
 **Current Version:** 20.8 is live (2026-12-27). 20.9 is built on branch `v20.9` and **not released**: it waits for Cris's "ship it".
-**Resume point (2026-12-27):** V20.9 is nine small fixes (see the V20.9 contract). No score changed. Three independent reviewers; their findings were fixed and tested, not reviewed again.
+**Resume point (2026-12-27):** V20.9 is nine small fixes (see the V20.9 contract). No score changed. Four independent reviewers in two rounds; two last small lines were tested, not reviewed again.
 When he says "ship it": date CHANGELOG 20.9.0 and README, change these two lines, open the pull request, merge, check the live site. Rollback = V20.8 (main `e2e9314`).
 Not checked: Cris's own iPhone, Safari's engine, his own plan. Next, none of it approved: the "Known limits" lines in CHANGELOG 20.9.0, 20.8.0 and 20.7.0. Never merge
 `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
@@ -447,9 +447,9 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **What's being tried lives in `index.html`** (`tried`), in memory only. `cvTriedKeep` stores the dials moved, what the plan said for each, and whose plan it was (`cvTriedOn`), never a copy of
   the plan. `cvTriedNow` is the only reader. Cleared by a file, a new plan and any plan adopted from another tab (`sync`); `cvTriedPrune` runs on every plan change, so a dropped dial can't come
   back. An old plan's figure must never look like a draft: a new way for a plan to arrive must clear `tried`.
-- **`held`** in that record is the dials already moved when a Results card added its own. It drives the "already trying" line, which must be true whenever it shows.
+- **`held` and `card`** in that record are the dials already moved when a Results card added its own, and the card's. Together they drive the "already trying" line, which must be true whenever it shows.
 - **`MockEngine.retirePatch(m, age)`** is the one answer to "what changes when you retire at this age": both dates when the partner has no pay, you do, and the dates match. The card, the lever, the
-  dial, `combinedPatch` and "Use this as my plan" all go through it, so the points promised are the points given. The short path's `settle` is the same rule. The chapters move one date.
+  dial, `combinedPatch` and "Use this as my plan" all go through it, so the points promised are the points given (except `combinedPatch`, which leaves out your own Rule of 55, as in V20.8). The short path's `settle` is the same rule. The chapters move one date.
 - **Percentages of futures:** `coveredText` rounds down like `successOf`; `unpaidText` is the rest of 100, and "Used up savings" uses it too. `shareText` is for shares that stand alone.
 - **`sageInk`** is the green for small text; `sage` only from 24px up. The test reads every file for this.
 - **`engine.js`** has one changed line since V20.8: the old page's dark-mode read is in a `try`. No math.
