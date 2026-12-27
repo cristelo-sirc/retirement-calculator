@@ -24,9 +24,9 @@
   const Tag = () => <span style={{ fontFamily: cs.body, fontSize: 11.5, fontWeight: 600, color: cs.clay, border: `1px solid ${cs.clay}`, padding: '1px 6px', marginLeft: 8, whiteSpace: 'nowrap', verticalAlign: 1 }}>Example</span>;
 
   // One typed number. `mark` = it still holds an example; `onSame` = they typed the example's own number, so it's theirs now.
-  function NumBox({ f, value, onChange, mark, onSame, note, ask, hint, exKey }) {
+  function NumBox({ f, value, onChange, mark, onSame, note, ask, hint, exKey, held }) {
     return (
-      <div data-ex={exKey} data-box="" style={{ padding: '0 0 26px' }}>
+      <div data-ex={exKey} data-box="" style={{ padding: '0 0 26px', ...(held ? heldStyle : null) }}>
         <div style={labelStyle}>{f.label}{mark && <Tag />}</div>
         {f.help && <div style={{ ...soft, marginTop: 2 }}>{f.help}</div>}
         <window.NumericStepper label={f.label} value={value} onChange={onChange} onSame={onSame} min={f.min} max={f.max} step={f.step} precision={f.precision != null ? f.precision : f.f === 'pct' ? undefined : 0}
@@ -40,11 +40,12 @@
       </div>
     );
   }
+  const heldStyle = { borderLeft: `3px solid ${cs.clay}`, paddingLeft: 13, marginLeft: -16 };       // Next is waiting for this one
   // Two or more choices. value null = nobody has answered yet; `held` = Next is waiting for it.
   function PickBox({ f, value, onChange, held, exKey }) {
     const on = (v) => value !== null && value !== undefined && String(v) === String(value);
     return (
-      <div data-ex={exKey} data-pick={f.k} role="group" aria-label={f.label} style={{ padding: '0 0 26px', ...(held ? { borderLeft: `3px solid ${cs.clay}`, paddingLeft: 13, marginLeft: -16 } : null) }}>
+      <div data-ex={exKey} data-pick={f.k} role="group" aria-label={f.label} style={{ padding: '0 0 26px', ...(held ? heldStyle : null) }}>
         <div style={labelStyle}>{f.label}</div>
         {f.help && <div style={{ ...soft, marginTop: 2 }}>{f.help}</div>}
         {f.tall
@@ -63,7 +64,7 @@
   function loadStep() { try { const n = parseInt(sessionStorage.getItem(STEP_KEY), 10); if (n >= 0 && n < S.STEPS.length) return n; } catch (e) {} return 0; }
   function healthLead(p) {
     const e = window.MockEngine.healthCosts(p).early;
-    return e.length ? null : p.hasPartner ? 'You\u2019ll both have Medicare by then, so there\u2019s nothing you have to answer here.' : 'You\u2019ll have Medicare by the time you stop work, so there\u2019s nothing you have to answer here.';
+    return e.length ? null : 'At the ages you\u2019ve given, ' + (p.hasPartner ? 'you\u2019ll both have Medicare by then' : 'you\u2019ll have Medicare by the time you stop work') + ', so there\u2019s nothing you have to answer here.';
   }
   const LEAD0 = (left) => (left ? 'Numbers marked Example are made up. Change them to yours.' : 'Change anything that\u2019s different now.');
 
@@ -72,21 +73,38 @@
     const [step, setStep] = useState(loadStep), [held, setHeld] = useState(false), [stop, setStop] = useState(null), [round, setRound] = useState(0);
     const [seen, setSeen] = useState([]);
     useEffect(() => { if (plan.begin) plan.begin(); }, []);          // someone typing over the built-in sample starts a plan of their own
-    const open = (k) => plan.isOpen(k), miss = S.missing(step, params, open), waiting = held && miss.length > 0, conflicts = PR.findConflicts(params);
+    const open = (k) => plan.isOpen(k), conflicts = PR.findConflicts(params);
+    // What Next waits for on a page: a question with no fair guess, and an amount that looks like a month's in a yearly box.
+    const asked = (f) => { const a = plan.short && f.ask ? askFor(f) : null; return a && !PR.isKept(plan.kept, a.key, a.value) ? a : null; };
+    const missing = (i) => S.fields(i, params, open).map(f => (f.need ? f : asked(f) ? { ...f, asking: asked(f) } : null)).filter(Boolean);
     const put = (k, v) => {
-      if (k.slice(0, 2) === 'q:') { const u = 'u:' + k.slice(2); plan.mark([k].concat(v === 'unsure' ? [u] : []), v === 'unsure' ? [] : [u]); }
+      const io = window.CompassIO, was = io._was || (io._was = {});
+      if (k.slice(0, 2) === 'q:') {
+        // No, then Yes: what they had typed comes back. Without it, Yes shows our example again, tagged as one.
+        const name = k.slice(2), u = 'u:' + name, own = name === 'tax' ? ['stateTaxRate'] : [name, name + 'StartAge'], amount = params[own[0]];
+        if (v !== 'yes' && amount > 0) was[k] = { set: Object.fromEntries(own.map(x => [x, params[x]])), marks: own.filter(x => !plan.isExample(x)) };
+        const back = v === 'yes' && !(amount > 0) ? was[k] : null;
+        plan.mark([k].concat(v === 'unsure' ? [u] : [], back ? back.marks : []), v === 'yes' ? (back || amount > 0 ? [u] : [u].concat(own)) : v === 'no' ? [u].concat(own) : own);
+        setParams(p => S.write(p, k, v, back && back.set)); return;
+      }
+      // A partner with no pay follows your date (see settle). When the pay comes back, so does the date they had.
+      if (k === 'spouseSalary') {
+        if (!v && params.spouseSalary > 0) was.stop = params.spouseRetireAge;
+        else if (v && !params.spouseSalary && was.stop > params.spouseAge) { const stop = was.stop; was.stop = null; setParams(p => ({ ...S.write(p, k, v), spouseRetireAge: stop })); return; }
+      }
       setParams(p => S.write(p, k, v));
     };
     const go = (i, wait) => {
+      if (!S.STEPS[i]) return;
       try { sessionStorage.setItem(STEP_KEY, String(i)); } catch (e) {}
       setSeen(s => (s.includes(step) ? s : [...s, step])); setStop(null); setHeld(!!wait); setStep(i); then.current = wait ? 'missing' : 'top';
     };
-    window.useAimedBox(root);
+    window.useAimedBox(root, round);
     useEffect(() => { setStop(null); }, [params]);          // the number is right now, or something else was answered
     // After a step opens or an answer is given beside Next, the page and the cursor go where the eye should.
     useEffect(() => {
       const what = then.current, el = root.current; then.current = null; if (!what || !el) return;
-      const first = S.missing(step, params, open)[0], box = (k) => el.querySelector(`[data-ex="${k}"]`);
+      const first = missing(step)[0], box = (k) => el.querySelector(`[data-ex="${k}"]`);
       if (what === 'top') { el.scrollTop = 0; window.cvFocus(el.querySelector('h1')); return; }
       const aim = what === 'missing' ? first && box(first.k) : box(first ? first.k : what); if (aim) aim.scrollIntoView({ block: aim.getBoundingClientRect().height > el.clientHeight ? 'start' : 'center' });
       if (what === 'missing') { const b = foot.current && foot.current.querySelector('[data-hold]'); if (b) window.cvFocus(b); }
@@ -95,27 +113,32 @@
     // A number that wasn't kept is said once, right beside the button that was tapped. A second tap goes on.
     const refused = () => {
       if (!NE.takeRejection()) return false;
-      const msg = root.current && root.current.querySelector('[data-box] [role="alert"]'), b = msg && msg.closest('[data-box]');
-      setStop(msg ? { label: b.firstChild.textContent.replace(/Example$/, ''), text: msg.textContent } : null); return true;
+      const tell = (again) => {
+        const said = NE.lastRejected && NE.lastRejected(), b = said && said.closest && said.closest('[data-box]'), msg = b && b.querySelector('[role="alert"]');
+        if (!msg && again) { setTimeout(tell, 0); return; }                     // the box was left by this very tap, and its message isn't drawn yet
+        setStop(msg && root.current && root.current.contains(b) ? { label: b.firstChild.textContent.replace(/Example$/, ''), text: msg.textContent } : null);
+      };
+      tell(true); return true;
     };
     const leave = (i) => { if (!refused()) go(i); };
     const next = () => {
       if (refused()) return; setStop(null);
       if (miss.length) { setHeld(true); then.current = 'missing'; setRound(n => n + 1); return; }
       if (step < S.STEPS.length - 1 && !resultsReady) return go(step + 1);
-      const bad = S.firstMissing(params, open); if (bad !== -1) return go(bad, true);
+      const bad = S.STEPS.findIndex((s, i) => missing(i).length); if (bad !== -1) return go(bad, true);
       if (window._coverNav) window._coverNav('cover'); if (onFinish) onFinish();
     };
+    const type = (f) => { const i = root.current && root.current.querySelector(`[data-ex="${f.k}"] input`); if (i) { i.scrollIntoView({ block: 'center' }); i.focus({ preventScroll: true }); } };
     const answer = (f, v) => { then.current = f.k; if (f.t === 'health') { setParams(p => window.MockEngine.healthAnswer(p, 'unsure', [null, null])); setRound(n => n + 1); } else put(f.k, v); };
 
     const askFor = (f) => {
-      const v = params[f.k], set = (n) => put(f.k, n);
+      const set = (n) => put(f.k, n);
       if (f.ask === 'ss') return window.cvAskMonthlySS(params, f.k, set);
       if (f.ask === 'pension') return window.cvAskMonthlyPension(params, f.k, set);
       if (f.ask === 'rent') return window.cvAskYearlyRent(params, set);
-      const n = f.ask && PR.monthlyYearNote(v, f.ask === 'pay' ? 200 : 500);
-      return n ? { key: f.k, value: v, text: n.text, button: 'Yes, use ' + money(n.yearly) + ' a year', apply: () => set(n.yearly) } : null;
+      return f.ask ? window.cvAskMonthlyYear(params, f.k, f.ask === 'pay' ? 200 : 500, set) : null;
     };
+    const miss = missing(step), waiting = held && miss.length > 0, isHeld = (f) => waiting && miss.some(x => x.k === f.k);
     const hintFor = (f) => f.hint === 'topup' ? window.cvTopUpHint(params, f.k) : f.hint === 'early' ? PR.earlyPensionNote(params, f.k === 'pensionStartAge' ? 'user' : 'spouse') : f.hint === 'home' ? window.cvHousingHint(params)
       : f.ask === 'spending' && params.spending >= 10000 ? money(params.spending) + ' a year is about ' + money(params.spending / 12) + ' a month.' : null;
     const noteFor = (f) => f.note ? S.relabel(PR.conflictNote(conflicts, f.k)) || (f.k === 'propertyTax' ? PR.homeCostNote(params.propertyTax) : null) : null;
@@ -128,20 +151,22 @@
       if (f.t === 'pick') {
         const k = f.k.slice(2), amount = f.q ? params[k === 'tax' ? 'stateTaxRate' : k] : 0;
         const value = f.q ? (amount > 0 ? 'yes' : open(f.k) ? null : plan.isUnsure(k) ? 'unsure' : 'no') : f.need ? null : params[f.k];
-        return <PickBox key={f.k} f={f.q && !plan.tracked ? { ...f, list: f.list.filter(o => o[0] !== 'unsure') } : f} exKey={f.k} value={value} held={waiting && !!f.need} onChange={v => put(f.k, v)} />;
+        return <PickBox key={f.k} f={f.q && !plan.tracked ? { ...f, list: f.list.filter(o => o[0] !== 'unsure') } : f} exKey={f.k} value={value} held={isHeld(f)} onChange={v => put(f.k, v)} />;
       }
       const ex = plan.isExample(f.k);
-      return <NumBox key={f.k} f={f} exKey={f.k} value={params[f.k]} onChange={v => put(f.k, v)} mark={ex} onSame={ex ? () => plan.confirm(f.k) : undefined} note={noteFor(f)} ask={askFor(f)} hint={hintFor(f)} />;
+      return <NumBox key={f.k} f={f} exKey={f.k} value={params[f.k]} onChange={v => put(f.k, v)} mark={ex} onSame={ex ? () => plan.confirm(f.k) : undefined} note={noteFor(f)} ask={askFor(f)} hint={hintFor(f)} held={isHeld(f)} />;
     };
     const st = S.STEPS[step], list = S.fields(step, params, open), cut = list.findIndex((f, n) => n > 0 && f.t === 'part'), last = step === S.STEPS.length - 1;
     const lead = step === 0 ? LEAD0(plan.left.length > 0) : step === 3 ? healthLead(params) : st.lead;
+    // Back from Results to replace our examples: one tap to the next page that still has one.
+    const nextLeft = resultsReady && plan.left.find(e => e.step > step) || resultsReady && plan.left.find(e => e.step < step) || null;
     const seeing = resultsReady || last, first = waiting ? miss[0] : null;
 
     const body = (
       <div ref={root} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: compact ? '24px 20px 12px' : 'clamp(20px, 4vh, 38px) clamp(24px, 5vw, 56px) 12px' }}>
         <div style={{ maxWidth: compact ? 'none' : cut > 0 ? 900 : 600 }}>
           {adjustNote && adjustNote.length > 0 && <div style={{ ...text, marginBottom: 20, padding: '10px 14px', border: `1px solid ${cs.amber}`, background: cs.amberSoft, fontSize: 14, lineHeight: 1.5 }}>{window.cvAdjustMessage(adjustNote)}</div>}
-          {!freshStart && step === 0 && <div style={{ marginBottom: 24 }}><window.CoverSaveLoadCallout params={params} setParams={setParams} prompt="Returning? Load your saved plan instead of typing it again." primary="load" compact /></div>}
+          {!freshStart && step === 0 && !plan.short && <div style={{ marginBottom: 24 }}><window.CoverSaveLoadCallout params={params} setParams={setParams} prompt="Returning? Load your saved plan instead of typing it again." primary="load" compact /></div>}
           <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: compact ? 30 : 38, lineHeight: 1.08, letterSpacing: '-0.01em', margin: '0 0 8px' }}>{st.title}</h1>
           {lead && <p style={{ ...soft, fontSize: 15.5, margin: '0 0 26px' }}>{lead}</p>}
           {!compact && cut > 0 ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '0 56px', alignItems: 'start' }}><div>{list.slice(0, cut).map(draw)}</div><div>{list.slice(cut).map(draw)}</div></div> : list.map(draw)}
@@ -153,12 +178,18 @@
     const hold = first ? (
       <div data-hold="" role="group" aria-label="Before you go on" style={holdStyle(compact)}>
         <div role="alert"><div style={{ ...text, fontSize: 14, fontWeight: 600, color: cs.clay }}>{miss.length === 1 ? 'One question left on this page' : miss.length + ' questions left on this page'}</div>
-          <div style={{ ...text, fontSize: 17, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{first.label}</div></div>
+          <div style={{ ...text, fontSize: 17, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{first.asking ? first.asking.text : first.t === 'num' ? first.label + ' is still our example, ' + money(params[first.k]) + '.' : first.label}</div></div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-          {first.t === 'health'
+          {first.asking
+            ? <React.Fragment><button type="button" onClick={() => { then.current = first.k; first.asking.apply(); }} style={holdBtn}>{first.asking.button}</button>
+                <button type="button" onClick={() => { then.current = first.k; plan.keep(first.asking.key, first.asking.value); }} style={holdBtn}>No, that&rsquo;s the {first.asking.period || 'yearly'} amount</button></React.Fragment>
+            : first.t === 'num'
+            ? <React.Fragment><button type="button" onClick={() => type(first)} style={holdBtn}>Type mine</button>
+                <button type="button" onClick={() => { then.current = first.k; plan.confirm(first.k); }} style={holdBtn}>{money(params[first.k])} is right for me</button></React.Fragment>
+            : first.t === 'health'
             ? <React.Fragment><button type="button" onClick={() => { const q = root.current && (root.current.querySelector('[data-hq]') || root.current.querySelector('[data-ex="healthAsk"]')); if (q) { q.scrollIntoView({ block: 'start' }); window.cvFocus(q); } }} style={holdBtn}>Show me the choices</button>
                 <button type="button" onClick={() => answer(first)} style={holdBtn}>Not sure yet</button></React.Fragment>
-            : first.list.map(o => <button key={String(o[0])} type="button" onClick={() => answer(first, o[0])} style={holdBtn}>{o[1]}</button>)}
+            : first.list.filter(o => plan.tracked || o[0] !== 'unsure').map(o => <button key={String(o[0])} type="button" onClick={() => answer(first, o[0])} style={holdBtn}>{o[1]}</button>)}
         </div>
       </div>
     ) : stop ? (
@@ -173,6 +204,7 @@
         {hold}
         <div className="cv-tiny-wrap" style={{ display: 'flex', alignItems: 'center', gap: 16, justifyContent: compact ? 'stretch' : 'space-between', padding: compact ? '10px 20px calc(12px + env(safe-area-inset-bottom, 0px))' : '14px clamp(24px, 5vw, 56px)' }}>
           <button type="button" onClick={() => leave(step - 1)} style={{ ...plainBtn, minHeight: 48, fontSize: 15.5, fontWeight: 600, flex: '0 0 auto', visibility: step ? 'visible' : 'hidden', display: compact && (!step || resultsReady) ? 'none' : 'block' }}>Back</button>
+          {nextLeft && <button type="button" onClick={() => { if (refused()) return; window.cvAimAtExample([nextLeft]); then.current = null; setHeld(false); setStop(null); setStep(nextLeft.step); setRound(n => n + 1); }} style={{ ...bigBtn(false), padding: '0 14px', flex: compact ? '1 1 0' : '0 0 auto' }}>Next example</button>}
           <button type="button" data-next="" onClick={next} style={{ ...bigBtn(true), ...(compact ? { flex: '1 1 0' } : { minWidth: 260 }) }}>{seeing ? 'See my score' : 'Next: ' + S.STEPS[step + 1].title}</button>
         </div>
       </div>
@@ -223,6 +255,8 @@
       try { sessionStorage.setItem(STEP_KEY, String(at)); if (was === null) sessionStorage.removeItem('compassChapter'); } catch (e) {}
       return 'short';
     });
+    // A file loaded here can change the view. (A visit opened for one box keeps its own.)
+    const had = useRef(plan.view); useEffect(() => { if (had.current !== plan.view) { had.current = plan.view; setView(plan.view); } }, [plan.view]);
     const swap = (to, from) => {
       if (NE.takeRejection()) return;                               // a number that wasn't kept is read first, as at every other way out
       try { if (to === 'all') sessionStorage.setItem('compassChapter', String(S.CHAPTER_OF[from] || 0)); else sessionStorage.setItem(STEP_KEY, String(S.STEP_OF[from] || 0)); } catch (e) {}
@@ -239,16 +273,18 @@
   // ---- after the score ----------------------------------------------------------------------
   const Points = ({ m }) => (
     <span style={{ flex: '0 0 auto', textAlign: 'right', fontFamily: cs.body, fontSize: 13, color: m === 0 || m == null ? cs.ink70 : m > 0 ? cs.sage : cs.clay, minWidth: 52 }}>
-      {m == null ? '\u2026' : m === 0 ? <span>under<br />1 point</span> : <React.Fragment><strong style={{ display: 'block', fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1 }}>{m > 0 ? '+' : '\u2212'}{Math.abs(m)}</strong>{Math.abs(m) === 1 ? 'point' : 'points'}</React.Fragment>}</span>
+      {m == null ? '\u2026' : m === false ? <span>Couldn&rsquo;t<br />work it out</span> : m === 0 ? <span>under<br />1 point</span> : <React.Fragment><strong style={{ display: 'block', fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1 }}>{m > 0 ? '+' : '\u2212'}{Math.abs(m)}</strong>{Math.abs(m) === 1 ? 'point' : 'points'}</React.Fragment>}</span>
   );
-  const spoken = (m) => m == null ? '' : m === 0 ? 'moves your score less than 1 point' : 'could ' + (m > 0 ? 'add ' : 'take off ') + 'about ' + many(Math.abs(m), 'point');
-  const signed = (m) => m === 0 ? 'under 1 point' : (m > 0 ? '+' : '\u2212') + many(Math.abs(m), 'point');
+  const spoken = (m) => m == null ? '' : m === false ? 'its points couldn\u2019t be worked out' : m === 0 ? 'moves your score less than 1 point' : 'could ' + (m > 0 ? 'add ' : 'take off ') + 'about ' + many(Math.abs(m), 'point');
+  const signed = (m) => m === false ? 'couldn\u2019t work it out' : m === 0 ? 'under 1 point' : (m > 0 ? '+' : '\u2212') + many(Math.abs(m), 'point');
   const rowBtn = { ...plainBtn, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, width: '100%', minHeight: 62, padding: '10px 0', borderBottom: `1px solid ${cs.rule}` };
   const Head = ({ children }) => <h2 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 25, lineHeight: 1.15, margin: '0 0 8px' }}>{children}</h2>;
   const Fold = ({ title, children }) => <details style={{ marginTop: 10 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 7, minHeight: 48, cursor: 'pointer', fontSize: 15, fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>{title}</span></summary>{children}</details>;
 
   // Every score this part of the page needs, asked for in the background and redrawn as they land, never under a finger.
-  function useScores(plans) {
+  // A score is null while it's being worked out and false if it can't be.
+  function useScores(plans, first) {
+    const who = useRef({}).current;
     const [, draw] = useState(0), key = plans.length + ':' + plans.map(p => JSON.stringify(p)).join('|');
     useEffect(() => {
       let down = false, timer = 0, off = false;
@@ -258,8 +294,8 @@
       return () => { off = true; stop(); clearTimeout(timer); window.removeEventListener('pointerdown', press, true); ['pointerup', 'pointercancel'].forEach(t => window.removeEventListener(t, lift, true)); };
     }, []);
     // After the first paint, so the score itself is on screen before this starts.
-    useEffect(() => { const t = setTimeout(() => plans.forEach(p => Pool.want(p)), 30); return () => { clearTimeout(t); Pool.clear(); }; }, [key]);
-    return (p) => { const r = Pool.peek(p); return r && !r.failed ? r.score : null; };
+    useEffect(() => { const t = setTimeout(() => plans.forEach(p => Pool.want(p, who, first)), first ? 0 : 30); return () => { clearTimeout(t); Pool.drop(who); }; }, [key]);
+    return (p) => { const r = Pool.peek(p); return !r ? null : r.failed ? false : r.score; };
   }
 
   function ShortResults({ params, setParams, results, compact, goQuiz }) {
@@ -280,8 +316,8 @@
     });
     if (sample) return null;
     const show = (id) => { back.current = id; setOpen(id); };
-    const move = (q) => { if (!q) return 0; const s = score(q); return s == null ? null : s - base; };
-    const more = list.more.map(x => ({ id: x.id, say: S.ITEMS[x.id].say(x.plan, p), m: move(x.plan) })), ready = more.filter(x => x.m != null).length;
+    const move = (q) => { if (!q) return 0; const s = score(q); return s == null || s === false ? s : s - base; };
+    const more = list.more.map(x => ({ id: x.id, say: S.ITEMS[x.id].say(x.plan, p), m: move(x.plan) })), ready = more.filter(x => x.m !== null).length;
     const row = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${x.say}: ${spoken(x.m)}`} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(x.id, p)}</span><span style={{ ...soft, display: 'block' }}>{x.say}</span></span><Points m={x.m} /></button>;
     let details;
     if (!more.length) details = <p style={soft}>You&rsquo;ve added every detail Compass has.</p>;
@@ -294,7 +330,7 @@
         {tiny.length > 0 && <Fold title={many(tiny.length, big.length ? 'more detail' : 'detail') + ' you can skip'}><div style={soft}>Each one moves your score by 2 points or less.</div>{tiny.map(row)}</Fold>}</React.Fragment>;
     }
     const on = S.added(p);
-    const asm = list.asm.map(x => { const fx = x.fx.map(y => ({ words: y.words, m: move(y.plan) })); return { id: x.id, fx, wait: fx.some(y => y.m == null), top: fx.length ? Math.max(...fx.map(y => Math.abs(y.m || 0))) : 0 }; }), wait = asm.some(x => x.wait);
+    const asm = list.asm.map(x => { const fx = x.fx.map(y => ({ words: y.words, m: move(y.plan) })); return { id: x.id, fx, wait: fx.some(y => y.m === null), top: fx.length ? Math.max(...fx.map(y => Math.abs(y.m || 0))) : 0 }; }), wait = asm.some(x => x.wait);
     const sorted = wait ? asm : asm.slice().sort((a, b) => b.top - a.top), big = wait ? sorted.slice(0, 4) : sorted.filter(x => x.top >= 3).slice(0, 4), rest = sorted.filter(x => !big.includes(x));
     const asmRow = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 15.5, lineHeight: 1.3 }}>{S.title(x.id, p)}</span>
       {x.fx.length > 0 && <span style={{ ...soft, fontSize: 13.5, display: 'block' }}>{wait ? '\u2026' : x.top === 0 ? 'Barely matters' : x.fx.map((y, n) => <span key={n} style={{ display: 'block' }}>{y.words}: {signed(y.m)}</span>)}</span>}</span>
@@ -312,32 +348,36 @@
         </div>
         <section style={box}><Head>{plan.short ? 'What we filled in for you' : 'What your plan assumes'}</Head>
           <p style={{ ...soft, fontSize: 15, margin: 0 }}>{plan.short ? 'We didn\u2019t ask about these, so Compass used its usual numbers.' : 'These are Compass\u2019s usual numbers unless you changed them.'} Tap any of them to change it.</p>
+          <p style={{ ...soft, margin: '8px 0 0' }}>One thing isn&rsquo;t counted at all: a nursing home or other long-term care. It can cost a lot, so keep it in mind when you read your score.</p>
           {big.length ? <React.Fragment><h3 style={{ ...text, fontSize: 14, fontWeight: 600, margin: '18px 0 0' }}>The ones that matter most</h3><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 8 }}>{big.map(asmRow)}</div></React.Fragment> : <p style={{ ...soft, color: cs.ink }}><strong>None of them changes your score by 3 points or more.</strong></p>}
           <Fold title={big.length ? rest.length + ' more, with less effect' : 'See them all'}>{rest.map(asmRow)}
-            {[['Nursing home or long-term care', 'Not counted'], ['Futures tested', p.numPaths.toLocaleString('en-US')]].map(x => <div key={x[0]} style={{ ...rowBtn, cursor: 'default', minHeight: 48, ...text, fontSize: 15.5 }}><span>{x[0]}</span><span style={{ fontWeight: 600, textAlign: 'right' }}>{x[1]}</span></div>)}</Fold>
+</Fold>
           <p style={{ ...soft, margin: '10px 0 0' }}>Part-time work, money from an employer, a one-time sum and the other extras count only once you add them.</p>
           <button type="button" onClick={every} style={linkBtn}>See every setting</button></section>
-        {open && <Detail key={open} id={open} params={p} setParams={setParams} base={base} score={score} onClose={close} compact={compact} />}
+        {open && <Detail key={open} id={open} params={p} setParams={setParams} base={base} onClose={close} compact={compact} />}
       </div>
     );
   }
 
   // One detail or one filled-in number, on its own page, with the score it would give before anything changes.
   function Detail({ id, params: p, setParams, base, onClose, compact }) {
-    const it = S.ITEMS[id], has = it.grp === 'more' && S.isOn(id, p), asm = it.grp === 'assume' , own = asm && S.isOwn(id, p), root = useRef(null);
-    const [d, setD] = useState(() => { const s = it.grp === 'more' && !has ? { ...p, ...it.eg(p) } : p; return it.fix && it.grp === 'more' ? it.fix(s) : s; }), [mine, setMine] = useState([]), [busy, setBusy] = useState(false);
-    const t = S.trying(id, d), same = S.same(t, p), live = useScores(same ? [] : [t]), now = same ? base : live(t), diff = now == null ? null : now - base;
+    const plan = useContext(window.CvPlan), it = S.ITEMS[id], has = it.grp === 'more' && S.isOn(id, p), asm = it.grp === 'assume' , own = asm && S.isOwn(id, p), root = useRef(null);
+    // c = only what this page has changed, laid over the plan as it is now. from = what "no change" means here.
+    const [first] = useState(() => S.opening(id, p)), [c, setC] = useState(first), [mine, setMine] = useState([]), [busy, setBusy] = useState(false);
+    const d = { ...p, ...c }, t = S.trying(id, p, c), from = has || asm ? S.trying(id, p, first) : p, same = S.same(t, from), live = useScores(same ? [] : [t], true);
+    const got = same ? base : live(t), now = got === false ? null : got, diff = now == null ? null : now - base, shut = useRef(onClose); shut.current = onClose;
     const fx = asm && same ? S.examples(id, p).filter(x => x.plan).map(x => ({ words: x.words, r: Pool.peek(x.plan) })).filter(x => x.r && !x.r.failed) : [];
-    useEffect(() => { const h = root.current && root.current.querySelector('h1'); window.cvFocus(h); return () => NE.clearRejection(); }, []);
-    const set = (k, v) => { setMine(m => (m.includes(k) ? m : [...m, k])); setD(x => (it.fix ? it.fix({ ...x, [k]: v }) : { ...x, [k]: v })); };
+    useEffect(() => { const h = root.current && root.current.querySelector('h1'); window.cvFocus(h);
+      const esc = (e) => { if (e.key === 'Escape' && e.target.tagName !== 'INPUT') shut.current(); };         // on the page: after Enter in a box nothing here has the cursor
+      document.addEventListener('keydown', esc); return () => { document.removeEventListener('keydown', esc); NE.clearRejection(); }; }, []);
+    const set = (k, v) => { setMine(m => (m.includes(k) ? m : [...m, k])); setC(x => S.change(id, p, x, k, v)); };
     const keys = (e) => {
-      if (e.key === 'Escape' && e.target.tagName !== 'INPUT') { e.stopPropagation(); onClose(); return; }
       if (e.key !== 'Tab') return;
       const all = [...root.current.querySelectorAll('button:not([disabled]),input')], a = all[0], z = all[all.length - 1];
       if (e.shiftKey ? document.activeElement === a || !root.current.contains(document.activeElement) || document.activeElement.tagName === 'H1' : document.activeElement === z) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
     };
     // Working out the whole Results page again takes a moment on a phone, so the button says so before it starts.
-    const use = (patch, say) => { if (NE.takeRejection()) return; setBusy(true); setTimeout(() => { window.CompassIO._did = { before: p, after: null, say, score: base }; setParams(q => ({ ...q, ...patch })); onClose(true); }, 40); };
+    const use = (patch, say) => { if (NE.takeRejection()) return; setBusy(true); setTimeout(() => { window.CompassIO._did = { before: p, marks: plan.marks, after: null, say, score: base }; setParams(q => ({ ...q, ...patch })); onClose(true); }, 40); };
     const name = '\u201c' + S.title(id, p) + '\u201d', col = (m) => (m > 0 ? cs.sage : cs.clay);
     return (
       <div onClick={(e) => { if (e.target === e.currentTarget && !compact) onClose(); }} style={{ position: 'fixed', inset: 0, zIndex: 60, background: compact ? cs.paper : 'rgba(26,24,21,0.45)', display: 'flex', justifyContent: 'center', alignItems: compact ? 'stretch' : 'flex-start', padding: compact ? 0 : '5vh 24px' }}>
@@ -348,14 +388,14 @@
           <div aria-live="polite" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: `1px solid ${cs.ink}`, marginBottom: 26 }}>
             <div style={{ padding: '12px 14px' }}><div style={{ ...soft, fontSize: 13.5 }}>Your score now</div><div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{base}</div></div>
             <div style={{ padding: '12px 14px', borderLeft: `1px solid ${cs.ink}`, background: cs.paperWarm }}><div style={{ ...soft, fontSize: 13.5 }}>{same ? (has || asm ? 'No change yet' : 'With this') : has || asm ? 'With this change' : 'With this added'}</div>
-              {now == null ? <div style={{ ...text, fontSize: 15, minHeight: 48, display: 'flex', alignItems: 'center' }}>Working it out&hellip;</div> : <div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{now}</div>}
+              {now == null ? <div style={{ ...text, fontSize: 15, minHeight: 48, display: 'flex', alignItems: 'center' }}>{got === false ? 'We couldn\u2019t work this one out here.' : <span>Working it out&hellip;</span>}</div> : <div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{now}</div>}
               {diff ? <div style={{ ...text, fontSize: 14, fontWeight: 600, color: col(diff) }}>{diff > 0 ? 'Up' : 'Down'} {many(Math.abs(diff), 'point')}</div> : !same && diff === 0 ? <div style={{ ...soft }}>No real change</div> : null}</div>
           </div>
           {fx.length > 0 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>{fx.map((x, n) => <span key={n} style={{ display: 'block' }}>{x.words}, your score would be {x.r.score}.</span>)}</p>}
           {it.fields(d, p).filter(Boolean).map(f => f.t === 'pick' ? <PickBox key={f.k} f={f} value={f.now !== undefined ? f.now : d[f.k]} onChange={v => set(f.k, v)} />
             : <NumBox key={f.k} f={f} value={d[f.k]} onChange={v => set(f.k, v)} mark={!has && !asm && !mine.includes(f.k) && !(f.f === 'usd' && d[f.k] === 0)} onSame={!has && !asm && !mine.includes(f.k) ? () => set(f.k, d[f.k]) : undefined} />)}
           <div style={{ display: 'grid', gap: 10, marginTop: 4 }}>
-            <button type="button" disabled={same || busy} onClick={() => use(S.patchOf(p, t), (has || asm ? 'You changed ' : 'You added ') + name + '.')} style={{ ...bigBtn(true), opacity: same ? 0.4 : 1, cursor: same ? 'default' : 'pointer' }}>{busy ? 'Updating your score\u2026' : asm ? 'Use this' : has ? 'Save this change' : 'Add this to my plan'}</button>
+            {!(has && !it.fields(d, p).length) && <button type="button" aria-disabled={same || busy} onClick={() => { if (!same && !busy) use(S.patchOf(from, t), (has || asm ? 'You changed ' : 'You added ') + name + '.'); }} style={{ ...bigBtn(true), opacity: same ? 0.4 : 1, cursor: same ? 'default' : 'pointer' }}>{busy ? 'Updating your score\u2026' : asm ? 'Use this' : has ? 'Save this change' : 'Add this to my plan'}</button>}
             {has ? <button type="button" disabled={busy} onClick={() => use(it.off, 'You took out ' + name + '.')} style={bigBtn(false)}>Take it out of my plan</button>
               : own ? <button type="button" disabled={busy} onClick={() => use(S.resetPatch(id, p), 'You put ' + name + ' back.')} style={bigBtn(false)}>Go back to Compass&rsquo;s usual number</button>
               : <button type="button" onClick={() => onClose()} style={bigBtn(false)}>{asm ? 'Keep it as it was' : 'Leave it out'}</button>}
@@ -369,14 +409,16 @@
   function DidNote({ params, setParams, results, compact }) {
     const plan = useContext(window.CvPlan), io = window.CompassIO, json = JSON.stringify(params), sample = plan.isSample;
     if (io._did && io._did.after === null && JSON.stringify(io._did.before) !== json) io._did.after = json;                         // the change has landed
-    if (!sample && io._seen && io._seen.json !== json && !(io._did && io._did.after === json)) io._did = { before: io._seen.params, after: json, say: 'You changed your numbers.', score: io._seen.score };
-    if (!sample) io._seen = { json, params, score: results.successRate };
+    if (!sample && io._seen && io._seen.json !== json && !(io._did && io._did.after === json)) io._did = { before: io._seen.params, marks: io._seen.marks, after: json, say: 'You changed your numbers.', score: io._seen.score };
+    if (!sample) io._seen = { json, params, marks: plan.marks, score: results.successRate };
     const did = !sample && io._did && io._did.after === json ? io._did : null; if (!did) return null;
     const a = did.score, b = results.successRate;
     return (
       <div data-did="" role="status" style={{ ...text, fontSize: compact ? 14.5 : 15, lineHeight: 1.5, background: cs.paperWarm, border: `1px solid ${cs.rule}`, padding: '10px 14px 4px', margin: compact ? '0 0 16px' : '18px auto 0', maxWidth: compact ? 'none' : 460, textAlign: 'center' }}>
         {did.say} {a === b ? 'Your score is still ' + b + '.' : <React.Fragment>Your score went from {a} to <strong>{b}</strong>.</React.Fragment>}
-        <div><button type="button" onClick={() => { io._did = null; io._seen = null; window.cvFocus(document.querySelector('[data-score]')); setParams(did.before); }} style={linkBtn}>Undo</button></div>
+        <div><button type="button" onClick={() => {
+          io._did = { before: params, marks: plan.marks, after: JSON.stringify(did.before), say: did.back ? 'It\u2019s back in.' : 'That\u2019s undone.', score: b, back: !did.back }; io._seen = null;
+          io._restore = { marks: did.marks }; window.cvFocus(document.querySelector('[data-score]')); setParams(did.before); }} style={linkBtn}>{did.back ? 'Put it back' : 'Undo'}</button></div>
       </div>
     );
   }

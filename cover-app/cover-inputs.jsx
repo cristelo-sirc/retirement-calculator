@@ -431,7 +431,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             {/* ── Chapter 4 · Spending ── */}
             {chapter === 3 && (<React.Fragment>
               <CSub title="Everyday spending">
-                <CField ex="spending" field="spending" label="Other spending / yr" value={params.spending} step={5000} min={10000} max={250000} onChange={v => update('spending', v)} format={money} theme={theme} />
+                <CField ex="spending" field="spending" label="Other spending / yr" value={params.spending} step={5000} min={10000} max={250000} onChange={v => update('spending', v)} format={money} theme={theme} ask={window.cvAskMonthlyYear(params, 'spending', 500, v => update('spending', v))} />
               </CSub>
               <CSub title="Healthcare">
                 {/* V20.5: a cost for each person (retire-ui.jsx HealthCosts). The two boxes are for a plan that hasn’t answered yet. */}
@@ -464,13 +464,13 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
               </CSub>
               <CSub title="Your pension">
                 <CField ex="pension" field="pension" label="Your pension / yr" value={params.pension} step={1000} min={0} max={200000} onChange={v => update('pension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'pension', v => update('pension', v))} theme={theme} />
-                {params.pension > 0 && <CField field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
+                {params.pension > 0 && <CField ex="pensionStartAge" field="pensionStartAge" label="Your pension starts at" value={params.pensionStartAge} min={50} max={75} onChange={v => update('pensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'user')} />}
                 {params.pension > 0 && <CToggle field="pensionCOLA" label="Your pension has COLA" value={params.enablePensionCOLA} onChange={v => update('enablePensionCOLA', v)} theme={theme} />}
               </CSub>
               {partner && (
                 <CSub title="Partner's pension">
                   <CField ex="spousePension" field="spousePension" label="Partner's pension / yr" value={params.spousePension} step={1000} min={0} max={200000} onChange={v => update('spousePension', v)} format={v => '$' + v.toLocaleString()} ask={window.cvAskMonthlyPension(params, 'spousePension', v => update('spousePension', v))} theme={theme} />
-                  {params.spousePension > 0 && <CField field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
+                  {params.spousePension > 0 && <CField ex="spousePensionStartAge" field="spousePensionStartAge" label="Partner's pension starts at" value={params.spousePensionStartAge} min={50} max={75} onChange={v => update('spousePensionStartAge', v)} theme={theme} hint={window.PlanRefresh.earlyPensionNote(params, 'spouse')} />}
                   {params.spousePension > 0 && <CToggle field="pensionCOLA" label="Partner's pension has COLA" value={params.enableSpousePensionCOLA} onChange={v => update('enableSpousePensionCOLA', v)} theme={theme} />}
                 </CSub>
               )}

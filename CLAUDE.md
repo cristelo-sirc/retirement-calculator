@@ -6,6 +6,7 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 &mdash; only its DOM init is bypassed.
 
 **Current Version:** 20.6 &mdash; released 2026-12-26 (Cris: "Ship it")
+**In review, not released:** V20.7 on branch `v20.7`, a five-step start for new plans (mockup: https://claude.ai/artifact/MdXMUbSor3fED3CtF71uUJ). Rollback = V20.6 (main `234d952`). Never merge `v20.7-preview` (test page).
 **Resume point (2026-12-26):** V20.6 is live: four small fixes (state tax line on Results, a yearly rent in the monthly box, where "Change these" lands, "Use this as my plan").
 No score changed. Two independent reviews; the second checked the first one's fixes. Rollback = V20.5 (main `51f1735`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
 Next, none of it approved: a mockup of a shorter first path; the "Still open" line in CHANGELOG 20.6.0. Never merge `v20.6-preview` or `v20.5-preview` (test pages).
@@ -40,7 +41,7 @@ Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR 
 in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`, `compassHealthAnswers`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`, `compassHealthAnswers`, `compassNumbersView`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -423,6 +424,20 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`useAimedBox` lands a box taller than the screen on its top** and puts the focus on its first answer (`data-hrecap`, `data-hcard`), never on a number far below: a phone scrolls to whatever has the cursor.
 - The button on Try Changes is "Use this as my plan". Nothing on screen says "publish" (tested).
 
+### V20.7 contract (not released)
+
+- **One plan, two views.** `short-start.js` (data and rules, plain JS, tested in node) and `short-start.jsx` (screens, one set for both layouts) write the settings the
+  eight chapters write, with the same limits (a test compares them). A new setting needs a place in STEPS, ITEMS or ELSEWHERE, or the coverage test fails.
+- **Which view opens:** `compassNumbersView` ('short' or 'all') if set; otherwise the chapters for a plan from before V20.7 and the short path for a new one. Never in the plan or a file.
+- **Marks** in `compassTouched` for a plan begun on the short path: `short`, `q:pension` / `q:spousePension` / `q:tax` (answered), `u:...` ("Not sure"). A question is open until its mark
+  is there; its answer is the amount (0 = no). A file carries the open ones, `short` and `u:` in `examples`. `touchedFromFile` marks only what was on screen.
+- **Next waits** for a box with `need`, and in a new plan for an amount that looks monthly in a yearly box. Every wait has to be answerable in the panel above Next.
+- **Points** come from `ScorePool`: `scoreAsync` in up to three workers (`score-worker.js`, same `?v=` as the page), or on the page when workers fail. Each asker passes itself as `who` and
+  drops only its own requests; a shared "clear" froze the list for good. A score that can't be worked out has to end as "couldn't", never as waiting.
+- **A detail is a patch**, laid over the plan as it is when it's stored (another tab can change it meanwhile). `opening` / `change` / `trying` / `patchOf` in that order.
+- **Undo** restores the plan and its marks exactly (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
+- Results never says points for a sum of details. Details under 3 points are "you can skip".
+
 ### Yearly figures refresh (V20.1; repeat every fall)
 
 **When.** SSA publishes in October, the IRS and CMS (Medicare) in November. Ship before January 1 so the reminder and
@@ -696,7 +711,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 497 checks (V20.6). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 514 checks (V20.7). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

@@ -174,7 +174,7 @@ const CV_FOCUS_KEY = 'compassFocusBox';
 function cvAimAtExample(left) {
   try { sessionStorage.setItem('compassChapter', String(left[0].chapter)); sessionStorage.setItem(CV_FOCUS_KEY, left[0].key); } catch (e) {}   // V20.7: the short path finds its own step from the box
 }
-function useAimedBox(ref) {
+function useAimedBox(ref, again) {        // again changes = look once more (V20.7: "Next example")
   React.useEffect(() => {
     let key = null;
     try { key = sessionStorage.getItem(CV_FOCUS_KEY); sessionStorage.removeItem(CV_FOCUS_KEY); } catch (e) {}
@@ -187,7 +187,7 @@ function useAimedBox(ref) {
     // The first answer in a tall box, not its first number: that can be far below, and a phone scrolls to whatever has the cursor.
     const first = ask || (tall && box.querySelector('[data-hrecap],[data-hcard]'));
     if (first) cvFocus(first); else if (input) input.focus({ preventScroll: true });
-  }, []);
+  }, [again]);
 }
 // One line at the top of the questions, only while something is marked.
 function ExampleLegend({ style }) {
@@ -223,7 +223,12 @@ function cvHousingHint(p) {
   const loan = Math.round(window.MockEngine.loanPart(p));                // the two add up to the payment on screen
   return 'Of your ' + usd(p.mortgagePayment) + ' payment, about ' + usd(loan) + ' is the loan, which ends at ' + p.mortgageLastAge + '. The other ' + usd(p.mortgagePayment - loan) + ' goes on.';
 }
-Object.assign(window, { cvAskMonthlyPension, cvAskYearlyRent, cvHousingHint });
+// V20.7: and for a year's everyday spending or pay (from = the smallest amount worth asking about).
+function cvAskMonthlyYear(params, key, from, set) {
+  const n = window.PlanRefresh.monthlyYearNote(params[key], from);
+  return n ? { key, value: params[key], text: n.text, button: 'Yes, use $' + n.yearly.toLocaleString('en-US') + ' a year', apply: () => set(n.yearly) } : null;
+}
+Object.assign(window, { cvAskMonthlyPension, cvAskYearlyRent, cvAskMonthlyYear, cvHousingHint });
 // V20.4 (Cris, 2026-12-25): under the after-65 health box: what the example stands for, one tap for a Medigap supplement, and how to
 // adjust it for the care someone expects. Reading it is optional; it adds no question. Both layouts.
 function HealthNeeds({ value, onUse }) {

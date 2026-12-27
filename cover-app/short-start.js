@@ -56,22 +56,22 @@
         t && num('spouseRoth', 'In their Roth accounts', '', { step: 10000 })
       ];
     } },
-    { name: 'Spending', title: 'Spending and home', lead: 'What life costs once you stop work, at today\u2019s prices.', fields: function (p) {
+    { name: 'Spending', title: 'Spending and home', lead: 'What life costs once you stop work, at today\u2019s prices.', fields: function (p, open) {
       var own = p.housingType === 'own', pays = own && p.mortgagePayment > 0, we = p.hasPartner ? 'We ' : 'I ';
       return [
-        num('spending', 'Everyday spending a year', 'Food, utilities, cars, travel, fun. Leave out your home and health costs, because those come next.', { min: 500, max: 250000, step: 1000, ask: 'spending' }),
+        num('spending', 'Everyday spending a year', 'Food, utilities, cars, travel, fun. Leave out your home and health costs, because those come next.', { min: 500, max: 250000, step: 1000, ask: 'spending', need: open('spending') }),
         pick('housingType', 'Your home', '', [['own', we + 'own it'], ['rent', we + 'rent']]),
         own && num('mortgagePayment', 'House payment a month', 'The whole amount you pay. $0 if it\u2019s paid off.', { max: 20000, step: 50, note: 1 }),
         pays && pick('paymentIncludes', 'Does that include property tax and home insurance?', 'It often does. Your mortgage statement shows it as escrow.', [['yes', 'Yes, both'], ['no', 'No, I pay them myself']], { need: p.paymentIncludes === 'ask' }),
         pays && age('mortgageLastAge', 'Your age when the house is paid off', '', p.currentAge, lastAge(p), { note: 1 }),
         own && num('propertyTax', 'Property tax and home insurance a year', pays ? 'These go on after the house is paid off.' : '', { max: 60000, step: 100, note: 1, hint: 'home' }),
-        !own && num('monthlyRent', 'Rent a month', '', { max: 20000, step: 50, ask: 'rent' })
+        !own && num('monthlyRent', 'Rent a month', '', { max: 20000, step: 50, ask: 'rent', need: open('monthlyRent') })
       ];
     } },
     { name: 'Health', title: 'Health costs', fields: function (p) { return [{ t: 'health', k: 'healthAsk', label: healthLabel(p), need: healthOpen(p) }]; } },
     { name: 'Income', title: 'Income you can count on', lead: 'Money that keeps coming after you stop work.', fields: function (p, open) {
       var ss = function (i) { return [
-        num(i ? 'spouseSS' : 'ssBenefit', i ? 'Your partner\u2019s Social Security a year' : 'Your Social Security a year', i ? 'Their amount at 67. $0 if they have none of their own.' : 'The monthly amount at 67 on your ssa.gov statement, times 12.', { max: 80000, step: 600, ask: 'ss', hint: 'topup' }),
+        num(i ? 'spouseSS' : 'ssBenefit', i ? 'Your partner\u2019s Social Security a year' : 'Your Social Security a year', (i ? 'Their amount at 67. $0 if they have none of their own.' : 'The monthly amount at 67 on your ssa.gov statement, times 12.') + early(p, i), { max: 80000, step: 600, ask: 'ss', hint: 'topup' }),
         age(i ? 'spouseClaimAge' : 'ssClaimAge', i ? 'The age they\u2019ll start it' : 'The age you\u2019ll start it', i ? '' : 'From 62 to 70. The check is bigger for life if you wait. Compass adjusts it from 67 for you.', 62, 70)]; };
       var pension = function (i) {
         var k = i ? 'spousePension' : 'pension', cola = i ? 'enableSpousePensionCOLA' : 'enablePensionCOLA', q = 'q:' + k, on = p[k] > 0;
@@ -82,9 +82,14 @@
           on && pick(cola, 'Does it go up as prices rise?', 'Many military and government pensions do. Most company ones, and Texas teachers\u2019, don\u2019t.', YESNO)];
       };
       return ss(0).concat(p.hasPartner ? ss(1) : [], pension(0), p.hasPartner ? pension(1) : [], [
-        pick('q:tax', 'Does your state tax income?', 'Texas, Florida and Tennessee are among those that don\u2019t.', [['no', 'No'], ['yes', 'Yes']], { need: !(p.stateTaxRate > 0) && open('q:tax'), q: 1 }),
-        p.stateTaxRate > 0 && pct('stateTaxRate', 'About what share of your income goes to state tax?', 'A rough rate is fine: last year\u2019s state tax divided by your income.', 0, 14, 0.5, { precision: 1 })]);
+        pick('q:tax', 'Does your state tax retirement income?', 'No in states without an income tax, like Texas and Florida. Illinois, Pennsylvania, Mississippi and Iowa don\u2019t tax most of it either.', [['no', 'No'], ['yes', 'Yes'], ['unsure', 'Not sure']], { need: !(p.stateTaxRate > 0) && open('q:tax'), q: 1 }),
+        p.stateTaxRate > 0 && pct('stateTaxRate', 'About what share of your income will go to state tax?', 'Once you\u2019ve stopped work. A rough rate is fine: last year\u2019s state tax divided by your income, or less if your state goes easy on retirement income.', 0, 14, 0.5, { precision: 1 })]);
     } }];
+  // The statement counts on work right up to 67. Someone who stops well before that gets a smaller check than it says.
+  function early(p, i) {
+    var stop = i ? p.spouseRetireAge : p.retireAge; if (stop > 64 || !paid(p, i)) return '';
+    return i ? ' Their statement counts on work until 67, so use a smaller number if they\u2019ll stop at ' + stop + '.' : ' It counts on you working until 67, so use a smaller number if you\u2019ll stop at ' + stop + '.';
+  }
   function fields(i, p, open) { return STEPS[i].fields(p, open || function () { return false; }).filter(Boolean); }
   function missing(i, p, open) { return fields(i, p, open).filter(function (f) { return f.need; }); }
   function firstMissing(p, open) { for (var i = 0; i < STEPS.length; i++) if (missing(i, p, open).length) return i; return -1; }
@@ -104,8 +109,10 @@
     return before.spouseSalary > 0 || !before.hasPartner || inStep(before) ? merge(after, { spouseRetireAge: want }) : after;
   }
   // The answer to one box. Yes to a pension or a state tax opens a box on an example amount, tagged as one.
-  function write(p, k, v) {
+  // `was` = what they had typed before they said No, if they did: Yes brings it back.
+  function write(p, k, v, was) {
     var o = {};
+    if (was && v === 'yes' && k.slice(0, 2) === 'q:') return settle(p, merge(p, was));
     if (k === 'q:tax') o.stateTaxRate = v === 'yes' ? p.stateTaxRate || PR().SHORT_EX.stateTaxRate : 0;
     else if (k === 'q:pension' || k === 'q:spousePension') {
       var key = k.slice(2), mate = key !== 'pension';
@@ -143,7 +150,8 @@
       val: function (p) { return p.enableSpendingReduction ? p.spendingReductionPercent + '% less from ' + p.spendingReductionAge : 'No change'; },
       why: 'Many people travel and shop less as they get older. Only count on it if that sounds like you. Your home and health costs stay as they are.',
       fields: function (d, p) { return [age('spendingReductionAge', 'The age you\u2019d slow down', '', p.retireAge, lastAge(p)), pct('spendingReductionPercent', 'How much less you\u2019d spend', '', 0, 60, 5, { precision: 0 })]; } },
-    part: { grp: 'more', name: 'Part-time work after you stop', keys: ['enablePartTime', 'partTimeIncome', 'partTimeStartAge', 'partTimeEndAge', 'partTimeType', 'spouseEnablePartTime', 'spousePartTimeIncome', 'spousePartTimeStartAge', 'spousePartTimeEndAge', 'spousePartTimeType'],
+    // A person's amount that is stored but switched off opens as $0, so that looking at the other one's never switches it on.
+    part: { grp: 'more', start: function (p) { var o = {}; if (!p.enablePartTime) o.partTimeIncome = 0; if (!p.hasPartner || !p.spouseEnablePartTime) o.spousePartTimeIncome = 0; return o; }, name: 'Part-time work after you stop', keys: ['enablePartTime', 'partTimeIncome', 'partTimeStartAge', 'partTimeEndAge', 'partTimeType', 'spouseEnablePartTime', 'spousePartTimeIncome', 'spousePartTimeStartAge', 'spousePartTimeEndAge', 'spousePartTimeType'],
       on: function (p) { return p.enablePartTime || (p.hasPartner && p.spouseEnablePartTime); }, off: { enablePartTime: false, spouseEnablePartTime: false },
       eg: function (p) { return merge({ enablePartTime: true, partTimeIncome: 20000, partTimeStartAge: p.retireAge, partTimeEndAge: Math.min(p.retireAge + 4, lastAge(p) - 1), partTimeType: 'work' },
         p.hasPartner ? { spouseEnablePartTime: false, spousePartTimeIncome: 0, spousePartTimeStartAge: p.spouseRetireAge, spousePartTimeEndAge: Math.min(p.spouseRetireAge + 4, partnerLast(p)), spousePartTimeType: 'work' } : {}); },
@@ -188,14 +196,14 @@
       eg: function (p) { var k = kinds65(p), all = k.filter(Boolean).every(function (x) { return x === 'advantage'; }), o = {}; k.forEach(function (x, i) { if (x && (all || x !== 'advantage')) o[i ? 'spouseHealth65Plan' : 'health65Plan'] = all ? 'medigap' : 'advantage'; }); return o; },
       say: function (d, p) { var k = kinds65(d), was = kinds65(p), who = d.hasPartner && k[0] !== was[0] && k[1] !== was[1] ? 'you both have' : k[0] !== was[0] ? 'you have' : 'your partner has', x = who === 'your partner has' ? k[1] : k[0]; return 'If ' + who + (x === 'medigap' ? ' Medigap from 65 instead' : ' Medicare Advantage from 65 instead'); },
       val: function (p) { var n = { advantage: 'Medicare Advantage', medigap: 'Medigap', military: 'TRICARE For Life', retiree: 'teacher or government plan', partner: 'on a partner\u2019s plan' }, k = kinds65(p); return cap(k[0] === k[1] || !k[1] ? n[k[0]] || '' : k[0] ? 'you ' + n[k[0]] + ', partner ' + n[k[1]] : 'partner ' + n[k[1]]); },
-      why: 'What covers you from 65, and what it costs each year. The plans aren\u2019t equal: compare what each one covers before you go by price.',
+      why: 'What covers you from 65. We use a typical yearly cost for each kind of plan. The plans aren\u2019t equal, so compare what each one covers before you go by price.',
       fields: function (d, p) { return kinds65(d).map(function (now, i) { return now && pick(i ? 'spouseHealth65Plan' : 'health65Plan', i ? 'From 65 your partner has' : 'From 65 you have', '', [['advantage', 'Medicare Advantage', 'A private plan that replaces Original Medicare'],
         ['medigap', 'Medicare with Medigap', 'Extra insurance that pays most of what Medicare doesn\u2019t'], ['military', 'TRICARE For Life', 'From a military retirement'], ['retiree', (i ? 'Their' : 'My') + ' teacher or government plan', 'From ' + (i ? 'their' : 'my') + ' own career']]
         .concat(p.hasPartner ? [['partner', (i ? 'My' : 'My partner\u2019s') + ' teacher or government plan', i ? 'They\u2019re added to mine' : 'I\u2019m added to theirs']] : []), { tall: 1, now: now }); }); } },
     trim: { grp: 'more', name: 'Cutting back after bad years', keys: ['enableGuardrails'], on: function (p) { return p.enableGuardrails; }, off: { enableGuardrails: false }, eg: function () { return { enableGuardrails: true }; },
       say: function (d) { return 'If you\u2019d live on up to ' + (100 - d.guardrailMinSpending) + '% less when markets fall'; }, val: function (p) { return p.enableGuardrails ? 'Up to ' + (100 - p.guardrailMinSpending) + '% less' : 'Never'; },
-      why: function (p) { return 'With this on, the plan trims everyday spending after bad markets and wins it back after good ones. It never goes below ' + p.guardrailMinSpending + '% of what you planned. The score goes up only because you\u2019d be living on less, sometimes for years, so add it only if you really could.'; },
-      fields: function () { return [pick('enableGuardrails', 'Could you do that?', '', YESNO)]; } },
+      why: function (p) { return 'With this on, the plan trims everyday spending after bad markets and wins it back after good ones. It never goes below ' + p.guardrailMinSpending + '% of what you planned, which is ' + usd(p.spending * p.guardrailMinSpending / 100) + ' a year for you. The score goes up only because you\u2019d be living on less, sometimes for years, so add it only if you really could.'; },
+      fields: function () { return []; } },
     raise: { grp: 'more', name: 'Your pay raises', keys: ['salaryGrowth', 'spouseSalaryGrowth'], rel: anyPay, off: { salaryGrowth: 2.5, spouseSalaryGrowth: 2.5 }, eg: function (p) { return forPaid(p, 'salaryGrowth', 'spouseSalaryGrowth', 1); },
       on: function (p) { return (paid(p, 0) && p.salaryGrowth !== 2.5) || (paid(p, 1) && p.spouseSalaryGrowth !== 2.5); },
       say: function () { return 'If your raises average 1% a year, not 2.5%'; }, val: function (p) { return each(p, p.salaryGrowth, p.spouseSalaryGrowth, function (v) { return v + '% a year'; }); },
@@ -237,6 +245,8 @@
     rates: { grp: 'assume', name: 'Future tax rates', keys: ['enableTCJASunset'], eg: function (p) { return { enableTCJASunset: !p.enableTCJASunset }; }, say: function (d) { return d.enableTCJASunset ? 'If taxes go up' : 'If they stay as they are'; }, val: function (p) { return p.enableTCJASunset ? 'Higher' : 'Same as today'; },
       why: 'Turn this on to test what happens if Congress raises income taxes.', fields: function () { return [pick('enableTCJASunset', 'Assume higher tax rates?', '', YESNO)]; } },
     ssjob: { grp: 'assume', name: 'Social Security tax on your pay', keys: ['jobNoSS', 'spouseJobNoSS'], rel: anyPay,
+      eg: function (p) { return paid(p, 0) ? { jobNoSS: !p.jobNoSS } : { spouseJobNoSS: !p.spouseJobNoSS }; }, eg2: function (p) { return paid(p, 0) && paid(p, 1) ? { spouseJobNoSS: !p.spouseJobNoSS } : null; },
+      say: function (d, p) { var mine = d.jobNoSS !== p.jobNoSS; return 'If ' + (mine ? 'your job ' : 'your partner\u2019s job ') + ((mine ? d.jobNoSS : d.spouseJobNoSS) ? 'skips it' : 'takes it out'); },
       val: function (p) { var a = paid(p, 0) && p.jobNoSS, b = paid(p, 1) && p.spouseJobNoSS; return !a && !b ? 'Paid, as in most jobs' : !p.hasPartner || !paid(p, 1) ? 'Not paid' : !paid(p, 0) ? 'Your partner doesn\u2019t pay it' : a && b ? 'Neither of you pays it' : a ? 'You don\u2019t pay it' : 'Your partner doesn\u2019t pay it'; },
       why: 'Some public jobs, including many Texas school districts, don\u2019t take it out of your pay.',
       fields: function (d, p) { return [paid(p, 0) && pick('jobNoSS', 'Does your job skip Social Security tax?', '', YESNO), paid(p, 1) && pick('spouseJobNoSS', 'Does your partner\u2019s job skip it?', '', YESNO)]; } },
@@ -279,7 +289,15 @@
     return [false, true].map(function (x) { var d = withExample(id, p, x); return d && { words: ITEMS[id].say(d, p), plan: same(d, p) ? null : d }; }).filter(Boolean);
   }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
-  function trying(id, d) { var it = ITEMS[id]; return norm(it.fix ? it.fix(d) : d); }
+  // A detail being tried is only the settings it moved, laid over the plan as it is now: an answer that changes meanwhile, in another
+  // tab, is kept. opening = where a detail starts: its example, or what the plan holds.
+  function opening(id, p) { var it = ITEMS[id]; return it.grp === 'more' && !isOn(id, p) ? it.eg(p) : it.start ? it.start(p) : {}; }
+  function trying(id, p, c) { var it = ITEMS[id], d = merge(p, c); return norm(it.fix ? it.fix(d) : d); }
+  function change(id, p, c, k, v) {
+    var it = ITEMS[id], o = merge(c, {}), d = merge(p, c); o[k] = v; d[k] = v;
+    if (it.fix) { var f = it.fix(d); it.keys.forEach(function (x) { if (f[x] !== d[x]) o[x] = f[x]; }); }
+    return o;
+  }
   // Only the settings the change moved, so it can be laid over whatever the plan holds by then.
   function patchOf(p, d) { var o = {}; Object.keys(d).forEach(function (k) { if (d[k] !== p[k]) o[k] = d[k]; }); return o; }
   // Biggest first, whichever way it moves the score. Under 3 points is "you can skip these".
@@ -294,50 +312,63 @@
   // ---- scores in the background --------------------------------------------------------
   // The same scoreAsync the opening screen uses, in up to three workers, so a phone never freezes while it works through the list.
   var Pool = (function () {
-    var done = new Map(), queue = [], pool = [], small = null, mode = 'off', heard = [], src = '', stopSlow = null;
+    var done = new Map(), queue = [], pool = [], small = null, mode = 'off', heard = [], src = '', stopSlow = null, KEEP = 600;
     function key(p) { return JSON.stringify(p); }
     function tell() { heard.slice().forEach(function (f) { f(); }); }
-    function land(k, r) { if (done.size > 600) done.clear(); done.set(k, r || { failed: true }); pump(); tell(); }
+    // The oldest scores go first; anything on screen was asked for more recently (see want).
+    function land(k, r) { done.delete(k); done.set(k, r || { failed: true }); while (done.size > KEEP) done.delete(done.keys().next().value); pump(); tell(); }
     function give(r) { return r && { score: r.successRate, exact: r.successExact, verdict: r.verdict, word: r.verdictWord }; }
     function boot() {
       mode = 'start';
       try {
         var n = Math.max(1, Math.min(3, ((win.navigator || {}).hardwareConcurrency || 2) - 1));
         for (var i = 0; i < n; i++) (function () {
-          var w = { w: new win.Worker(src), busy: null, ok: false }; pool.push(w);
+          var w = { w: new win.Worker(src), busy: null, ok: false, late: 0 }; pool.push(w);
           w.w.onmessage = function (e) {
             if (e.data.ready !== undefined) { if (!e.data.ready) return fail(); w.ok = true; mode = 'fast'; pump(); return; }
-            w.busy = null; land(e.data.key, e.data.r);
+            win.clearTimeout(w.late); w.busy = null; land(e.data.key, e.data.r);
           };
           w.w.onerror = fail; w.w.postMessage('hello');
         })();
         win.setTimeout(function () { if (mode === 'start') fail(); }, 9000);
       } catch (e) { fail(); }
     }
-    // No workers here (an old browser, or a file that didn't load): the page works through the list itself, a slice at a time.
+    // No workers here (an old browser, a file that didn't load, or one that stopped answering): the page works through the list
+    // itself, a slice at a time.
     function fail() {
       if (mode === 'slow') return;
-      pool.forEach(function (w) { if (w.busy) queue.unshift(w.busy); try { w.w.terminate(); } catch (e) {} });
+      pool.forEach(function (w) { win.clearTimeout(w.late); if (w.busy) queue.unshift(w.busy); try { w.w.terminate(); } catch (e) {} });
       pool = []; mode = 'slow'; pump();
     }
     function pump() {
-      if (mode === 'fast') pool.forEach(function (w) { if (!w.ok || w.busy || !queue.length) return; w.busy = queue.shift(); w.w.postMessage({ key: w.busy.key, plan: w.busy.plan }); });
-      if (mode === 'slow' && !small && queue.length) { var q = small = queue.shift(); stopSlow = ME().scoreAsync(q.plan, function (r) { small = null; land(q.key, give(r)); }); }
+      if (mode === 'fast') pool.forEach(function (w) {
+        if (!w.ok || w.busy || !queue.length) return;
+        w.busy = queue.shift(); w.late = win.setTimeout(fail, 60000); w.w.postMessage({ key: w.busy.key, plan: w.busy.plan });
+      });
+      if (mode === 'slow' && !small && queue.length) {
+        var q = small = queue.shift();
+        try { stopSlow = ME().scoreAsync(q.plan, function (r) { small = null; land(q.key, give(r)); }); } catch (e) { small = null; land(q.key, null); }
+      }
     }
     return {
       setup: function (url) { src = url; },
       on: function (f) { heard.push(f); return function () { heard = heard.filter(function (g) { return g !== f; }); }; },
-      seed: function (p, score) { done.set(key(p), { score: score }); },
       peek: function (p) { return done.get(key(p)) || null; },
-      // The answer if it's known, otherwise null, and everyone listening hears when it lands.
-      want: function (p, first) {
-        var k = key(p), r = done.get(k); if (r) return r;
+      // The answer if it's known, otherwise null, and everyone listening hears when it lands. who = the part of the page asking.
+      want: function (p, who, first) {
+        var k = key(p), r = done.get(k); if (r) { done.delete(k); done.set(k, r); return r; }
         if (mode === 'off') boot();
-        if (!queue.some(function (q) { return q.key === k; }) && !(small && small.key === k) && !pool.some(function (w) { return w.busy && w.busy.key === k; })) { var q = { key: k, plan: p }; if (first) queue.unshift(q); else queue.push(q); pump(); }
+        var q = queue.concat(small || [], pool.map(function (w) { return w.busy; })).filter(function (x) { return x && x.key === k; })[0];
+        if (q) { if (q.who.indexOf(who) === -1) q.who.push(who); if (first && queue.indexOf(q) > 0) { queue.splice(queue.indexOf(q), 1); queue.unshift(q); } }
+        else { q = { key: k, plan: p, who: [who] }; if (first) queue.unshift(q); else queue.push(q); pump(); }
         return null;
       },
-      // The plan changed or the screen closed: what was still waiting no longer matters.
-      clear: function () { queue.length = 0; if (small && stopSlow) { stopSlow(); small = null; } },
+      // This part of the page no longer needs its scores: the plan changed, or a detail closed. What others asked for stays.
+      drop: function (who) {
+        var on = function (q) { q.who = q.who.filter(function (x) { return x !== who; }); return q.who.length > 0; };
+        queue = queue.filter(on);
+        if (small && !on(small)) { if (stopSlow) stopSlow(); small = null; pump(); }
+      },
       mode: function () { return mode; }
     };
   })();
@@ -346,6 +377,6 @@
     STEPS: STEPS, ITEMS: ITEMS, ORDER: ORDER, ELSEWHERE: ELSEWHERE, CHAPTER_OF: CHAPTER_OF, STEP_OF: STEP_OF,
     fields: fields, missing: missing, firstMissing: firstMissing, stepFor: stepFor, write: write, settle: settle, healthOpen: healthOpen, count: count, relabel: relabel,
     rel: rel, isOn: isOn, isOwn: isOwn, resetPatch: resetPatch, added: added, left: left, filled: filled, title: title, why: why, withExample: withExample, examples: examples,
-    trying: trying, patchOf: patchOf, rank: rank, same: same, norm: norm, usd: usd } };
+    opening: opening, trying: trying, change: change, patchOf: patchOf, rank: rank, same: same, norm: norm, usd: usd } };
   return api;
 });
