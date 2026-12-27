@@ -315,10 +315,12 @@
   // The same scoreAsync the opening screen uses, in up to three workers, so a phone never freezes while it works through the list.
   var Pool = (function () {
     var done = new Map(), queue = [], pool = [], small = null, mode = 'off', heard = [], src = '', stopSlow = null, KEEP = 600;
-    function key(p) { return JSON.stringify(p); }
+    // V20.10: kind 'left' = the list of scores for one of a couple alone (MockEngine.survivorAsync); anything else is the plan's own score.
+    function key(p, kind) { return (kind === 'left' ? 'left:' : '') + JSON.stringify(p); }
     function tell() { heard.slice().forEach(function (f) { f(); }); }
     // The oldest scores go first; anything on screen was asked for more recently (see want).
-    function land(k, r) { done.delete(k); done.set(k, r || { failed: true }); while (done.size > KEEP) done.delete(done.keys().next().value); pump(); tell(); }
+    function land(k, r) { if (k.slice(0, 5) === 'left:' && !Array.isArray(r)) r = null;      // an older worker file answers with one score
+      done.delete(k); done.set(k, r || { failed: true }); while (done.size > KEEP) done.delete(done.keys().next().value); pump(); tell(); }
     function give(r) { return r && { score: r.successRate, exact: r.successExact, verdict: r.verdict, word: r.verdictWord }; }
     function boot() {
       mode = 'start';
@@ -345,24 +347,26 @@
     function pump() {
       if (mode === 'fast') pool.forEach(function (w) {
         if (!w.ok || w.busy || !queue.length) return;
-        w.busy = queue.shift(); w.late = win.setTimeout(fail, 60000); w.w.postMessage({ key: w.busy.key, plan: w.busy.plan });
+        w.busy = queue.shift(); w.late = win.setTimeout(fail, w.busy.kind === 'left' ? 120000 : 60000); w.w.postMessage({ key: w.busy.key, plan: w.busy.plan, kind: w.busy.kind });
       });
       if (mode === 'slow' && !small && queue.length) {
         var q = small = queue.shift();
-        try { stopSlow = ME().scoreAsync(q.plan, function (r) { small = null; land(q.key, give(r)); }); } catch (e) { small = null; land(q.key, null); }
+        try { stopSlow = q.kind === 'left' ? ME().survivorAsync(q.plan, function (r) { small = null; land(q.key, r); }) : ME().scoreAsync(q.plan, function (r) { small = null; land(q.key, give(r)); }); } catch (e) { small = null; land(q.key, null); }
       }
     }
     return {
+      kinds: true,                                        // V20.10: understands `kind`. two-scores.jsx stays out of the way of an older copy of this file.
       setup: function (url) { src = url; },
       on: function (f) { heard.push(f); return function () { heard = heard.filter(function (g) { return g !== f; }); }; },
-      peek: function (p) { return done.get(key(p)) || null; },
+      peek: function (p, kind) { return done.get(key(p, kind)) || null; },
       // The answer if it's known, otherwise null, and everyone listening hears when it lands. who = the part of the page asking.
-      want: function (p, who, first) {
-        var k = key(p), r = done.get(k); if (r) { done.delete(k); done.set(k, r); return r; }
+      want: function (p, who, first, kind) {
+        var k = key(p, kind), r = done.get(k); if (r) { done.delete(k); done.set(k, r); return r; }
         if (mode === 'off') boot();
         var q = queue.concat(small || [], pool.map(function (w) { return w.busy; })).filter(function (x) { return x && x.key === k; })[0];
-        if (q) { if (q.who.indexOf(who) === -1) q.who.push(who); if (first && queue.indexOf(q) > 0) { queue.splice(queue.indexOf(q), 1); queue.unshift(q); } }
-        else { q = { key: k, plan: p, who: [who] }; if (first) queue.unshift(q); else queue.push(q); pump(); }
+        // Only a new asker moves it up: the couple's list asks again on every redraw, and used to push ahead of a detail someone had open.
+        if (q) { var had = q.who.indexOf(who) !== -1; if (!had) q.who.push(who); if (first && !had && queue.indexOf(q) > 0) { queue.splice(queue.indexOf(q), 1); queue.unshift(q); } }
+        else { q = { key: k, plan: p, kind: kind, who: [who] }; if (first) queue.unshift(q); else queue.push(q); pump(); }
         return null;
       },
       // This part of the page no longer needs its scores: the plan changed, or a detail closed. What others asked for stays.

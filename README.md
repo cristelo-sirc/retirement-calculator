@@ -8,6 +8,8 @@ projection with a plain-English verdict.
 
 ## Current release
 
+**V20.10** (2026-12-27) gives a couple two scores: one together, and one for whoever would be left alone. Suggested changes show both and are ranked by the lower one. No plan's first score changes, and one person's page is as before.
+
 **V20.9** (2026-12-27) is nine small fixes: Try Changes keeps what you were trying, a partner with no pay stops when you do, the score and its sentences agree, state tax takes two decimals, and the "i" buttons are easier to tap. No score changes.
 
 **V20.8** (2026-12-27) questions four typing mistakes that could skew a score with nothing said: $0 of tax and insurance on a paid-off home, a year's house payment in the monthly box, and a month's pay or a large monthly pension in the yearly box. No score changes.

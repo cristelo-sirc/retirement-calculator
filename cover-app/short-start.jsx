@@ -243,7 +243,7 @@
             })}
             {onEvery && <div style={{ marginTop: 'auto', padding: '22px 25px 0' }}><button type="button" onClick={() => { if (!refused()) onEvery(step); }} style={linkBtn}>See every setting</button>
               <div style={{ ...soft, fontSize: 13 }}>All of it, in eight chapters. Your answers stay as they are.</div></div>}
-            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.9</div>
+            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.10</div>
           </nav>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>{body}{footer}</div>
         </div>
@@ -295,21 +295,28 @@
   // Every score this part of the page needs, asked for in the background and redrawn as they land, never under a finger.
   // A score is null while it's being worked out and false if it can't be.
   function useScores(plans, first) {
-    const who = useRef({}).current;
-    const [, draw] = useState(0), key = plans.length + ':' + plans.map(p => JSON.stringify(p)).join('|');
+    const who = useRef({}).current, key = plans.length + ':' + plans.map(p => JSON.stringify(p)).join('|');
+    usePoolTick(true);
+    // After the first paint, so the score itself is on screen before this starts.
+    useEffect(() => { const t = setTimeout(() => plans.forEach(p => Pool.want(p, who, first)), first ? 0 : 30); return () => { clearTimeout(t); Pool.drop(who); }; }, [key]);
+    return (p) => { const r = Pool.peek(p); return !r ? null : r.failed ? false : r.score; };
+  }
+  // Draws the caller again when a score lands, but never under a finger. V20.10: two-scores.jsx uses it too.
+  function usePoolTick(on) {
+    const [, draw] = useState(0);
     useEffect(() => {
+      if (!on) return undefined;
       let down = false, timer = 0, off = false;
       const tick = () => { if (timer || off) return; timer = setTimeout(function again() { if (down) { timer = setTimeout(again, 150); return; } timer = 0; if (!off) draw(n => n + 1); }, 60); };
       const press = () => { down = true; }, lift = () => { setTimeout(() => { down = false; }, 350); };
       const stop = Pool.on(tick); window.addEventListener('pointerdown', press, true); ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, lift, true));
       return () => { off = true; stop(); clearTimeout(timer); window.removeEventListener('pointerdown', press, true); ['pointerup', 'pointercancel'].forEach(t => window.removeEventListener(t, lift, true)); };
-    }, []);
-    // After the first paint, so the score itself is on screen before this starts.
-    useEffect(() => { const t = setTimeout(() => plans.forEach(p => Pool.want(p, who, first)), first ? 0 : 30); return () => { clearTimeout(t); Pool.drop(who); }; }, [key]);
-    return (p) => { const r = Pool.peek(p); return !r ? null : r.failed ? false : r.score; };
+    }, [on]);
   }
+  window.cvUsePoolTick = usePoolTick;
 
-  function ShortResults({ params, setParams, results, compact, goQuiz }) {
+  // two = both scores of a couple (two-scores.js), or null.
+  function ShortResults({ params, setParams, results, compact, goQuiz, two }) {
     const plan = useContext(window.CvPlan), [open, setOpen] = useState(null), back = useRef(null), root = useRef(null);
     const sample = plan.isSample, base = results.successRate, p = useMemo(() => S.norm(params), [params]);
     const list = useMemo(() => {
@@ -332,19 +339,19 @@
     const row = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${x.say}: ${spoken(x.m)}`} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(x.id, p)}</span><span style={{ ...soft, display: 'block' }}>{x.say}</span></span><Points m={x.m} /></button>;
     let details;
     if (!more.length) details = <p style={soft}>You&rsquo;ve added every detail Compass has.</p>;
-    else if (ready < more.length) details = <div role="status" style={{ ...soft, padding: '14px 0' }}>Working out what each detail would do to your score: {ready} of {more.length}<div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: ready / more.length * 100 + '%', background: cs.sage }} /></div></div>;
+    else if (ready < more.length) details = <div role="status" style={{ ...soft, padding: '14px 0' }}>Working out what each detail would do to your score{two ? ' together' : ''}: {ready} of {more.length}<div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: ready / more.length * 100 + '%', background: cs.sage }} /></div></div>;
     else {
       const all = S.rank(more), big = all.filter(x => Math.abs(x.m) >= 3), tiny = all.filter(x => Math.abs(x.m) < 3);
       details = <React.Fragment>
-        {base >= 97 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>Your score is near the top already, so most details can only lower it or leave it alone.</p>}
-        {big.length ? <div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 14 }}>{big.map(row)}</div> : <p style={{ ...soft, color: cs.ink }}><strong>None of these would move your score by 3 points or more.</strong> You can skip them all.</p>}
-        {tiny.length > 0 && <Fold title={many(tiny.length, big.length ? 'more detail' : 'detail') + ' you can skip'}><div style={soft}>Each one moves your score by 2 points or less as your plan stands now.</div>{tiny.map(row)}</Fold>}</React.Fragment>;
+        {base >= 97 && (!two || (two.second && two.second.score >= 97)) && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>Your score is near the top already, so most details can only lower it or leave it alone.</p>}
+        {big.length ? <div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 14 }}>{big.map(row)}</div> : <p style={{ ...soft, color: cs.ink }}><strong>None of these would move your score{two ? ' together' : ''} by 3 points or more.</strong> {two ? 'Some could matter more for one of you alone.' : 'You can skip them all.'}</p>}
+        {tiny.length > 0 && <Fold title={many(tiny.length, big.length ? 'more detail' : 'detail') + (two ? ' with little effect together' : ' you can skip')}><div style={soft}>{two ? 'Each one moves your score together by 2 points or less as your plan stands now. Some could matter more for one of you alone.' : 'Each one moves your score by 2 points or less as your plan stands now.'}</div>{tiny.map(row)}</Fold>}</React.Fragment>;
     }
     const on = S.added(p);
     const asm = list.asm.map(x => { const fx = x.fx.map(y => ({ words: y.words, m: move(y.plan) })); return { id: x.id, fx, wait: fx.some(y => y.m === null), top: fx.length ? Math.max(...fx.map(y => Math.abs(y.m || 0))) : 0 }; }), wait = asm.some(x => x.wait);
     const sorted = wait ? asm : asm.slice().sort((a, b) => b.top - a.top), big = wait ? sorted.slice(0, 4) : sorted.filter(x => x.top >= 3).slice(0, 4), rest = sorted.filter(x => !big.includes(x));
     const asmRow = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 15.5, lineHeight: 1.3 }}>{S.title(x.id, p)}</span>
-      {x.fx.length > 0 && <span style={{ ...soft, fontSize: 13.5, display: 'block' }}>{wait ? '\u2026' : x.top === 0 ? 'Barely matters' : x.fx.map((y, n) => <span key={n} style={{ display: 'block' }}>{y.words}: {signed(y.m)}</span>)}</span>}</span>
+      {x.fx.length > 0 && <span style={{ ...soft, fontSize: 13.5, display: 'block' }}>{wait ? '\u2026' : x.top === 0 ? (two ? 'Under 1 point together' : 'Barely matters') : x.fx.map((y, n) => <span key={n} style={{ display: 'block' }}>{y.words}: {signed(y.m)}</span>)}</span>}</span>
       <span style={{ flex: '0 1 auto', textAlign: 'right', fontSize: 15, fontWeight: 600, maxWidth: '48%' }}>{S.ITEMS[x.id].val(p)}{plan.short && S.isOwn(x.id, p) && <span style={{ ...soft, fontSize: 12.5, fontWeight: 400, display: 'block' }}>Changed by you</span>}</span></button>;
     const box = { marginBottom: compact ? 30 : 0, minWidth: 0 };
     const every = () => { try { sessionStorage.setItem('compassChapter', '7'); } catch (e) {} plan.setView('all'); if (goQuiz) goQuiz(); else if (window._coverNav) window._coverNav('quiz'); };
@@ -352,7 +359,7 @@
       <div ref={root} data-short="" style={compact ? { borderBottom: `1px solid ${cs.rule}`, marginBottom: 24 } : { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 56, alignItems: 'start', paddingBottom: 56, borderBottom: `1px solid ${cs.rule}`, marginBottom: 56 }}>
         <div>
           <section style={box}><Head>Want to sharpen your score?</Head>
-            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, start with the main answers: when you stop, what you spend and when Social Security starts.' : 'You can stop here. These details are optional, with the biggest first.'} Each line shows what its example would do to <em>your</em> score, up or down.</p>
+            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, start with the main answers: when you stop, what you spend and when Social Security starts.' : two && !(two.second && two.second.verdict === 'green') ? 'These details are optional, with the biggest first. The changes above come first.' : 'You can stop here. These details are optional, with the biggest first.'} Each line shows what its example would do to {two ? 'your score together' : <em>your</em>}{two ? '' : ' score'}, up or down.</p>
             {results.verdict === 'red' && document.querySelector && <button type="button" onClick={() => { const m = document.querySelector('[data-moves]'); if (m) { m.scrollIntoView({ block: 'start' }); window.cvFocus(m); } }} style={linkBtn}>See which main answers move it most</button>}
             {details}</section>
           {on.length > 0 && <section style={{ ...box, marginTop: 30 }}><Head>Details you&rsquo;ve added</Head><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 12 }}>{on.map(id => <button key={id} type="button" data-item={id} onClick={() => show(id)} style={rowBtn}><span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(id, p)}</span><span style={{ fontSize: 15, textAlign: 'right', maxWidth: '50%' }}>{S.ITEMS[id].val(p)}</span></button>)}</div></section>}
@@ -365,13 +372,13 @@
 </Fold>
           <p style={{ ...soft, margin: '10px 0 0' }}>Part-time work, money from an employer, a one-time sum and the other extras count only once you add them.</p>
           <button type="button" onClick={every} style={linkBtn}>See every setting</button></section>
-        {open && <Detail key={open} id={open} params={p} setParams={setParams} base={base} onClose={close} compact={compact} />}
+        {open && <Detail key={open} id={open} params={p} setParams={setParams} base={base} onClose={close} compact={compact} two={two} />}
       </div>
     );
   }
 
   // One detail or one filled-in number, on its own page, with the score it would give before anything changes.
-  function Detail({ id, params: p, setParams, base, onClose, compact }) {
+  function Detail({ id, params: p, setParams, base, onClose, compact, two }) {
     const plan = useContext(window.CvPlan), it = S.ITEMS[id], has = it.grp === 'more' && S.isOn(id, p), asm = it.grp === 'assume' , own = asm && S.isOwn(id, p), root = useRef(null);
     // c = only what this page has changed, laid over the plan as it is now. from = what "no change" means here.
     const [first] = useState(() => S.opening(id, p)), [c, setC] = useState(first), [mine, setMine] = useState([]), [busy, setBusy] = useState(false);
@@ -388,7 +395,7 @@
       if (e.shiftKey ? document.activeElement === a || !root.current.contains(document.activeElement) || document.activeElement.tagName === 'H1' : document.activeElement === z) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
     };
     // Working out the whole Results page again takes a moment on a phone, so the button says so before it starts.
-    const use = (patch, say) => { if (NE.takeRejection()) return; setBusy(true); setTimeout(() => { window.CompassIO._did = { before: p, marks: plan.marks, after: null, say, score: base }; setParams(q => ({ ...q, ...patch })); onClose(true); }, 40); };
+    const use = (patch, say) => { if (NE.takeRejection()) return; setBusy(true); setTimeout(() => { window.CompassIO._did = { before: p, marks: plan.marks, after: null, say, score: base, second: two && two.second }; setParams(q => ({ ...q, ...patch })); onClose(true); }, 40); };
     const name = '\u201c' + S.title(id, p) + '\u201d', col = (m) => (m > 0 ? cs.sageInk : cs.clay);
     return (
       <div onClick={(e) => { if (e.target === e.currentTarget && !compact) onClose(); }} style={{ position: 'fixed', inset: 0, zIndex: 60, background: compact ? cs.paper : 'rgba(26,24,21,0.45)', display: 'flex', justifyContent: 'center', alignItems: compact ? 'stretch' : 'flex-start', padding: compact ? 0 : '5vh 24px' }}>
@@ -397,12 +404,12 @@
           <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 30, lineHeight: 1.1, margin: '10px 0 8px' }}>{S.title(id, p)}</h1>
           <p style={{ ...soft, fontSize: 15.5, margin: '0 0 20px' }}>{S.why(id, p)}</p>
           <div aria-live="polite" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: `1px solid ${cs.ink}`, marginBottom: 26 }}>
-            <div style={{ padding: '12px 14px' }}><div style={{ ...soft, fontSize: 13.5 }}>Your score now</div><div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{base}</div></div>
+            <div style={{ padding: '12px 14px' }}><div style={{ ...soft, fontSize: 13.5 }}>{two ? 'Your score together now' : 'Your score now'}</div><div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{base}</div></div>
             <div style={{ padding: '12px 14px', borderLeft: `1px solid ${cs.ink}`, background: cs.paperWarm }}><div style={{ ...soft, fontSize: 13.5 }}>{same ? (has || asm ? 'No change yet' : 'With this') : has || asm ? 'With this change' : 'With this added'}</div>
               {now == null ? <div style={{ ...text, fontSize: 15, minHeight: 48, display: 'flex', alignItems: 'center' }}>{got === false ? 'We couldn\u2019t work this one out here.' : <span>Working it out&hellip;</span>}</div> : <div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{now}</div>}
               {diff ? <div style={{ ...text, fontSize: 14, fontWeight: 600, color: col(diff) }}>{diff > 0 ? 'Up' : 'Down'} {many(Math.abs(diff), 'point')}</div> : !same && diff === 0 ? <div style={{ ...soft }}>No real change</div> : null}</div>
           </div>
-          {fx.length > 0 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>{fx.map((x, n) => <span key={n} style={{ display: 'block' }}>{x.words}, your score would be {x.r.score}.</span>)}</p>}
+          {fx.length > 0 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>{fx.map((x, n) => <span key={n} style={{ display: 'block' }}>{x.words}, your score{two ? ' together' : ''} would be {x.r.score}.</span>)}</p>}
           {it.fields(d, p).filter(Boolean).map(f => f.t === 'pick' ? <PickBox key={f.k} f={f} value={f.now !== undefined ? f.now : d[f.k]} onChange={v => set(f.k, v)} />
             : <NumBox key={f.k} f={f} value={d[f.k]} onChange={v => set(f.k, v)} mark={!has && !asm && !mine.includes(f.k) && !(f.f === 'usd' && d[f.k] === 0)} onSame={!has && !asm && !mine.includes(f.k) ? () => set(f.k, d[f.k]) : undefined} />)}
           <div style={{ display: 'grid', gap: 10, marginTop: 4 }}>
@@ -417,19 +424,20 @@
   }
 
   // Under the score: what the last change did to it, with a way back. Kept in memory only, and only while it is still true.
-  function DidNote({ params, setParams, results, compact }) {
+  function DidNote({ params, setParams, results, compact, two }) {
     const plan = useContext(window.CvPlan), io = window.CompassIO, json = JSON.stringify(params), sample = plan.isSample;
     if (io._did && io._did.after === null && JSON.stringify(io._did.before) !== json) io._did.after = json;                         // the change has landed
-    if (!sample && io._seen && io._seen.json !== json && !(io._did && io._did.after === json)) io._did = { before: io._seen.params, marks: io._seen.marks, after: json, say: 'You changed your numbers.', score: io._seen.score };
-    if (!sample) io._seen = { json, params, marks: plan.marks, score: results.successRate };
+    if (!sample && io._seen && io._seen.json !== json && !(io._did && io._did.after === json)) io._did = { before: io._seen.params, marks: io._seen.marks, after: json, say: 'You changed your numbers.', score: io._seen.score, second: io._seen.second };
+    if (!sample) io._seen = { json, params, marks: plan.marks, score: results.successRate, second: two && two.second };
     if (io._did && io._did.after === json && !io._did.landed) io._did.landed = plan.marks || [];      // what was answered by the time this was in the plan
     const did = !sample && io._did && io._did.after === json ? io._did : null; if (!did) return null;
-    const a = did.score, b = results.successRate;
+    const a = did.score, b = results.successRate, yours = window.cvPair && window.cvPair(params) && window.cvPair(io._did.before) ? 'Your score together' : 'Your score', was = did.second, is = two && two.second;      // V20.10: and the second score, once it's known
     return (
       <div data-did="" role="status" style={{ ...text, fontSize: compact ? 14.5 : 15, lineHeight: 1.5, background: cs.paperWarm, border: `1px solid ${cs.rule}`, padding: '10px 14px 4px', margin: compact ? '0 0 16px' : '18px auto 0', maxWidth: compact ? 'none' : 460, textAlign: 'center' }}>
-        {did.say} {a === b ? 'Your score is still ' + b + '.' : <React.Fragment>Your score went from {a} to <strong>{b}</strong>.</React.Fragment>}
+        {did.say} {a === b ? yours + ' is still ' + b + '.' : <React.Fragment>{yours} went from {a} to <strong>{b}</strong>.</React.Fragment>}
+        {was && is && was.who === is.who ? ' ' + window.TwoScores.label(is) + ': ' + (was.score === is.score ? 'still ' + is.score + '.' : was.score + ' to ' + is.score + '.') : ''}
         <div><button type="button" onClick={() => {
-          io._did = { before: params, marks: plan.marks, after: JSON.stringify(did.before), say: did.back ? 'It\u2019s back in.' : 'That\u2019s undone.', score: b, back: !did.back }; io._seen = null;
+          io._did = { before: params, marks: plan.marks, after: JSON.stringify(did.before), say: did.back ? 'It\u2019s back in.' : 'That\u2019s undone.', score: b, second: is, back: !did.back }; io._seen = null;
           // Whatever was answered since stays answered.
           io._restore = { marks: did.marks && plan.marks ? did.marks.concat(plan.marks.filter(k => !did.landed.includes(k) && !did.marks.includes(k))) : did.marks }; window.cvFocus(document.querySelector('[data-score]')); setParams(did.before); }} style={linkBtn}>{did.back ? 'Put it back' : 'Undo'}</button></div>
       </div>

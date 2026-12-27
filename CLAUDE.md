@@ -5,11 +5,12 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.9 &mdash; released 2026-12-27 (Cris: "Ship it")
-**Resume point (2026-12-27):** V20.9 is live: nine small fixes (see the V20.9 contract). No score changed. Four independent reviewers in two rounds; two last small lines were tested, not reviewed again.
-Rollback = V20.8 (main `e2e9314`).
-Not checked: Cris's own iPhone, Safari's engine, his own plan. Next, none of it approved: the "Known limits" lines in CHANGELOG 20.9.0, 20.8.0 and 20.7.0. Never merge
-`v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Current Version:** 20.10 &mdash; released 2026-12-27 (Cris: "Ship it")
+**Resume point (2026-12-27):** V20.10 is live: a couple's second score at the top of Results, and changes ranked by both (see the V20.10 contract). Look picked by Cris: "One big score" (mockup: https://claude.ai/artifact/RFLZFvw3NQMaGMZWbbve2K).
+No plan's first score changed. Five independent reviewers in two rounds; the fixes after the second were tested, not reviewed again. Rollback = V20.9 (main `2a8b899`).
+Not checked: Cris's own iPhone, Safari's engine, his own plan. Next, none of it approved: the "Known limits" lines in CHANGELOG 20.10.0, 20.9.0, 20.8.0 and 20.7.0. Never merge
+`v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-27):** V20.9, nine small fixes. No score changed. Rollback = V20.8 (main `e2e9314`).
 **Released before that (2026-12-27):** V20.8, a question for four typing mistakes that could skew a score with nothing said. No score changed. Rollback = V20.7 (main `4c887a2`).
 **Released before that (2026-12-27):** V20.7, the shorter start: new plans open five short steps, then a score, then optional details ranked by points; saved plans keep the eight chapters and can
 switch (mockup: https://claude.ai/artifact/MdXMUbSor3fED3CtF71uUJ). No saved plan's score changed. Rollback = V20.6 (main `234d952`).
@@ -442,6 +443,19 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
+### V20.10 contract (2026-12-27)
+
+- **Rules and words** are in `cover-app/two-scores.js` (plain JS, tested in node); the screens in `two-scores.jsx`, one set for both layouts. The math is `scoreAsync` and `survivorAsync`: neither file scores anything.
+- **The second score is `survivorCases`' harder case** by the unrounded rate, first on a tie: the figure `extrasAsync` has in `whatIf.survivor`. `noSurvivor` skips it there when the page has it already.
+- **`TwoScores.read(plan, first, peek, opts)`** is the one answer to "what does this couple see". It asks for nothing itself: what isn't known goes on `want`. `moves` stays null until every change has both scores, so the order never jumps.
+- **`changes()` must match `computeMoves`:** same changes, words and patches (tested). A couple's screens never call `computeMoves`; one person's still do. Change one, change both.
+- **`rank`:** a point on either score earns a place; anything that leaves the lower score lower than today is out, of "all together" too; the highest lower score comes first.
+- **The harder case can change hands** after a change. Compare a person only with their own case today (`now`, `change`, `turned`), never the new harder case with the old one.
+- **Never reassure past the lower score.** `blurb` and `headline` speak for both, and say "still working out" while the second isn't known. A line about the first score alone says "together" (`cvPair(params)` tells you when).
+- **A card on Results stages its own `patch`** (`stageLever` is an object for couples, an id for one person).
+- **`ScorePool` has kinds:** `'left'` = the list of cases, anything else = one score. Keys are apart, and a non-list answer to `'left'` is a failure (an older worker file).
+- **Nothing is defined when a neighbor file is missing or old** (the guard at the top of `two-scores.jsx`). Everything else checks `window.useTwoScores`, then falls back to the page as it was in V20.9.
+
 ### V20.9 contract (2026-12-27)
 
 - **What's being tried lives in `index.html`** (`tried`), in memory only. `cvTriedKeep` stores the dials moved, what the plan said for each, and whose plan it was (`cvTriedOn`), never a copy of
@@ -739,7 +753,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 555 checks (V20.9). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 576 checks (V20.10). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

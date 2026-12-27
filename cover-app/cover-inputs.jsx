@@ -298,7 +298,7 @@ function CoverInputs(props) { const { params: extP, setParams: extSP, freshStart
             fontFamily: cvi.body, fontSize: 14, fontWeight: 600, color: cvi.ink, textDecoration: 'underline', textUnderlineOffset: 3 }}>See the short version</button>}
           {/* On-screen version stamp (lives here since fill-mode chrome has no footer tag). */}
           <div style={{ marginTop: onShort ? 0 : 'auto', padding: '18px 26px 0', fontFamily: cvi.body, fontSize: 10,
-            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.9</div>
+            letterSpacing: '0.14em', textTransform: 'uppercase', color: cvi.ink50 }}>V20.10</div>
         </div>
 
         {/* Chapter content + pinned footer */}

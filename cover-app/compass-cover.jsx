@@ -207,7 +207,8 @@ function cvScoreDetails(results) {
   // V20.2: the extra tax on conversions made while everyone still works comes out of savings. Say how much.
   var ct = results.conversionTax;
   if (ct && ct.years > 0) sec.rows.push({ label: 'Tax on Roth conversions before you retire', value: 'About ' + fmt(ct.total / ct.years, { compact: true }) + ' a year, paid from savings (average markets, ' + ct.years + (ct.years === 1 ? ' year)' : ' years)') });
-  if (!p.enableGuardrails) sec.rows.push({ label: 'Highest everyday spending passing the 90% test (housing and health are on top)', value: limit(results.sustainableSpending, results.sustainableCapped) });
+  var highest = 'Highest everyday spending passing the 90% test' + (cvPair(p) ? ' together' : '') + ' (housing and health are on top)';   // V20.10
+  if (!p.enableGuardrails) sec.rows.push({ label: highest, value: limit(results.sustainableSpending, results.sustainableCapped) });
   var jd = cvJobDraw(results);   // V20.3
   if (jd) sec.rows.push({ label: jd.label, value: jd.text, warn: true });
   // RC3 (RC1-08): no "savings build" claim -- an ending balance doesn't show savings grew (a windfall
@@ -225,7 +226,7 @@ function cvScoreDetails(results) {
     flex.rows.push({ label: 'Your ' + fmt(p.spending) + ' budget, same markets', value: na
       ? 'Covered in ' + of(c.funded) + ' (' + pct2(c.funded) + ') with adjustments \u00b7 ' + na.funded.toLocaleString() + ' (' + pct2(na.funded) + ') without'
       : ((results.sustainableChecked || failed) ? 'Not available' : 'Calculating\u2026') });
-    flex.rows.push({ label: 'Highest everyday spending passing the 90% test (housing and health are on top)', value: confirming ? pendingWord : limit(results.sustainableSpending, results.sustainableCapped) + ' with adjustments \u00b7 ' + limit(results.sustainableSpendingNoCuts, results.sustainableNoCutsCapped) + ' without' });
+    flex.rows.push({ label: highest, value: confirming ? pendingWord : limit(results.sustainableSpending, results.sustainableCapped) + ' with adjustments \u00b7 ' + limit(results.sustainableSpendingNoCuts, results.sustainableNoCutsCapped) + ' without' });
     if (p.enableSpendingReduction && p.spendingReductionPercent > 0) flex.note = 'Your planned ' + Math.round(p.spendingReductionPercent) + '% reduction at ' + p.spendingReductionAge + ' happens in every simulation and is not counted as a cut. ';
     flex.note = (flex.note || '') + 'The gap between the two limits is not the size of a typical cut.';
     groups.push(flex);
@@ -338,7 +339,7 @@ function useResultsExtras(params, results) {
         if (!live) return;                                                  // late answer: ignore
         if (!ex && tries < 2) { start(); return; }                         // one retry
         setState((prev) => cvExtrasNext(prev, results, ex));
-      }, { progressive: true });                                            // RC1: confirmed figures first
+      }, { progressive: true, noSurvivor: !!window.useTwoScores });         // RC1: confirmed figures first. V20.10: that score is at the top already
     };
     start();
     return () => { live = false; if (cancel) cancel(); };
@@ -580,6 +581,10 @@ function cvPaycheckStory(params, pc) {
 }
 window.cvPaycheckStory = cvPaycheckStory;
 function cvSafeFact(p, r) {
+  // V20.10: the figure is about the first score, and one of a couple alone can need to spend less.
+  var f = cvSafeOf(p, r); return cvPair(p) ? { label: 'Safe to spend together', value: f.value, sub: f.sub + (r.sustainableChecked ? ' \u00b7 one of you alone may need to spend less' : '') } : f;
+}
+function cvSafeOf(p, r) {
   var fmt = window.MockEngine.formatCurrency, g = (p && p.legacyGoal) || 0;
   // RC2 (RC1-05): with a legacy goal the 90% test also requires the goal, so say so.
   var goalPart = g > 0 ? ' and leave ' + fmt(g, { compact: true }) : '';
@@ -791,7 +796,7 @@ function cvWhatIfRows(results) {
   var pending = r.extrasError ? 'Not available' : 'Checking\u2026';
   var cases = ME.survivorCases(p), hasSS = (p.ssBenefit || 0) > 0 || (p.hasPartner && (p.spouseSS || 0) > 0);
   var side = function (x) { return x ? { value: String(x.rate), vs: 'instead of ' + w.base } : { value: pending, vs: '' }; };
-  if (cases.length && !(w && !w.survivor)) {
+  if (cases.length && !(w && !w.survivor) && !window.useTwoScores) {       // V20.10: at the top of the page now (two-scores.jsx)
     // The finished row names who dies, how old the other is then, and how long the money has to last. A score that
     // doesn't fall is explained, so it can't read as "better off alone".
     var s = w && w.survivor, one = s || (cases.length === 1 ? cases[0] : null), you = one && one.who === 'spouse', less = 100 - ME.SURVIVOR.spending;
@@ -830,7 +835,7 @@ function CoverWhatIf({ results, compact }) {
   return (
     <div style={compact ? { marginBottom: 26 } : { marginTop: 34 }}>
       <div style={{ ...cvKicker, marginBottom: compact ? 8 : 10 }}>What if&hellip;</div>
-      <div style={{ fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.5, color: cvStyles.ink70, marginBottom: 10 }}>Your score if one of these happened. The main score doesn&rsquo;t include them.</div>
+      <div style={{ fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.5, color: cvStyles.ink70, marginBottom: 10 }}>{cvPair(results.params) ? 'Your score together if one of these happened. Neither score at the top includes them.' : <>Your score if one of these happened. The main score doesn&rsquo;t include them.</>}</div>
       {rows.map(function (r) {
         return (
           <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 18,
@@ -977,9 +982,13 @@ function cvExamplesText(left) {
 }
 window.cvExamplesText = cvExamplesText;
 // The verdict sentence, held back while the score still leans on examples ("You can likely retire as planned").
-function cvBlurb(plan, results) {
+// V20.10: two = a couple's two scores. With both, the sentence speaks for both (TwoScores.blurb).
+// Does this plan show a couple's two scores? For the lines that are about the first one only.
+function cvPair(p) { return !!(window.useTwoScores && window.TwoScores && window.TwoScores.applies(p)); }
+window.cvPair = cvPair;
+function cvBlurb(plan, results, two) {
   if (plan && !plan.isSample && plan.left.length && plan.left.every(function (e) { return e.key.slice(0, 2) === 'q:'; })) return 'There\u2019s still something to answer, so don\u2019t lean on the score yet.';   // V20.7
-  return plan && plan.left.length && !plan.isSample ? 'Part of this plan is still our example, so don\u2019t lean on the score yet.' : results.verdictBlurb;
+  return plan && plan.left.length && !plan.isSample ? 'Part of this plan is still our example, so don\u2019t lean on ' + (two && two.on ? 'either' : 'the') + ' score yet.' : two && two.on ? window.TwoScores.blurb(two.first, two.second, results.verdictBlurb) : results.verdictBlurb;
 }
 window.cvBlurb = cvBlurb;
 // Under "To your age" for pension-type income that lasts to the end: a longer plan carries it on.
@@ -1120,7 +1129,7 @@ window.CompassIO = {
     try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.9',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.10',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
@@ -1457,7 +1466,9 @@ function CoverDesktop(props) {
   // V19.3: exact move deltas at the FULL path count, from the single computeMoves
   // source the Try Changes bars also read — the cards and the bars can never disagree.
   // The headline successRate is passed in so the base run isn't repeated.
-  const moves = React.useMemo(() => window.MockEngine.computeMoves(params, baseResults.successRate), [params, baseResults]);
+  // V20.10: a couple sees two scores, and changes ranked by both (two-scores.jsx). computeMoves is for everyone else.
+  const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(baseResults)) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
+  const moves = React.useMemo(() => (listed ? { moves: [] } : window.MockEngine.computeMoves(params, baseResults.successRate)), [params, baseResults, listed]);
   // V19.13 (Release 2a): >=1-point rule, replacing the old >=0 filter — see cvQualifyingMoves.
   const moveCards = window.cvQualifyingMoves(moves.moves).slice(0, 3);
   const fmt = window.MockEngine.formatCurrency;
@@ -1488,9 +1499,9 @@ function CoverDesktop(props) {
           alignItems: 'center', gap: 40 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 34 }}>
             <CoverLine kicker={dirty ? 'The Verdict' : 'Sample Verdict'}
-              title={`${dirty ? 'Your plan' : 'This sample plan'} is ${results.verdictWord.toLowerCase()}${cvCutsMeaningful(results) ? ', with spending cuts' : ''}.`}
-              body={dirty ? cvBlurb(plan, results) : 'These are example numbers, not yours yet. Enter your data and these results fill in with your real plan.'}
-              accent={vc} big />
+              title={pair ? window.TwoScores.headline(two.first, two.second, cvCutsMeaningful(results)) : `${dirty ? 'Your plan' : 'This sample plan'} is ${results.verdictWord.toLowerCase()}${cvCutsMeaningful(results) ? ', with spending cuts' : ''}.`}
+              body={dirty ? cvBlurb(plan, results, two) : 'These are example numbers, not yours yet. Enter your data and these results fill in with your real plan.'}
+              accent={pair && !two.second ? cvStyles.ink : pair && two.second.exact < two.first.exact ? window.cvSecondInk[two.second.verdict] : vc} big />
             <CoverGlance params={params} results={results} />
             {/* V19.13 (Release 2a): the teaser hides entirely when no move clears the
                 >=1-point bar — a ceiling plan has nothing to tease here. */}
@@ -1498,6 +1509,9 @@ function CoverDesktop(props) {
               <CoverLine kicker="Inside"
                 title={window.cvMovesTeaserTitle(moveCards.length)}
                 body="Small, specific changes — and exactly how many points each is worth." />
+            )}
+            {pair && two.second && two.moves && !window.TwoScores.movesTitle(two).none && (
+              <CoverLine kicker="Below" title={window.TwoScores.movesTitle(two).title + '.'} body="Each change shows what it does to both scores." />
             )}
             {!dirty && (
               <button onClick={() => window._coverNav && window._coverNav('quiz')}
@@ -1521,11 +1535,12 @@ function CoverDesktop(props) {
               {cvChanceLabel(params)}
               {window.InfoTip && <window.InfoTip text={cvChanceTooltip(params)} label="how the score counts" theme={cvStyles} />}
             </div>
+            {pair && <div style={{ fontSize: 16, lineHeight: 1.4, color: cvStyles.ink70, margin: '12px 0 10px' }}>Together, {window.TwoScores.span(params)}</div>}
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
               {/* V19.9 (A6): clamp the giant score so it scales down toward the 769px breakpoint
                   (where a fixed 360px dominated the two-column layout) but still reads 360px on a
                   wide desktop. */}
-              <div data-score="" style={{ pointerEvents: 'none', fontFamily: cvStyles.display, fontSize: 'clamp(200px, 26vw, 360px)', lineHeight: 0.82,
+              <div data-score="" style={{ pointerEvents: 'none', fontFamily: cvStyles.display, fontSize: pair ? 'clamp(180px, 20vw, 280px)' : 'clamp(200px, 26vw, 360px)', lineHeight: 0.82,
                 color: cvStyles.ink, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums',
                 transition: 'color 300ms' }}>{results.successRate}</div>
               <div style={{ fontFamily: cvStyles.display, fontSize: 'clamp(40px, 5vw, 64px)', color: cvStyles.ink50,
@@ -1535,10 +1550,11 @@ function CoverDesktop(props) {
               transition: 'background 300ms' }} />
             <div style={{ fontFamily: cvStyles.display, fontSize: 56, color: vc, lineHeight: 1,
               transition: 'color 300ms' }}>{results.verdictWord}.</div>
+            {pair && <window.SecondBlock two={two} params={params} />}
             {cvDangerLine(results) && (
               <div style={{ fontFamily: cvStyles.body, fontSize: 14, color: cvStyles.ink70,
                 marginTop: 16, maxWidth: 440, marginLeft: 'auto', marginRight: 'auto', lineHeight: 1.5 }}>
-                {cvDangerLine(results)}
+                {pair && <strong style={{ color: cvStyles.ink, fontWeight: 600 }}>Together: </strong>}{cvDangerLine(results)}
               </div>
             )}
             {cvGuardrailLine(results) && (
@@ -1548,7 +1564,7 @@ function CoverDesktop(props) {
               </div>
             )}
             <CoverShortfallLink results={results} />
-            {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} />}
+            {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} two={pair ? two : null} />}
             <CoverExamplesNote />
             <CoverHealthOpenNote params={params} />
             <CoverHelpNote results={results} />
@@ -1567,8 +1583,9 @@ function CoverDesktop(props) {
       <section style={{ background: cvStyles.paperWarm, borderTop: `1px solid ${cvStyles.ink}`,
         padding: '56px 64px 64px' }}>
         <div style={{ maxWidth: 940, margin: '0 auto' }}>
+          {listed && <div data-moves="" style={{ paddingBottom: 48, marginBottom: 48, borderBottom: `1px solid ${cvStyles.rule}` }}><div style={{ maxWidth: 620 }}><window.TwoMoves two={two} onTry={openMove} /></div></div>}
           {/* V20.7: details worth adding, by points, and what Compass filled in (short-start.jsx) */}
-          {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} />}
+          {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} two={pair ? two : null} />}
           <div style={{ ...cvKicker, marginBottom: 18 }}>Feature · Your Paycheck in Retirement</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 48, alignItems: 'center',
             marginBottom: 64 }}>
@@ -1600,9 +1617,9 @@ function CoverDesktop(props) {
             <CoverWhatIf results={results} />
           </div>
 
-          <div data-moves="" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 56,
+          <div data-moves={listed ? undefined : ''} style={{ display: 'grid', gridTemplateColumns: listed ? 'minmax(0, 520px)' : '1.2fr 1fr', gap: 56,
             alignItems: 'start' }}>
-            <div>
+            {!listed && <div>
               <div style={{ ...cvKicker, marginBottom: 18 }}>{window.cvMovesRankedKicker(moveCards.length, results.successRate)}</div>
               {/* V19.13 (Release 2a): honest empty state when no move clears +1 — replaces the
                   ranked cards + footer instead of showing three "+0" cards. */}
@@ -1641,7 +1658,7 @@ function CoverDesktop(props) {
                   </div>
                 </>
               )}
-            </div>
+            </div>}
             <div style={{ border: `1px solid ${cvStyles.ink}`, padding: '22px 24px',
               background: cvStyles.paper, display: 'flex', flexDirection: 'column',
               justifyContent: 'center', gap: 14 }}>
@@ -1665,7 +1682,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.9</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.10</div>
         </div>
       </section>
     </div>
@@ -1960,7 +1977,10 @@ function CoverAdjust(props) {
   // V19.3: the comparison bars (formerly Income & Odds) live here now, fed by the same
   // full-path-count computeMoves source as the Results cards. They compare the FILED
   // plan's moves (params), not the draft above — the draft has its own score at left.
-  const movesData = React.useMemo(() => window.MockEngine.computeMoves(params, base.successRate, { includeCombined: true }), [params, base]);
+  // V20.10: for a couple, both scores for the plan and its changes, and the second score for what's being tried (two-scores.jsx).
+  const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(base), { all: true }) : null, pair = !!(two && two.on && two.second !== false);
+  const tryTwo = window.useTwoScores ? window.useTwoScores(proposed.params, window.cvFirstOf(proposed), { list: false }) : null;
+  const movesData = React.useMemo(() => (pair ? { base: base.successRate, moves: [], combined: null } : window.MockEngine.computeMoves(params, base.successRate, { includeCombined: true })), [params, base, pair]);
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire.
   const dirty = JSON.stringify(filed) !== JSON.stringify(window.MockEngine.DEFAULTS);
   const filedNoun = dirty ? 'filed plan' : 'sample plan';
@@ -1979,8 +1999,9 @@ function CoverAdjust(props) {
     </div>
   );
   // V20.3: whoever the moves found is worth waiting (computeMoves), so this button, the card and the bar agree.
-  const _ssMove = movesData.moves.find(function (m) { return m.id === 'ss'; });
-  const _claim = (_ssMove && _ssMove.claim) || {};
+  const _listed = pair ? (two.second && two.moves && !window.TwoScores.movesTitle(two).none ? two.moves : []) : movesData.moves;      // V20.10
+  const _ssMove = _listed.find(function (m) { return m.id === 'ss'; });
+  const _claim = (_ssMove && (_ssMove.claim || _ssMove.patch)) || {};
   const _ssTitle = (_claim.ssClaimAge && _claim.spouseClaimAge) ? 'Claim SS at 70 (both of you)'
     : _claim.ssClaimAge ? 'You claim SS at 70' : 'Spouse claims SS at 70';
   const _possibleLevers = [
@@ -1997,8 +2018,8 @@ function CoverAdjust(props) {
   // applicable but buys under a point (e.g. a plan already near 100) shouldn't be offered as
   // if it helps. Filter to the same >=1-point set the cards and bars use, keyed off the
   // FILED plan's own move deltas (movesData, computed above) so id-for-id this always matches.
-  const _qualifyingIds = window.cvQualifyingMoves(movesData.moves).map(function (m) { return m.id; });
-  const levers = _possibleLevers.filter(function (l) { return _qualifyingIds.indexOf(l.id) !== -1; });
+  const _qualifyingIds = (pair ? _listed : window.cvQualifyingMoves(movesData.moves)).map(function (m) { return m.id; });
+  const levers = _possibleLevers.filter(function (l) { return _qualifyingIds.indexOf(l.id) !== -1; }).sort(function (a, b) { return pair ? _qualifyingIds.indexOf(a.id) - _qualifyingIds.indexOf(b.id) : 0; });
 
   // V19.1: a move card tapped on Cover arrives here with props.stageLever set to that
   // card's id. Reuse the exact same "apply" a Rework suggested-move button would run, so
@@ -2007,9 +2028,11 @@ function CoverAdjust(props) {
   const carried = !!(kept && kept.held && kept.held.some(k => draft[k] !== undefined) && kept.card.some(k => draft[k] !== undefined));   // V20.9: the card promised its own points, so say it when something else was already being tried
   React.useEffect(() => {
     if (!props.stageLever) return;
-    const match = levers.find(l => l.id === props.stageLever);
-    if (match) match.apply();
-    const its = props.stageLever === 'delay' ? ['retireAge'] : props.stageLever === 'spend' ? ['spending'] : ['ssClaimAge', 'spouseClaimAge'];
+    // V20.10: a couple's card carries the very change it scored, since the list here may still be on its way.
+    const card = typeof props.stageLever === 'object' ? props.stageLever : null, lever = card ? card.id : props.stageLever;
+    const match = card || levers.find(l => l.id === lever);
+    if (card) stage(card.id === 'ss' ? { ssClaimAge: params.ssClaimAge, spouseClaimAge: params.spouseClaimAge, ...card.patch } : card.patch); else if (match) match.apply();
+    const its = lever === 'delay' ? ['retireAge'] : lever === 'spend' ? ['spending'] : ['ssClaimAge', 'spouseClaimAge'];
     if (match) setKept(was => was && { ...was, held: Object.keys(was.set).filter(k => !its.includes(k)), card: its.filter(k => was.set[k] !== undefined) });
     if (props.onLeverStaged) props.onLeverStaged();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2020,7 +2043,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.9" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
+    <CoverChrome active="rework" tag="V20.10" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -2034,14 +2057,15 @@ function CoverAdjust(props) {
           </div>
         )}
         <p style={{ textAlign: 'center', fontSize: 14, color: cvStyles.ink70, margin: '0 auto 36px', maxWidth: 520, lineHeight: 1.6 }}>
-          Every change is just a draft — this {filedNoun} ({base.successRate}/100) stays as it is until you tap &ldquo;Use this as my plan.&rdquo;
+          Every change is just a draft — this {filedNoun} ({pair && two.second ? `${two.first.score} together, ${two.second.score} for ${window.TwoScores.who(two.second)} alone` : `${base.successRate}/100`}) stays as it is until you tap &ldquo;Use this as my plan.&rdquo;
           A tag shows exactly what you've changed, and resets it in one click.
           {!dirty && ' These are example numbers — enter your data for your real plan.'}
         </p>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 56, alignItems: 'start' }}>
           <div style={{ textAlign: 'center', paddingTop: 8 }}>
-            <div style={{ ...cvKicker, marginBottom: -4 }}>As proposed</div>
+            <div style={{ ...cvKicker, marginBottom: tryTwo && tryTwo.on ? 8 : -4 }}>As proposed</div>
+            {tryTwo && tryTwo.on && <div style={{ fontSize: 15, lineHeight: 1.4, color: cvStyles.ink70, marginBottom: 10 }}>Together, {window.TwoScores.span(params)}</div>}
             <div style={{ fontFamily: cvStyles.display, fontSize: 200, lineHeight: 0.85, color: cvStyles.ink,
               letterSpacing: '-0.03em', transition: 'color 300ms' }}>{proposed.successRate}</div>
             <div style={{ width: 160, height: 4, background: vc, margin: '6px auto 12px', transition: 'background 300ms' }} />
@@ -2052,6 +2076,12 @@ function CoverAdjust(props) {
                 : delta < 0 ? `↓ ${Math.abs(delta)} worse than ${filedShort} (${base.successRate})`
                 : `Same ${filedShort} (${base.successRate})`}
             </div>
+            {tryTwo && tryTwo.on && <window.SecondScore c={tryTwo.second} note={(() => {
+              if (!tryTwo.second || !pair || !two.second) return null; const was = window.TwoScores.now(two, tryTwo.second), line = { fontFamily: cvStyles.body, fontSize: 14, fontWeight: 600, marginTop: 6 };
+              if (!was) return null; const d = tryTwo.second.score - was.score;                    // the same person as filed, even when the harder case changes hands
+              return <div style={{ ...line, color: d >= 0 ? window.cvSecondInk.green : window.cvSecondInk.red }}>{d > 0 ? `\u2191 ${d} better than ${filedShort} (${was.score})` : d < 0 ? `\u2193 ${-d} worse than ${filedShort} (${was.score})` : `Same ${filedShort} (${was.score})`}
+                {was.who !== two.second.who && <span style={{ display: 'block', fontWeight: 400, color: cvStyles.ink70 }}>Before this, the lower one was {window.TwoScores.who(two.second)} alone ({two.second.score}).</span>}</div>;
+            })()} />}
           </div>
 
           <div>
@@ -2124,11 +2154,11 @@ function CoverAdjust(props) {
             What each change is worth.
           </h2>
           <p style={{ fontSize: 14.5, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 620, margin: '0 0 28px' }}>
-            Every bar is measured against this {filedNoun} at the full path count — the exact same
-            numbers as the move cards on Results. Tap a suggested move above to draft one.
+            {pair ? 'Each change is measured against this ' + filedNoun + ', one at a time and then all together. These are the same numbers as on Results.' : <>Every bar is measured against this {filedNoun} at the full path count — the exact same
+            numbers as the move cards on Results. Tap a suggested move above to draft one.</>}
           </p>
-          <ScenarioCompareChart data={movesData} theme={theme} labelWidth={176}
-            baseLabel={dirty ? 'Your plan today' : 'This sample plan'} />
+          {pair ? <div style={{ maxWidth: 620 }}><window.TwoMoves two={two} all /></div> : <ScenarioCompareChart data={movesData} theme={theme} labelWidth={176}
+            baseLabel={dirty ? 'Your plan today' : 'This sample plan'} />}
         </div>
       </div>
     </CoverChrome>
@@ -2147,7 +2177,7 @@ function CoverCharts(props) {
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   return (
-    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.9" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
+    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.10" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
         {!dirty && (
@@ -2378,7 +2408,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.9</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.10</div>
       </div>
     );
   }
@@ -2406,7 +2436,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.9</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.10</div>
       </div>
     );
   }
@@ -2444,6 +2474,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         {score && <span style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 24 : 34,
           color: cvVerdictColor(score.verdict), marginLeft: 4 }}>{score.verdictWord}</span>}
       </div>
+      {score && cvPair(params) && <div style={{ fontSize: isMobile ? 14 : 15, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10, maxWidth: 440 }}>That&rsquo;s the two of you together. Results also has a score for one of you alone.</div>}
       <h1 style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 32 : 44, lineHeight: 1.05,
         letterSpacing: '-0.01em', margin: isMobile ? '16px 0 10px' : '22px 0 14px' }}>{headline}</h1>
       <p style={{ fontSize: isMobile ? 14 : 15, lineHeight: 1.65, color: cvStyles.ink70,
@@ -2512,7 +2543,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.9</span>
+        <span style={{ ...cvKicker }}>V20.10</span>
       </div>
     </div>
   );

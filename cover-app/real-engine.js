@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.9';
+      s.src = 'engine.js?v=20.10';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -1183,6 +1183,24 @@
   function survivorReal(real, c, m) {
     return Object.assign({}, real, lifelongIncome(m, true) ? { spousePartTimeEndAge: FOR_LIFE } : {}, { endAge: c.endAge, survivorWho: c.who, survivorAge: c.age, survivorSpending: SURVIVOR.spending / 100, survivorPension: SURVIVOR.pension / 100 });
   }
+  // V20.10: every case of one of them dying, in the order survivorCases gives them, each with its own score and verdict.
+  async function survivorRuns(m, real, tok) {
+    var goal = m.legacyGoal || 0, cases = survivorCases(m), out = [];
+    for (var i = 0; i < cases.length; i++) {
+      var res = await runPathsAsync(survivorReal(real, cases[i], m), tok), exact = successExactOf(res, goal), v = verdictFor(exact, outcomeCountsOf(res, goal), goal);
+      out.push({ who: cases[i].who, age: cases[i].age, otherAge: cases[i].otherAge, endAge: cases[i].endAge, score: successOf(res, goal), exact: exact, verdict: v.verdict, word: v.verdictWord });
+      if (goal > 0) Object.assign(out[i], { goal: goal, cause: v.failCause || null });      // what falls short may be the money to leave, not the bills
+    }
+    return out;
+  }
+  // The same, on its own and in slices, for two-scores.js. onDone gets the list, or null if it can't be worked out. Returns a cancel function.
+  function survivorAsync(params, onDone) {
+    var tok = { cancelled: false }, m = normalizeParams(params).params;
+    if (!window.simulatePath) { setTimeout(function () { onDone(null); }, 0); return function () {}; }
+    survivorRuns(m, mapToReal(m, m.numPaths || 5000), tok).then(function (list) { if (!tok.cancelled) onDone(list); },
+      function (e) { if (e !== CANCELLED && !tok.cancelled) { console.error('survivorAsync', e); onDone(null); } });
+    return function () { tok.cancelled = true; };
+  }
   // V20.5: the same plan with the bills that people with a lot of care pay, every year, for each person.
   function healthHighReal(real, m) {
     var c = healthCosts(m, true);
@@ -1515,14 +1533,10 @@
       if (progressive && !tok.cancelled) onDone(Object.assign({}, out, { sensitivity: null, whatIf: null, partial: true }));
       // V20.3: the "what if" rows, on the same market paths as the score. The harder of the two deaths shows.
       var whatIf = { base: base.successRate, survivor: null, ssCut: null, health: null };
-      var cases = survivorCases(m);
-      for (var ci = 0; ci < cases.length; ci++) {
-        var sRes = await runPathsAsync(survivorReal(real, cases[ci], m), tok), sExact = successExactOf(sRes, goal);
-        if (!whatIf.survivor || sExact < whatIf.survivor.exact) {
-          whatIf.survivor = { who: cases[ci].who, age: cases[ci].age, otherAge: cases[ci].otherAge, endAge: cases[ci].endAge, rate: successOf(sRes, goal), exact: sExact,
-            spending: SURVIVOR.spending, pension: SURVIVOR.pension };
-        }
-      }
+      // V20.10: opts.noSurvivor when the page already shows that score at the top (two-scores.js works it out).
+      (opts && opts.noSurvivor ? [] : await survivorRuns(m, real, tok)).forEach(function (c) {
+        if (!whatIf.survivor || c.exact < whatIf.survivor.exact) whatIf.survivor = { who: c.who, age: c.age, otherAge: c.otherAge, endAge: c.endAge, rate: c.score, exact: c.exact, spending: SURVIVOR.spending, pension: SURVIVOR.pension };
+      });
       if (hasSocialSecurity(m)) {
         var cRes = await runPathsAsync(ssCutReal(real), tok);
         whatIf.ssCut = { percent: SS_CUT.percent, year: SS_CUT.year, rate: successOf(cRes, goal), exact: successExactOf(cRes, goal) };
@@ -1666,6 +1680,7 @@
     loanPart: loanPart, HEALTH65: HEALTH65, SAMPLE_MARK: SAMPLE_MARK, EARLIER_SAMPLE_HEALTH65: EARLIER_SAMPLE_HEALTH65,   // V20.4
     planEndAge: planEndAge, lifelongIncome: lifelongIncome, spousalTopUp: spousalTopUp,               // V20.3
     SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases,  // V20.3
+    survivorAsync: survivorAsync,   // V20.10
     HEALTH: HEALTH, HEALTH_KEYS: HEALTH_KEYS, healthCosts: healthCosts, healthSplit: healthSplit, healthForNew: healthForNew, healthNewBase: healthNewBase, healthAsked: healthAsked, healthAnswer: healthAnswer, healthHelpLimit: healthHelpLimit   // V20.5
   };
 })();
