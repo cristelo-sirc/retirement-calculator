@@ -182,7 +182,8 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
   const [touched, setTouched] = React.useState({});
   // V20.8: "that's right" waits here until the update is saved. Kept at once, it outlived "Leave without updating" and hid a question about the old number.
   const [said, setSaid] = React.useState({});
-  const answers = plan && { ...plan, kept: { ...plan.kept, ...said }, keep: (k, v) => setSaid(s => ({ ...s, [k]: v })) };
+  // Only a box they changed asks anything here, so what it holds is theirs, even where the stored plan still has our example.
+  const answers = plan && { ...plan, isSample: false, isExample: () => false, kept: { ...plan.kept, ...said }, keep: (k, v) => setSaid(s => ({ ...s, [k]: v })) };
   const [idx, setIdx] = React.useState(0);          // 0..steps.length-1, then life, then done
   const [phase, setPhase] = React.useState('steps'); // 'steps' | 'life' | 'done'
   const [afterScore, setAfterScore] = React.useState(null);

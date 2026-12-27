@@ -192,5 +192,6 @@ test('V20.8: answers reach the other tab, and an abandoned update leaves none be
   const page = read('index.html'), up = read('cover-app', 'cover-update.jsx');
   assert.match(page, /if \(keptText\(\) !== lastKept\.current\) \{ lastKept\.current = keptText\(\); keptRef\.current = window\.PlanRefresh\.readKept\(lastKept\.current\); setKept\(keptRef\.current\); \}/);
   assert.match(page, /e\.key === KEPT_KEY\) sync\(\)/); assert.match(page, /const next = \{ \.\.\.keptRef\.current, \[k\]: v \}; keptRef\.current = next;/, 'and two quick answers both stay');
+  assert.match(up, /const answers = plan && \{ \.\.\.plan, isSample: false, isExample: \(\) => false, kept:/, 'an amount typed over our example is asked about');
   assert.match(up, /keep: \(k, v\) => setSaid\(/); assert.match(up, /<window\.CvPlan\.Provider value=\{answers\}>\{step\.fields\.map/); assert.match(up.split('const commit = ')[1].split('return withWages')[0], /plan\.keep\(k, said\[k\]\)/);
 });

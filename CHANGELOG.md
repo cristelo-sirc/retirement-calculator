@@ -21,7 +21,7 @@ Four typing mistakes that could skew a score with nothing said now get a questio
 
 **Under the hood:** `engine.js` and the scoring are unchanged.
 
-**Reviewed** by independent reviewers. Fixed from their findings: a corrected monthly pension that was questioned again, so that a second Yes stored twelve times too much; our own $12,000 example pension being questioned; plans finished in V20.7 being held at Next; an answer given in an update that was then abandoned; an answer that another open tab didn&rsquo;t see; and the wording above.
+**Reviewed** in three rounds by four independent reviewers. Fixed from their findings: a corrected monthly pension that was questioned again, so that a second Yes stored twelve times too much; our own $12,000 example pension being questioned; plans finished in V20.7 being held at Next; an answer given in an update that was then abandoned; an answer that another open tab didn&rsquo;t see; an update that went quiet about an amount typed over our example; and the wording above. That last fix was tested with the reviewer&rsquo;s own checks, not reviewed again. Not checked: a real iPhone, Safari&rsquo;s engine.
 
 **Tests:** 23 new checks, and one V20.7 check updated for the new wording.
 
