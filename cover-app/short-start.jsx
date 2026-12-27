@@ -70,13 +70,14 @@
 
   function ShortNumbers({ params, setParams, compact, onFinish, resultsReady, adjustNote, freshStart, onEvery }) {
     const plan = useContext(window.CvPlan), root = useRef(null), foot = useRef(null), then = useRef(null);
-    const [step, setStep] = useState(loadStep), [held, setHeld] = useState(false), [stop, setStop] = useState(null), [round, setRound] = useState(0);
+    const [step, setStep] = useState(loadStep), [held, setHeld] = useState(false), [stop, setStop] = useState(null), [round, setRound] = useState(0), [healthRound, setHealthRound] = useState(0), told = useRef(null);
     const [seen, setSeen] = useState([]);
     useEffect(() => { if (plan.begin) plan.begin(); }, []);          // someone typing over the built-in sample starts a plan of their own
     const open = (k) => plan.isOpen(k), conflicts = PR.findConflicts(params);
     // What Next waits for on a page: a question with no fair guess, and an amount that looks like a month's in a yearly box.
     const asked = (f) => { const a = plan.short && f.ask ? askFor(f) : null; return a && !PR.isKept(plan.kept, a.key, a.value) ? a : null; };
-    const missing = (i) => S.fields(i, params, open).map(f => (f.need ? f : asked(f) ? { ...f, asking: asked(f) } : null)).filter(Boolean);
+    // Only for a plan begun here. One from before is never held up: Results asks what it has to, as it did.
+    const missing = (i) => (!plan.short ? [] : S.fields(i, params, open)).map(f => (f.need ? f : asked(f) ? { ...f, asking: asked(f) } : null)).filter(Boolean);
     const put = (k, v) => {
       const io = window.CompassIO, was = io._was || (io._was = {});
       if (k.slice(0, 2) === 'q:') {
@@ -112,11 +113,16 @@
     });
     // A number that wasn't kept is said once, right beside the button that was tapped. A second tap goes on.
     const refused = () => {
-      if (!NE.takeRejection()) return false;
+      // One further up is easy to miss once other boxes are filled in after it, so its message still counts here, once.
+      const old = root.current && root.current.querySelector('[data-box] [role="alert"]');
+      if (!NE.takeRejection()) {
+        if (!old || told.current === old) return false;
+        told.current = old; const b = old.closest('[data-box]'); b.scrollIntoView({ block: 'center' }); setStop({ label: b.firstChild.textContent.replace(/Example$/, ''), text: old.textContent }); return true;
+      }
       const tell = (again) => {
         const said = NE.lastRejected && NE.lastRejected(), b = said && said.closest && said.closest('[data-box]'), msg = b && b.querySelector('[role="alert"]');
         if (!msg && again) { setTimeout(tell, 0); return; }                     // the box was left by this very tap, and its message isn't drawn yet
-        setStop(msg && root.current && root.current.contains(b) ? { label: b.firstChild.textContent.replace(/Example$/, ''), text: msg.textContent } : null);
+        told.current = msg; setStop(msg && root.current && root.current.contains(b) ? { label: b.firstChild.textContent.replace(/Example$/, ''), text: msg.textContent } : null);
       };
       tell(true); return true;
     };
@@ -129,7 +135,7 @@
       if (window._coverNav) window._coverNav('cover'); if (onFinish) onFinish();
     };
     const type = (f) => { const i = root.current && root.current.querySelector(`[data-ex="${f.k}"] input`); if (i) { i.scrollIntoView({ block: 'center' }); i.focus({ preventScroll: true }); } };
-    const answer = (f, v) => { then.current = f.k; if (f.t === 'health') { setParams(p => window.MockEngine.healthAnswer(p, 'unsure', [null, null])); setRound(n => n + 1); } else put(f.k, v); };
+    const answer = (f, v) => { then.current = f.k; if (f.t === 'health') { setParams(p => window.MockEngine.healthAnswer(p, 'unsure', [null, null])); setHealthRound(n => n + 1); } else put(f.k, v); };
 
     const askFor = (f) => {
       const set = (n) => put(f.k, n);
@@ -144,7 +150,7 @@
     const noteFor = (f) => f.note ? S.relabel(PR.conflictNote(conflicts, f.k)) || (f.k === 'propertyTax' ? PR.homeCostNote(params.propertyTax) : null) : null;
     const draw = (f) => {
       if (f.t === 'part') return <h2 key={'part-' + f.label} style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 22, lineHeight: 1.2, margin: '4px 0 18px', borderTop: `1px solid ${cs.rule}`, paddingTop: 14 }}>{f.label}</h2>;
-      if (f.t === 'health') return <window.HealthCosts key={'health' + round} params={params} setParams={setParams} compact={compact} brief boxes={<React.Fragment>
+      if (f.t === 'health') return <window.HealthCosts key={'health' + healthRound} params={params} setParams={setParams} compact={compact} brief boxes={<React.Fragment>
         {window.MockEngine.healthCosts(params).early.length > 0 && <NumBox f={{ k: 'healthcare', label: 'Health costs a year, until 65', help: 'For each person: premiums plus what they pay for care.', f: 'usd', min: 0, max: 60000, step: 500 }} value={params.healthcare} onChange={v => put('healthcare', v)} />}
         <NumBox f={{ k: 'healthcare65', label: 'Health costs a year, from 65', help: 'For each person, Medicare\u2019s premium included.', f: 'usd', min: 0, max: 60000, step: 100 }} exKey="healthcare65" value={params.healthcare65} onChange={v => put('healthcare65', v)} note={window.cvHealth65Note(params.healthcare65)} mark={plan.isExample('healthcare65')} onSame={plan.isExample('healthcare65') ? () => plan.confirm('healthcare65') : undefined} />
       </React.Fragment>} />;
@@ -160,7 +166,7 @@
     const lead = step === 0 ? LEAD0(plan.left.length > 0) : step === 3 ? healthLead(params) : st.lead;
     // Back from Results to replace our examples: one tap to the next page that still has one.
     const nextLeft = resultsReady && plan.left.find(e => e.step > step) || resultsReady && plan.left.find(e => e.step < step) || null;
-    const seeing = resultsReady || last, first = waiting ? miss[0] : null;
+    const seeing = resultsReady || last, first = waiting ? miss[0] : null, ours = waiting ? miss.filter(f => f.t === 'num' && !f.asking) : [];      // ours = our numbers, said right or replaced in one go
 
     const body = (
       <div ref={root} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: compact ? '24px 20px 12px' : 'clamp(20px, 4vh, 38px) clamp(24px, 5vw, 56px) 12px' }}>
@@ -178,14 +184,14 @@
     const hold = first ? (
       <div data-hold="" role="group" aria-label="Before you go on" style={holdStyle(compact)}>
         <div role="alert"><div style={{ ...text, fontSize: 14, fontWeight: 600, color: cs.clay }}>{miss.length === 1 ? 'One question left on this page' : miss.length + ' questions left on this page'}</div>
-          <div style={{ ...text, fontSize: 17, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{first.asking ? first.asking.text : first.t === 'num' ? first.label + ' is still our example, ' + money(params[first.k]) + '.' : first.label}</div></div>
+          <div style={{ ...text, fontSize: 17, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{first.asking ? first.asking.text : first.t !== 'num' ? first.label : ours.length === 1 ? first.label + ' is still our example, ' + money(params[first.k]) + '.' : 'These are still our examples: ' + ours.map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1) + ' (' + money(params[f.k]) + ')').join(', ') + '.'}</div></div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
           {first.asking
             ? <React.Fragment><button type="button" onClick={() => { then.current = first.k; first.asking.apply(); }} style={holdBtn}>{first.asking.button}</button>
                 <button type="button" onClick={() => { then.current = first.k; plan.keep(first.asking.key, first.asking.value); }} style={holdBtn}>No, that&rsquo;s the {first.asking.period || 'yearly'} amount</button></React.Fragment>
             : first.t === 'num'
             ? <React.Fragment><button type="button" onClick={() => type(first)} style={holdBtn}>Type mine</button>
-                <button type="button" onClick={() => { then.current = first.k; plan.confirm(first.k); }} style={holdBtn}>{money(params[first.k])} is right for me</button></React.Fragment>
+                <button type="button" onClick={() => { then.current = first.k; plan.mark(ours.map(f => f.k), []); }} style={holdBtn}>{ours.length === 1 ? money(params[first.k]) + ' is right for me' : 'They\u2019re right for me'}</button></React.Fragment>
             : first.t === 'health'
             ? <React.Fragment><button type="button" onClick={() => { const q = root.current && (root.current.querySelector('[data-hq]') || root.current.querySelector('[data-ex="healthAsk"]')); if (q) { q.scrollIntoView({ block: 'start' }); window.cvFocus(q); } }} style={holdBtn}>Show me the choices</button>
                 <button type="button" onClick={() => answer(first)} style={holdBtn}>Not sure yet</button></React.Fragment>
@@ -204,7 +210,7 @@
         {hold}
         <div className="cv-tiny-wrap" style={{ display: 'flex', alignItems: 'center', gap: 16, justifyContent: compact ? 'stretch' : 'space-between', padding: compact ? '10px 20px calc(12px + env(safe-area-inset-bottom, 0px))' : '14px clamp(24px, 5vw, 56px)' }}>
           <button type="button" onClick={() => leave(step - 1)} style={{ ...plainBtn, minHeight: 48, fontSize: 15.5, fontWeight: 600, flex: '0 0 auto', visibility: step ? 'visible' : 'hidden', display: compact && (!step || resultsReady) ? 'none' : 'block' }}>Back</button>
-          {nextLeft && <button type="button" onClick={() => { if (refused()) return; window.cvAimAtExample([nextLeft]); then.current = null; setHeld(false); setStop(null); setStep(nextLeft.step); setRound(n => n + 1); }} style={{ ...bigBtn(false), padding: '0 14px', flex: compact ? '1 1 0' : '0 0 auto' }}>Next example</button>}
+          {nextLeft && <button type="button" onClick={() => { if (refused()) return; window.cvAimAtExample([nextLeft]); then.current = null; setHeld(false); setStop(null); try { sessionStorage.setItem(STEP_KEY, String(nextLeft.step)); } catch (e) {} setStep(nextLeft.step); setRound(n => n + 1); }} style={{ ...bigBtn(false), padding: '0 14px', flex: compact ? '1 1 0' : '0 0 auto' }}>Next example</button>}
           <button type="button" data-next="" onClick={next} style={{ ...bigBtn(true), ...(compact ? { flex: '1 1 0' } : { minWidth: 260 }) }}>{seeing ? 'See my score' : 'Next: ' + S.STEPS[step + 1].title}</button>
         </div>
       </div>
@@ -327,7 +333,7 @@
       details = <React.Fragment>
         {base >= 97 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>Your score is near the top already, so most details can only lower it or leave it alone.</p>}
         {big.length ? <div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 14 }}>{big.map(row)}</div> : <p style={{ ...soft, color: cs.ink }}><strong>None of these would move your score by 3 points or more.</strong> You can skip them all.</p>}
-        {tiny.length > 0 && <Fold title={many(tiny.length, big.length ? 'more detail' : 'detail') + ' you can skip'}><div style={soft}>Each one moves your score by 2 points or less.</div>{tiny.map(row)}</Fold>}</React.Fragment>;
+        {tiny.length > 0 && <Fold title={many(tiny.length, big.length ? 'more detail' : 'detail') + ' you can skip'}><div style={soft}>Each one moves your score by 2 points or less as your plan stands now.</div>{tiny.map(row)}</Fold>}</React.Fragment>;
     }
     const on = S.added(p);
     const asm = list.asm.map(x => { const fx = x.fx.map(y => ({ words: y.words, m: move(y.plan) })); return { id: x.id, fx, wait: fx.some(y => y.m === null), top: fx.length ? Math.max(...fx.map(y => Math.abs(y.m || 0))) : 0 }; }), wait = asm.some(x => x.wait);
@@ -364,7 +370,7 @@
     const plan = useContext(window.CvPlan), it = S.ITEMS[id], has = it.grp === 'more' && S.isOn(id, p), asm = it.grp === 'assume' , own = asm && S.isOwn(id, p), root = useRef(null);
     // c = only what this page has changed, laid over the plan as it is now. from = what "no change" means here.
     const [first] = useState(() => S.opening(id, p)), [c, setC] = useState(first), [mine, setMine] = useState([]), [busy, setBusy] = useState(false);
-    const d = { ...p, ...c }, t = S.trying(id, p, c), from = has || asm ? S.trying(id, p, first) : p, same = S.same(t, from), live = useScores(same ? [] : [t], true);
+    const d = { ...p, ...c }, t = S.trying(id, p, c), from = has || asm ? S.trying(id, p, first) : p, same = S.same(t, from) || (it.grp === 'more' && !has && !S.isOn(id, t)), live = useScores(same ? [] : [t], true);
     const got = same ? base : live(t), now = got === false ? null : got, diff = now == null ? null : now - base, shut = useRef(onClose); shut.current = onClose;
     const fx = asm && same ? S.examples(id, p).filter(x => x.plan).map(x => ({ words: x.words, r: Pool.peek(x.plan) })).filter(x => x.r && !x.r.failed) : [];
     useEffect(() => { const h = root.current && root.current.querySelector('h1'); window.cvFocus(h);
@@ -411,6 +417,7 @@
     if (io._did && io._did.after === null && JSON.stringify(io._did.before) !== json) io._did.after = json;                         // the change has landed
     if (!sample && io._seen && io._seen.json !== json && !(io._did && io._did.after === json)) io._did = { before: io._seen.params, marks: io._seen.marks, after: json, say: 'You changed your numbers.', score: io._seen.score };
     if (!sample) io._seen = { json, params, marks: plan.marks, score: results.successRate };
+    if (io._did && io._did.after === json && !io._did.landed) io._did.landed = plan.marks || [];      // what was answered by the time this was in the plan
     const did = !sample && io._did && io._did.after === json ? io._did : null; if (!did) return null;
     const a = did.score, b = results.successRate;
     return (
@@ -418,7 +425,8 @@
         {did.say} {a === b ? 'Your score is still ' + b + '.' : <React.Fragment>Your score went from {a} to <strong>{b}</strong>.</React.Fragment>}
         <div><button type="button" onClick={() => {
           io._did = { before: params, marks: plan.marks, after: JSON.stringify(did.before), say: did.back ? 'It\u2019s back in.' : 'That\u2019s undone.', score: b, back: !did.back }; io._seen = null;
-          io._restore = { marks: did.marks }; window.cvFocus(document.querySelector('[data-score]')); setParams(did.before); }} style={linkBtn}>{did.back ? 'Put it back' : 'Undo'}</button></div>
+          // Whatever was answered since stays answered.
+          io._restore = { marks: did.marks && plan.marks ? did.marks.concat(plan.marks.filter(k => !did.landed.includes(k) && !did.marks.includes(k))) : did.marks }; window.cvFocus(document.querySelector('[data-score]')); setParams(did.before); }} style={linkBtn}>{did.back ? 'Put it back' : 'Undo'}</button></div>
       </div>
     );
   }

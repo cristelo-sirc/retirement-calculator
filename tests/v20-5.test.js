@@ -197,7 +197,7 @@ test('V20.5 new plans: asked as soon as someone types an early age, never given 
   assert.deepEqual(plain(edit(a, { currentAge: D.currentAge })), plain(D), 'edited back to the sample, it is the sample');
   assert.equal(edit(D, { healthcare65: 5000 }).healthFrom65, 5000, 'an amount typed in the box is kept'); assert.equal(edit(D, { healthcare65: 6800 }).health65Plan, 'medigap');
   const flat = norm({ retireAge: 60, spending: 60000 }); assert.equal(edit(flat, { retireAge: 61 }).healthEach, false, 'a plan already paying the $8,000 is left alone');
-  const html = read('index.html'); assert.match(html, /if \(same && \(touchedRef\.current \|\| !isOwnPlan\(prev\)\) && window\.MockEngine\.healthForNew\)/); assert.match(html, /isNew: !own \|\| !!touched/);
+  const html = read('index.html'); assert.match(html, /if \(same && !back && \(touchedRef\.current \|\| !isOwnPlan\(prev\)\) && window\.MockEngine\.healthForNew\)/); assert.match(html, /isNew: !own \|\| !!touched/);
   assert.match(read('cover-app', 'compass-cover.jsx'), /fresh && window\.MockEngine\.healthNewBase \?/, 'Try Changes starts from the same plan');
 });
 test('V20.5 Results: the old example before 65 is pointed out once, only where someone pays it', () => {

@@ -264,7 +264,7 @@
             {window.InfoTip && window.CV_CHANCE_TOOLTIP && <window.InfoTip text={window.cvChanceTooltip ? window.cvChanceTooltip(params) : window.CV_CHANCE_TOOLTIP} label="how the score counts" theme={cm} />}
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
-            <span data-score="" style={{ fontFamily: cm.display, fontSize: 'min(150px, 42vw)', lineHeight: 0.84, color: cm.ink,
+            <span data-score="" style={{ pointerEvents: 'none', fontFamily: cm.display, fontSize: 'min(150px, 42vw)', lineHeight: 0.84, color: cm.ink,
               letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', transition: 'color 300ms' }}>{results.successRate}</span>
             <span style={{ fontFamily: cm.display, fontSize: 30, color: cm.ink50, marginTop: 14 }}>/100</span>
           </div>

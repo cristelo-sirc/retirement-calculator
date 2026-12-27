@@ -61,10 +61,10 @@
       return [
         num('spending', 'Everyday spending a year', 'Food, utilities, cars, travel, fun. Leave out your home and health costs, because those come next.', { min: 500, max: 250000, step: 1000, ask: 'spending', need: open('spending') }),
         pick('housingType', 'Your home', '', [['own', we + 'own it'], ['rent', we + 'rent']]),
-        own && num('mortgagePayment', 'House payment a month', 'The whole amount you pay. $0 if it\u2019s paid off.', { max: 20000, step: 50, note: 1 }),
+        own && num('mortgagePayment', 'House payment a month', 'The whole amount you pay. $0 if it\u2019s paid off.', { max: 20000, step: 50, note: 1, need: open('mortgagePayment') }),
         pays && pick('paymentIncludes', 'Does that include property tax and home insurance?', 'It often does. Your mortgage statement shows it as escrow.', [['yes', 'Yes, both'], ['no', 'No, I pay them myself']], { need: p.paymentIncludes === 'ask' }),
         pays && age('mortgageLastAge', 'Your age when the house is paid off', '', p.currentAge, lastAge(p), { note: 1 }),
-        own && num('propertyTax', 'Property tax and home insurance a year', pays ? 'These go on after the house is paid off.' : '', { max: 60000, step: 100, note: 1, hint: 'home' }),
+        own && num('propertyTax', 'Property tax and home insurance a year', pays ? 'These go on after the house is paid off.' : '', { max: 60000, step: 100, note: 1, hint: 'home', need: open('propertyTax') }),
         !own && num('monthlyRent', 'Rent a month', '', { max: 20000, step: 50, ask: 'rent', need: open('monthlyRent') })
       ];
     } },
@@ -144,7 +144,7 @@
   }
   function forPaid(p, a, b, v) { var o = {}; if (paid(p, 0)) o[a] = v; if (paid(p, 1)) o[b] = v; return o; }
   var ITEMS = {
-    slow: { grp: 'more', name: 'Spending less later in life', keys: ['enableSpendingReduction', 'spendingReductionAge', 'spendingReductionPercent'], on: function (p) { return p.enableSpendingReduction; }, off: { enableSpendingReduction: false },
+    slow: { grp: 'more', name: 'Spending less later in life', keys: ['enableSpendingReduction', 'spendingReductionAge', 'spendingReductionPercent'], on: function (p) { return p.enableSpendingReduction && p.spendingReductionPercent > 0; }, off: { enableSpendingReduction: false },
       eg: function (p) { return { enableSpendingReduction: true, spendingReductionAge: Math.min(Math.max(75, p.retireAge + 1), lastAge(p) - 1), spendingReductionPercent: 20 }; },
       say: function (d) { return 'If you spend ' + d.spendingReductionPercent + '% less from ' + d.spendingReductionAge; },
       val: function (p) { return p.enableSpendingReduction ? p.spendingReductionPercent + '% less from ' + p.spendingReductionAge : 'No change'; },
@@ -152,7 +152,7 @@
       fields: function (d, p) { return [age('spendingReductionAge', 'The age you\u2019d slow down', '', p.retireAge, lastAge(p)), pct('spendingReductionPercent', 'How much less you\u2019d spend', '', 0, 60, 5, { precision: 0 })]; } },
     // A person's amount that is stored but switched off opens as $0, so that looking at the other one's never switches it on.
     part: { grp: 'more', start: function (p) { var o = {}; if (!p.enablePartTime) o.partTimeIncome = 0; if (!p.hasPartner || !p.spouseEnablePartTime) o.spousePartTimeIncome = 0; return o; }, name: 'Part-time work after you stop', keys: ['enablePartTime', 'partTimeIncome', 'partTimeStartAge', 'partTimeEndAge', 'partTimeType', 'spouseEnablePartTime', 'spousePartTimeIncome', 'spousePartTimeStartAge', 'spousePartTimeEndAge', 'spousePartTimeType'],
-      on: function (p) { return p.enablePartTime || (p.hasPartner && p.spouseEnablePartTime); }, off: { enablePartTime: false, spouseEnablePartTime: false },
+      on: function (p) { return (p.enablePartTime && p.partTimeIncome > 0) || (p.hasPartner && p.spouseEnablePartTime && p.spousePartTimeIncome > 0); }, off: { enablePartTime: false, spouseEnablePartTime: false },
       eg: function (p) { return merge({ enablePartTime: true, partTimeIncome: 20000, partTimeStartAge: p.retireAge, partTimeEndAge: Math.min(p.retireAge + 4, lastAge(p) - 1), partTimeType: 'work' },
         p.hasPartner ? { spouseEnablePartTime: false, spousePartTimeIncome: 0, spousePartTimeStartAge: p.spouseRetireAge, spousePartTimeEndAge: Math.min(p.spouseRetireAge + 4, partnerLast(p)), spousePartTimeType: 'work' } : {}); },
       say: function (d) { return 'If you earn ' + usd(d.partTimeIncome) + ' a year from ' + d.partTimeStartAge + ' to ' + d.partTimeEndAge; },
@@ -176,7 +176,7 @@
       val: function (p) { return each(p, p.employerContributionRate, p.spouseEmployerContributionRate, function (v) { return v + '%'; }) || 'Nothing'; },
       why: function (p) { return 'The match or other money a job puts in a retirement plan. A pay stub or benefits page shows it. ' + (paid(p, 0) && paid(p, 1) ? 'If neither job adds anything, skip this.' : 'If the job adds nothing, skip this.'); },
       fields: function (d, p) { return [paid(p, 0) && pct('employerContributionRate', 'Your employer adds', 'As a share of your pay.', 0, 60, 1, { precision: 2 }), paid(p, 1) && pct('spouseEmployerContributionRate', 'Your partner\u2019s employer adds', 'As a share of their pay.', 0, 60, 1, { precision: 2 })]; } },
-    lump: { grp: 'more', name: 'A one-time sum coming in', keys: ['enableWindfall', 'windfallAmount', 'windfallAge'], on: function (p) { return p.enableWindfall; }, off: { enableWindfall: false },
+    lump: { grp: 'more', name: 'A one-time sum coming in', keys: ['enableWindfall', 'windfallAmount', 'windfallAge'], on: function (p) { return p.enableWindfall && p.windfallAmount > 0; }, off: { enableWindfall: false },
       eg: function (p) { return { enableWindfall: true, windfallAmount: 50000, windfallAge: Math.min(Math.max(70, p.currentAge), lastAge(p) - 1) }; },
       say: function (d) { return 'If ' + usd(d.windfallAmount) + ' comes in at ' + d.windfallAge; }, val: function (p) { return p.enableWindfall ? usd(p.windfallAmount) + ' at ' + p.windfallAge : 'None'; },
       why: 'Money from selling a home, or an inheritance. Leave it out unless you\u2019re fairly sure of it.',
@@ -197,8 +197,8 @@
       say: function (d, p) { var k = kinds65(d), was = kinds65(p), who = d.hasPartner && k[0] !== was[0] && k[1] !== was[1] ? 'you both have' : k[0] !== was[0] ? 'you have' : 'your partner has', x = who === 'your partner has' ? k[1] : k[0]; return 'If ' + who + (x === 'medigap' ? ' Medigap from 65 instead' : ' Medicare Advantage from 65 instead'); },
       val: function (p) { var n = { advantage: 'Medicare Advantage', medigap: 'Medigap', military: 'TRICARE For Life', retiree: 'teacher or government plan', partner: 'on a partner\u2019s plan' }, k = kinds65(p); return cap(k[0] === k[1] || !k[1] ? n[k[0]] || '' : k[0] ? 'you ' + n[k[0]] + ', partner ' + n[k[1]] : 'partner ' + n[k[1]]); },
       why: 'What covers you from 65. We use a typical yearly cost for each kind of plan. The plans aren\u2019t equal, so compare what each one covers before you go by price.',
-      fields: function (d, p) { return kinds65(d).map(function (now, i) { return now && pick(i ? 'spouseHealth65Plan' : 'health65Plan', i ? 'From 65 your partner has' : 'From 65 you have', '', [['advantage', 'Medicare Advantage', 'A private plan that replaces Original Medicare'],
-        ['medigap', 'Medicare with Medigap', 'Extra insurance that pays most of what Medicare doesn\u2019t'], ['military', 'TRICARE For Life', 'From a military retirement'], ['retiree', (i ? 'Their' : 'My') + ' teacher or government plan', 'From ' + (i ? 'their' : 'my') + ' own career']]
+      fields: function (d, p) { return kinds65(d).map(function (now, i) { return now && pick(i ? 'spouseHealth65Plan' : 'health65Plan', i ? 'From 65 your partner has' : 'From 65 you have', '', [['advantage', 'Medicare Advantage', 'A private plan that replaces Original Medicare. ' + usd(PR().HEALTH65.typical) + ' a year in all with typical care'],
+        ['medigap', 'Medicare with Medigap', 'Extra insurance that pays most of what Medicare doesn\u2019t. ' + usd(PR().HEALTH65.medigap) + ' a year in all with typical care'], ['military', 'TRICARE For Life', 'From a military retirement'], ['retiree', (i ? 'Their' : 'My') + ' teacher or government plan', 'From ' + (i ? 'their' : 'my') + ' own career']]
         .concat(p.hasPartner ? [['partner', (i ? 'My' : 'My partner\u2019s') + ' teacher or government plan', i ? 'They\u2019re added to mine' : 'I\u2019m added to theirs']] : []), { tall: 1, now: now }); }); } },
     trim: { grp: 'more', name: 'Cutting back after bad years', keys: ['enableGuardrails'], on: function (p) { return p.enableGuardrails; }, off: { enableGuardrails: false }, eg: function () { return { enableGuardrails: true }; },
       say: function (d) { return 'If you\u2019d live on up to ' + (100 - d.guardrailMinSpending) + '% less when markets fall'; }, val: function (p) { return p.enableGuardrails ? 'Up to ' + (100 - p.guardrailMinSpending) + '% less' : 'Never'; },
@@ -206,8 +206,9 @@
       fields: function () { return []; } },
     raise: { grp: 'more', name: 'Your pay raises', keys: ['salaryGrowth', 'spouseSalaryGrowth'], rel: anyPay, off: { salaryGrowth: 2.5, spouseSalaryGrowth: 2.5 }, eg: function (p) { return forPaid(p, 'salaryGrowth', 'spouseSalaryGrowth', 1); },
       on: function (p) { return (paid(p, 0) && p.salaryGrowth !== 2.5) || (paid(p, 1) && p.spouseSalaryGrowth !== 2.5); },
-      say: function () { return 'If your raises average 1% a year, not 2.5%'; }, val: function (p) { return each(p, p.salaryGrowth, p.spouseSalaryGrowth, function (v) { return v + '% a year'; }); },
-      why: 'How much your pay goes up in an average year, until you stop.', usual: 'We assumed 2.5%.',
+      title: function (p) { return paid(p, 0) || !paid(p, 1) ? 'Your pay raises' : 'Your partner\u2019s pay raises'; },
+      say: function (d) { return 'If ' + (paid(d, 0) ? 'your' : 'their') + ' raises average 1% a year, not 2.5%'; }, val: function (p) { return each(p, p.salaryGrowth, p.spouseSalaryGrowth, function (v) { return v + '% a year'; }); },
+      why: function (p) { return 'How much ' + (paid(p, 0) && paid(p, 1) ? 'each of you is paid goes up in an average year, until you stop.' : paid(p, 0) ? 'your pay goes up in an average year, until you stop.' : 'their pay goes up in an average year, until they stop.'); }, usual: 'We assumed 2.5%.',
       fields: function (d, p) { return [paid(p, 0) && pct('salaryGrowth', 'Your raises, a year on average', '', 0, 10, 0.5, { precision: 1 }), paid(p, 1) && pct('spouseSalaryGrowth', 'Your partner\u2019s raises, a year on average', '', 0, 10, 0.5, { precision: 1 })]; } },
     dest: { grp: 'more', name: 'Where new savings go', keys: ['savingsDest', 'spouseSavingsDest'], off: { savingsDest: 'pretax', spouseSavingsDest: 'pretax' }, rel: function (p) { return (paid(p, 0) && p.savingsRate > 0) || (paid(p, 1) && p.spouseSavingsRate > 0); },
       on: function (p) { return (paid(p, 0) && p.savingsDest !== 'pretax') || (paid(p, 1) && p.spouseSavingsDest !== 'pretax'); },
@@ -230,7 +231,7 @@
       why: function (p) { return 'There\u2019s help with the price of a plan you buy, up to an income of ' + usd(ME().healthHelpLimit(p)) + ' for ' + (p.hasPartner ? 'two people' : 'one person') + '. One dollar over ends all of it. Pay, pensions, Social Security, 401(k) withdrawals and gains all count, so be careful with this one.'; },
       fields: function (d, p) { return [num('healthIncome', p.hasPartner ? 'Your income together, a year' : 'Your income a year', 'In the years you\u2019re buying a plan.', { max: 1000000 })]; } },
 
-    end: { grp: 'assume', name: 'How long the plan lasts', keys: ['endAge'], eg: function (p) { return { endAge: Math.min(110, p.endAge + 3) }; }, eg2: function (p) { return { endAge: Math.max(p.retireAge + 1, p.endAge - 3) }; }, say: function (d) { return 'To ' + d.endAge; }, val: function (p) { return 'To age ' + p.endAge; },
+    end: { grp: 'assume', name: 'How long the plan lasts', keys: ['endAge'], eg: function (p) { return { endAge: Math.min(110, p.endAge + 3) }; }, eg2: function (p) { return { endAge: Math.max(p.retireAge + 1, p.endAge - 3) }; }, say: function (d) { return 'To age ' + d.endAge; }, val: function (p) { return 'To age ' + p.endAge; },
       why: 'Nobody knows this one. A longer plan is a safer test, because running out late in life is the hardest time to fix it.', fields: function (d, p) { return [age('endAge', 'The age the plan should reach', '', p.retireAge + 1, 110)]; } },
     infl: rate('How fast prices rise', 'inflation', 0, 8, 0.5, 0.5, 'Prices rise, a year', 'Everyday prices. A higher number makes the test harder.'),
     stock: rate('What stocks earn', 'stockReturn', 3, 12, 0.5, -1, 'Stocks earn, in an average year', 'The average year, before inflation. Real years swing a lot around it, and Compass counts those swings.'),
