@@ -1,6 +1,6 @@
 # Change log
 
-## 20.9.0 &mdash; not released
+## 20.9.0 &mdash; 2026-12-27
 
 Nine small fixes. No plan&rsquo;s score changes, and nothing new is asked.
 

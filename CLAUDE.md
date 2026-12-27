@@ -5,9 +5,9 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.8 is live (2026-12-27). 20.9 is built on branch `v20.9` and **not released**: it waits for Cris's "ship it".
-**Resume point (2026-12-27):** V20.9 is nine small fixes (see the V20.9 contract). No score changed. Four independent reviewers in two rounds; two last small lines were tested, not reviewed again.
-When he says "ship it": date CHANGELOG 20.9.0 and README, change these two lines, open the pull request, merge, check the live site. Rollback = V20.8 (main `e2e9314`).
+**Current Version:** 20.9 &mdash; released 2026-12-27 (Cris: "Ship it")
+**Resume point (2026-12-27):** V20.9 is live: nine small fixes (see the V20.9 contract). No score changed. Four independent reviewers in two rounds; two last small lines were tested, not reviewed again.
+Rollback = V20.8 (main `e2e9314`).
 Not checked: Cris's own iPhone, Safari's engine, his own plan. Next, none of it approved: the "Known limits" lines in CHANGELOG 20.9.0, 20.8.0 and 20.7.0. Never merge
 `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
 **Released before that (2026-12-27):** V20.8, a question for four typing mistakes that could skew a score with nothing said. No score changed. Rollback = V20.7 (main `4c887a2`).
@@ -442,7 +442,7 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
-### V20.9 contract (not released)
+### V20.9 contract (2026-12-27)
 
 - **What's being tried lives in `index.html`** (`tried`), in memory only. `cvTriedKeep` stores the dials moved, what the plan said for each, and whose plan it was (`cvTriedOn`), never a copy of
   the plan. `cvTriedNow` is the only reader. Cleared by a file, a new plan and any plan adopted from another tab (`sync`); `cvTriedPrune` runs on every plan change, so a dropped dial can't come
