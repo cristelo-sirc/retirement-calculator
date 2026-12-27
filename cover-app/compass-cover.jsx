@@ -513,7 +513,7 @@ window.cvGlanceFacts = cvGlanceFacts;
 function cvStateTaxFact(p) {
   var rate = Number(p.stateTaxRate) || 0;
   return { label: 'State income tax', value: rate > 0 ? Number(rate.toFixed(2)) + '%' : 'None',
-    sub: rate > 0 ? 'one flat rate on income and gains' : 'right for states without one, like Texas. If your state taxes retirement income, add a rate in My numbers, under ' + ((window.CompassIO || {})._short ? 'Income' : 'Fine-tuning') };
+    sub: rate > 0 ? 'one flat rate on income and gains' : (window.CompassIO || {})._taxNo ? 'you said your state doesn\u2019t tax retirement income' : 'right for states without one, like Texas. If your state taxes retirement income, add a rate in My numbers, under ' + ((window.CompassIO || {})._short ? 'Income' : 'Fine-tuning') };
 }
 window.cvStateTaxFact = cvStateTaxFact;
 // V20.3: how long the plan runs, and the assumption nothing on screen used to mention: both people live to
@@ -957,6 +957,7 @@ window.CoverHelpNote = CoverHelpNote;
 function CvTopNote({ kicker, compact, children }) {
   return (
     <div role="note" data-note="" style={{ borderLeft: `3px solid ${cvStyles.clay}`, background: cvStyles.paperWarm, padding: compact ? '12px 14px' : '14px 18px',
+      position: 'relative', zIndex: 1,          // V20.7: the big score below is taller than its own line, and took the taps meant for a note above it
       textAlign: 'left', margin: compact ? '0 0 14px' : '20px auto 0', maxWidth: compact ? 'none' : 520,
       fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink }}>
       <div style={{ fontSize: 13, color: cvStyles.clay, fontWeight: 600, marginBottom: 4 }}>{kicker}</div>
@@ -1512,7 +1513,7 @@ function CoverDesktop(props) {
               {/* V19.9 (A6): clamp the giant score so it scales down toward the 769px breakpoint
                   (where a fixed 360px dominated the two-column layout) but still reads 360px on a
                   wide desktop. */}
-              <div data-score="" style={{ fontFamily: cvStyles.display, fontSize: 'clamp(200px, 26vw, 360px)', lineHeight: 0.82,
+              <div data-score="" style={{ pointerEvents: 'none', fontFamily: cvStyles.display, fontSize: 'clamp(200px, 26vw, 360px)', lineHeight: 0.82,
                 color: cvStyles.ink, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums',
                 transition: 'color 300ms' }}>{results.successRate}</div>
               <div style={{ fontFamily: cvStyles.display, fontSize: 'clamp(40px, 5vw, 64px)', color: cvStyles.ink50,

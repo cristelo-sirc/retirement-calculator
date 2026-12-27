@@ -676,13 +676,16 @@
       }
     }
     var add = EXAMPLES.map(function (e) { return e[0]; }).filter(function (k) { return before[k] !== after[k] && touched.indexOf(k) === -1; });
+    // V20.7: while a partner has no pay, the date they stop follows yours. That isn't a date anyone gave.
+    if (isShort(touched) && !(before.spouseSalary > 0 && after.spouseSalary > 0)) add = add.filter(function (k) { return k !== 'spouseRetireAge' || before.spouseSalary === after.spouseSalary && before.retireAge === after.retireAge && before.currentAge === after.currentAge && before.spouseAge === after.spouseAge && before.hasPartner === after.hasPartner; });
     // V20.7: "Yes" to a pension or a state tax fills in our example amount, and "No" takes it out. Neither is a number of theirs.
     if (isShort(touched)) SHORT.forEach(function (e) {
       var k = e[0], b = before[k], a = after[k]; if (e[4] === null || a === b) return;
       var q = questionOf(k); if (q && touched.indexOf(q) === -1) add.push(q);        // an amount typed anywhere answers the question too
       if (touched.indexOf(k) !== -1) return;
       if (e[4] === 'age') { if (before[k.replace('StartAge', '')] > 0) add.push(k); return; }     // "Yes" sets the age too, as an example
-      if (!(k in SHORT_EX) || (a > 0 && !(b === 0 && a === SHORT_EX[k]))) add.push(k);
+      // Yes marks its question first, so the same amount with the question still open was typed, in the chapters.
+      if (!(k in SHORT_EX) || (a > 0 && !(b === 0 && a === SHORT_EX[k] && touched.indexOf(q) !== -1))) add.push(k);
     });
     return add.length ? touched.concat(add) : touched;
   }

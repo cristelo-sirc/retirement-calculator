@@ -6,7 +6,7 @@ A shorter start. A new plan is five short steps instead of eight chapters: 19 qu
 
 **The short path**
 - Five steps: about you, work and savings, spending and home, health costs, income you can count on. They write the same settings as the chapters, with the same limits.
-- Next waits only for questions with no fair guess: who covers your health before 65, whether the house payment includes tax and insurance, whether there&rsquo;s a pension, whether your state taxes retirement income, and your own spending and rent. What it&rsquo;s waiting for, with its answers, shows right above the button. Pensions, state tax and health take &ldquo;Not sure&rdquo;.
+- Next waits only for questions with no fair guess: who covers your health before 65, whether the house payment includes tax and insurance, whether there&rsquo;s a pension, whether your state taxes retirement income, and what your home and everyday life cost, while those boxes still hold our example. What it&rsquo;s waiting for, with its answers, shows right above the button. Pensions, state tax and health take &ldquo;Not sure&rdquo;.
 - A month&rsquo;s pay or spending typed in a yearly box is questioned, as Social Security and pensions already were. Results asks about spending too, saved plans included: only amounts under $10,000 a year, and once.
 - A partner with no pay isn&rsquo;t asked when they stop work. Compass uses their age in the year you stop, which it already advised.
 

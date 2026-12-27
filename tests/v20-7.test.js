@@ -67,15 +67,16 @@ test('V20.7: about 20 questions for one person and 30 for two, as the opening sc
 // ---- Next -----------------------------------------------------------------------------------------------
 test('V20.7: Next waits only for questions with no fair guess, and says which', () => {
   const p = fresh({ retireAge: 62, mortgagePayment: 1500 }), left = PR.examplesLeft(p, ['short'], D), open = (k) => left.some(e => e.key === k);
-  assert.deepEqual([0, 1, 2, 3, 4].map(i => S.missing(i, p, open).map(f => f.k)), [[], [], ['spending', 'paymentIncludes'], ['healthAsk'], ['q:pension', 'q:spousePension', 'q:tax']]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(i => S.missing(i, p, open).map(f => f.k)), [[], [], ['spending', 'paymentIncludes', 'propertyTax'], ['healthAsk'], ['q:pension', 'q:spousePension', 'q:tax']]);
   assert.deepEqual(S.missing(2, fresh({ housingType: 'rent' }), (k) => PR.examplesLeft(fresh({ housingType: 'rent' }), ['short', 'spending'], D).some(e => e.key === k)).map(f => f.k), ['monthlyRent']);
+  assert.deepEqual(S.missing(2, fresh({}), (k) => PR.examplesLeft(fresh({}), ['short'], D).some(e => e.key === k)).map(f => f.k), ['spending', 'mortgagePayment', 'propertyTax'], 'a home that costs nothing is never assumed');
   assert.equal(S.firstMissing(p, open), 2);
   const said = norm(ME.healthAnswer({ ...p, paymentIncludes: 'yes' }, 'unsure', [null, null]));
   assert.equal(S.firstMissing(said, () => false), -1); assert.equal(S.missing(3, said, open).length, 0, 'not sure is an answer');
   assert.equal(S.firstMissing(norm({ retireAge: 62, spending: 60000 }), nobody), -1, 'a saved plan is never held');
   const jsx = read('cover-app', 'short-start.jsx');
   assert.match(jsx, /One question left on this page/); assert.match(jsx, /\{hold\}\s*<div className="cv-tiny-wrap"/, 'right above the button');
-  assert.match(jsx, /if \(!NE\.takeRejection\(\)\) return false;/, 'a number that wasn\u2019t kept is said once');
+  assert.match(jsx, /if \(!old \|\| told\.current === old\) return false;/, 'a number that wasn\u2019t kept is said once');
 });
 test('V20.7: yes and no answers', () => {
   const p = fresh({ hasPartner: false, retireAge: 62 });
@@ -162,6 +163,14 @@ test('V20.7: the age a pension starts is an example until it is set', () => {
   assert.deepEqual(left(t, yes), ['pension', 'pensionStartAge']); const typed = { ...yes, pensionStartAge: 60 }; assert.deepEqual(left(PR.touch(t, yes, typed, D), typed), ['pension']);
   const later = { ...yes, retireAge: 68 }; assert.ok(left(PR.touch(t, yes, later, D), later).includes('pensionStartAge'));
 });
+test('V20.7: a partner\u2019s date is ours until they give one, and an amount typed in the chapters is theirs', () => {
+  const p = fresh({ retireAge: 65 }), none = S.write(p, 'spouseSalary', 0), t = PR.touch(['short'], p, none, D); assert.ok(!t.includes('spouseRetireAge'));
+  const moved = S.write(none, 'retireAge', 66); assert.ok(!PR.touch(t, none, moved, D).includes('spouseRetireAge'));
+  const back = { ...none, spouseSalary: 50000, spouseRetireAge: 65 }; assert.ok(PR.examplesLeft(back, PR.touch(t, none, back, D), D).some(e => e.key === 'spouseRetireAge'));
+  assert.ok(PR.touch(['short'], p, { ...p, spouseRetireAge: 60 }, D).includes('spouseRetireAge')); assert.ok(PR.touch(t, none, { ...none, spouseRetireAge: 58 }, D).includes('spouseRetireAge'));
+  assert.ok(PR.touch(['short'], p, { ...p, pension: 12000 }, D).includes('pension'), 'typed over an open question');
+  assert.ok(!PR.touch(['short', 'q:pension'], p, { ...p, pension: 12000 }, D).includes('pension'), 'filled in by Yes');
+});
 test('V20.7: a month of spending in the yearly box is asked about on Results until it is answered', () => {
   const ids = (p, kept) => PR.openConflicts(norm(p), kept).map(c => c.id);
   assert.ok(ids({ spending: 4000 }).includes('spendingMonthly')); assert.ok(!ids({ spending: 4000 }, { spending: 4000 }).includes('spendingMonthly')); assert.ok(!ids({ spending: 10000 }).includes('spendingMonthly'));
@@ -173,6 +182,8 @@ test('V20.7: opening a detail never switches on what someone switched off, and s
   // The plan changed meanwhile, in another tab: the detail is laid over it.
   const q = { ...p, spending: 50000 }; assert.equal(S.trying('part', q, c).spending, 50000);
   const job = (o) => S.examples('ssjob', norm(o)).map(x => x.words); assert.deepEqual(job({}), ['If your job skips it', 'If your partner\u2019s job skips it']); assert.deepEqual(job({ hasPartner: false, jobNoSS: true }), ['If your job takes it out']);
+  for (const [id, o] of [['part', { enablePartTime: true, partTimeIncome: 0 }], ['lump', { enableWindfall: true, windfallAmount: 0 }], ['slow', { enableSpendingReduction: true, spendingReductionPercent: 0 }]]) assert.equal(S.isOn(id, norm(o)), false, id + ' with nothing in it is not in the plan');
+  const theirs = norm({ salary: 0 }); assert.match(S.title('raise', theirs), /^Your partner/); assert.match(S.ITEMS.raise.say(theirs), /^If their raises/);
 });
 
 // ---- scores in the background ----------------------------------------------------------------------------

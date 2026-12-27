@@ -413,7 +413,7 @@
       // screens already carry their own "Sample plan" label.
       const examples = window.PlanRefresh.examplesLeft(params, touched, window.MockEngine.DEFAULTS);
       const left = examples.filter(x => !x.typical);      // V20.4: what still has to be theirs before the score is
-      if (window.CompassIO) { window.CompassIO._examples = examples.map(x => x.key).concat(window.PlanRefresh.isShort(touched) ? ['short', ...touched.filter(k => window.PlanRefresh.UNSURE.includes(k))] : []); window.CompassIO._short = view === 'short';   // goes into a saved file, beside the plan
+      if (window.CompassIO) { window.CompassIO._examples = examples.map(x => x.key).concat(window.PlanRefresh.isShort(touched) ? ['short', ...touched.filter(k => window.PlanRefresh.UNSURE.includes(k))] : []); window.CompassIO._short = view === 'short'; window.CompassIO._taxNo = !!touched && touched.includes('q:tax') && !touched.includes('u:tax');   // goes into a saved file, beside the plan
         window.CompassIO._current = params; window.CompassIO._own = own; }           // V20.4: so Load can ask before replacing it
       const plan = {
         left, isSample: !own, saveOk, changed, isNew: !own || !!touched,   // V20.5 (isNew)

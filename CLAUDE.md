@@ -435,7 +435,7 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Points** come from `ScorePool`: `scoreAsync` in up to three workers (`score-worker.js`, same `?v=` as the page), or on the page when workers fail. Each asker passes itself as `who` and
   drops only its own requests; a shared "clear" froze the list for good. A score that can't be worked out has to end as "couldn't", never as waiting.
 - **A detail is a patch**, laid over the plan as it is when it's stored (another tab can change it meanwhile). `opening` / `change` / `trying` / `patchOf` in that order.
-- **Undo** restores the plan and its marks exactly (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
+- **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
 ### Yearly figures refresh (V20.1; repeat every fall)
