@@ -8,7 +8,10 @@ try { if (!self.localStorage) throw 0; } catch (e) { try { Object.defineProperty
 importScripts('../engine.js?v=20.8', 'real-engine.js?v=20.8');
 self.onmessage = (e) => {
   if (e.data === 'hello') { self.postMessage({ ready: typeof self.simulatePath === 'function' && !!self.MockEngine }); return; }
-  const { key, plan } = e.data;
-  try { self.MockEngine.scoreAsync(plan, (r) => { self.postMessage({ key, r: r && { score: r.successRate, exact: r.successExact, verdict: r.verdict, word: r.verdictWord } }); }); }
+  const { key, plan, kind } = e.data;
+  try {
+    // V20.10: 'left' = the score for each case where one of a couple dies (two-scores.js). The answer is a list.
+    if (kind === 'left') { self.MockEngine.survivorAsync(plan, (r) => { self.postMessage({ key, r }); }); return; }
+    self.MockEngine.scoreAsync(plan, (r) => { self.postMessage({ key, r: r && { score: r.successRate, exact: r.successExact, verdict: r.verdict, word: r.verdictWord } }); }); }
   catch (err) { self.postMessage({ key, r: null }); }
 };

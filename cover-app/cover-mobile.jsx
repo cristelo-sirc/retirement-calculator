@@ -238,7 +238,9 @@
     const plan = React.useContext(window.CvPlan);   // V20.3
     // V19.3: exact move deltas at the FULL path count, from the same computeMoves
     // source the desktop Results cards and Try Changes bars read.
-    const moves = React.useMemo(() => ME.computeMoves(params, results.successRate), [params, results]);
+    // V20.10: a couple sees two scores, and changes ranked by both (two-scores.jsx). computeMoves is for everyone else.
+    const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(results)) : null, pair = !!(two && two.on);
+    const moves = React.useMemo(() => (pair ? { moves: [] } : ME.computeMoves(params, results.successRate)), [params, results, pair]);
     const story = window.cvPaycheckStory(params, results.paycheck);   // V20.2: shared wording
     // V19.13 (Release 2a): >=1-point rule — matches desktop's cvQualifyingMoves exactly.
     const moveCards = window.cvQualifyingMoves ? window.cvQualifyingMoves(moves.moves).slice(0, 3)
@@ -263,17 +265,19 @@
             {window.cvChanceLabel ? window.cvChanceLabel(params) : 'Chance of never running out'}
             {window.InfoTip && window.CV_CHANCE_TOOLTIP && <window.InfoTip text={window.cvChanceTooltip ? window.cvChanceTooltip(params) : window.CV_CHANCE_TOOLTIP} label="how the score counts" theme={cm} />}
           </div>
+          {pair && <div style={{ fontSize: 14, lineHeight: 1.35, color: cm.ink70, marginBottom: 8 }}>Together, {window.TwoScores.LONG}</div>}
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
-            <span data-score="" style={{ pointerEvents: 'none', fontFamily: cm.display, fontSize: 'min(150px, 42vw)', lineHeight: 0.84, color: cm.ink,
+            <span data-score="" style={{ pointerEvents: 'none', fontFamily: cm.display, fontSize: pair ? 'min(132px, 36vw)' : 'min(150px, 42vw)', lineHeight: 0.84, color: cm.ink,
               letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', transition: 'color 300ms' }}>{results.successRate}</span>
             <span style={{ fontFamily: cm.display, fontSize: 30, color: cm.ink50, marginTop: 14 }}>/100</span>
           </div>
-          <div style={{ width: 130, height: 4, background: vc, margin: '6px auto 12px', transition: 'background 300ms' }} />
-          <div style={{ fontFamily: cm.display, fontSize: 38, color: vc, lineHeight: 1, marginBottom: 10,
+          <div style={{ width: 130, height: 4, background: vc, margin: pair ? '4px auto 8px' : '6px auto 12px', transition: 'background 300ms' }} />
+          <div style={{ fontFamily: cm.display, fontSize: pair ? 32 : 38, color: vc, lineHeight: 1, marginBottom: 10,
             transition: 'color 300ms' }}>{results.verdictWord}.</div>
+          {pair && <window.SecondBlock two={two} params={params} compact />}
           {window.cvDangerLine && window.cvDangerLine(results) && (
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
-              {window.cvDangerLine(results)}</p>
+              {pair && <strong style={{ color: cm.ink, fontWeight: 600 }}>Together: </strong>}{window.cvDangerLine(results)}</p>
           )}
           {window.cvGuardrailLine && window.cvGuardrailLine(results) && (
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
@@ -289,7 +293,7 @@
           {window.CoverConflictNote && <window.CoverConflictNote params={params} compact onFill={goQuiz} />}
           {window.CoverScoreDetails && <window.CoverScoreDetails results={results} compact />}
           <p style={{ fontSize: 14, lineHeight: 1.55, color: cm.ink70, margin: '0 auto', maxWidth: 300,
-            textWrap: 'pretty' }}>{dirty ? window.cvBlurb(plan, results) : 'These are example numbers, not yours yet. Enter your data and this fills in with your real plan.'}</p>
+            textWrap: 'pretty' }}>{dirty ? window.cvBlurb(plan, results, two) : 'These are example numbers, not yours yet. Enter your data and this fills in with your real plan.'}</p>
           {!dirty && (
             <button onClick={goQuiz} style={{ marginTop: 16, padding: '13px 22px', background: cm.ink,
               color: cm.paper, border: 'none', cursor: 'pointer', fontFamily: cm.body, fontSize: 11.5,
@@ -298,8 +302,9 @@
           )}
         </div>
 
+        {pair && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}><window.TwoMoves two={two} compact /></section>}
         {/* V20.7: details worth adding, by points, and what Compass filled in */}
-        {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} />}
+        {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} two={pair ? two : null} />}
 
         <MGlance params={params} results={results} />
 
@@ -322,7 +327,7 @@
         <window.CoverHealthCosts params={params} compact onFill={goQuiz} />
         <window.CoverWhatIf results={results} compact />
 
-        <section data-moves="">
+        {!pair && <section data-moves="">
           {/* V19.13 (Release 2a): dynamic count + honest empty state, matching desktop. */}
           <div style={{ ...mKick, marginBottom: 12 }}>
             {moveCards.length > 0
@@ -350,7 +355,7 @@
               {window.cvNoMoves(results.successRate).message}
             </p>
           )}
-        </section>
+        </section>}
 
         {/* V19.4: mobile stays a two-screen companion — disclose what lives on desktop. */}
         <section style={{ marginTop: 26, paddingTop: 20, borderTop: `1px solid ${cm.rule}` }}>

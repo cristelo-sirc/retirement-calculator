@@ -295,21 +295,28 @@
   // Every score this part of the page needs, asked for in the background and redrawn as they land, never under a finger.
   // A score is null while it's being worked out and false if it can't be.
   function useScores(plans, first) {
-    const who = useRef({}).current;
-    const [, draw] = useState(0), key = plans.length + ':' + plans.map(p => JSON.stringify(p)).join('|');
+    const who = useRef({}).current, key = plans.length + ':' + plans.map(p => JSON.stringify(p)).join('|');
+    usePoolTick(true);
+    // After the first paint, so the score itself is on screen before this starts.
+    useEffect(() => { const t = setTimeout(() => plans.forEach(p => Pool.want(p, who, first)), first ? 0 : 30); return () => { clearTimeout(t); Pool.drop(who); }; }, [key]);
+    return (p) => { const r = Pool.peek(p); return !r ? null : r.failed ? false : r.score; };
+  }
+  // Draws the caller again when a score lands, but never under a finger. V20.10: two-scores.jsx uses it too.
+  function usePoolTick(on) {
+    const [, draw] = useState(0);
     useEffect(() => {
+      if (!on) return undefined;
       let down = false, timer = 0, off = false;
       const tick = () => { if (timer || off) return; timer = setTimeout(function again() { if (down) { timer = setTimeout(again, 150); return; } timer = 0; if (!off) draw(n => n + 1); }, 60); };
       const press = () => { down = true; }, lift = () => { setTimeout(() => { down = false; }, 350); };
       const stop = Pool.on(tick); window.addEventListener('pointerdown', press, true); ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, lift, true));
       return () => { off = true; stop(); clearTimeout(timer); window.removeEventListener('pointerdown', press, true); ['pointerup', 'pointercancel'].forEach(t => window.removeEventListener(t, lift, true)); };
-    }, []);
-    // After the first paint, so the score itself is on screen before this starts.
-    useEffect(() => { const t = setTimeout(() => plans.forEach(p => Pool.want(p, who, first)), first ? 0 : 30); return () => { clearTimeout(t); Pool.drop(who); }; }, [key]);
-    return (p) => { const r = Pool.peek(p); return !r ? null : r.failed ? false : r.score; };
+    }, [on]);
   }
+  window.cvUsePoolTick = usePoolTick;
 
-  function ShortResults({ params, setParams, results, compact, goQuiz }) {
+  // two = both scores of a couple (two-scores.js), or null.
+  function ShortResults({ params, setParams, results, compact, goQuiz, two }) {
     const plan = useContext(window.CvPlan), [open, setOpen] = useState(null), back = useRef(null), root = useRef(null);
     const sample = plan.isSample, base = results.successRate, p = useMemo(() => S.norm(params), [params]);
     const list = useMemo(() => {
@@ -352,7 +359,7 @@
       <div ref={root} data-short="" style={compact ? { borderBottom: `1px solid ${cs.rule}`, marginBottom: 24 } : { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 56, alignItems: 'start', paddingBottom: 56, borderBottom: `1px solid ${cs.rule}`, marginBottom: 56 }}>
         <div>
           <section style={box}><Head>Want to sharpen your score?</Head>
-            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, start with the main answers: when you stop, what you spend and when Social Security starts.' : 'You can stop here. These details are optional, with the biggest first.'} Each line shows what its example would do to <em>your</em> score, up or down.</p>
+            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, start with the main answers: when you stop, what you spend and when Social Security starts.' : two && !(two.second && two.second.verdict === 'green') ? 'These details are optional, with the biggest first. The changes above come first.' : 'You can stop here. These details are optional, with the biggest first.'} Each line shows what its example would do to {two ? 'your score together' : <em>your</em>}{two ? '' : ' score'}, up or down.</p>
             {results.verdict === 'red' && document.querySelector && <button type="button" onClick={() => { const m = document.querySelector('[data-moves]'); if (m) { m.scrollIntoView({ block: 'start' }); window.cvFocus(m); } }} style={linkBtn}>See which main answers move it most</button>}
             {details}</section>
           {on.length > 0 && <section style={{ ...box, marginTop: 30 }}><Head>Details you&rsquo;ve added</Head><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 12 }}>{on.map(id => <button key={id} type="button" data-item={id} onClick={() => show(id)} style={rowBtn}><span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(id, p)}</span><span style={{ fontSize: 15, textAlign: 'right', maxWidth: '50%' }}>{S.ITEMS[id].val(p)}</span></button>)}</div></section>}
