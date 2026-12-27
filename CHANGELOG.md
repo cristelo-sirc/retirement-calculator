@@ -1,6 +1,6 @@
 # Change log
 
-## 20.7.0 &mdash; not released yet
+## 20.7.0 &mdash; 2026-12-27
 
 A shorter start. A new plan is five short steps instead of eight chapters: 19 questions for one person and about 30 for two. After the score, Compass offers the details it skipped, each with the points it would move your own score, and lists every number it filled in for you. No saved plan changes score.
 

@@ -5,12 +5,13 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.6 &mdash; released 2026-12-26 (Cris: "Ship it")
-**In review, not released:** V20.7 on branch `v20.7`, a five-step start for new plans (mockup: https://claude.ai/artifact/MdXMUbSor3fED3CtF71uUJ). Rollback = V20.6 (main `234d952`). Never merge `v20.7-preview` (test page).
-**Resume point (2026-12-26):** V20.6 is live: four small fixes (state tax line on Results, a yearly rent in the monthly box, where "Change these" lands, "Use this as my plan").
-No score changed. Two independent reviews; the second checked the first one's fixes. Rollback = V20.5 (main `51f1735`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
-Next, none of it approved: a mockup of a shorter first path; the "Still open" line in CHANGELOG 20.6.0. Never merge `v20.6-preview` or `v20.5-preview` (test pages).
-**Released before that (2026-12-26):** V20.5 holds a health cost per person from the plan that covers them, before and from 65, built from the mockup
+**Current Version:** 20.7 &mdash; released 2026-12-27 (Cris: "Ship it")
+**Resume point (2026-12-27):** V20.7 is live: new plans open five short steps, then a score, then optional details ranked by points; saved plans keep the eight chapters and can
+switch (mockup: https://claude.ai/artifact/MdXMUbSor3fED3CtF71uUJ). No saved plan's score changed. Three rounds of independent review; the last few small fixes came after the final
+round and were tested but not reviewed again. Rollback = V20.6 (main `234d952`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
+Next, none of it approved: the "Known limits" line in CHANGELOG 20.7.0 and the "Still open" line in 20.6.0. Never merge `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-26):** V20.6, four small fixes (state tax line on Results, a yearly rent in the monthly box, where "Change these" lands, "Use this as my plan"). No score changed. Rollback = V20.5 (main `51f1735`).
+**And before that (2026-12-26):** V20.5 holds a health cost per person from the plan that covers them, before and from 65, built from the mockup
 Cris approved (https://claude.ai/artifact/LwSL19TbimR8bWQL7dBcKN). Six independent reviews in three rounds; the last few small fixes came after the
 final one and were tested but not reviewed again. Rollback = V20.4 (main `d07b38d`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
 Left for later: a typed amount covers a person's whole stretch before 65 (or from 65), so it can't be set for only the years a partner still works.
@@ -23,7 +24,7 @@ Rollback = V20.3 (main `1ad7a81`). Not checked: Cris's own iPhone, his own plan.
 **And before that (2026-12-25):** V20.3 = "Update 1" of the plan Cris approved on 2026-12-24; he said "ship it" on 2026-12-25 after three
 rounds with two independent reviewers (math, ease of use). The last three fixes came after their final look and were checked only
 with their examples. Rollback = V20.2 (main `a5f838d`). Not checked yet: Cris's own iPhone, and his own plan's before/after score.
-Its state tax and yearly rent items shipped in V20.6. Not approved: Update 2 (a shorter first path, about 28 questions). Left out on purpose: when in the year spending happens, and an "already retired" mode.
+Its state tax and yearly rent items shipped in V20.6. Its Update 2 (a shorter first path) shipped in V20.7. Left out on purpose: when in the year spending happens, and an "already retired" mode.
 **Previous release (2026-12-24):** V20.2 fixes two pieces of math (tax on working-year Roth conversions, spousal benefits claimed
 after 67), adds the My numbers / Results tabs, and closes a 15-item bug hunt. An independent reviewer found a wrong
 leftover-pay change before release; Cris's final "ship it" covered the corrected build. Rollback = V20.1 (main `f621376`).
@@ -424,7 +425,7 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`useAimedBox` lands a box taller than the screen on its top** and puts the focus on its first answer (`data-hrecap`, `data-hcard`), never on a number far below: a phone scrolls to whatever has the cursor.
 - The button on Try Changes is "Use this as my plan". Nothing on screen says "publish" (tested).
 
-### V20.7 contract (not released)
+### V20.7 contract (2026-12-27)
 
 - **One plan, two views.** `short-start.js` (data and rules, plain JS, tested in node) and `short-start.jsx` (screens, one set for both layouts) write the settings the
   eight chapters write, with the same limits (a test compares them). A new setting needs a place in STEPS, ITEMS or ELSEWHERE, or the coverage test fails.

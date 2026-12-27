@@ -8,7 +8,7 @@ projection with a plain-English verdict.
 
 ## Current release
 
-**V20.7** (not released yet) gives new plans a five-step start, then offers the details it skipped with the points each would move the score, and lists what Compass filled in. No saved plan changes score.
+**V20.7** (2026-12-27) gives new plans a five-step start, then offers the details it skipped with the points each would move the score, and lists what Compass filled in. No saved plan changes score.
 
 **V20.6** (2026-12-26) says on Results when no state income tax is counted, questions a yearly rent typed in the monthly box, and tidies one link and one button. No score changed. See `CHANGELOG.md`.
 
