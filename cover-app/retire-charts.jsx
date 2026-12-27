@@ -453,7 +453,7 @@ function YearByYearTable({ results, theme: th }) {
                   <td style={tdStyle}>{money(r.contributions, r.inflation)}</td>
                   <td style={tdStyle}>{money(r.growth, r.inflation)}</td>
                   <td style={{ ...tdStyle, fontWeight: 600 }}>{fmt$(d(r.endBalance, endFactor(i)))}</td>
-                  <td style={{ ...tdStyle, textAlign: 'center', color: chk.ok || rcPayLeft(r) ? th.sageInk : th.clay }} title={chk.ok ? 'Money in equals money out (checked in future dollars)' : rcPayLeft(r) ? 'Adds up, with pay left over that isn’t counted as savings' : 'Does not reconcile'}>{chk.ok ? '✓' : rcPayLeft(r) ? '✓*' : '!'}</td>
+                  <td style={{ ...tdStyle, textAlign: 'center', color: !(chk.ok || rcPayLeft(r)) ? th.clay : short ? th.ink : th.sageInk }} title={chk.ok ? 'Money in equals money out (checked in future dollars)' : rcPayLeft(r) ? 'Adds up, with pay left over that isn’t counted as savings' : 'Does not reconcile'}>{chk.ok ? '✓' : rcPayLeft(r) ? '✓*' : '!'}</td>
                 </tr>
               );
             })}

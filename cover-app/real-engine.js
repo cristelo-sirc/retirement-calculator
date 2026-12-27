@@ -858,8 +858,9 @@
   // this, taking Compass's own "retire 2 years later" brought up a warning about the partner's date. A date that didn't match stays put,
   // and so does one in a plan where nobody has pay. The move cards, the suggested moves and the Try Changes dial all use it.
   function retirePatch(m, age) {
-    var theirs = m.spouseAge + age - m.currentAge;
-    return m.hasPartner && m.salary > 0 && !(m.spouseSalary > 0) && m.spouseRetireAge === m.spouseAge + m.retireAge - m.currentAge && theirs > m.spouseAge && theirs <= 80
+    var at = function (stop) { return m.spouseAge + stop - m.currentAge; }, was = at(m.retireAge), theirs = at(age);
+    if (theirs > 80) theirs = Math.max(80, m.spouseRetireAge);        // 80 is as far as the box goes, and past it no date is asked for
+    return m.hasPartner && m.salary > 0 && !(m.spouseSalary > 0) && (m.spouseRetireAge === was || (was > 80 && m.spouseRetireAge === 80)) && theirs > m.spouseAge
       ? { retireAge: age, spouseRetireAge: theirs } : { retireAge: age };
   }
 
@@ -891,10 +892,10 @@
       var delayYrs = delayedRet - m.retireAge;
       var endMoved = mDelay.endAge !== m.endAge;
       moves.push({ id: 'delay', title: 'Delay retirement ' + delayYrs + (delayYrs === 1 ? ' year' : ' years'),
-        detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge + (mDelay.spouseRetireAge !== m.spouseRetireAge ? '; your partner’s date moves too' : '') + (endMoved ? ' (also extends the plan to age ' + planEndAge(mDelay) + ')' : ''),
+        detail: 'Retire at ' + delayedRet + ' instead of ' + m.retireAge + (mDelay.spouseRetireAge !== m.spouseRetireAge ? ', and your partner at ' + mDelay.spouseRetireAge : '') + (endMoved ? ' (also extends the plan to age ' + planEndAge(mDelay) + ')' : ''),
         note: 'at ' + delayedRet, rate: r1, delta: r1 - base, endAgeMovedTo: endMoved ? mDelay.endAge : null });
       combinedPatch.retireAge = delayedRet;
-      if (mDelay.spouseRetireAge !== m.spouseRetireAge) combinedPatch.spouseRetireAge = realDelay.spouseRetireAge;   // V20.9
+      if (mDelay.spouseRetireAge !== m.spouseRetireAge) ['spouseRetireAge', 'spouseRule55On', 'spouseRule55Balance'].forEach(function (k) { combinedPatch[k] = realDelay[k]; });   // V20.9
       combinedPatch.healthByYear = realDelay.healthByYear; combinedPatch.spouseHealthByYear = realDelay.spouseHealthByYear;   // V20.5: two more years on a job's plan
       if (endMoved) combinedPatch.endAge = planEndAge(mDelay);   // V20.3
     }

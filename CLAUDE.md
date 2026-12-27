@@ -5,11 +5,12 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.8 &mdash; released 2026-12-27 (Cris: "Ship it")
-**Resume point (2026-12-27):** V20.8 is live: four typing mistakes that could skew a score with nothing said now get a question (see the V20.8 contract). No score changed. Independent
-reviews in three rounds; the last small fix came after them and was tested but not reviewed again. Rollback = V20.7 (main `4c887a2`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
-Next, none of it approved: the short path doesn't question a yearly rent in the monthly box (the chapters do), and the "Known limits" lines in CHANGELOG 20.8.0 and 20.7.0. Never merge
-`v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Current Version:** 20.8 is live (2026-12-27). 20.9 is built on branch `v20.9` and **not released**: it waits for Cris's "ship it".
+**Resume point (2026-12-27):** V20.9 is nine small fixes (see the V20.9 contract). No score changed. Three independent reviewers; their findings were fixed and tested, not reviewed again.
+When he says "ship it": date CHANGELOG 20.9.0 and README, change these two lines, open the pull request, merge, check the live site. Rollback = V20.8 (main `e2e9314`).
+Not checked: Cris's own iPhone, Safari's engine, his own plan. Next, none of it approved: the "Known limits" lines in CHANGELOG 20.9.0, 20.8.0 and 20.7.0. Never merge
+`v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-27):** V20.8, a question for four typing mistakes that could skew a score with nothing said. No score changed. Rollback = V20.7 (main `4c887a2`).
 **Released before that (2026-12-27):** V20.7, the shorter start: new plans open five short steps, then a score, then optional details ranked by points; saved plans keep the eight chapters and can
 switch (mockup: https://claude.ai/artifact/MdXMUbSor3fED3CtF71uUJ). No saved plan's score changed. Rollback = V20.6 (main `234d952`).
 **Released before that (2026-12-26):** V20.6, four small fixes (state tax line on Results, a yearly rent in the monthly box, where "Change these" lands, "Use this as my plan"). No score changed. Rollback = V20.5 (main `51f1735`).
@@ -441,6 +442,18 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
+### V20.9 contract (not released)
+
+- **What's being tried lives in `index.html`** (`tried`), in memory only. `cvTriedKeep` stores the dials moved, what the plan said for each, and whose plan it was (`cvTriedOn`), never a copy of
+  the plan. `cvTriedNow` is the only reader. Cleared by a file, a new plan and any plan adopted from another tab (`sync`); `cvTriedPrune` runs on every plan change, so a dropped dial can't come
+  back. An old plan's figure must never look like a draft: a new way for a plan to arrive must clear `tried`.
+- **`held`** in that record is the dials already moved when a Results card added its own. It drives the "already trying" line, which must be true whenever it shows.
+- **`MockEngine.retirePatch(m, age)`** is the one answer to "what changes when you retire at this age": both dates when the partner has no pay, you do, and the dates match. The card, the lever, the
+  dial, `combinedPatch` and "Use this as my plan" all go through it, so the points promised are the points given. The short path's `settle` is the same rule. The chapters move one date.
+- **Percentages of futures:** `coveredText` rounds down like `successOf`; `unpaidText` is the rest of 100, and "Used up savings" uses it too. `shareText` is for shares that stand alone.
+- **`sageInk`** is the green for small text; `sage` only from 24px up. The test reads every file for this.
+- **`engine.js`** has one changed line since V20.8: the old page's dark-mode read is in a `try`. No math.
+
 ### V20.8 contract (2026-12-27)
 - **Four questions, never math.** `zeroHomeCostNote`, `yearlyPaymentNote`, `monthlyYearNote` (pay, from `PAY_MONTHLY_MIN`) and `monthlyPensionNote(value, p, key)` in `plan-refresh.js` are the only rules; the boxes, the panel above Next, Results
   and Update my numbers all read them. A box shows a question through `ask` (`cvAsk...`), so `conflictNote` skips anything with `keep`.
@@ -726,7 +739,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 515 checks (V20.7). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 555 checks (V20.9). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.
