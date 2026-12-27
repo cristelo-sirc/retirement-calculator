@@ -239,8 +239,8 @@
     // V19.3: exact move deltas at the FULL path count, from the same computeMoves
     // source the desktop Results cards and Try Changes bars read.
     // V20.10: a couple sees two scores, and changes ranked by both (two-scores.jsx). computeMoves is for everyone else.
-    const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(results)) : null, pair = !!(two && two.on);
-    const moves = React.useMemo(() => (pair ? { moves: [] } : ME.computeMoves(params, results.successRate)), [params, results, pair]);
+    const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(results)) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
+    const moves = React.useMemo(() => (listed ? { moves: [] } : ME.computeMoves(params, results.successRate)), [params, results, listed]);
     const story = window.cvPaycheckStory(params, results.paycheck);   // V20.2: shared wording
     // V19.13 (Release 2a): >=1-point rule — matches desktop's cvQualifyingMoves exactly.
     const moveCards = window.cvQualifyingMoves ? window.cvQualifyingMoves(moves.moves).slice(0, 3)
@@ -265,7 +265,7 @@
             {window.cvChanceLabel ? window.cvChanceLabel(params) : 'Chance of never running out'}
             {window.InfoTip && window.CV_CHANCE_TOOLTIP && <window.InfoTip text={window.cvChanceTooltip ? window.cvChanceTooltip(params) : window.CV_CHANCE_TOOLTIP} label="how the score counts" theme={cm} />}
           </div>
-          {pair && <div style={{ fontSize: 14, lineHeight: 1.35, color: cm.ink70, marginBottom: 8 }}>Together, {window.TwoScores.LONG}</div>}
+          {pair && <div style={{ fontSize: 14, lineHeight: 1.35, color: cm.ink70, marginBottom: 8 }}>Together, {window.TwoScores.span(params)}</div>}
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
             <span data-score="" style={{ pointerEvents: 'none', fontFamily: cm.display, fontSize: pair ? 'min(132px, 36vw)' : 'min(150px, 42vw)', lineHeight: 0.84, color: cm.ink,
               letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', transition: 'color 300ms' }}>{results.successRate}</span>
@@ -302,7 +302,7 @@
           )}
         </div>
 
-        {pair && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}><window.TwoMoves two={two} compact /></section>}
+        {listed && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}><window.TwoMoves two={two} compact /></section>}
         {/* V20.7: details worth adding, by points, and what Compass filled in */}
         {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} two={pair ? two : null} />}
 
@@ -327,7 +327,7 @@
         <window.CoverHealthCosts params={params} compact onFill={goQuiz} />
         <window.CoverWhatIf results={results} compact />
 
-        {!pair && <section data-moves="">
+        {!listed && <section data-moves="">
           {/* V19.13 (Release 2a): dynamic count + honest empty state, matching desktop. */}
           <div style={{ ...mKick, marginBottom: 12 }}>
             {moveCards.length > 0
@@ -665,7 +665,7 @@
           {/* ── Chapter 8 · Fine-tuning ── */}
           {chapter === 7 && (<React.Fragment>
             <MSub title="Tax & residence">
-              <MStep ex="stateTaxRate" field="stateTaxRate" label="State tax rate" value={params.stateTaxRate} step={0.5} min={0} max={14} onChange={v => update('stateTaxRate', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
+              <MStep ex="stateTaxRate" field="stateTaxRate" label="State tax rate" value={params.stateTaxRate} step={0.5} precision={2} min={0} max={14} onChange={v => update('stateTaxRate', Math.round(v * 100) / 100)} format={window.cvTaxRate} suffix="%" />
               <MStep field="taxableGainRatio" label="Taxable account gain %" value={params.taxableGainRatio} step={5} min={0} max={100} onChange={v => update('taxableGainRatio', v)} suffix="%" />
               <MStep field="bracketGrowth" label="Tax bracket growth" value={params.bracketGrowth} step={0.1} min={0} max={5} onChange={v => update('bracketGrowth', Math.round(v * 10) / 10)} format={v => v.toFixed(1)} suffix="%" />
               <MToggle field="tcjaSunset" label="Assume higher future tax rates" value={params.enableTCJASunset} onChange={v => update('enableTCJASunset', v)} />
@@ -745,7 +745,7 @@
                         border: 'none', borderLeft: `3px solid ${current ? cm.ink : 'transparent'}`,
                         cursor: 'pointer', textAlign: 'left', fontFamily: cm.body }}>
                       <span style={{ fontFamily: cm.display, fontSize: 14, width: 20, flex: '0 0 auto',
-                        color: done ? cm.sage : cm.ink50 }}>{done ? '✓' : String(i + 1).padStart(2, '0')}</span>
+                        color: done ? cm.sageInk : cm.ink50 }}>{done ? '✓' : String(i + 1).padStart(2, '0')}</span>
                       <span style={{ fontFamily: cm.display, fontSize: 18,
                         color: current ? cm.ink : cm.ink70 }}>{c.title}</span>
                       {toGo > 0 && <span style={{ marginLeft: 'auto', fontSize: 13, color: cm.clay, whiteSpace: 'nowrap' }}>{toGo} left</span>}

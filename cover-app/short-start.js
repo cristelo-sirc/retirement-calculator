@@ -65,7 +65,7 @@
         pays && pick('paymentIncludes', 'Does that include property tax and home insurance?', 'It often does. Your mortgage statement shows it as escrow.', [['yes', 'Yes, both'], ['no', 'No, I pay them myself']], { need: p.paymentIncludes === 'ask' }),
         pays && age('mortgageLastAge', 'Your age when the house is paid off', '', p.currentAge, lastAge(p), { note: 1 }),
         own && num('propertyTax', 'Property tax and home insurance a year', pays ? 'These go on after the house is paid off.' : '', { max: 60000, step: 100, note: 1, ask: 'home', hint: 'home', need: open('propertyTax') }),
-        !own && num('monthlyRent', 'Rent a month', '', { max: 20000, step: 50, ask: 'rent', need: open('monthlyRent') })
+        !own && num('monthlyRent', 'Rent a month', '', { max: 20000, step: 50, ask: 'rent', high: 'rent', need: open('monthlyRent') })
       ];
     } },
     { name: 'Health', title: 'Health costs', fields: function (p) { return [{ t: 'health', k: 'healthAsk', label: healthLabel(p), need: healthOpen(p) }]; } },
@@ -83,7 +83,7 @@
       };
       return ss(0).concat(p.hasPartner ? ss(1) : [], pension(0), p.hasPartner ? pension(1) : [], [
         pick('q:tax', 'Does your state tax retirement income?', 'No in states without an income tax, like Texas and Florida. Illinois, Pennsylvania, Mississippi and Iowa don\u2019t tax most of it either.', [['no', 'No'], ['yes', 'Yes'], ['unsure', 'Not sure']], { need: !(p.stateTaxRate > 0) && open('q:tax'), q: 1 }),
-        p.stateTaxRate > 0 && pct('stateTaxRate', 'About what share of your income will go to state tax?', 'Once you\u2019ve stopped work. A rough rate is fine: last year\u2019s state tax divided by your income, or less if your state goes easy on retirement income.', 0, 14, 0.5, { precision: 1 })]);
+        p.stateTaxRate > 0 && pct('stateTaxRate', 'About what share of your income will go to state tax?', 'Once you\u2019ve stopped work. A rough rate is fine: last year\u2019s state tax divided by your income, or less if your state goes easy on retirement income.', 0, 14, 0.5, { precision: 2 })]);
     } }];
   // The statement counts on work right up to 67. Someone who stops well before that gets a smaller check than it says.
   function early(p, i) {
@@ -347,7 +347,7 @@
     function pump() {
       if (mode === 'fast') pool.forEach(function (w) {
         if (!w.ok || w.busy || !queue.length) return;
-        w.busy = queue.shift(); w.late = win.setTimeout(fail, 60000); w.w.postMessage({ key: w.busy.key, plan: w.busy.plan, kind: w.busy.kind });
+        w.busy = queue.shift(); w.late = win.setTimeout(fail, w.busy.kind === 'left' ? 120000 : 60000); w.w.postMessage({ key: w.busy.key, plan: w.busy.plan, kind: w.busy.kind });
       });
       if (mode === 'slow' && !small && queue.length) {
         var q = small = queue.shift();
@@ -355,6 +355,7 @@
       }
     }
     return {
+      kinds: true,                                        // V20.10: understands `kind`. two-scores.jsx stays out of the way of an older copy of this file.
       setup: function (url) { src = url; },
       on: function (f) { heard.push(f); return function () { heard = heard.filter(function (g) { return g !== f; }); }; },
       peek: function (p, kind) { return done.get(key(p, kind)) || null; },
@@ -363,7 +364,8 @@
         var k = key(p, kind), r = done.get(k); if (r) { done.delete(k); done.set(k, r); return r; }
         if (mode === 'off') boot();
         var q = queue.concat(small || [], pool.map(function (w) { return w.busy; })).filter(function (x) { return x && x.key === k; })[0];
-        if (q) { if (q.who.indexOf(who) === -1) q.who.push(who); if (first && queue.indexOf(q) > 0) { queue.splice(queue.indexOf(q), 1); queue.unshift(q); } }
+        // Only a new asker moves it up: the couple's list asks again on every redraw, and used to push ahead of a detail someone had open.
+        if (q) { var had = q.who.indexOf(who) !== -1; if (!had) q.who.push(who); if (first && !had && queue.indexOf(q) > 0) { queue.splice(queue.indexOf(q), 1); queue.unshift(q); } }
         else { q = { key: k, plan: p, kind: kind, who: [who] }; if (first) queue.unshift(q); else queue.push(q); pump(); }
         return null;
       },

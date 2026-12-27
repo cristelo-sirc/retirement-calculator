@@ -1,5 +1,43 @@
 # Change log
 
+## 20.10.0 &mdash; not released
+
+A couple now sees two scores on Results: one for the two of you together, and right under it one for the one who would be left. No plan&rsquo;s first score changes. A page for one person looks and works as before.
+
+- **The second score** is the check that Results has shown since V20.3 as &ldquo;If you died at 80&rdquo;, moved up from the &ldquo;What if&rdquo; list. It has its own verdict word and color, says whose it is, and says in a sentence what that person would live on. When both cases are tested, it is the lower of the two. &ldquo;What the second score counts&rdquo; opens a page with both cases, what is assumed and what is left out.
+- **One sentence for both.** &ldquo;You can likely retire as planned without changes&rdquo; is now only said when both scores allow it. With money to leave behind, the sentence says when it is that money, not the bills, that falls short.
+- **Suggested changes show both scores** and sit right under them. The one that leaves the lower score highest comes first. A change is listed if it adds a point to either score. One that helps one score and costs the other is marked as a trade, with any verdict it would drop. One that would take the lower score down further is not offered, and isn&rsquo;t in &ldquo;All together&rdquo;. Before, a change was judged by the first score alone, so one worth 28 points to the partner left alone was never offered because it cost 2 on the other.
+- **Who waits for Social Security** (you, your partner or both) is picked by the lower score too, so this suggestion can differ from V20.9&rsquo;s.
+- **Try Changes** (on a laptop) shows the second score for what you&rsquo;re trying, and lists the same changes with both scores, one at a time and all together.
+- **Lines about the first score say so.** &ldquo;Safe to spend together&rdquo;, the &ldquo;What if&rdquo; rows, the optional details and their points, and the opening screen.
+- **A plan that stops before your partner reaches your plan-to age** says &ldquo;Together, until your partner is 79&rdquo; instead of &ldquo;if you both live long lives&rdquo;, and that the two scores cover different years.
+
+**Under the hood:** `engine.js` is unchanged. Both scores and the changes are worked out in the background, so Results freezes for less time than before. If one of the new files is missing or an older one is still held by the browser, Results shows one score and the old list.
+
+**Known limits:** the optional details are still ranked, and give their points, by the first score only, though some can matter far more to the one left (cutting back after bad years, for one). &ldquo;Safe to spend&rdquo; is the amount for the two of you. The opening screen shows only the first score. Charts and the saved file have only the first score. The second score starts the death at 80, or later for someone older; there is no way to test another age. Phones can&rsquo;t try a change and undo it yet.
+
+## 20.9.0 &mdash; 2026-12-27
+
+Nine small fixes. No plan&rsquo;s score changes, and nothing new is asked.
+
+- **Try Changes keeps what you were trying.** Looking at Results, My numbers or Charts no longer loses it. It goes when you use it, reset it, load a file or start a new plan, when the plan changes in another tab, and when the plan&rsquo;s ages or number of people change, or the sample gets its first number of yours. If the plan&rsquo;s own figure for a dial changes, that dial alone goes. It is held in memory only: closing or reloading the page loses it.
+- **A partner with no pay stops when you do.** Taking &ldquo;retire 2 years later&rdquo; used to end in &ldquo;Check this setting&rdquo;, because only your date moved. When a partner has no pay and the two dates match, both now move, on the dial, the suggested move, the card and &ldquo;All together&rdquo;. The card names both ages and Try Changes says what happened. **So the points on &ldquo;retire later&rdquo; can change for these couples** (usually by none or a few, nearly always up); they are now the points you get. Typing the age in the eight chapters still moves one date, and the note says which age to set.
+- **A yearly rent on the short path** was already questioned from $5,000 to $20,000. A larger one, which the box refuses, now says to divide it by 12, as in the chapters.
+- **$0 typed over our $0** of property tax and insurance counts as entered, and the &ldquo;Example&rdquo; tag goes. Typing and then pressing Escape doesn&rsquo;t.
+- **State tax takes two decimals** (4.95%). A rate with one decimal looks and scores as it did.
+- **The score and the sentences agree.** The score rounds down and the sentences rounded to the nearest, so a 68 could say 69%. The sentences now follow the score, and what goes unpaid is the rest of 100. &ldquo;Used up savings&rdquo; rounds the same way as what goes unpaid.
+- **The &ldquo;i&rdquo; buttons** look the same and have a 44-pixel area to tap.
+- **Small green text** is darker, for contrast. Large green text and the score&rsquo;s color stay.
+- **With browser storage blocked,** a hidden error stopped the last lines of `engine.js` from loading. Those lines belong to the old page, so nothing visible was broken.
+
+**Under the hood:** one line of `engine.js` changed (it catches that error). No math changed.
+
+**Reviewed** in two rounds by four independent reviewers (numbers and saved plans; code and data; first use and accessibility). Fixed from their findings: a plan arriving from another tab could show the old plan&rsquo;s dial as something being tried; a dropped dial could come back; the line &ldquo;What you were already trying is still on&rdquo; showed when it wasn&rsquo;t true; &ldquo;Used up savings&rdquo; could read one point under what goes unpaid; Escape counted as typing. The second round found nothing serious in those fixes; two lines it tightened were tested, not reviewed again. Not checked: a real iPhone, Safari&rsquo;s engine.
+
+**Known limits:** when &ldquo;retire later&rdquo; takes you past the age where the Rule of 55 starts to apply, the &ldquo;All together&rdquo; bar can read a few points lower than the plan you&rsquo;d get. When you have no pay and your partner does, &ldquo;retire later&rdquo; still moves only your date and can bring up the note. A comma typed as a decimal point in state tax is not understood (0,5 becomes 5). The &ldquo;i&rdquo; buttons don&rsquo;t tell a screen reader whether they are open, and Escape doesn&rsquo;t close them. Cream text on the green bars of the paycheck chart is just under the contrast line. All of these are the same in V20.8.
+
+**Tests:** 17 new checks, and one V20.2 check updated for where the draft now lives.
+
 ## 20.8.0 &mdash; 2026-12-27
 
 Four typing mistakes that could skew a score with nothing said now get a question. No plan&rsquo;s score changes, and a plan with ordinary numbers is asked nothing new.

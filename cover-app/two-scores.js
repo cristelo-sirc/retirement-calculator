@@ -22,9 +22,9 @@
     var out = [], k = function (n) { return '$' + Math.round(n / 1000) + 'k'; }, m = ME();
     var at = Math.min(80, p.retireAge + 2), yrs = at - p.retireAge;
     if (yrs > 0) {
-      var later = norm(Object.assign({}, p, m.retirePatch ? m.retirePatch(p, at) : { retireAge: at }));
+      var later = norm(Object.assign({}, p, m.retirePatch(p, at)));
       out.push({ id: 'delay', title: 'Delay retirement ' + yrs + (yrs === 1 ? ' year' : ' years'), patch: { retireAge: at }, plan: later,
-        detail: 'Retire at ' + at + ' instead of ' + p.retireAge + (later.spouseRetireAge !== p.spouseRetireAge ? '; your partner’s date moves too' : '') +
+        detail: 'Retire at ' + at + ' instead of ' + p.retireAge + (later.spouseRetireAge !== p.spouseRetireAge ? ', and your partner at ' + later.spouseRetireAge : '') +
           (later.endAge !== p.endAge ? ' (also extends the plan to age ' + m.planEndAge(later) + ')' : '') });
     }
     var cut = Math.round((p.spending || 0) * 0.9 / 1000) * 1000;
@@ -75,21 +75,23 @@
       if (!x) return;
       r.done++;
       if (x.failed) { r.lost = true; return; }
-      got.push({ id: c.id, title: c.title, detail: c.detail, patch: c.patch, plan: c.plan, both: x.both, second: x.second, low: x.low, d1: x.both.score - first.score, d2: x.second.score - r.second.score });
+      got.push({ id: c.id, title: c.title, detail: c.detail, patch: c.patch, plan: c.plan, both: x.both, second: x.second, low: x.low, least: Math.min(x.both.score, x.second.score), d1: x.both.score - first.score, d2: x.second.score - r.second.score });
     });
     if (r.done < r.of) return r;
-    r.moves = rank(got);
+    r.moves = rank(got, Math.min(first.score, r.second.score)); r.held = got.filter(gains).length > r.moves.length;
     if (opts.all && r.moves.length > 1) {
-      var together = r.moves.reduce(function (q, m) { return Object.assign(q, m.id === 'delay' && ME().retirePatch ? ME().retirePatch(p, m.patch.retireAge) : m.patch); }, Object.assign({}, p)), y = pair(api.normOf(together));
+      var together = r.moves.reduce(function (q, m) { return Object.assign(q, m.id === 'delay' ? ME().retirePatch(p, m.patch.retireAge) : m.patch); }, Object.assign({}, p)), y = pair(api.normOf(together));
       if (y && !y.failed) r.all = { both: y.both, second: y.second, d1: y.both.score - first.score, d2: y.second.score - r.second.score };
       else if (y) r.all = false;
     }
     return r;
   }
   // A change earns a place by adding a full point to either score, and the one that leaves the LOWER score highest comes first. Ranked on
-  // the first score alone, a change worth 28 points to the person left was never shown because it cost 2 on the other.
-  function rank(list) {
-    return list.filter(function (m) { return m.d1 >= 1 || m.d2 >= 1; })
+  // the first score alone, a change worth 28 points to the person left was never shown because it cost 2 on the other. One that leaves
+  // the lower score lower than `now` isn't help, whatever it adds to the other, so it isn't listed or counted in "all together".
+  function gains(m) { return m.d1 >= 1 || m.d2 >= 1; }
+  function rank(list, now) {
+    return list.filter(function (m) { return gains(m) && !(m.least < now); })
       .sort(function (a, b) { return b.low - a.low || (b.d1 + b.d2) - (a.d1 + a.d2); }).slice(0, 3);
   }
 
@@ -101,61 +103,80 @@
   var LONG = 'if you both live long lives';
   function label(c) { return c ? (youLeft(c) ? 'You alone' : 'Your partner alone') : 'One of you alone'; }
   function when(c) { return c ? (youLeft(c) ? 'if your partner died at ' : 'if you died at ') + c.age : 'if one of you died first'; }
+  function spoken(c) { return label(c) + ', ' + when(c) + ': ' + c.score + ' out of 100, ' + c.word; }
   // The one sentence that names both. It never says "on track" and stops there while the second score is still coming.
   function headline(first, second) {
     if (!second) return WORD[first.verdict] + ' together.';
     return first.verdict === second.verdict ? WORD[first.verdict] + ' either way.' : WORD[first.verdict] + ' together. ' + WORD[second.verdict] + ' for ' + who(second) + ' alone.';
   }
   // What stands in for the verdict's own sentence. "You can likely retire as planned without changes" is only said when both scores allow it.
+  // With money to leave behind, a miss can be that money and not a bill, so the sentence says which (V20.0 fixed the same for the first score).
   function blurb(first, second, own) {
     if (second === null) return 'We’re still working out the score for one of you alone.';
     if (!second || STEP[second.verdict] === 3 || STEP[second.verdict] > STEP[first.verdict]) return own;
-    var n = 100 - second.score, name = who(second).charAt(0).toUpperCase() + who(second).slice(1);
-    var short = name + ' alone would fall short in ' + (n >= 99 ? 'almost every simulation.' : 'about ' + n + ' of 100 simulations.');
-    return first.verdict === 'green' ? 'Together, your plan has strong odds. ' + short + (second.verdict === 'red' ? ' Look at the changes that help before you count on this plan.' : ' That part is worth strengthening.') : own + ' ' + short;
+    var n = 100 - second.score, many = n >= 99 ? 'almost every simulation.' : 'about ' + n + ' of 100 simulations.', to = second.goal ? ME().formatCurrency(second.goal, { compact: true }) : '';
+    var short = cap(who(second)) + ' alone would ' + (to ? 'miss a bill or the ' + to + ' you want to leave' : 'fall short') + ' in ' + many + (second.cause === 'legacy' ? ' It’s mostly the ' + to + '.' : '');
+    return first.verdict === 'green' ? 'Together, your plan has strong odds. ' + short + (second.verdict === 'red' ? ' Strengthen that before you count on this plan.' : ' That part is worth strengthening.') : own + ' ' + short;
   }
-  // Why the second score isn't the first: the income that stops and the spending that drops.
-  function why(p, c, first) {
-    var you = youLeft(c), bits = [], less = 100 - ME().SURVIVOR.spending;
-    if ((p.ssBenefit || 0) > 0 || (p.spouseSS || 0) > 0) bits.push('one Social Security check instead of two');
-    if ((you ? p.spousePension : p.pension) > 0) bits.push('half of your ' + (you ? 'partner’s ' : '') + 'pension');
-    return 'On ' + (you ? 'your' : 'their') + ' own, ' + who(c) + ' would ' + (bits.length ? 'have ' + bits.join(' and ') + ', and ' : '') + 'spend ' + less + '% less.' +
-      (first && c.score > first.score && !years(p, c) ? ' The second score is higher because one person spends less.' : '');
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function lines(list) { return list.length < 3 ? list.join(' and ') : list.slice(0, -1).join(', ') + ', and ' + list[list.length - 1]; }
+  // What half goes on of: the pension of the person who died, and any annuity or rent still coming in then (engine.js, goneShare).
+  function halved(p, c) {
+    var mate = youLeft(c), pen = (mate ? p.spousePension : p.pension) > 0;
+    var other = (mate ? p.spouseEnablePartTime && p.spousePartTimeIncome > 0 && p.spousePartTimeType === 'other' : p.enablePartTime && p.partTimeIncome > 0 && p.partTimeType === 'other') &&
+      ((mate ? p.spousePartTimeEndAge : p.partTimeEndAge) >= c.age || ME().lifelongIncome(p, mate));
+    return pen && other ? 'pension and other income' : pen ? 'pension' : other ? 'other income' : '';
+  }
+  // Why the second score isn't the first: what the one left lives on, and for how long.
+  function why(p, c, first, tested) {
+    var you = youLeft(c), half = halved(p, c), ss = (p.ssBenefit || 0) > 0 || (p.spouseSS || 0) > 0, young = ss && c.otherAge < 60;
+    if (half) half = 'half of your ' + (you ? 'partner’s ' : '') + half;
+    var bits = young ? ['get no Social Security check until 60 at the earliest'].concat(half ? ['keep ' + half] : []) : ss || half ? ['keep ' + lines([].concat(ss ? ['the bigger Social Security check'] : [], half ? [half] : []))] : [];
+    return cap(who(c)) + ', then ' + c.otherAge + ', would ' + lines(bits.concat(['spend ' + (100 - ME().SURVIVOR.spending) + '% less', 'need the money to last to age ' + p.endAge])) + '.' +
+      (tested ? ' This is the harder of the two cases.' : '') +
+      (first && c.score > first.score && !years(p, c) ? ' It’s higher only because one person’s costs are lower.' : '');
   }
   // A plan that stops at your own plan-to age, whatever your partner's, covers other years than the second score does.
   function years(p, c) {
     var d = c.endAge - ME().planEndAge(p), y = Math.abs(d) + (Math.abs(d) === 1 ? ' year' : ' years');
-    return !d ? '' : 'The two scores don’t cover the same years, so don’t compare them. The first ' + (d > 0 ? 'stops ' + y + ' sooner, when your partner is ' + (p.endAge - d) + '.' : 'covers ' + y + ' more.');
+    return !d ? '' : d > 0 ? 'The first score stops when your partner is ' + (p.endAge - d) + '. This one goes on until they’re ' + p.endAge + ', so it has ' + y + ' more to cover.' : 'The first score covers ' + y + ' more than this one.';
+  }
+  // Under the big score: how long the two of you are in it.
+  function span(p) {
+    var at = p.spouseAge + ME().planEndAge(p) - p.currentAge;
+    return at < p.endAge ? 'until your partner is ' + at : LONG;
   }
   // The heading and first line of the list. kind 'none' = no list.
   function movesTitle(r) {
     var base = Math.min(r.first.exact, r.second.exact), n = r.moves.length, fix = r.moves.filter(function (m) { return m.low >= 90; }).length;
-    if (base >= 95) return { none: true, title: 'Nothing to fix', lead: 'Both scores are near the top already' + (n ? '. The changes we test would add ' + pts(Math.max.apply(null, r.moves.map(function (m) { return Math.max(m.d1, m.d2); }))) + ' at most.' : ', and no change we test adds a point.') };
-    if (!n) return base >= 90 ? { none: true, title: 'Nothing to fix', lead: 'Both scores are on track, and no change we test adds a point.' }
-      : { none: true, title: 'No single change is enough', lead: 'No change we test adds a point to either score. Start with the largest numbers: when you retire, what you spend, and what you’ve saved.' };
+    if (base >= 95) return { none: true, title: 'Nothing to fix', lead: 'Both scores are near the top already' + (n ? '. The changes we test would add ' + pts(Math.max.apply(null, r.moves.map(function (m) { return Math.max(m.d1, m.d2); }))) + ' at most.' : r.held ? '. No change we test is worth making.' : ', and no change we test adds a point.') };
+    if (!n) return base >= 90 ? { none: true, title: 'Nothing to fix', lead: 'Both scores are on track, and no change we test ' + (r.held ? 'helps one without taking the other lower.' : 'adds a point.') }
+      : { none: true, title: 'No single change is enough', lead: (r.held ? 'Every change we test would take your lower score down further.' : 'No change we test adds a point to either score.') + ' Start with the largest numbers: when you retire, what you spend, and what you’ve saved.' };
     if (base >= 90) return { title: 'Both are on track already', lead: 'You don’t need these. They would only add a little.' };
     return { title: !fix ? 'What would help most' : n === 1 ? 'One change gets both on track' : fix === n ? 'Any one of these gets both on track' : fix === 1 ? 'The first one gets both on track' : 'Either of the first two gets both on track',
-      lead: (n > 1 ? 'The one that helps your lower score most comes first.' : '') + (fix ? '' : (n > 1 ? ' ' : '') + 'No single change gets both on track, so it may take two together.') };
+      lead: (n > 1 && r.moves[0].least > Math.min(r.first.score, r.second.score) ? 'The one that helps your lower score most comes first.' : '') + (fix ? '' : ' No single change gets both on track. You’d likely need more than one, and maybe bigger steps than these.') };
   }
-  // A change that helps one score and costs the other says so in words.
-  function trade(m) {
-    return m.d1 < 0 && m.d2 > 0 ? 'A trade: it takes ' + pts(m.d1) + ' off the first score and adds ' + m.d2 + ' to the second.'
-      : m.d2 < 0 && m.d1 > 0 ? 'A trade: it adds ' + pts(m.d1) + ' to the first score and takes ' + m.d2 * -1 + ' off the second.' : '';
+  // A change that helps one score and costs the other says so in words, and says when the one it costs drops to a lower verdict.
+  function trade(m, r) {
+    var name = m.second && youLeft(m.second) ? 'you alone' : 'your partner alone', same = r && m.second && m.second.who === r.second.who;
+    var drop = function (label, was, now) { return STEP[now.verdict] < STEP[was.verdict] ? ' ' + label + ' would go from ' + was.word + ' to ' + now.word + '.' : ''; };
+    return m.d1 < 0 && m.d2 > 0 ? 'A trade: ' + pts(m.d1) + ' less together, ' + m.d2 + ' more for ' + name + '.' + (r ? drop('Together', r.first, m.both) : '')
+      : m.d2 < 0 && m.d1 > 0 ? 'A trade: ' + pts(m.d1) + ' more together, ' + -m.d2 + ' less for ' + name + '.' + (same ? drop(cap(name), r.second, m.second) : '') : '';
   }
   // The harder case can change hands: then the second number is about the other person.
   function turned(m, now) { return m.second.who === now.who ? '' : 'After this, the harder case is ' + who(m.second) + ' alone, so that’s the ' + m.second.score + '.'; }
   // What the second score counts, for its own page.
   function about(p, r) {
-    var c = r.second, you = youLeft(c), S = ME().SURVIVOR, other = r.cases.some(function (x) { return x.who !== c.who; }), pension = p.pension > 0 || p.spousePension > 0;
+    var c = r.second, you = youLeft(c), S = ME().SURVIVOR, other = r.cases.some(function (x) { return x.who !== c.who; }), half = r.cases.map(function (x) { return halved(p, x); }).filter(Boolean), pension = half.length > 0, young = r.cases.some(function (x) { return x.otherAge < 60; });
     var last = you ? p.currentAge : p.spouseAge, gone = S.age; while (gone <= last + 1) gone += 5;      // the age the other case would have been checked at
     var then = (you ? p.spouseAge - p.currentAge : p.currentAge - p.spouseAge) + gone;
     return {
       cases: r.cases.map(function (x) { return { title: (x.who === 'user' ? 'If you died at ' : 'If your partner died at ') + x.age, body: (x.who === 'user' ? 'Your partner' : 'You') + ' would be ' + x.otherAge + ', carrying on alone', score: x.score, word: x.word, verdict: x.verdict }; }),
-      pick: other ? 'Results shows the lower of the two.' : 'Compass tests only this one. By the time ' + (you ? 'you' : 'your partner') + ' reached ' + gone + ', ' + (you ? 'your partner' : 'you') + ' would be ' + then + ', and you’re planning to age ' + p.endAge + '.',
-      facts: [['Social Security', 'The one left keeps the bigger of the two checks. The other one stops.']]
-        .concat(pension ? [['Pension', 'If the one who died had a pension, half of it goes on. Yours could be all or nothing, depending on what you choose when it starts.']] : [])
+      pick: other ? 'Results shows the lower of the two.' : 'We test only this one. We don’t test ' + (you ? 'you' : 'your partner') + ' dying first, because ' + (you ? 'your partner' : 'you') + ' would be ' + then + ' by the time ' + (you ? 'you' : 'they') + ' reached ' + gone + ', and this plan runs to age ' + p.endAge + '.',
+      facts: [['Social Security', 'The one left keeps the bigger of the two checks. The other one stops.' + (young ? ' Before 60, there’s no check at all.' : '')]]
+        .concat(pension ? [[/other/.test(half.join()) ? /pension/.test(half.join()) ? 'Pension and other income' : 'Other income' : 'Pension', 'Half of what the one who died was getting goes on. The real share could be all or nothing, depending on what was chosen when it started.']] : [])
         .concat([['Spending', 'Everyday spending drops ' + (100 - S.spending) + '%. House costs stay the same.'], ['Health and taxes', 'Counted for one person instead of two.'],
-          ['How long', 'The money has to last until ' + (you ? 'you’re ' : 'your partner is ') + p.endAge + '.']]),
+          ['How long', 'The money has to last until ' + (you ? 'you’re ' : 'your partner is ') + p.endAge + '.']]).concat(c.goal ? [['Money to leave', 'Ending with less than ' + ME().formatCurrency(c.goal, { compact: true }) + ' counts as falling short, as it does in the first score.']] : []),
       out: 'Life insurance, selling the house, and a nursing home. Life insurance would make the real picture better than this score.' };
   }
 
@@ -163,6 +184,6 @@
   function once(f) { var k = null, v = null; return function (p) { if (p !== k) { v = f(p); k = p; } return v; }; }
   function memo(f, n) { var m = new Map(); return function (p) { var v = m.get(p); if (!v) { v = f(p); m.set(p, v); if (m.size > n) m.delete(m.keys().next().value); } return v; }; }
   var api = { engine: null, applies: applies, harder: harder, changes: changes, changesOf: once(changes), quickOf: memo(function (p) { return Object.assign({}, p, { numPaths: Math.min(p.numPaths || QUICK, QUICK) }); }, 40), normOf: norm, rank: rank, read: read,
-    LONG: LONG, label: label, when: when, who: who, headline: headline, blurb: blurb, why: why, years: years, movesTitle: movesTitle, trade: trade, turned: turned, about: about, pts: pts };
+    LONG: LONG, span: span, spoken: spoken, halved: halved, label: label, when: when, who: who, headline: headline, blurb: blurb, why: why, years: years, movesTitle: movesTitle, trade: trade, turned: turned, about: about, pts: pts };
   return api;
 });
