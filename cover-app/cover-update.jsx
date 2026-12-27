@@ -41,8 +41,8 @@ const CVU_FIELDS = {
   spousePreTax:  { label: 'Spouse pre-tax', kind: 'money' },
   spouseRoth:    { label: 'Spouse Roth', kind: 'money' },
   taxable:       { label: 'Taxable — brokerage, savings', kind: 'money' },
-  salary:        { label: 'Your salary', kind: 'money' },
-  spouseSalary:  { label: 'Your spouse’s salary', kind: 'money' },
+  salary:        { label: 'Your salary, per year', kind: 'money' },
+  spouseSalary:  { label: 'Your spouse’s salary, per year', kind: 'money' },
   ssBenefit:     { label: 'Your benefit at 67, per year', kind: 'money' },
   spouseSS:      { label: 'Your spouse’s benefit at 67, per year', kind: 'money' },
   pension:       { label: 'Your pension, per year', kind: 'money' },
@@ -92,7 +92,7 @@ const CVU_STEPS = {
 // ---------------------------------------------------------------------------
 // One field. Pre-filled, grey until touched, select-all on focus.
 // ---------------------------------------------------------------------------
-function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
+function CvuField({ name, raw, check, onChange, onBlur, isMobile, params }) {
   const meta = CVU_FIELDS[name];
   const money = meta.kind === 'money';
   const status = check ? check.status : 'unchanged';
@@ -140,7 +140,12 @@ function CvuField({ name, raw, check, onChange, onBlur, isMobile }) {
         <window.BoxAsk ask={window.cvAskMonthlySS({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
       )}
       {(name === 'pension' || name === 'spousePension') && status === 'changed' && !inBox && (
-        <window.BoxAsk ask={window.cvAskMonthlyPension({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
+        <React.Fragment><window.BoxAsk ask={window.cvAskMonthlyPension(params, name, (v) => onChange(name, String(v)))} />
+          <window.BoxHint text={window.PlanRefresh.pensionHint(check.value, params, name)} /></React.Fragment>
+      )}
+      {/* V20.8: and a month's pay */}
+      {(name === 'salary' || name === 'spouseSalary') && status === 'changed' && !inBox && (
+        <window.BoxAsk ask={window.cvAskMonthlyPay({ [name]: check.value }, name, (v) => onChange(name, String(v)))} />
       )}
     </div>
   );
@@ -175,6 +180,10 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
     return o;
   });
   const [touched, setTouched] = React.useState({});
+  // V20.8: "that's right" waits here until the update is saved. Kept at once, it outlived "Leave without updating" and hid a question about the old number.
+  const [said, setSaid] = React.useState({});
+  // Only a box they changed asks anything here, so what it holds is theirs, even where the stored plan still has our example.
+  const answers = plan && { ...plan, isSample: false, isExample: () => false, kept: { ...plan.kept, ...said }, keep: (k, v) => setSaid(s => ({ ...s, [k]: v })) };
   const [idx, setIdx] = React.useState(0);          // 0..steps.length-1, then life, then done
   const [phase, setPhase] = React.useState('steps'); // 'steps' | 'life' | 'done'
   const [afterScore, setAfterScore] = React.useState(null);
@@ -195,6 +204,9 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
     setRaw(r => ({ ...r, [name]: String(startParams[name] != null ? startParams[name] : '') }));
     setTouched(t => { const n = { ...t }; delete n[name]; return n; });
   };
+  // V20.8: the plan with what has been typed so far, for a question about one box that depends on the others.
+  const now = { ...params };
+  Object.keys(touched).forEach(f => { const c = checkOf(f); if (c.status === 'changed') now[f] = c.value; });
   const stepInvalid = (st) => st.fields.some(f => checkOf(f).status === 'invalid');
 
   // Collect only the boxes the user typed in, hand them to the tested writer, then keep
@@ -217,6 +229,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
     const norm = ME.normalizeParams(withWages);
     const typed = res.changed.concat(['priorYearWages', 'spousePriorYearWages']);
     setParams(withWages);
+    if (plan && plan.keep) Object.keys(said).forEach(k => { if (PR.isKept({ [k]: said[k] }, k, withWages[k])) plan.keep(k, said[k]); });
     setApplied({ ...res, adjusted: PR.adjustedFields(startParams, norm.params, norm.notes, typed) });
     return withWages;
   };
@@ -299,10 +312,10 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
     const right = (
       <div>
         <div style={{ borderTop: `1px solid ${cvu.ink}` }}>
-          {step.fields.map(f => (
+          <window.CvPlan.Provider value={answers}>{step.fields.map(f => (
             <CvuField key={f} name={f} raw={raw[f]} check={checkOf(f)}
-              onChange={onChange} onBlur={onBlur} isMobile={isMobile} />
-          ))}
+              onChange={onChange} onBlur={onBlur} isMobile={isMobile} params={now} />
+          ))}</window.CvPlan.Provider>
         </div>
         <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
           {idx > 0 && <button style={btn(false)} onClick={() => setIdx(idx - 1)}>Back</button>}

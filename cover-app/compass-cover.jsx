@@ -385,17 +385,17 @@ window.CoverRetireNote = CoverRetireNote;
 // V19.22 (F9): linked settings that contradict each other (PlanRefresh.findConflicts), shown
 // on Results on both layouts. Same text as the inline note under the box in Input Data.
 // Disclosure only: the score is computed from the settings as entered.
-function cvConflictNote(params, kept) {
-  var PR = window.PlanRefresh, list = PR ? (PR.openConflicts || PR.findConflicts)(params, kept) : [];   // the second one: an old plan-refresh.js during a release
+function cvConflictNote(params, kept, plan) {
+  var PR = window.PlanRefresh, list = PR ? (PR.openConflicts || PR.findConflicts)(params, kept, plan) : [];   // the second one: an old plan-refresh.js during a release
   if (!list.length) return null;
   return { health: list.some(function (c) { return c.id === 'healthOld'; }), kicker: list.length > 1 ? 'Check these settings' : 'Check this setting',
     items: list.map(function (c) { return c.text; }),
-    footer: 'The score uses these settings as entered. Fix them in My numbers to clear this note.' };
+    footer: 'The score uses these settings as entered. Fix or confirm them in My numbers to clear this note.' };
 }
 window.cvConflictNote = cvConflictNote;
 
 function CoverConflictNote({ params, compact, onFill }) {
-  var plan = React.useContext(window.CvPlan), n = cvConflictNote(params, plan && plan.kept);
+  var plan = React.useContext(window.CvPlan), n = cvConflictNote(params, plan && plan.kept, plan);
   if (!n) return null;
   if (plan && plan.view === 'short' && window.ShortStart) n.items = n.items.map(window.ShortStart.relabel);   // V20.7: the box names of the view they'll open
   var body = { fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.55, color: cvStyles.ink };
@@ -1117,7 +1117,7 @@ window.CompassIO = {
     try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.7',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.8',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
@@ -1662,7 +1662,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.7</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.8</div>
         </div>
       </section>
     </div>
@@ -1981,7 +1981,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.7" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
+    <CoverChrome active="rework" tag="V20.8" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -2106,7 +2106,7 @@ function CoverCharts(props) {
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   return (
-    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.7" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
+    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.8" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
         {!dirty && (
@@ -2337,7 +2337,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.7</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.8</div>
       </div>
     );
   }
@@ -2365,7 +2365,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.7</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.8</div>
       </div>
     );
   }
@@ -2471,7 +2471,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.7</span>
+        <span style={{ ...cvKicker }}>V20.8</span>
       </div>
     </div>
   );

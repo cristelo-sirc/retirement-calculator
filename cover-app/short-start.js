@@ -61,10 +61,10 @@
       return [
         num('spending', 'Everyday spending a year', 'Food, utilities, cars, travel, fun. Leave out your home and health costs, because those come next.', { min: 500, max: 250000, step: 1000, ask: 'spending', need: open('spending') }),
         pick('housingType', 'Your home', '', [['own', we + 'own it'], ['rent', we + 'rent']]),
-        own && num('mortgagePayment', 'House payment a month', 'The whole amount you pay. $0 if it\u2019s paid off.', { max: 20000, step: 50, note: 1, need: open('mortgagePayment') }),
+        own && num('mortgagePayment', 'House payment a month', 'The whole amount you pay. $0 if it\u2019s paid off.', { max: 20000, step: 50, ask: 'payment', high: 'year', need: open('mortgagePayment') }),
         pays && pick('paymentIncludes', 'Does that include property tax and home insurance?', 'It often does. Your mortgage statement shows it as escrow.', [['yes', 'Yes, both'], ['no', 'No, I pay them myself']], { need: p.paymentIncludes === 'ask' }),
         pays && age('mortgageLastAge', 'Your age when the house is paid off', '', p.currentAge, lastAge(p), { note: 1 }),
-        own && num('propertyTax', 'Property tax and home insurance a year', pays ? 'These go on after the house is paid off.' : '', { max: 60000, step: 100, note: 1, hint: 'home', need: open('propertyTax') }),
+        own && num('propertyTax', 'Property tax and home insurance a year', pays ? 'These go on after the house is paid off.' : '', { max: 60000, step: 100, note: 1, ask: 'home', hint: 'home', need: open('propertyTax') }),
         !own && num('monthlyRent', 'Rent a month', '', { max: 20000, step: 50, ask: 'rent', need: open('monthlyRent') })
       ];
     } },
@@ -307,7 +307,8 @@
   // The count of questions a person meets, for the opening screen's promise (tested). Recaps and headings aren't questions.
   function count(p, open) { var n = 0; STEPS.forEach(function (s, i) { fields(i, p, open).forEach(function (f) { n += f.t === 'part' ? 0 : f.t === 'health' ? (p.hasPartner ? 2 : 1) : 1; }); }); return n; }
   // Notes written for the eight chapters name their boxes. The short path words two of those boxes differently.
-  function relabel(text) { return text && text.replace(/\u201cPartner retires at\u201d/g, '\u201cThe age they\u2019ll stop working\u201d').replace(/\u201cYou retire at\u201d/g, '\u201cThe age you\u2019ll stop working\u201d'); }
+  function relabel(text) { return text && text.replace(/\u201cPartner retires at\u201d/g, '\u201cThe age they\u2019ll stop working\u201d').replace(/\u201cYou retire at\u201d/g, '\u201cThe age you\u2019ll stop working\u201d')
+    .replace(/in \u201c(Salary & contributions|Your home|Spending|Guaranteed income)\u201d/g, function (m, c) { return 'in \u201c' + STEPS[c === 'Salary & contributions' ? 1 : c === 'Guaranteed income' ? 4 : 2].title + '\u201d'; }); }   // V20.8
   var CHAPTER_OF = [0, 1, 3, 3, 4], STEP_OF = [0, 1, 1, 2, 4, 2, 0, 0];   // switching between the two views keeps your place
 
   // ---- scores in the background --------------------------------------------------------

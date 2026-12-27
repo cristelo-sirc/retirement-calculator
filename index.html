@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Compass &middot; The Retirement Issue &middot; V20.7</title>
+  <title>Compass &middot; The Retirement Issue &middot; V20.8</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -46,25 +46,25 @@
   </script>
 
   <!-- Real engine adapter: defines window.MockEngine and loads engine.js (math) after DOMContentLoaded -->
-  <script src="cover-app/real-engine.js?v=20.7"></script>
+  <script src="cover-app/real-engine.js?v=20.8"></script>
 </head>
 <body>
   <div id="root"></div>
 
   <!-- The mockup design components (the exact handoff UI) -->
-  <script src="cover-app/numeric-entry.js?v=20.7"></script>
+  <script src="cover-app/numeric-entry.js?v=20.8"></script>
   <!-- V19.19: pure staleness/field-write-back helpers (window.PlanRefresh). Plain JS, not
        Babel, so the node test suite can require() the same file the browser runs. -->
-  <script src="cover-app/plan-refresh.js?v=20.7"></script>
+  <script src="cover-app/plan-refresh.js?v=20.8"></script>
   <!-- V20.7: the short first path: its questions, the details offered after the score, and scoring in the background -->
-  <script src="cover-app/short-start.js?v=20.7"></script>
-  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.7"></script>
-  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.7"></script>
-  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.7"></script>
-  <script type="text/babel" src="cover-app/short-start.jsx?v=20.7"></script>
-  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.7"></script>
-  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.7"></script>
-  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.7"></script>
+  <script src="cover-app/short-start.js?v=20.8"></script>
+  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.8"></script>
+  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.8"></script>
+  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.8"></script>
+  <script type="text/babel" src="cover-app/short-start.jsx?v=20.8"></script>
+  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.8"></script>
+  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.8"></script>
+  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.8"></script>
 
   <!-- App shell: one shared params state across all screens; nav switches screens -->
   <script type="text/babel">
@@ -151,6 +151,8 @@
       const [touched, setTouched] = useState(touchedRef.current);
       const [kept, setKept] = useState(() => { try { return window.PlanRefresh.readKept(localStorage.getItem(KEPT_KEY)); } catch (e) { return {}; } });
       const keptRef = React.useRef(kept); keptRef.current = kept;     // V20.5: for the setParams boundary
+      const keptText = () => { try { return localStorage.getItem(KEPT_KEY); } catch (e) { return null; } };
+      const lastKept = React.useRef(keptText());               // V20.8: as this tab last saved or read it (see sync)
       const markText = () => { try { return localStorage.getItem(TOUCHED_KEY); } catch (e) { return null; } };
       const lastMarks = React.useRef(markText());               // V20.7: the list as this tab last saved or read it (see sync)
       const storeTouched = (list) => { touchedRef.current = list; setTouched(list); storeOrDrop(TOUCHED_KEY, list); lastMarks.current = markText(); };
@@ -205,10 +207,10 @@
             io._justLoaded = false; rec = null; clearWizardPosition();
             setView(window.PlanRefresh.isShort(io._pendingTouched) ? 'short' : 'all');      // V20.7
             storeTouched(io._pendingTouched || null); storeChanged(io._pendingChanged || []); io._pendingChanged = io._pendingTouched = null;   // V20.3
-            keptRef.current = {}; setKept({}); storeOrDrop(KEPT_KEY, null);       // V20.5: as for a new plan, below
+            keptRef.current = {}; setKept({}); storeOrDrop(KEPT_KEY, null); lastKept.current = keptText();       // V20.5: as for a new plan, below
           } else if (startingNew.current) {
             startingNew.current = false; storeTouched(['short']); setView('short'); storeChanged([]);
-            keptRef.current = {}; setKept({}); storeOrDrop(KEPT_KEY, null);       // V20.5: "$8,000 is right for us" was said about the old plan
+            keptRef.current = {}; setKept({}); storeOrDrop(KEPT_KEY, null); lastKept.current = keptText();       // V20.5: "$8,000 is right for us" was said about the old plan
           }
           else if (back) { if (back.marks !== touchedRef.current) storeTouched(back.marks); }
           else {
@@ -297,6 +299,8 @@
       useEffect(() => {
         const sync = () => {
           try {
+            // V20.8: "that's right", said in another tab, counts here too.
+            if (keptText() !== lastKept.current) { lastKept.current = keptText(); keptRef.current = window.PlanRefresh.readKept(lastKept.current); setKept(keptRef.current); }
             const text = localStorage.getItem(SAVE_KEY);
             // V20.7: "No pension" changes no setting, only the list of what's answered, so that is picked up on its own.
             if (text && text === lastText.current && markText() !== lastMarks.current) {
@@ -322,7 +326,7 @@
             setParamsRaw(theirs);
           } catch (e) {}
         };
-        const onStorage = (e) => { if (e.key === SAVE_KEY || e.key === TOUCHED_KEY) sync(); };
+        const onStorage = (e) => { if (e.key === SAVE_KEY || e.key === TOUCHED_KEY || e.key === KEPT_KEY) sync(); };
         const onShow = () => { if (document.visibilityState !== 'hidden') sync(); };
         window.addEventListener('storage', onStorage);
         window.addEventListener('focus', onShow);
@@ -423,7 +427,7 @@
         mark: (add, drop) => { if (touchedRef.current) storeTouched(touchedRef.current.filter(k => !drop.includes(k)).concat(add.filter(k => !touchedRef.current.includes(k)))); },
         begin: () => { if (!own && !touchedRef.current) storeTouched(['short']); },
         short: window.PlanRefresh.isShort(touched), view, setView,
-        kept, keep: (k, v) => { const next = { ...kept, [k]: v }; setKept(next); storeOrDrop(KEPT_KEY, next); },
+        kept, keep: (k, v) => { const next = { ...keptRef.current, [k]: v }; keptRef.current = next; setKept(next); storeOrDrop(KEPT_KEY, next); lastKept.current = keptText(); if (examples.some(x => x.key === k)) plan.confirm(k); },   // V20.8: "it's $0" about our example makes it theirs
         confirm: (k) => { if (touchedRef.current) storeTouched(touchedRef.current.concat([k, window.PlanRefresh.questionOf(k)].filter(Boolean))); },
         // The list is kept, not dropped: a partner added later still starts out as an example.
         // V20.7: "They're right for me" is about the numbers. A question nobody has answered is not one of them.

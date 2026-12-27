@@ -5,11 +5,13 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.7 &mdash; released 2026-12-27 (Cris: "Ship it")
-**Resume point (2026-12-27):** V20.7 is live: new plans open five short steps, then a score, then optional details ranked by points; saved plans keep the eight chapters and can
-switch (mockup: https://claude.ai/artifact/MdXMUbSor3fED3CtF71uUJ). No saved plan's score changed. Three rounds of independent review; the last few small fixes came after the final
-round and were tested but not reviewed again. Rollback = V20.6 (main `234d952`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
-Next, none of it approved: the "Known limits" line in CHANGELOG 20.7.0 and the "Still open" line in 20.6.0. Never merge `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Current Version:** 20.8 &mdash; released 2026-12-27 (Cris: "Ship it")
+**Resume point (2026-12-27):** V20.8 is live: four typing mistakes that could skew a score with nothing said now get a question (see the V20.8 contract). No score changed. Independent
+reviews in three rounds; the last small fix came after them and was tested but not reviewed again. Rollback = V20.7 (main `4c887a2`). Not checked: Cris's own iPhone, Safari's engine, his own plan.
+Next, none of it approved: the short path doesn't question a yearly rent in the monthly box (the chapters do), and the "Known limits" lines in CHANGELOG 20.8.0 and 20.7.0. Never merge
+`v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-27):** V20.7, the shorter start: new plans open five short steps, then a score, then optional details ranked by points; saved plans keep the eight chapters and can
+switch (mockup: https://claude.ai/artifact/MdXMUbSor3fED3CtF71uUJ). No saved plan's score changed. Rollback = V20.6 (main `234d952`).
 **Released before that (2026-12-26):** V20.6, four small fixes (state tax line on Results, a yearly rent in the monthly box, where "Change these" lands, "Use this as my plan"). No score changed. Rollback = V20.5 (main `51f1735`).
 **And before that (2026-12-26):** V20.5 holds a health cost per person from the plan that covers them, before and from 65, built from the mockup
 Cris approved (https://claude.ai/artifact/LwSL19TbimR8bWQL7dBcKN). Six independent reviews in three rounds; the last few small fixes came after the
@@ -438,6 +440,18 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **A detail is a patch**, laid over the plan as it is when it's stored (another tab can change it meanwhile). `opening` / `change` / `trying` / `patchOf` in that order.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
+
+### V20.8 contract (2026-12-27)
+- **Four questions, never math.** `zeroHomeCostNote`, `yearlyPaymentNote`, `monthlyYearNote` (pay, from `PAY_MONTHLY_MIN`) and `monthlyPensionNote(value, p, key)` in `plan-refresh.js` are the only rules; the boxes, the panel above Next, Results
+  and Update my numbers all read them. A box shows a question through `ask` (`cvAsk...`), so `conflictNote` skips anything with `keep`.
+- **`homeCostNone` lives in `openConflicts(p, kept, plan)`, not `findConflicts`.** The sample and every new plan start at $0, so only the marks beside the plan (`isSample`, `isExample`) tell our $0 from theirs. Pass `plan`, or it is never raised.
+- **An ask with `type: true` has no amount to offer:** its button puts the cursor in the box. `right` is the wording of its other button. `plan.keep` on a box that still holds our example also makes it theirs.
+- **A pension above $5,500 needs a sign** (`careerPension`), because about 3 in 10 real pensions are $5,500 to $16,666 a year (SSA table 6.A1). Don't raise the plain limit. A caller that passes only the amount gets the old $200 to $5,500 range.
+- **No question about a number that is still our example** (`isExample`), in the box, at Next or on Results. "Yes" to a pension puts in $12,000, which looks monthly by the new range. The $0 home cost is the one exception, at Next only.
+- **Update my numbers keeps its answers in `said` until `commit()`.**
+- **Every "Yes" goes through `cvUseAmount`,** which also keeps the new amount. Without it $1,200 a month became $14,400, was questioned again, and a second Yes stored $172,800. A new ask needs `fixed` as well as `apply`.
+- **`later(f)` in `short-start.jsx`:** once a plan has been on Results, the new questions don't hold Next. `BOX_CHAPTER` names the page in Results notes; `relabel` turns it into the short path's.
+- `KEPT_NEARBY`: a "that's right" on rent, house payment, pay or a pension over $5,500 covers a quarter either way. The other boxes ask again when the amount changes.
 
 ### Yearly figures refresh (V20.1; repeat every fall)
 
