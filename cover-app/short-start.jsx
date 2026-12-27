@@ -67,7 +67,8 @@
     if (!g) return null;
     const typed = other || (v !== null && !S.LEFT.some(o => o[0] === v)), amount = money(params[mate ? 'spousePension' : 'pension']), pen = /pension/.test(g.what), both = / and /.test(g.what), started = pen && (mate ? params.spouseAge >= params.spousePensionStartAge : params.currentAge >= params.pensionStartAge);
     const on = (o) => (typed ? o === 'other' : o === v), tap = (o) => { setOther(o === 'other'); if (o !== 'other') onChange(o); };      // "Another share" isn't an answer until a number is typed
-    const sum = started ? `The ${amount} above should be what ${mate ? 'their' : 'your'} pension pays now, before tax.` : `The ${amount} above should be what\u2019s paid with this choice, before tax. That\u2019s less than the full pension: often 5% to 10% less if half goes on, and 10% or more if all of it does.`;
+    const less = 'less than the full pension: often 5% to 10% less if half goes on, and 10% or more if all of it does. With the full amount, both scores look too good.';
+    const sum = started ? `The ${amount} above should be what ${mate ? 'their' : 'your'} pension pays now, before tax.` : v === null ? `Still choosing? Try each answer, and change the ${amount} above to what that choice pays. It\u2019s ${less}` : `The ${amount} above should be what\u2019s paid with this choice, before tax. That\u2019s ${less}`;
     const note = { ...soft, marginTop: 8 };
     return (
       <div data-ex={k} style={{ padding: '0 0 26px', ...(wide ? { gridColumn: '1 / -1', maxWidth: 600 } : null) }}>
@@ -78,9 +79,9 @@
             style={{ ...plainBtn, minHeight: 48, padding: '6px 4px', fontSize: 15, fontWeight: 600, lineHeight: 1.2, textAlign: 'center', border: `1px solid ${cs.ink}`, background: on(o[0]) ? cs.ink : 'transparent', color: on(o[0]) ? cs.paper : cs.ink }}>{o[1]}</button>)}</div>
         </div>
         {typed && <div style={{ marginTop: 16, marginBottom: -20 }}><NumBox f={{ label: 'The share of ' + (mate ? 'your partner\u2019s ' : 'your ') + (both ? 'pension and annuity or rent' : pen ? 'pension' : 'annuity or rent') + ' that goes on', help: v === null ? 'Type the share from ' + (pen ? 'the pension papers' : 'the contract') + '. We count half until you do.' : '', f: 'share', min: 0, max: 100, step: 5, precision: 2 }} value={v === null ? '' : v} onChange={x => { setOther(true); onChange(x); }} /></div>}
-        {v === null && !typed && <div role="note" style={note}>We count half until you know.{pen && !started ? ' Still choosing? Try each answer here, and change the amount above to match it.' : ''}</div>}
+        {v === null && !typed && <div role="note" style={note}>We count half until you know.</div>}
         {/* The amount and the choice go together. Said for every answer that lets some go on, because that's when a full pension typed above makes both scores too good. */}
-        {pen && v !== 0 && (v !== null || !typed) && <div role="note" style={{ ...note, borderLeft: `2px solid ${cs.clay}`, paddingLeft: 10, color: cs.ink }}>{sum}{started ? '' : ' With the full amount, both scores look too good.'}</div>}
+        {pen && v !== 0 && (v !== null || (!typed && !started)) && <div role="note" style={{ ...note, borderLeft: `2px solid ${cs.clay}`, paddingLeft: 10, color: cs.ink }}>{sum}</div>}
         {pen && <Fold title="Which one fits my pension?">{S.LEFT_HELP.map(h => <p key={h[0]} style={{ ...soft, margin: '0 0 8px' }}><strong style={{ color: cs.ink, fontWeight: 600 }}>{h[0]}:</strong> {h[1]}</p>)}</Fold>}
       </div>
     );
