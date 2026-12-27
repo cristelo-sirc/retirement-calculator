@@ -1,6 +1,6 @@
 # Change log
 
-## 20.8.0 &mdash; not released yet
+## 20.8.0 &mdash; 2026-12-27
 
 Four typing mistakes that could skew a score with nothing said now get a question. No plan&rsquo;s score changes, and a plan with ordinary numbers is asked nothing new.
 
