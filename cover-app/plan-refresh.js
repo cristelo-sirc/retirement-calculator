@@ -108,7 +108,10 @@
     if (left && raw.pensionLeft === undefined && raw.spousePensionLeft === undefined) {
       try {
         var s = JSON.parse(left);
-        if (s && LEFT_SAME.every(function (k) { return raw[k] === s[k]; })) raw = Object.assign({}, raw, { pensionLeft: s.pensionLeft, spousePensionLeft: s.spousePensionLeft });
+        // Each person's answer on its own, so a change to one pension in an old tab doesn't cost the other one its answer.
+        if (s) Object.keys(LEFT_SAME).forEach(function (a) {
+          if (typeof s[a] === 'number' && LEFT_WHO.concat(LEFT_SAME[a]).every(function (k) { return raw[k] === s[k]; })) { raw = Object.assign({}, raw); raw[a] = s[a]; }
+        });
       } catch (e) {}
     }
     if (askAgain && raw.paymentIncludes === undefined) raw.paymentIncludes = 'ask';
@@ -117,10 +120,12 @@
   }
 
   // The settings that tell this plan, and the income the answers are about, from another one.
-  var LEFT_SAME = ['hasPartner', 'currentAge', 'spouseAge', 'pension', 'spousePension', 'enablePartTime', 'partTimeIncome', 'partTimeType', 'spouseEnablePartTime', 'spousePartTimeIncome', 'spousePartTimeType'];
+  var LEFT_WHO = ['hasPartner', 'currentAge', 'spouseAge'], LEFT_SAME = {
+    pensionLeft: ['pension', 'enablePartTime', 'partTimeIncome', 'partTimeType', 'partTimeStartAge', 'partTimeEndAge'],
+    spousePensionLeft: ['spousePension', 'spouseEnablePartTime', 'spousePartTimeIncome', 'spousePartTimeType', 'spousePartTimeStartAge', 'spousePartTimeEndAge'] };
   function leftAnswers(p) {
     if (typeof p.pensionLeft !== 'number' && typeof p.spousePensionLeft !== 'number') return null;
-    var out = {}; LEFT_SAME.concat('pensionLeft', 'spousePensionLeft').forEach(function (k) { out[k] = p[k]; }); return out;
+    var out = {}; LEFT_WHO.concat(LEFT_SAME.pensionLeft, LEFT_SAME.spousePensionLeft, 'pensionLeft', 'spousePensionLeft').forEach(function (k) { out[k] = p[k]; }); return out;
   }
   // null when there is nothing worth keeping: no cost for each person, or nobody who stops before 65 and no answer or amount of theirs. The ages tell this plan from
   // another one with the same amounts.

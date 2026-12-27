@@ -663,7 +663,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
 
   const errorMessage = (reason, typedValue) => {
     // V20.3: onSame is only passed while the box still holds Compass's example.
-    const kept = onSame ? ` Our example (${format ? format(value) : value}${suffix || ''}) is still here.` : ' Your previous value was kept.';
+    const kept = value === '' ? '' : onSame ? ` Our example (${format ? format(value) : value}${suffix || ''}) is still here.` : ' Your previous value was kept.';
     if (reason === 'precision') return (precision === 0 ? 'Use a whole number.'
       : `Use no more than ${precision} decimal place${precision === 1 ? '' : 's'}.`) + kept;
     if (reason === 'number') return 'Use digits only' + (max >= 10000 ? ', like 72000.' : '.') + kept;
@@ -675,6 +675,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
   };
 
   const commit = () => {
+    if (value === '' && !draft.trim()) { setEditing(false); setError(''); return; }      // V20.11: a box with no number yet, left empty
     const parsed = window.NumericEntry.validateDraft(draft, { min, max, precision });
     setEditing(false);
     if (!parsed.ok) {
@@ -693,10 +694,11 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
   };
 
   const adjust = (direction) => {
+    if (value === '' && direction < 0 && !draft.trim()) return;
     const parsed = editing
       ? window.NumericEntry.validateDraft(draft, { min, max, precision })
       : { ok: true, value };
-    const base = parsed.ok ? parsed.value : value;
+    const base = parsed.ok && parsed.value !== '' ? parsed.value : value === '' ? min : value;
     // V20.2: a stored value can sit outside this box's range (typed in "Update my numbers", or loaded from a
     // file). The range never pulls it the wrong way: + on a $6.5M balance used to drop it to the $5M limit.
     const next = window.NumericEntry.adjustedValue(base, direction * step,
@@ -750,7 +752,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
           aria-invalid={!!error}
           aria-describedby={error ? errorId : undefined}
           title="Click or tap to type an exact value"
-          value={shown}
+          value={shown} placeholder={value === '' ? 'Type it' : undefined}
           onFocus={(e) => beginEditing(e.currentTarget)}
           onClick={(e) => beginEditing(e.currentTarget)}
           onInput={() => { typedRef.current = true; }}   /* V20.9: 0 typed over a $0 example. The text is the same, so React sends no onChange, only this. */

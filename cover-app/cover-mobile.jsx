@@ -240,6 +240,7 @@
     // source the desktop Results cards and Try Changes bars read.
     // V20.10: a couple sees two scores, and changes ranked by both (two-scores.jsx). computeMoves is for everyone else.
     const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(results)) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
+    const did = window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} compact two={pair ? two : null} />;      // V20.11: right under the scores it's about
     const moves = React.useMemo(() => (listed ? { moves: [] } : ME.computeMoves(params, results.successRate)), [params, results, listed]);
     const story = window.cvPaycheckStory(params, results.paycheck);   // V20.2: shared wording
     // V19.13 (Release 2a): >=1-point rule — matches desktop's cvQualifyingMoves exactly.
@@ -274,7 +275,7 @@
           <div style={{ width: 130, height: 4, background: vc, margin: pair ? '4px auto 8px' : '6px auto 12px', transition: 'background 300ms' }} />
           <div style={{ fontFamily: cm.display, fontSize: pair ? 32 : 38, color: vc, lineHeight: 1, marginBottom: 10,
             transition: 'color 300ms' }}>{results.verdictWord}.</div>
-          {pair && <window.SecondBlock two={two} params={params} compact goQuiz={goQuiz} />}
+          {pair && <window.SecondBlock two={two} params={params} compact goQuiz={goQuiz} did={did} />}
           {window.cvDangerLine && window.cvDangerLine(results) && (
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
               {pair && <strong style={{ color: cm.ink, fontWeight: 600 }}>Together: </strong>}{window.cvDangerLine(results)}</p>
@@ -283,7 +284,7 @@
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
               {window.cvGuardrailLine(results)}</p>
           )}
-          {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} compact two={pair ? two : null} />}
+          {!pair && did}
           <window.CoverExamplesNote compact onFill={goQuiz} />
           <window.CoverHealthOpenNote params={params} compact onFill={goQuiz} />
           {window.CoverHelpNote && <window.CoverHelpNote results={results} compact onFill={goQuiz} />}

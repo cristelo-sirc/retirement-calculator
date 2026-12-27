@@ -147,7 +147,7 @@ test('V20.10: why the second score differs, and when the two can\u2019t be compa
   const c = ME.survivorCases(PENSION).map(x => ({ ...x, score: 55, exact: 55 }));
   assert.equal(T.why(PENSION, c[0], { score: 98 }, [c[0], { ...c[1], score: 99 }]), 'Your partner, then 78, would keep the bigger Social Security check and half of your pension, spend 20% less day to day, and need the money to last to age 92. If your partner died at 80 instead, you alone would score 99.');
   assert.match(T.why(PENSION, c[0], { score: 98 }, c), / you alone would score the same\.$/);
-  assert.equal(T.guess(PENSION, c[0]), 'We assume half of your pension goes on to them. It could be all or none, and that can change this score a lot. The pension papers say which, once it\u2019s chosen.'); assert.equal(T.guess(PENSION, c[1]), '');
+  assert.equal(T.guess(PENSION, c[0]), 'We assume half of your pension goes on to them until you say. It could be all or none, which would change this score. The pension papers say which, once it\u2019s chosen.'); assert.equal(T.guess(PENSION, c[1]), '');
   assert.equal(T.why(PENSION, c[1], { score: 40 }), 'You, then 82, would keep the bigger Social Security check, spend 20% less day to day, and need the money to last to age 92.', 'no comparison when the years differ');
   assert.match(T.why(PENSION, c[0], { score: 40 }), / This score is higher than the one together because one person costs less to support\.$/);
   assert.equal(T.years(PENSION, c[1]), 'The first score covers 2 years more than this one, which stops when you\u2019re 92.');
@@ -156,7 +156,7 @@ test('V20.10: why the second score differs, and when the two can\u2019t be compa
   assert.match(none({}), /keep their own Social Security check,/); assert.match(none({ spouseClaimAge: 70 }), /would get their own Social Security from 70, spend/); assert.doesNotMatch(none({ spouseSS: 0 }), /Social Security/);
   // An annuity or rent is halved too, while it's still coming in; pay from work just stops.
   const rent = (o) => T.why(norm({ ...PENSION, pension: 0, enablePartTime: true, partTimeIncome: 20000, partTimeStartAge: 66, partTimeEndAge: 92, partTimeType: 'other', ...o }), c[0]);
-  assert.match(rent({}), /check and half of your other income,/); assert.match(rent({ pension: 9000 }), /half of your pension and other income,/); assert.doesNotMatch(rent({ partTimeType: 'work' }), /half/); assert.doesNotMatch(rent({ partTimeEndAge: 75 }), /half/);
+  assert.match(rent({}), /check and half of your annuity or rent,/); assert.match(rent({ pension: 9000 }), /half of your pension and annuity or rent,/); assert.doesNotMatch(rent({ partTimeType: 'work' }), /half/); assert.doesNotMatch(rent({ partTimeEndAge: 75 }), /half/);
   // No survivor's check before 60.
   const far = norm({ ...GAP, currentAge: 70, retireAge: 71, spouseAge: 46, spouseRetireAge: 47 }); assert.match(T.why(far, ME.survivorCases(far)[0]), /^Your partner, then 56, would get no Social Security check until 60 at the earliest, spend 20% less day to day, and need/);
   assert.equal(T.years(GAP, ME.survivorCases(GAP)[0]), '');
@@ -165,7 +165,7 @@ test('V20.10: why the second score differs, and when the two can\u2019t be compa
 });
 test('V20.10: what the second score counts, one case or two', () => {
   const one = T.about(GAP, { second: { ...ME.survivorCases(GAP)[0], score: 60 }, cases: ME.survivorCases(GAP).map(x => ({ ...x, score: 60 })) });
-  assert.match(one.pick, /^We test only this one\. We don\u2019t test your partner dying first, because you would be 93 by the time they reached 80, and this plan runs to age 92\.$/); assert.ok(!one.facts.some(f => f[0] === 'Pension'));
+  assert.match(one.pick, /^We test only this one\. We don\u2019t test your partner dying first\. You would be 93 by the time your partner reached 80, and this plan runs to age 92\.$/); assert.ok(!one.facts.some(f => f[0] === 'Pension'));
   const two = T.about(PENSION, { second: { ...ME.survivorCases(PENSION)[0], score: 55 }, cases: ME.survivorCases(PENSION).map(x => ({ ...x, score: 55 })) });
   assert.equal(two.cases.length, 2); assert.equal(two.pick, 'Results shows the lower of the two.'); assert.ok(two.facts.some(f => f[0] === 'Pension')); assert.match(two.out, /Life insurance/);
 });

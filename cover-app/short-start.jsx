@@ -6,7 +6,7 @@
   const S = window.ShortStart, Pool = window.ScorePool, cs = window.cvStyles, PR = window.PlanRefresh, NE = window.NumericEntry;
   const { useState, useEffect, useRef, useMemo, useContext } = React;
   const money = (v) => window.MockEngine.formatCurrency(v);
-  const FMT = { usd: money, age: (v) => String(v), pct: (v) => String(Math.round(v * 100) / 100) };
+  const FMT = { share: (v) => (v === '' ? '' : FMT.pct(v) + '%'), usd: money, age: (v) => String(v), pct: (v) => String(Math.round(v * 100) / 100) };
   // The worker is asked for with this file's own ?v=, so a release never mixes two versions of the math.
   const tag = document.querySelector && document.querySelector('script[src*="short-start.js"]');
   Pool.setup('cover-app/score-worker.js' + (tag && tag.src.indexOf('?') !== -1 ? tag.src.slice(tag.src.indexOf('?')) : ''));
@@ -65,18 +65,22 @@
   function PensionLeft({ params, mate, onChange, wide }) {
     const ME = window.MockEngine, k = mate ? 'spousePensionLeft' : 'pensionLeft', v = params[k], g = ME.goesOn && v !== undefined ? ME.goesOn(params, mate ? 'spouse' : 'user') : null, [other, setOther] = useState(false);
     if (!g) return null;
-    const typed = v !== null && (other || !S.LEFT.some(o => o[0] === v)), amount = params[mate ? 'spousePension' : 'pension'], pen = /pension/.test(g.what), both = / and /.test(g.what);
-    const on = (o) => (typed ? o === 'other' : o === v), tap = (o) => { setOther(o === 'other'); if (o !== 'other') onChange(o); else if (!typed) onChange(S.LEFT_OTHER); };      // a second tap keeps what was typed
+    const typed = other || (v !== null && !S.LEFT.some(o => o[0] === v)), amount = money(params[mate ? 'spousePension' : 'pension']), pen = /pension/.test(g.what), both = / and /.test(g.what), started = pen && (mate ? params.spouseAge >= params.spousePensionStartAge : params.currentAge >= params.pensionStartAge);
+    const on = (o) => (typed ? o === 'other' : o === v), tap = (o) => { setOther(o === 'other'); if (o !== 'other') onChange(o); };      // "Another share" isn't an answer until a number is typed
+    const sum = started ? `The ${amount} above should be what ${mate ? 'their' : 'your'} pension pays now, before tax.` : `The ${amount} above should be what\u2019s paid with this choice, before tax. That\u2019s less than the full pension: often 5% to 10% less if half goes on, and 10% or more if all of it does.`;
+    const note = { ...soft, marginTop: 8 };
     return (
       <div data-ex={k} style={{ padding: '0 0 26px', ...(wide ? { gridColumn: '1 / -1', maxWidth: 600 } : null) }}>
         <div role="group" aria-label={S.leftLabel(params, mate)}>
           <div data-hq="" style={{ ...labelStyle, outline: 'none' }}>{S.leftLabel(params, mate)}</div>
-          <div style={{ ...soft, marginTop: 2 }}>{pen ? <>This is chosen when the pension starts. The {money(amount)} above should be what&rsquo;s paid with that choice. If it goes on, that&rsquo;s less than the full pension, often by 5% to 10%.</> : 'Rent usually all goes on, so choose All of it. For an annuity, the contract says.'}{both ? ' One answer covers this and any annuity or rent. A $20,000 pension that stops and $20,000 of rent that goes on is Half.' : ''} Compass also scores one of you living on alone, and this answer changes only that score.</div>
+          <div style={{ ...soft, marginTop: 2 }}>{pen ? 'This is chosen when the pension starts.' : 'Rent usually all goes on, so choose All of it. For an annuity, the contract says.'}{both ? ' One answer covers this and any annuity or rent. A $20,000 pension that stops and $20,000 of rent that goes on is Half.' : ''} Compass also scores one of you living on alone, and this answer changes only that score.</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, marginTop: 10 }}>{S.LEFT.map(o => <button key={String(o[0])} type="button" aria-pressed={on(o[0])} onClick={() => tap(o[0])}
             style={{ ...plainBtn, minHeight: 48, padding: '6px 4px', fontSize: 15, fontWeight: 600, lineHeight: 1.2, textAlign: 'center', border: `1px solid ${cs.ink}`, background: on(o[0]) ? cs.ink : 'transparent', color: on(o[0]) ? cs.paper : cs.ink }}>{o[1]}</button>)}</div>
         </div>
-        {v === null && !typed && <div role="note" style={{ ...soft, marginTop: 8 }}>We count half until you know.{pen ? ' Still choosing? You can try each answer, but change the amount above to match it. If you don\u2019t, both scores will look too good.' : ''}</div>}
-        {typed && <div style={{ marginTop: 16, marginBottom: -20 }}><NumBox f={{ label: 'The share of ' + (mate ? 'your partner\u2019s ' : 'your ') + (pen ? 'pension' : 'income') + ' that goes on', help: pen ? S.LEFT_OTHER + '% fits full military coverage. Type yours if it\u2019s different.' : 'Type yours over ours.', f: 'pct', min: 0, max: 100, step: 5, precision: 2 }} value={v} onChange={x => { setOther(true); onChange(x); }} /></div>}
+        {typed && <div style={{ marginTop: 16, marginBottom: -20 }}><NumBox f={{ label: 'The share of ' + (mate ? 'your partner\u2019s ' : 'your ') + (both ? 'pension and annuity or rent' : pen ? 'pension' : 'annuity or rent') + ' that goes on', help: v === null ? 'Type the share from ' + (pen ? 'the pension papers' : 'the contract') + '. We count half until you do.' : '', f: 'share', min: 0, max: 100, step: 5, precision: 2 }} value={v === null ? '' : v} onChange={x => { setOther(true); onChange(x); }} /></div>}
+        {v === null && !typed && <div role="note" style={note}>We count half until you know.{pen && !started ? ' Still choosing? Try each answer here, and change the amount above to match it.' : ''}</div>}
+        {/* The amount and the choice go together. Said for every answer that lets some go on, because that's when a full pension typed above makes both scores too good. */}
+        {pen && v !== 0 && (v !== null || !typed) && <div role="note" style={{ ...note, borderLeft: `2px solid ${cs.clay}`, paddingLeft: 10, color: cs.ink }}>{sum}{started ? '' : ' With the full amount, both scores look too good.'}</div>}
         {pen && <Fold title="Which one fits my pension?">{S.LEFT_HELP.map(h => <p key={h[0]} style={{ ...soft, margin: '0 0 8px' }}><strong style={{ color: cs.ink, fontWeight: 600 }}>{h[0]}:</strong> {h[1]}</p>)}</Fold>}
       </div>
     );
@@ -108,11 +112,11 @@
       if (k.slice(0, 2) === 'q:') {
         // No, then Yes: what they had typed comes back. Without it, Yes shows our example again, tagged as one.
         const name = k.slice(2), u = 'u:' + name, own = name === 'tax' ? ['stateTaxRate'] : [name, name + 'StartAge'], kept = name === 'tax' ? own : own.concat(name + 'Left'), amount = params[own[0]];
-        if (v !== 'yes' && amount > 0) was[k] = { set: Object.fromEntries(kept.map(x => [x, params[x]])), marks: own.filter(x => !plan.isExample(x)) };
+        if (v !== 'yes' && amount > 0) was[k] = { set: Object.fromEntries(kept.map(x => [x, params[x]])), marks: own.filter(x => !plan.isExample(x)), kind: window.MockEngine.leftKind && name !== 'tax' ? window.MockEngine.leftKind(params, name === 'spousePension') : null };
         const back = v === 'yes' && !(amount > 0) ? was[k] : null;
         plan.mark([k].concat(v === 'unsure' ? [u] : [], back ? back.marks : []), v === 'yes' ? (back || amount > 0 ? [u] : [u].concat(own)) : v === 'no' ? [u].concat(own) : own);
         io._filled = v === 'yes' && !back && !(amount > 0) ? own[0] : null;
-        setParams(p => S.write(p, k, v, back && back.set)); return;
+        setParams(p => S.write(p, k, v, back)); return;
       }
       // A partner with no pay follows your date (see settle). When the pay comes back, so does the date they had.
       if (k === 'spouseSalary') {
@@ -414,21 +418,21 @@
   }
 
   // V20.11: a couple's two scores on a detail's page, today and with the detail. Someone whose score this makes the lower one gets a line too.
-  function PairScores({ two, base, now, left, same, head }) {
+  function PairScores({ two, base, now, left, same, head, plan, next }) {
     const T = window.TwoScores, lost = !!(left && left.failed), list = left && !lost ? T.sides(two, left) : [], short = (x) => T.label(x).replace('Your partner', 'Partner');
     // is: a score, false = couldn't be worked out, undefined = on its way, null = that death isn't tested in this version of the plan. was can be null too.
-    const rows = [{ name: 'Together', was: base, is: same ? base : now === null ? undefined : now }].concat(list.length ? list.map(x => ({ name: short(x), was: x.was && x.was.score, is: x.is && x.is.score })) : [{ name: short(two.second), was: two.second.score, is: same ? two.second.score : lost ? false : undefined }]);
-    const ready = rows.every(r => r.is !== undefined), untested = 'Not tested, because the plan ends before then';
+    const rows = [{ name: 'Together', was: base, is: same ? base : now === null ? undefined : now }].concat(list.length ? list.map(x => ({ who: x.who, name: short(x), was: x.was && x.was.score, is: x.is && x.is.score })) : [{ name: short(two.second), was: two.second.score, is: same ? two.second.score : lost ? false : undefined }]);
+    const ready = rows.every(r => r.is !== undefined), why = (r, q) => T.untested ? 'Not tested. ' + T.untested(q, r.who) : 'Not tested, because the plan ends too soon';
     const num = { fontFamily: cs.display, fontSize: 36, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }, note = { ...text, fontSize: 14, lineHeight: 1.35, minHeight: 40 }, cell = { padding: '9px 14px' }, warm = { ...cell, borderLeft: `1px solid ${cs.ink}`, background: cs.paperWarm };
-    const tell = (r) => r.name + ': ' + (r.is === false ? 'couldn\u2019t be worked out' : r.is === null ? 'not tested any more, because the plan ends before then' : r.was === null ? r.is + ', not tested before' : r.was === r.is ? 'still ' + r.was : r.was + ' to ' + r.is);
+    const tell = (r) => r.name + ': ' + (r.is === false ? 'couldn\u2019t be worked out' : r.is === null ? 'not tested any more' : r.was === null ? r.is + ', not tested before' : r.was === r.is ? 'still ' + r.was : r.was + ' to ' + r.is);
     return (
       <div style={{ marginBottom: 26 }}><div role="status" style={srOnly}>{same ? '' : ready ? rows.map(tell).join('. ') + '.' : 'Working out both scores.'}</div>
         <div data-pair="" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', border: `1px solid ${cs.ink}` }}>
           <div style={{ ...cell, ...soft, fontSize: 13.5, paddingBottom: 0 }}>Your scores now</div><div style={{ ...warm, ...soft, fontSize: 13.5, paddingBottom: 0 }}>{head}</div>
           {rows.map(r => { const d = typeof r.is === 'number' && r.was !== null ? r.is - r.was : null; return <React.Fragment key={r.name}>
-            <div style={cell}><div style={{ ...text, fontSize: 14, fontWeight: 600, minHeight: 21 }}>{r.name}</div>{r.was === null ? <div style={note}>{untested}</div> : <div style={num}>{r.was}</div>}</div>
+            <div style={cell}><div style={{ ...text, fontSize: 14, fontWeight: 600, minHeight: 21 }}>{r.name}</div>{r.was === null ? <div style={note}>{why(r, plan)}</div> : <div style={num}>{r.was}</div>}</div>
             <div style={warm}><div style={{ ...text, fontSize: 14, fontWeight: 600, color: d > 0 ? cs.sageInk : d < 0 ? cs.clay : cs.ink70, minHeight: 21 }}>{d ? (d > 0 ? 'Up ' : 'Down ') + many(Math.abs(d), 'point') : !same && d === 0 ? 'No real change' : ''}</div>
-              {r.is === undefined ? <div style={{ ...note, display: 'flex', alignItems: 'center' }}>Working it out&hellip;</div> : typeof r.is !== 'number' ? <div style={note}>{r.is === null ? untested : 'We couldn\u2019t work this one out here.'}</div> : <div style={num}>{r.is}</div>}</div></React.Fragment>; })}
+              {r.is === undefined ? <div style={{ ...note, display: 'flex', alignItems: 'center' }}>Working it out&hellip;</div> : typeof r.is !== 'number' ? <div style={note}>{r.is === null ? why(r, next) : 'We couldn\u2019t work this one out here.'}</div> : <div style={num}>{r.is}</div>}</div></React.Fragment>; })}
         </div></div>
     );
   }
@@ -459,13 +463,14 @@
           <button type="button" onClick={() => onClose()} style={linkBtn}>&larr; Back to my results</button>
           <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 30, lineHeight: 1.1, margin: '10px 0 8px' }}>{S.title(id, p)}</h1>
           <p style={{ ...soft, fontSize: 15.5, margin: '0 0 20px' }}>{S.why(id, p)}</p>
-          {pair ? <PairScores two={two} base={base} now={got} left={same ? null : Pool.peek(t, 'left')} same={same} head={same ? (has || asm ? 'No change yet' : 'With this') : has || asm ? 'With this change' : 'With this added'} />
+          {pair ? <PairScores plan={p} next={t} two={two} base={base} now={got} left={same ? null : Pool.peek(t, 'left')} same={same} head={same ? (has || asm ? 'No change yet' : 'With this') : has || asm ? 'With this change' : 'With this added'} />
           : <div aria-live="polite" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: `1px solid ${cs.ink}`, marginBottom: 26 }}>
             <div style={{ padding: '12px 14px' }}><div style={{ ...soft, fontSize: 13.5 }}>{two ? 'Your score together now' : 'Your score now'}</div><div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{base}</div></div>
             <div style={{ padding: '12px 14px', borderLeft: `1px solid ${cs.ink}`, background: cs.paperWarm }}><div style={{ ...soft, fontSize: 13.5 }}>{same ? (has || asm ? 'No change yet' : 'With this') : has || asm ? 'With this change' : 'With this added'}</div>
               {now == null ? <div style={{ ...text, fontSize: 15, minHeight: 48, display: 'flex', alignItems: 'center' }}>{got === false ? 'We couldn\u2019t work this one out here.' : <span>Working it out&hellip;</span>}</div> : <div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{now}</div>}
               {diff ? <div style={{ ...text, fontSize: 14, fontWeight: 600, color: col(diff) }}>{diff > 0 ? 'Up' : 'Down'} {many(Math.abs(diff), 'point')}</div> : !same && diff === 0 ? <div style={{ ...soft }}>No real change</div> : null}</div>
           </div>}
+          {pair && ['pensionLeft', 'spousePensionLeft'].some(k => typeof p[k] === 'number' && t[k] === null) && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>You told us how much goes on to the one left. This changes the income that answer was about, so we&rsquo;d count half until you answer again.</p>}
           {fx.length > 0 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>{fx.map((x, n) => <span key={n} style={{ display: 'block' }}>{x.words}, your score{two ? ' together' : ''} would be {x.r.score}.</span>)}</p>}
           {it.fields(d, p).filter(Boolean).map(f => f.t === 'pick' ? <PickBox key={f.k} f={f} value={f.now !== undefined ? f.now : d[f.k]} onChange={v => set(f.k, v)} />
             : <NumBox key={f.k} f={f} value={d[f.k]} onChange={v => set(f.k, v)} mark={!has && !asm && !mine.includes(f.k) && !(f.f === 'usd' && d[f.k] === 0)} onSame={!has && !asm && !mine.includes(f.k) ? () => set(f.k, d[f.k]) : undefined} />)}
@@ -489,10 +494,11 @@
     if (io._did && io._did.after === json && !io._did.landed) io._did.landed = plan.marks || [];      // what was answered by the time this was in the plan
     const did = !sample && io._did && io._did.after === json ? io._did : null; if (!did) return null;
     const a = did.score, b = results.successRate, yours = window.cvPair && window.cvPair(params) && window.cvPair(io._did.before) ? 'Your score together' : 'Your score', was = did.second, is = two && two.second;      // V20.10: and the second score, once it's known
+    const T = window.TwoScores, said = did.say === 'You changed your numbers.' && T && T.said && T.said(did.before, params) || did.say;      // V20.11: an answer about what goes on is said in its own words
     return (
       <div data-did="" role="status" style={{ ...text, fontSize: compact ? 14.5 : 15, lineHeight: 1.5, background: cs.paperWarm, border: `1px solid ${cs.rule}`, padding: '10px 14px 4px', margin: compact ? '0 0 16px' : '18px auto 0', maxWidth: compact ? 'none' : 460, textAlign: 'center' }}>
-        {did.say} {a === b ? yours + ' is still ' + b + '.' : <React.Fragment>{yours} went from {a} to <strong>{b}</strong>.</React.Fragment>}
-        {was && is ? window.TwoScores.since ? ' ' + window.TwoScores.since(was, is, did.cases, two.cases) : '' : ''}
+        {said} {a === b ? yours + ' is still ' + b + '.' : <React.Fragment>{yours} went from {a} to <strong>{b}</strong>.</React.Fragment>}
+        {was && is ? window.TwoScores.since ? ' ' + window.TwoScores.since(was, is, did.cases, two.cases) : '' : was && !two && T && T.ended && T.applies(did.before) && params.hasPartner && !T.applies(params) ? ' ' + T.ended(did.cases, []) : ''}
         <div><button type="button" onClick={() => {
           io._did = { before: params, marks: plan.marks, after: JSON.stringify(did.before), say: did.back ? 'It\u2019s back in.' : 'That\u2019s undone.', score: b, second: is, cases: two && two.cases, back: !did.back }; io._seen = null;
           // Whatever was answered since stays answered.

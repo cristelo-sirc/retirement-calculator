@@ -63,15 +63,31 @@ test('V20.11: the answer is kept, checked and survives saving; older plans and f
 });
 
 test('V20.11: an answer is dropped when the kind of income it was about changes, and only then', () => {
-  const q = norm({ ...PENSION, pensionLeft: 0, spousePensionLeft: 75 }), after = (o) => ME.leftAfter(q, { ...q, ...o }), rent = { enablePartTime: true, partTimeIncome: 30000, partTimeType: 'other' };
+  const q = norm({ ...PENSION, pensionLeft: 0, spousePensionLeft: 75 }), after = (o) => ME.leftAfter(q, { ...q, ...o }), rent = { enablePartTime: true, partTimeIncome: 30000, partTimeType: 'other', partTimeStartAge: 64, partTimeEndAge: 92 };
   assert.equal(after(rent).pensionLeft, null, '"None" of a pension says nothing about rent'); assert.equal(after(rent).spousePensionLeft, 75); assert.equal(after({ pension: 0 }).pensionLeft, null);
-  for (const o of [{ pension: 52000 }, { pensionStartAge: 66 }, { hasPartner: false }, { enablePartTime: true, partTimeIncome: 30000, partTimeType: 'work' }, { spending: 1000 }]) assert.equal(after(o).pensionLeft, 0, JSON.stringify(o));
+  for (const o of [{ pension: 52000 }, { pensionStartAge: 66 }, { hasPartner: false }, { enablePartTime: true, partTimeIncome: 30000, partTimeType: 'work' }, { spending: 1000 }, { ...rent, partTimeEndAge: 75 }, { endAge: 78 }]) assert.equal(after(o).pensionLeft, 0, JSON.stringify(o));
   assert.equal(after({ ...rent, pensionLeft: 100 }).pensionLeft, 100, 'one given at the same time stays');
+  // Rent that stops before the check was never part of the question. Rent that starts reaching it is.
+  const early = norm({ ...q, ...rent, partTimeEndAge: 75 }); assert.equal(ME.goesOn(early, 'user').what, 'pension'); assert.equal(ME.leftAfter(early, { ...early, partTimeEndAge: 92 }).pensionLeft, null); assert.equal(ME.leftAfter(early, { ...early, enablePartTime: false }).pensionLeft, 0);
+  assert.equal(ME.goesOn(norm({ ...RENT(), partTimeStartAge: 90, partTimeEndAge: 85 }), 'user'), null, 'income that can never pay is never asked about');
   assert.match(read('index.html'), /if \(same && !back && window\.MockEngine\.leftAfter\)/, 'edits only: never a file, a new plan or Undo');
+});
+test('V20.11: a detail’s preview drops an answer exactly where saving it would', () => {
+  const p = norm({ ...PENSION, ...{ enablePartTime: true, partTimeIncome: 12000, partTimeStartAge: 64, partTimeEndAge: 92, partTimeType: 'other' }, pensionLeft: 0 });
+  const c = S.change('part', p, S.opening('part', p), 'partTimeIncome', 0), t = S.trying('part', p, c); assert.equal(t.pensionLeft, null);
+  assert.deepEqual(plain(norm(ME.leftAfter(p, { ...p, ...S.patchOf(p, t) }))), plain(t)); assert.equal(S.trying('trim', p, S.opening('trim', p)).pensionLeft, 0);
+});
+test('V20.11: No and then Yes to a pension brings the share back only if it was about the same income', () => {
+  const q = norm({ ...PENSION, pensionLeft: 0 }), was = { set: { pension: 45000, pensionStartAge: 64, pensionLeft: 0 }, kind: ME.leftKind(q, false) }, no = norm(ME.leftAfter(q, S.write(q, 'q:pension', 'no')));
+  assert.equal(no.pensionLeft, null); const yes = S.write(no, 'q:pension', 'yes', was); assert.equal(yes.pension, 45000); assert.equal(yes.pensionLeft, 0);
+  const rent = norm({ ...no, enablePartTime: true, partTimeIncome: 30000, partTimeStartAge: 64, partTimeEndAge: 92, partTimeType: 'other', pensionLeft: 100 }), back = ME.leftAfter(rent, S.write(rent, 'q:pension', 'yes', was));
+  assert.equal(back.pension, 45000); assert.equal(back.pensionLeft, null, 'neither the old "None" nor the rent’s "All" speaks for both together');
 });
 test('V20.11: an older version of the page drops the answer when it saves, and it comes back', () => {
   const q = norm({ ...PENSION, pensionLeft: 0 }), kept = JSON.stringify(PR.leftAnswers(q)), { pensionLeft, spousePensionLeft, ...old } = q, open = (raw, k) => PR.readStoredPlan(JSON.stringify(raw), ME.SAMPLE_MARK, ME, false, null, k);
   assert.equal(open({ ...old, spending: 50000 }, kept).pensionLeft, 0); assert.equal(open({ ...old, pension: 20000 }, kept).pensionLeft, null, 'another pension, another plan');
+  const b = norm({ ...BOTH, pensionLeft: 75, spousePensionLeft: 0 }), two = JSON.stringify(PR.leftAnswers(b)), { pensionLeft: x, spousePensionLeft: y, ...was } = b, got = open({ ...was, spousePension: 25000 }, two);
+  assert.equal(got.pensionLeft, 75, 'a change to one pension costs only that answer'); assert.equal(got.spousePensionLeft, null);
   assert.equal(open({ ...q, pensionLeft: null }, kept).pensionLeft, null, '"Not sure" said here stays'); assert.equal(PR.leftAnswers(PENSION), null); assert.equal(open(old, 'junk').pensionLeft, null);
 });
 
@@ -94,21 +110,21 @@ test('V20.11: both layouts of the chapters show the same question, under the pen
 // ---- the words ----------------------------------------------------------------------------------
 test('V20.11: once they say what goes on, the guess goes and the sentences use their share', () => {
   const c = ME.survivorCases(PENSION).map(x => ({ ...x, score: 55, exact: 55 })), q = (n) => norm({ ...PENSION, pensionLeft: n }), why = (n) => T.why(q(n), c[0], { score: 98 }, [c[0]]);
-  assert.match(T.guess(PENSION, c[0]), /^We assume half of your pension goes on to them\./); for (const n of [0, 50, 100]) { assert.equal(T.guess(q(n), c[0]), ''); assert.equal(T.halved(q(n), c[0]), ''); }
+  assert.match(T.guess(PENSION, c[0]), /^We assume half of your pension goes on to them until you say\./); for (const n of [0, 50, 100]) { assert.equal(T.guess(q(n), c[0]), ''); assert.equal(T.halved(q(n), c[0]), ''); }
   assert.match(why(null), /keep the bigger Social Security check and half of your pension, spend/); assert.match(why(100), / and all of your pension, spend/); assert.match(why(75), / and three quarters of your pension,/); assert.match(why(55), / and 55% of your pension,/);
   assert.match(why(0), /^Your partner, then 78, would keep the bigger Social Security check, lose your pension, spend 20% less day to day, and need the money to last to age 92\.$/);
   // Answered for the harder case, but the other one still rests on our guess, which can be the lower score in truth.
   const d = ME.survivorCases(BOTH).map((x, i) => ({ ...x, score: 48 + i * 37, exact: 48 + i * 37 })), half = norm({ ...BOTH, pensionLeft: 25 });
-  assert.equal(T.guess(half, d[0], d), 'For you alone, we count half of your partner’s pension. It could be all or none, and that can change which score is lower.'); assert.match(T.guess(BOTH, d[0], d), /^We assume half of your pension/);
-  assert.deepEqual(plain(T.askAbout(BOTH, d[0], d)), { key: 'pensionLeft', text: 'Say how much goes on' }); assert.deepEqual(plain(T.askAbout(half, d[0], d)), { key: 'spousePensionLeft', text: 'Say how much of your partner’s pension goes on' });
+  assert.equal(T.guess(half, d[0], d), 'For you alone, we count half of your partner’s pension until you say. It could be all or none.'); assert.match(T.guess(BOTH, d[0], d), /^We assume half of your pension/);
+  assert.deepEqual(plain(T.askAbout(BOTH, d[0], d)), { key: 'pensionLeft', text: 'Say how much of your pension goes on' }); assert.deepEqual(plain(T.askAbout(half, d[0], d)), { key: 'spousePensionLeft', text: 'Say how much of your partner’s pension goes on' });
   assert.deepEqual(plain(T.askAbout(norm({ ...half, spousePensionLeft: 100 }), d[0], d)), { key: 'pensionLeft', text: 'Change how much goes on' }); assert.equal(T.askAbout(norm({}), d[0], d), null);
   assert.equal(T.read(half, { score: 90, exact: 90 }, () => d, { list: false }).half, 'pension');
-  const about = (p) => T.about(p, { second: c[0], cases: c }).facts.find(f => /ension|income/.test(f[0]))[1];
+  const about = (p) => T.about(p, { second: c[0], cases: c }).facts.find(f => /ension|rent/.test(f[0]))[1];
   assert.match(about(PENSION), /^Half of what the one who died was getting goes on\. That’s our guess until you say\./);
-  assert.equal(about(norm({ ...BOTH, pensionLeft: 0 })), 'If you died, your pension stops, as you told us. If your partner died, we count half of your partner’s pension. That’s our guess until you say, and it can change this score a lot.');
+  assert.equal(about(norm({ ...BOTH, pensionLeft: 0 })), 'If you died, your pension stops, as you told us. If your partner died, we count half of your partner’s pension. That’s our guess until you say.');
   assert.equal(about(q(100)), 'If you died, all of your pension goes on, as you told us.');
-  const r = (n) => ({ first: { score: 80, exact: 80 }, second: c[0], half: T.halved(q(n), c[0]), moves: [{ d1: 1, d2: 3, low: 58, least: 58 }] });
-  assert.match(T.movesTitle(r(null)).lead, /count on half of the pension going on/); assert.doesNotMatch(T.movesTitle(r(75)).lead, /half/);
+  const r = (n) => ({ first: { score: 80, exact: 80 }, second: c[0], guessed: T.guessed(q(n), [c[0]]), moves: [{ d1: 1, d2: 3, low: 58, least: 58 }] });
+  assert.match(T.movesTitle(r(null)).lead, /count on half of your pension going on/); assert.doesNotMatch(T.movesTitle(r(75)).lead, /half/);
 });
 test('V20.11: the older "If you died at 80" row, shown when a new file is missing, uses their share too', () => {
   const UI = loadBuilders(ME).window, row = (o) => { const p = norm({ ...PENSION, ...o }); return UI.cvWhatIfRows({ params: p, whatIf: { base: 98, survivor: { ...ME.survivorCases(p)[0], rate: 55 }, ssCut: null } })[0].body; };
@@ -153,7 +169,12 @@ test('V20.11: the note after a change follows the person, not the box', () => {
   assert.equal(T.since(u(55), u(99), [u(55)], [u(99)]), 'Your partner alone: 55 to 99.'); assert.equal(T.since(u(55), u(55), [u(55), m(70)], [u(55), m(70)]), 'Your partner alone: still 55.'); assert.equal(T.since(null, u(1), [], []), '');
   assert.equal(T.since(m(92), u(95), [u(95), m(92)], [u(95), m(97)]), 'You alone: 92 to 97. The lower of the two is now your partner alone, at 95.');
   assert.equal(T.since(m(92), m(92), [u(95), m(92)], [u(97), m(92)]), 'Your partner alone: 95 to 97.', 'their pension answer moved the score that isn\u2019t in the box');
-  assert.equal(T.since(m(92), u(95), [m(92)], [u(95)]), 'The lower of the two is now your partner alone, at 95.');
+  assert.equal(T.since(m(92), u(95), [u(94), m(92)], [u(95)]), 'Your partner alone: 94 to 95. The score for you alone isn’t shown any more, because this plan ends too soon to test it. The one we test now is your partner alone, at 95.', 'only one is left, so there is no "lower of the two"');
+  assert.equal(T.ended([m(92)], []), 'The score for you alone isn’t shown any more, because this plan ends too soon to test it.');
+  const said = (o) => T.said(BOTH, { ...BOTH, ...o }); assert.equal(said({ spousePensionLeft: 100 }), 'You said all of your partner’s pension goes on.'); assert.equal(said({ pensionLeft: 0 }), 'You said none of your pension goes on.'); assert.equal(said({ pensionLeft: 75, spending: 1 }), ''); assert.equal(said({}), '');
+});
+test('V20.11: the list says whose half it counts on, and only while a score in it does', () => {
+  const p = norm({ ...BOTH, spousePensionLeft: 0 }), one = [{ who: 'spouse' }, { who: 'spouse' }]; assert.equal(T.guessed(p, one), ''); assert.equal(T.guessed(p, one.concat({ who: 'user' })), 'your pension'); assert.equal(T.guessed(BOTH, one.concat({ who: 'user' })), 'your partner’s pension and your pension');
 });
 test('V20.11: a file from the last release beside these ones shows less, and breaks nothing', () => {
   const src = read('cover-app', 'short-start.jsx'), two = read('cover-app', 'two-scores.jsx'); assert.match(src, /if \(S\.LEFT\) window\.PensionLeft = PensionLeft/); assert.match(src, /\|\| !T\.details;/); assert.match(two, /!T\.askAbout/); assert.match(two, /!window\.MockEngine\.goesOn\) return;/);

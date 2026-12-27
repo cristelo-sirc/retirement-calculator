@@ -1470,6 +1470,7 @@ function CoverDesktop(props) {
   // The headline successRate is passed in so the base run isn't repeated.
   // V20.10: a couple sees two scores, and changes ranked by both (two-scores.jsx). computeMoves is for everyone else.
   const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(baseResults)) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
+  const did = window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} two={pair ? two : null} />;      // V20.11: right under the scores it's about
   const moves = React.useMemo(() => (listed ? { moves: [] } : window.MockEngine.computeMoves(params, baseResults.successRate)), [params, baseResults, listed]);
   // V19.13 (Release 2a): >=1-point rule, replacing the old >=0 filter — see cvQualifyingMoves.
   const moveCards = window.cvQualifyingMoves(moves.moves).slice(0, 3);
@@ -1552,7 +1553,7 @@ function CoverDesktop(props) {
               transition: 'background 300ms' }} />
             <div style={{ fontFamily: cvStyles.display, fontSize: 56, color: vc, lineHeight: 1,
               transition: 'color 300ms' }}>{results.verdictWord}.</div>
-            {pair && <window.SecondBlock two={two} params={params} />}
+            {pair && <window.SecondBlock two={two} params={params} did={did} />}
             {cvDangerLine(results) && (
               <div style={{ fontFamily: cvStyles.body, fontSize: 14, color: cvStyles.ink70,
                 marginTop: 16, maxWidth: 440, marginLeft: 'auto', marginRight: 'auto', lineHeight: 1.5 }}>
@@ -1566,7 +1567,7 @@ function CoverDesktop(props) {
               </div>
             )}
             <CoverShortfallLink results={results} />
-            {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} two={pair ? two : null} />}
+            {!pair && did}
             <CoverExamplesNote />
             <CoverHealthOpenNote params={params} />
             <CoverHelpNote results={results} />

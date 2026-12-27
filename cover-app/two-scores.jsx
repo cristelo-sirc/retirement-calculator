@@ -47,11 +47,12 @@
     );
   }
   // The second score, why it differs, and the way to what it counts.
-  function SecondBlock({ two, params, compact, goQuiz }) {
+  function SecondBlock({ two, params, compact, goQuiz, did }) {
     const [on, setOpen] = useState(null), open = on === params, c = two.second, back = useRef(null), years = c ? T.years(params, c) : '', asks = c ? T.askAbout(params, c, two.cases) : null;
     return (
       <div style={{ margin: compact ? '0 0 14px' : '0 auto', maxWidth: compact ? 'none' : 440 }}>
         <SecondScore c={c} compact={compact} />
+        {did}
         {c && <p style={{ ...soft, margin: 0, textAlign: 'left' }}>{T.why(params, c, two.first, two.cases)}</p>}
         {c && two.half && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{T.guess(params, c, two.cases)}</p>}
         {asks && window.PensionLeft && <div style={{ textAlign: 'left' }}><button type="button" onClick={() => { window.cvAimAtExample([{ chapter: 4, key: asks.key }]); if (goQuiz) goQuiz(); else window._coverNav('quiz'); }} style={linkBtn}>{asks.text}</button></div>}
