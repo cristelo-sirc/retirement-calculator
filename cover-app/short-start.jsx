@@ -423,7 +423,7 @@
         <div data-pair="" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', border: `1px solid ${cs.ink}` }}>
           <div style={{ ...cell, ...soft, fontSize: 13.5, paddingBottom: 0 }}>Your scores now</div><div style={{ ...warm, ...soft, fontSize: 13.5, paddingBottom: 0 }}>{head}</div>
           {rows.map(r => { const d = ready && typeof r.is === 'number' ? r.is - r.was : null; return <React.Fragment key={r.name}>
-            <div style={cell}><div style={{ ...text, fontSize: 14, fontWeight: 600 }}>{r.name}</div><div style={num}>{r.was}</div></div>
+            <div style={cell}><div style={{ ...text, fontSize: 14, fontWeight: 600, minHeight: 21 }}>{r.name}</div><div style={num}>{r.was}</div></div>
             <div style={warm}><div style={{ ...text, fontSize: 14, fontWeight: 600, color: d > 0 ? cs.sageInk : d < 0 ? cs.clay : cs.ink70, minHeight: 21 }}>{d ? (d > 0 ? 'Up ' : 'Down ') + many(Math.abs(d), 'point') : !same && d === 0 ? 'No real change' : ''}</div>
               {!ready ? <div style={{ ...text, fontSize: 15, minHeight: 40, display: 'flex', alignItems: 'center' }}>Working it out&hellip;</div> : r.is === false ? <div style={{ ...text, fontSize: 14 }}>We couldn&rsquo;t work this one out here.</div> : <div style={num}>{r.is}</div>}</div></React.Fragment>; })}
         </div></div>
