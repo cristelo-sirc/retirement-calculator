@@ -665,7 +665,7 @@
   // Tracking also starts by itself in two cases, because boxes appear that hold numbers nobody typed: someone
   // edits the built-in sample, and someone adds a partner (or switches to rent or own) in a plan that isn't
   // tracked. A saved plan scoring 14 went to 99 on the example partner's savings, pay and Social Security.
-  function touch(touched, before, after, defaults) {
+  function touch(touched, before, after, defaults, filled) {          // filled = the amount the short path's "Yes" just put in (V20.7)
     if (!Array.isArray(touched)) {
       if (!defaults || !before || !after) return touched;
       if (Object.keys(defaults).every(function (k) { return before[k] === defaults[k]; })) touched = [];
@@ -684,8 +684,8 @@
       var q = questionOf(k); if (q && touched.indexOf(q) === -1) add.push(q);        // an amount typed anywhere answers the question too
       if (touched.indexOf(k) !== -1) return;
       if (e[4] === 'age') { if (before[k.replace('StartAge', '')] > 0) add.push(k); return; }     // "Yes" sets the age too, as an example
-      // Yes marks its question first, so the same amount with the question still open was typed, in the chapters.
-      if (!(k in SHORT_EX) || (a > 0 && !(b === 0 && a === SHORT_EX[k] && touched.indexOf(q) !== -1))) add.push(k);
+      // The same amount typed by the person, in the chapters, is theirs.
+      if (!(k in SHORT_EX) || (a > 0 && filled !== k)) add.push(k);
     });
     return add.length ? touched.concat(add) : touched;
   }

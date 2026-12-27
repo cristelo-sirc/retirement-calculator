@@ -430,7 +430,7 @@ Deriving values instead of using actual simulation data causes mismatches.
   eight chapters write, with the same limits (a test compares them). A new setting needs a place in STEPS, ITEMS or ELSEWHERE, or the coverage test fails.
 - **Which view opens:** `compassNumbersView` ('short' or 'all') if set; otherwise the chapters for a plan from before V20.7 and the short path for a new one. Never in the plan or a file.
 - **Marks** in `compassTouched` for a plan begun on the short path: `short`, `q:pension` / `q:spousePension` / `q:tax` (answered), `u:...` ("Not sure"). A question is open until its mark
-  is there; its answer is the amount (0 = no). A file carries the open ones, `short` and `u:` in `examples`. `touchedFromFile` marks only what was on screen.
+  is there; its answer is the amount (0 = no). "Yes" fills in our example and says so through `CompassIO._filled`, because the same amount typed in the chapters is theirs. A file carries the open ones, `short` and `u:` in `examples`. `touchedFromFile` marks only what was on screen.
 - **Next waits** for a box with `need`, and in a new plan for an amount that looks monthly in a yearly box. Every wait has to be answerable in the panel above Next.
 - **Points** come from `ScorePool`: `scoreAsync` in up to three workers (`score-worker.js`, same `?v=` as the page), or on the page when workers fail. Each asker passes itself as `who` and
   drops only its own requests; a shared "clear" froze the list for good. A score that can't be worked out has to end as "couldn't", never as waiting.

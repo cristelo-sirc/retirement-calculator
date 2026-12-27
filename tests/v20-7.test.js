@@ -75,7 +75,7 @@ test('V20.7: Next waits only for questions with no fair guess, and says which', 
   assert.equal(S.firstMissing(said, () => false), -1); assert.equal(S.missing(3, said, open).length, 0, 'not sure is an answer');
   assert.equal(S.firstMissing(norm({ retireAge: 62, spending: 60000 }), nobody), -1, 'a saved plan is never held');
   const jsx = read('cover-app', 'short-start.jsx');
-  assert.match(jsx, /One question left on this page/); assert.match(jsx, /\{hold\}\s*<div className="cv-tiny-wrap"/, 'right above the button');
+  assert.match(jsx, /One answer needed before you go on/); assert.match(jsx, /\{hold\}\s*<div className="cv-tiny-wrap"/, 'right above the button');
   assert.match(jsx, /if \(!old \|\| told\.current === old\) return false;/, 'a number that wasn\u2019t kept is said once');
 });
 test('V20.7: yes and no answers', () => {
@@ -104,7 +104,7 @@ test('V20.7: examples on the short path: marked, answered, saved and opened agai
   const now = left(['short']); for (const k of ['q:pension', 'q:spousePension', 'q:tax', 'mortgagePayment', 'ssClaimAge', 'spouseClaimAge']) assert.ok(now.includes(k), k);
   const steps = PR.examplesLeft(p, ['short'], D).map(e => e.step); assert.deepEqual(steps, steps.slice().sort(), 'in the order they are asked'); assert.ok(PR.examplesLeft(p, ['short'], D).every(e => e.label && e.value));
   // Yes opens an example amount; typing over it, or typing the amount in the chapters, makes it theirs.
-  const yes = S.write(p, 'q:pension', 'yes'), t1 = PR.touch(['short', 'q:pension'], p, yes, D); assert.ok(left(t1, yes).includes('pension'));
+  const yes = S.write(p, 'q:pension', 'yes'), t1 = PR.touch(['short', 'q:pension'], p, yes, D, 'pension'); assert.ok(left(t1, yes).includes('pension'));
   const typed = { ...yes, pension: 20000 }, t2 = PR.touch(t1, yes, typed, D); assert.ok(!left(t2, typed).includes('pension'));
   const direct = { ...p, pension: 9000, stateTaxRate: 5 }, t3 = PR.touch(['short'], p, direct, D); assert.ok(t3.includes('q:pension') && t3.includes('q:tax')); assert.ok(!left(t3, { ...direct, pension: 0 }).includes('q:pension'), 'back to 0 is an answer');
   // A file carries what is still open, and nothing about it is in the plan.
@@ -154,12 +154,12 @@ test('V20.7: a file answers only what was on screen', () => {
   const all = Object.keys(D).concat('short', 'q:pension', 'q:spousePension', 'q:tax'), solo = fresh({ hasPartner: false, retireAge: 66, spending: 60000 }), back = trip(all, solo);
   assert.deepEqual(ex(back, solo), [], 'a finished plan stays finished');
   const two = norm({ ...solo, hasPartner: true }); for (const k of ['q:spousePension', 'spouseClaimAge']) assert.ok(ex(back, two).includes(k), k + ' is still asked when a partner is added later');
-  const yes = S.write(solo, 'q:pension', 'yes'); assert.ok(ex(PR.touch(back, solo, yes, D), yes).includes('pension') && ex(PR.touch(back, solo, yes, D), yes).includes('pensionStartAge'), 'our amount and our age are tagged after a round trip too');
+  const yes = S.write(solo, 'q:pension', 'yes'); assert.ok(ex(PR.touch(back, solo, yes, D, 'pension'), yes).includes('pension') && ex(PR.touch(back, solo, yes, D, 'pension'), yes).includes('pensionStartAge'), 'our amount and our age are tagged after a round trip too');
   assert.ok(trip(['short', 'spending', 'q:pension', 'u:pension'], solo).includes('u:pension'), '"Not sure" is still "Not sure"');
   const own = { ...yes, pension: 30000, pensionStartAge: 60 }; assert.deepEqual(ex(trip(all, own), own), []);
 });
 test('V20.7: the age a pension starts is an example until it is set', () => {
-  const p = fresh({ hasPartner: false, retireAge: 66 }), yes = S.write(p, 'q:pension', 'yes'), t = PR.touch(['short', 'q:pension'], p, yes, D), left = (l, q) => PR.examplesLeft(q, l, D).map(e => e.key).filter(k => /ension/.test(k));
+  const p = fresh({ hasPartner: false, retireAge: 66 }), yes = S.write(p, 'q:pension', 'yes'), t = PR.touch(['short', 'q:pension'], p, yes, D, 'pension'), left = (l, q) => PR.examplesLeft(q, l, D).map(e => e.key).filter(k => /ension/.test(k));
   assert.deepEqual(left(t, yes), ['pension', 'pensionStartAge']); const typed = { ...yes, pensionStartAge: 60 }; assert.deepEqual(left(PR.touch(t, yes, typed, D), typed), ['pension']);
   const later = { ...yes, retireAge: 68 }; assert.ok(left(PR.touch(t, yes, later, D), later).includes('pensionStartAge'));
 });
@@ -169,7 +169,8 @@ test('V20.7: a partner\u2019s date is ours until they give one, and an amount ty
   const back = { ...none, spouseSalary: 50000, spouseRetireAge: 65 }; assert.ok(PR.examplesLeft(back, PR.touch(t, none, back, D), D).some(e => e.key === 'spouseRetireAge'));
   assert.ok(PR.touch(['short'], p, { ...p, spouseRetireAge: 60 }, D).includes('spouseRetireAge')); assert.ok(PR.touch(t, none, { ...none, spouseRetireAge: 58 }, D).includes('spouseRetireAge'));
   assert.ok(PR.touch(['short'], p, { ...p, pension: 12000 }, D).includes('pension'), 'typed over an open question');
-  assert.ok(!PR.touch(['short', 'q:pension'], p, { ...p, pension: 12000 }, D).includes('pension'), 'filled in by Yes');
+  assert.ok(!PR.touch(['short', 'q:pension'], p, { ...p, pension: 12000 }, D, 'pension').includes('pension'), 'filled in by Yes');
+  assert.ok(PR.touch(['short', 'q:pension', 'q:tax'], p, { ...p, pension: 12000, stateTaxRate: 4 }, D).includes('stateTaxRate'), 'typed in the chapters after a No');
 });
 test('V20.7: a month of spending in the yearly box is asked about on Results until it is answered', () => {
   const ids = (p, kept) => PR.openConflicts(norm(p), kept).map(c => c.id);

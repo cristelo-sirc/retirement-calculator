@@ -513,7 +513,7 @@ window.cvGlanceFacts = cvGlanceFacts;
 function cvStateTaxFact(p) {
   var rate = Number(p.stateTaxRate) || 0;
   return { label: 'State income tax', value: rate > 0 ? Number(rate.toFixed(2)) + '%' : 'None',
-    sub: rate > 0 ? 'one flat rate on income and gains' : (window.CompassIO || {})._taxNo ? 'you said your state doesn\u2019t tax retirement income' : 'right for states without one, like Texas. If your state taxes retirement income, add a rate in My numbers, under ' + ((window.CompassIO || {})._short ? 'Income' : 'Fine-tuning') };
+    sub: rate > 0 ? 'one flat rate on income and gains' : (window.CompassIO || {})._tax === 'no' ? 'you said your state doesn\u2019t tax retirement income' : (window.CompassIO || {})._tax === 'unsure' ? 'you weren\u2019t sure, so none is counted. If your state taxes retirement income, the real score is lower' : 'right for states without one, like Texas. If your state taxes retirement income, add a rate in My numbers, under ' + ((window.CompassIO || {})._short ? 'Income' : 'Fine-tuning') };
 }
 window.cvStateTaxFact = cvStateTaxFact;
 // V20.3: how long the plan runs, and the assumption nothing on screen used to mention: both people live to
@@ -991,6 +991,14 @@ function cvOpenText(open) {
   return 'You haven\u2019t said ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1] : w[0]) + ', so ' + (w.length > 2 ? 'none of them is counted.' : w.length > 1 ? 'neither is counted.' : 'none is counted.');
 }
 window.cvOpenText = cvOpenText;
+// The opening screen's line about an unfinished plan: numbers that are still ours, and questions nobody answered.
+function cvLeftText(left) {
+  var nums = left.filter(function (e) { return e.key.slice(0, 2) !== 'q:'; }), open = left.filter(function (e) { return e.key.slice(0, 2) === 'q:'; });
+  var a = !nums.length ? '' : nums.length === 1 ? 'One number is still our example: ' + nums[0].label + '.' : nums.length + ' numbers are still our examples' + (nums.length < 4 ? ': ' + nums.map(function (e) { return e.label; }).join(', ') + '.' : '.');
+  var b = !open.length ? '' : nums.length > 3 ? (open.length === 1 ? 'One question isn\u2019t answered.' : open.length + ' questions aren\u2019t answered.') : cvOpenText(open);
+  return [a, b].filter(Boolean).join(' ');
+}
+window.cvLeftText = cvLeftText;
 // `above` = the copy over the score, for a new plan that still leans on our numbers: a big score from an example comes with its warning first.
 function CoverExamplesNote({ compact, onFill, above }) {
   const plan = React.useContext(window.CvPlan), all = plan ? plan.left : [], left = all.filter(e => e.key.slice(0, 2) !== 'q:'), open = all.filter(e => e.key.slice(0, 2) === 'q:');
@@ -2343,14 +2351,12 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
           letterSpacing: '-0.01em', margin: '0 0 16px' }}>{nearly ? 'Your plan is nearly done.' : 'You\u2019ve started a plan.'}</h1>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 430, margin: '0 0 32px' }}>
           {partnerOnly && left.length > 3 ? left.length + ' of your partner\u2019s numbers are still our examples.'
-            : left.every(e => e.key.slice(0, 2) === 'q:') ? cvOpenText(left)
-            : left.length === 1 ? 'One number is still our example: ' + left[0].label + '.'
-            : left.length + ' numbers are still our examples' + (left.length < 4 ? ': ' + left.map(e => e.label).join(', ') + '.' : '.')}
+            : cvLeftText(left)}
           {nearly ? ' Everything else is as you left it.' : ' Add yours and the score will be about you.'}
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 430 }}>
           <ActionButton primary onClick={onResume} title="Keep going" note={'Next: ' + left[0].label} glyph="&rarr;" />
-          <ActionButton primary={false} onClick={onContinue} title="See results anyway" note="Uses our examples for the rest" glyph="&rarr;" />
+          <ActionButton primary={false} onClick={onContinue} title="See results anyway" note={left.every(e => e.key.slice(0, 2) === 'q:') ? 'Counts what you haven\u2019t answered as none' : 'Uses our examples for the rest'} glyph="&rarr;" />
         </div>
         <div style={{ marginTop: 16, display: 'flex', gap: 20, flexWrap: 'wrap' }}>
           {nearly && resultsReady && <button onClick={onUpdate} style={cvWelcomeLink}>Update my numbers</button>}
