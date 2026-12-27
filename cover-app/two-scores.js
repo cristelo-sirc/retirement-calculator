@@ -196,12 +196,11 @@
     return !any ? null : { key: youLeft(any) ? 'spousePensionLeft' : 'pensionLeft', text: !open ? 'Change how much goes on' : open === c ? 'Say how much goes on' : 'Say how much of ' + whose(open) + goes(p, open).what + ' goes on' };
   }
   // What a change did to the second score, for the note above the first one. The person shown can be the other one now, so nobody is compared with someone else.
-  function since(was, is, cases) {
+  function since(was, is, before, after) {
     if (!was || !is) return '';
-    var step = function (a, b) { return a.score === b.score ? 'still ' + b.score : a.score + ' to ' + b.score; };
-    if (was.who === is.who) return label(is) + ': ' + step(was, is) + '.';
-    var then = now({ cases: cases }, was);
-    return (then ? label(was) + ': ' + step(was, then) + '. ' : '') + 'The lower of the two is now ' + who(is) + ' alone, at ' + is.score + '.';
+    var moved = [was].concat((before || []).filter(function (x) { return x.who !== was.who; })).map(function (a) { return { a: a, b: now({ cases: after }, a) }; }).filter(function (x) { return x.b && x.a.score !== x.b.score; });
+    var same = was.who === is.who, list = moved.length || !same ? moved : [{ a: was, b: is }];
+    return list.map(function (x) { return label(x.a) + ': ' + (x.a.score === x.b.score ? 'still ' + x.b.score : x.a.score + ' to ' + x.b.score) + '.'; }).concat(same ? [] : ['The lower of the two is now ' + who(is) + ' alone, at ' + is.score + '.']).join(' ');
   }
   // A plan that stops at your own plan-to age, whatever your partner's, covers other years than the second score does.
   function years(p, c) {

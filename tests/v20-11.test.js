@@ -149,9 +149,11 @@ test('V20.11: a plan-to age that adds or ends one of the two cases is told as th
   assert.deepEqual(plain(T.sides(r, []).map(x => [x.who, x.is])), [['spouse', null]]);
 });
 test('V20.11: the note after a change follows the person, not the box', () => {
-  assert.equal(T.since(kase('user', 55), kase('user', 99), []), 'Your partner alone: 55 to 99.'); assert.equal(T.since(kase('user', 55), kase('user', 55), []), 'Your partner alone: still 55.'); assert.equal(T.since(null, kase('user', 1), []), '');
-  assert.equal(T.since(kase('spouse', 92), kase('user', 95), [kase('user', 95), kase('spouse', 97)]), 'You alone: 92 to 97. The lower of the two is now your partner alone, at 95.');
-  assert.equal(T.since(kase('spouse', 92), kase('user', 95), [kase('user', 95)]), 'The lower of the two is now your partner alone, at 95.');
+  const u = (n) => kase('user', n), m = (n) => kase('spouse', n);
+  assert.equal(T.since(u(55), u(99), [u(55)], [u(99)]), 'Your partner alone: 55 to 99.'); assert.equal(T.since(u(55), u(55), [u(55), m(70)], [u(55), m(70)]), 'Your partner alone: still 55.'); assert.equal(T.since(null, u(1), [], []), '');
+  assert.equal(T.since(m(92), u(95), [u(95), m(92)], [u(95), m(97)]), 'You alone: 92 to 97. The lower of the two is now your partner alone, at 95.');
+  assert.equal(T.since(m(92), m(92), [u(95), m(92)], [u(97), m(92)]), 'Your partner alone: 95 to 97.', 'their pension answer moved the score that isn\u2019t in the box');
+  assert.equal(T.since(m(92), u(95), [m(92)], [u(95)]), 'The lower of the two is now your partner alone, at 95.');
 });
 test('V20.11: a file from the last release beside these ones shows less, and breaks nothing', () => {
   const src = read('cover-app', 'short-start.jsx'), two = read('cover-app', 'two-scores.jsx'); assert.match(src, /if \(S\.LEFT\) window\.PensionLeft = PensionLeft/); assert.match(src, /\|\| !T\.details;/); assert.match(two, /!T\.askAbout/); assert.match(two, /!window\.MockEngine\.goesOn\) return;/);
