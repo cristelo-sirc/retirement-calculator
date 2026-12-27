@@ -46,7 +46,7 @@ Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR 
 in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`, `compassHealthAnswers`, `compassNumbersView`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`, `compassHealthAnswers`, `compassPensionLeft`, `compassNumbersView`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -442,6 +442,20 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **A detail is a patch**, laid over the plan as it is when it's stored (another tab can change it meanwhile). `opening` / `change` / `trying` / `patchOf` in that order.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
+
+### V20.11 contract
+
+- **`pensionLeft` / `spousePensionLeft`** (0-100, or null) = the share of that person's pension and "other" income that goes on when THEY die. null = "Not sure" = `SURVIVOR.pension`, said to be a guess. Only `survivorReal`
+  reads them, one per death, so `engine.js` needed no change and the first score can't move. It takes one share for a person's pension and other income together: splitting them needs an engine change.
+- **`MockEngine.goesOn(m, who)`** is the one answer to "is there anything to ask, what is it, and is the share theirs". The question, the sentences and the guess note all read it. null when that death isn't tested or the income never pays in that check.
+- **The share is of what's PAID with that choice**, the amount the pension box asks for. Military 55% and federal 50% / 55% are of the amount before the cost, so `LEFT_HELP` says 59%, 56% and 61%. TRS and company shares are of what's paid. Keep the two in step.
+- **`leftAfter(prev, next)`** at the setParams boundary drops an answer when the KIND of income changes. Edits only: never a file, a new plan or Undo.
+- **`compassPensionLeft`** keeps the answers beside the plan, because an open V20.10 tab drops the two settings when it saves. `readStoredPlan` puts them back only for the same people and the same income.
+- **`PensionLeft`** (short-start.jsx) is the one question for the short path and both chapter layouts. Next never waits for it.
+- **`TwoScores.details`** ranks by size of change to the LOWER score (up or down), then by both. Nothing is filtered out: a detail is a fact about someone's life, not advice, so `rank` doesn't apply. `sides` compares a person only with their own case;
+  was or is null = that death isn't tested in that version of the plan.
+- **The guess note speaks for either person** (`halved` of any case), and `since` names whoever's score moved, not whoever is in the box.
+- **`score-worker.js` says `shares: true`.** The pool drops a worker that doesn't, because an older copy would score every pension at half without anyone knowing.
 
 ### V20.10 contract (2026-12-27)
 
