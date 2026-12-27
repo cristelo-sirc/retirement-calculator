@@ -2017,7 +2017,8 @@ function CoverAdjust(props) {
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 56, alignItems: 'start' }}>
           <div style={{ textAlign: 'center', paddingTop: 8 }}>
-            <div style={{ ...cvKicker, marginBottom: -4 }}>As proposed</div>
+            <div style={{ ...cvKicker, marginBottom: tryTwo && tryTwo.on ? 8 : -4 }}>As proposed</div>
+            {tryTwo && tryTwo.on && <div style={{ fontSize: 15, lineHeight: 1.4, color: cvStyles.ink70, marginBottom: 10 }}>Together, {window.TwoScores.LONG}</div>}
             <div style={{ fontFamily: cvStyles.display, fontSize: 200, lineHeight: 0.85, color: cvStyles.ink,
               letterSpacing: '-0.03em', transition: 'color 300ms' }}>{proposed.successRate}</div>
             <div style={{ width: 160, height: 4, background: vc, margin: '6px auto 12px', transition: 'background 300ms' }} />
