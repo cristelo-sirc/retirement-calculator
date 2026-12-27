@@ -95,7 +95,8 @@
   // stored plan, V20.3 saved over it (a rollback, or an old tab), so ask again instead of taking the payment for the loan.
   // V20.5: `answers` = the health answers kept beside the plan (healthAnswers). They come back only when an older version dropped them:
   // the plan has no such setting, and still holds the two amounts those answers gave.
-  function readStoredPlan(text, movedYear, ME, askAgain, answers) {
+  // V20.11: `left` = the same for what share of a pension goes on (leftAnswers): an older version drops those two.
+  function readStoredPlan(text, movedYear, ME, askAgain, answers, left) {
     if (!text) return null;
     var raw = JSON.parse(text);
     if (answers && raw.healthEach === undefined) {
@@ -104,11 +105,23 @@
         if (h && h.healthEach === true && ['healthcare', 'healthcare65', 'hasPartner', 'currentAge', 'spouseAge'].every(function (k) { return raw[k] === h[k]; })) raw = Object.assign({}, raw, h);
       } catch (e) {}
     }
+    if (left && raw.pensionLeft === undefined && raw.spousePensionLeft === undefined) {
+      try {
+        var s = JSON.parse(left);
+        if (s && LEFT_SAME.every(function (k) { return raw[k] === s[k]; })) raw = Object.assign({}, raw, { pensionLeft: s.pensionLeft, spousePensionLeft: s.spousePensionLeft });
+      } catch (e) {}
+    }
     if (askAgain && raw.paymentIncludes === undefined) raw.paymentIncludes = 'ask';
     if (movedYear !== ME.SAMPLE_MARK) raw = ME.upgradeEarlierSample(raw);
     return ME.normalizeParams(raw).params;
   }
 
+  // The settings that tell this plan, and the income the answers are about, from another one.
+  var LEFT_SAME = ['hasPartner', 'currentAge', 'spouseAge', 'pension', 'spousePension', 'enablePartTime', 'partTimeIncome', 'partTimeType', 'spouseEnablePartTime', 'spousePartTimeIncome', 'spousePartTimeType'];
+  function leftAnswers(p) {
+    if (typeof p.pensionLeft !== 'number' && typeof p.spousePensionLeft !== 'number') return null;
+    var out = {}; LEFT_SAME.concat('pensionLeft', 'spousePensionLeft').forEach(function (k) { out[k] = p[k]; }); return out;
+  }
   // null when there is nothing worth keeping: no cost for each person, or nobody who stops before 65 and no answer or amount of theirs. The ages tell this plan from
   // another one with the same amounts.
   function healthAnswers(p, ME) {
@@ -863,7 +876,7 @@
   var api = {
     decideStamp: decideStamp,
     describeStaleness: describeStaleness,
-    readStoredPlan: readStoredPlan, healthAnswers: healthAnswers,          // V20.1
+    readStoredPlan: readStoredPlan, healthAnswers: healthAnswers, leftAnswers: leftAnswers,          // V20.1
     readYearlyNote: readYearlyNote,
     yearlyNoteFor: yearlyNoteFor,
     yearlyReminder: yearlyReminder,

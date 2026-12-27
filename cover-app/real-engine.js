@@ -1192,13 +1192,24 @@
   // can have a share of their own; it takes one share for that person's pension and any annuity or rent together.
   function leftAnswer(m, who) { return who === 'spouse' ? m.spousePensionLeft : m.pensionLeft; }
   function leftShare(m, who) { var v = leftAnswer(m, who); return typeof v === 'number' ? v : SURVIVOR.pension; }
-  // null = there is nothing to ask: no such income by then, or that death isn't one of the cases tested. Otherwise
+  // An answer is about the income it was given for. When that changes kind (rent added to a pension, or the pension taken out), the old one is
+  // dropped, so "None" said of a pension never counts for rent. For the setParams boundary in index.html, on edits only.
+  function leftKind(m, mate) {
+    return ((mate ? m.spousePension : m.pension) > 0 ? 'p' : '') + ((mate ? m.spouseEnablePartTime && m.spousePartTimeIncome > 0 && m.spousePartTimeType === 'other' : m.enablePartTime && m.partTimeIncome > 0 && m.partTimeType === 'other') ? 'o' : '');
+  }
+  function leftAfter(prev, next) {
+    var o = null; ['pensionLeft', 'spousePensionLeft'].forEach(function (k, i) {
+      if (typeof next[k] === 'number' && next[k] === prev[k] && leftKind(prev, i) !== leftKind(next, i)) (o = o || {})[k] = null;
+    });
+    return o ? Object.assign({}, next, o) : next;
+  }
+  // null = there is nothing to ask: no such income in the years tested, or that death isn't one of the cases tested. Otherwise
   // { what: 'pension' | 'other income' | 'pension and other income', share, known: whether the share is their own answer }.
   function goesOn(m, who) {
     var c = survivorCases(m).filter(function (x) { return x.who === who; })[0], mate = who === 'spouse'; if (!c) return null;
-    var pen = (mate ? m.spousePension : m.pension) > 0;
-    var other = (mate ? m.spouseEnablePartTime && m.spousePartTimeIncome > 0 && m.spousePartTimeType === 'other' : m.enablePartTime && m.partTimeIncome > 0 && m.partTimeType === 'other') &&
-      ((mate ? m.spousePartTimeEndAge : m.partTimeEndAge) >= c.age || lifelongIncome(m, mate));
+    var kind = leftKind(m, mate), end = mate ? c.endAge + m.spouseAge - m.currentAge : c.endAge;      // the age that person would be when the check ends
+    var pen = kind.indexOf('p') !== -1 && (mate ? m.spousePensionStartAge : m.pensionStartAge) < end;
+    var other = kind.indexOf('o') !== -1 && (mate ? m.spousePartTimeStartAge : m.partTimeStartAge) < end && (((mate ? m.spousePartTimeEndAge : m.partTimeEndAge) >= c.age) || lifelongIncome(m, mate));
     return pen || other ? { what: pen && other ? 'pension and other income' : pen ? 'pension' : 'other income', share: leftShare(m, who), known: typeof leftAnswer(m, who) === 'number' } : null;
   }
   // "all", "three quarters", "55%": reads before "of your pension".
@@ -1701,7 +1712,7 @@
     planEndAge: planEndAge, lifelongIncome: lifelongIncome, spousalTopUp: spousalTopUp,               // V20.3
     SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases,  // V20.3
     survivorAsync: survivorAsync,   // V20.10
-    goesOn: goesOn, shareWords: shareWords,   // V20.11
+    goesOn: goesOn, leftAfter: leftAfter, shareWords: shareWords,   // V20.11
     HEALTH: HEALTH, HEALTH_KEYS: HEALTH_KEYS, healthCosts: healthCosts, healthSplit: healthSplit, healthForNew: healthForNew, healthNewBase: healthNewBase, healthAsked: healthAsked, healthAnswer: healthAnswer, healthHelpLimit: healthHelpLimit   // V20.5
   };
 })();

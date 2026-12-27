@@ -147,7 +147,7 @@ test('V20.10: why the second score differs, and when the two can\u2019t be compa
   const c = ME.survivorCases(PENSION).map(x => ({ ...x, score: 55, exact: 55 }));
   assert.equal(T.why(PENSION, c[0], { score: 98 }, [c[0], { ...c[1], score: 99 }]), 'Your partner, then 78, would keep the bigger Social Security check and half of your pension, spend 20% less day to day, and need the money to last to age 92. If your partner died at 80 instead, you alone would score 99.');
   assert.match(T.why(PENSION, c[0], { score: 98 }, c), / you alone would score the same\.$/);
-  assert.equal(T.guess(PENSION, c[0]), 'We assume half of your pension goes on to them. It could be all or none, and that can change this score a lot. The pension papers say which.'); assert.equal(T.guess(PENSION, c[1]), '');
+  assert.equal(T.guess(PENSION, c[0]), 'We assume half of your pension goes on to them. It could be all or none, and that can change this score a lot. The pension papers say which, once it\u2019s chosen.'); assert.equal(T.guess(PENSION, c[1]), '');
   assert.equal(T.why(PENSION, c[1], { score: 40 }), 'You, then 82, would keep the bigger Social Security check, spend 20% less day to day, and need the money to last to age 92.', 'no comparison when the years differ');
   assert.match(T.why(PENSION, c[0], { score: 40 }), / This score is higher than the one together because one person costs less to support\.$/);
   assert.equal(T.years(PENSION, c[1]), 'The first score covers 2 years more than this one, which stops when you\u2019re 92.');
@@ -209,7 +209,7 @@ test('V20.10: with an old or missing file beside it, the second score stays away
   for (const gone of [w => { delete w.TwoScores; }, w => { delete w.ScorePool; }, w => { w.ScorePool = {}; }, w => { delete w.cvUsePoolTick; }, w => { w.MockEngine = {}; }]) { const w = all(); gone(w); assert.equal(load(w), 'undefined'); }
 });
 test('V20.10: a detail someone opens goes ahead of the couple\u2019s list, which asks again on every redraw', () => {
-  const sent = [], win = { setTimeout: () => 0, clearTimeout() {}, Worker: class { postMessage(m) { if (m === 'hello') { this.onmessage({ data: { ready: true } }); return; } sent.push(m); this.last = m; sent.w = this; } terminate() {} } };
+  const sent = [], win = { setTimeout: () => 0, clearTimeout() {}, Worker: class { postMessage(m) { if (m === 'hello') { this.onmessage({ data: { ready: true, shares: true } }); return; } sent.push(m); this.last = m; sent.w = this; } terminate() {} } };
   const m = { exports: {} }; new Function('window', 'module', read('cover-app', 'short-start.js'))(win, m); const P = m.exports.ScorePool, plan = (n) => ({ n }), list = {}, detail = {};
   const ask = () => [1, 2, 3, 4].map(n => P.want(plan(n), list, true)); ask(); P.want(plan(9), detail, true); ask();
   sent.w.onmessage({ data: { key: sent[0].key, r: { score: 1 } } }); assert.equal(sent[1].plan.n, 9);
@@ -226,6 +226,7 @@ test('V20.10: the background scorer answers both kinds, and an old worker\u2019s
   const until = async (f) => { for (let i = 0; i < 2000; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 5)); } throw Error('never came'); };
   const page = load({ setTimeout, clearTimeout, Worker: class { constructor() { throw Error('none'); } } }); page.want(p, 'me', true, 'left'); page.want(p, 'me');
   assert.deepEqual(plain(await until(() => page.peek(p, 'left'))), plain(l.r)); assert.equal((await until(() => page.peek(p))).score, s.r.score);
-  const old = load({ setTimeout, clearTimeout, Worker: class { postMessage(m) { setTimeout(() => this.onmessage({ data: m === 'hello' ? { ready: true } : { key: m.key, r: { score: 90 } } }), 1); } terminate() {} } }); old.want(p, 'me', true, 'left');
-  assert.deepEqual(await until(() => old.peek(p, 'left')), { failed: true });
+  const fake = (hello) => load({ setTimeout, clearTimeout, Worker: class { postMessage(m) { setTimeout(() => this.onmessage({ data: m === 'hello' ? hello : { key: m.key, r: { score: 90 } } }), 1); } terminate() {} } }), bad = fake({ ready: true, shares: true }), old = fake({ ready: true }); bad.want(p, 'me', true, 'left'); old.want(p, 'me', true, 'left');
+  assert.deepEqual(await until(() => bad.peek(p, 'left')), { failed: true });
+  assert.deepEqual(plain(await until(() => old.peek(p, 'left'))), plain(l.r), 'V20.11: a worker from before the pension question isn\u2019t used at all');
 });

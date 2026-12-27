@@ -46,6 +46,8 @@ test('V20.11: who is asked: only a person whose pension, annuity or rent would b
   assert.equal(what(norm({ ...PENSION, hasPartner: false }), 'user'), null); assert.equal(what(norm({}), 'user'), null, 'the sample has no pension');
   assert.equal(what(RENT(), 'user'), 'other income'); assert.equal(what(RENT({ pension: 9000 }), 'user'), 'pension and other income');
   assert.equal(what(RENT({ partTimeType: 'work' }), 'user'), null); assert.equal(what(RENT({ partTimeEndAge: 75 }), 'user'), null, 'over before the death it is tested at');
+  // Nothing to ask about income that would only have started after the check ends (yours ends when you’d be 94 here).
+  assert.equal(what(RENT({ partTimeStartAge: 94, partTimeEndAge: 96 }), 'user'), null); assert.equal(what(norm({ ...PENSION, pensionStartAge: 96 }), 'user'), null);
   // 13 years apart: the younger partner's death isn't tested, so their pension isn't asked about.
   assert.equal(what(norm({ ...PENSION, currentAge: 64, retireAge: 65, spouseAge: 51, spouseRetireAge: 52, spousePension: 20000 }), 'spouse'), null);
 });
@@ -60,13 +62,26 @@ test('V20.11: the answer is kept, checked and survives saving; older plans and f
   const plan = back.params || back; assert.equal(plan.pensionLeft, 0); assert.equal(plan.spousePensionLeft, 55);
 });
 
+test('V20.11: an answer is dropped when the kind of income it was about changes, and only then', () => {
+  const q = norm({ ...PENSION, pensionLeft: 0, spousePensionLeft: 75 }), after = (o) => ME.leftAfter(q, { ...q, ...o }), rent = { enablePartTime: true, partTimeIncome: 30000, partTimeType: 'other' };
+  assert.equal(after(rent).pensionLeft, null, '"None" of a pension says nothing about rent'); assert.equal(after(rent).spousePensionLeft, 75); assert.equal(after({ pension: 0 }).pensionLeft, null);
+  for (const o of [{ pension: 52000 }, { pensionStartAge: 66 }, { hasPartner: false }, { enablePartTime: true, partTimeIncome: 30000, partTimeType: 'work' }, { spending: 1000 }]) assert.equal(after(o).pensionLeft, 0, JSON.stringify(o));
+  assert.equal(after({ ...rent, pensionLeft: 100 }).pensionLeft, 100, 'one given at the same time stays');
+  assert.match(read('index.html'), /if \(same && !back && window\.MockEngine\.leftAfter\)/, 'edits only: never a file, a new plan or Undo');
+});
+test('V20.11: an older version of the page drops the answer when it saves, and it comes back', () => {
+  const q = norm({ ...PENSION, pensionLeft: 0 }), kept = JSON.stringify(PR.leftAnswers(q)), { pensionLeft, spousePensionLeft, ...old } = q, open = (raw, k) => PR.readStoredPlan(JSON.stringify(raw), ME.SAMPLE_MARK, ME, false, null, k);
+  assert.equal(open({ ...old, spending: 50000 }, kept).pensionLeft, 0); assert.equal(open({ ...old, pension: 20000 }, kept).pensionLeft, null, 'another pension, another plan');
+  assert.equal(open({ ...q, pensionLeft: null }, kept).pensionLeft, null, '"Not sure" said here stays'); assert.equal(PR.leftAnswers(PENSION), null); assert.equal(open(old, 'junk').pensionLeft, null);
+});
+
 // ---- the question -------------------------------------------------------------------------------
 test('V20.11: the short path asks right after the pension, never holds Next for it, and nobody else sees it', () => {
   const f = (p) => S.fields(4, p, () => false).map(x => x.k);
   assert.ok(f(BOTH).indexOf('pensionLeft') === f(BOTH).indexOf('enablePensionCOLA') + 1 && f(BOTH).includes('spousePensionLeft'));
   assert.deepEqual(f(PENSION).filter(k => /Left$/.test(k)), ['pensionLeft']); for (const p of [norm({}), norm({ ...PENSION, hasPartner: false }), norm({ ...PENSION, pension: 0 })]) assert.ok(!f(p).some(k => /Left$/.test(k)));
   assert.ok(!S.missing(4, BOTH, () => true).some(x => /Left$/.test(x.k))); assert.equal(S.stepFor('pensionLeft', PENSION), 4); assert.equal(S.stepFor('pensionLeft', RENT()), null, 'rent alone: the chapters have the box');
-  assert.equal(S.leftLabel(PENSION, 0), 'If you die first, how much of your pension goes on to your partner?'); assert.equal(S.leftLabel(BOTH, 1), 'If your partner dies first, how much of their pension goes on to you?');
+  assert.equal(S.leftLabel(PENSION, 0), 'If you die first, how much of your pension goes on to your partner?'); assert.equal(S.leftLabel(RENT(), 0), 'If you die first, how much of your annuity or rent goes on to your partner?'); assert.equal(S.leftLabel(BOTH, 1), 'If your partner dies first, how much of their pension goes on to you?');
   assert.deepEqual(S.LEFT.map(o => o[0]), [100, 75, 50, 0, 'other', null]);
 });
 test('V20.11: both layouts of the chapters show the same question, under the pension or under the other income', () => {
@@ -82,6 +97,12 @@ test('V20.11: once they say what goes on, the guess goes and the sentences use t
   assert.match(T.guess(PENSION, c[0]), /^We assume half of your pension goes on to them\./); for (const n of [0, 50, 100]) { assert.equal(T.guess(q(n), c[0]), ''); assert.equal(T.halved(q(n), c[0]), ''); }
   assert.match(why(null), /keep the bigger Social Security check and half of your pension, spend/); assert.match(why(100), / and all of your pension, spend/); assert.match(why(75), / and three quarters of your pension,/); assert.match(why(55), / and 55% of your pension,/);
   assert.match(why(0), /^Your partner, then 78, would keep the bigger Social Security check, lose your pension, spend 20% less day to day, and need the money to last to age 92\.$/);
+  // Answered for the harder case, but the other one still rests on our guess, which can be the lower score in truth.
+  const d = ME.survivorCases(BOTH).map((x, i) => ({ ...x, score: 48 + i * 37, exact: 48 + i * 37 })), half = norm({ ...BOTH, pensionLeft: 25 });
+  assert.equal(T.guess(half, d[0], d), 'For you alone, we count half of your partner’s pension. It could be all or none, and that can change which score is lower.'); assert.match(T.guess(BOTH, d[0], d), /^We assume half of your pension/);
+  assert.deepEqual(plain(T.askAbout(BOTH, d[0], d)), { key: 'pensionLeft', text: 'Say how much goes on' }); assert.deepEqual(plain(T.askAbout(half, d[0], d)), { key: 'spousePensionLeft', text: 'Say how much of your partner’s pension goes on' });
+  assert.deepEqual(plain(T.askAbout(norm({ ...half, spousePensionLeft: 100 }), d[0], d)), { key: 'pensionLeft', text: 'Change how much goes on' }); assert.equal(T.askAbout(norm({}), d[0], d), null);
+  assert.equal(T.read(half, { score: 90, exact: 90 }, () => d, { list: false }).half, 'pension');
   const about = (p) => T.about(p, { second: c[0], cases: c }).facts.find(f => /ension|income/.test(f[0]))[1];
   assert.match(about(PENSION), /^Half of what the one who died was getting goes on\. That’s our guess until you say\./);
   assert.equal(about(norm({ ...BOTH, pensionLeft: 0 })), 'If you died, your pension stops, as you told us. If your partner died, we count half of your partner’s pension. That’s our guess until you say, and it can change this score a lot.');
@@ -122,7 +143,21 @@ test('V20.11: the points a couple sees are the ones they get, on real plans', as
   assert.equal(d.rows[0].id, 'trim', 'cutting back after bad years: next to nothing together, a great deal for the one left'); assert.ok(d.rows[0].d1 <= 5 && d.rows[0].alone[0].d >= 25, JSON.stringify(d.rows[0]));
   for (const x of d.rows) { const p = norm(S.trying(x.id, PENSION, S.opening(x.id, PENSION))); assert.equal((await score(p)).score - r.first.score, x.d1); assert.equal((await left(p)).find(c => c.who === r.second.who).score - r.second.score, x.alone[0].d); }
 });
+test('V20.11: a plan-to age that adds or ends one of the two cases is told as that, never as "no change" or a failure', () => {
+  const r = now(94, 0, 94); r.cases = [r.cases[1]]; r.second = r.cases[0];
+  assert.deepEqual(plain(T.sides(r, [kase('user', 18), kase('spouse', 94)]).map(x => [x.who, x.was && x.was.score, x.is.score, x.d])), [['spouse', 94, 94, 0], ['user', null, 18, null]]);
+  assert.deepEqual(plain(T.sides(r, []).map(x => [x.who, x.is])), [['spouse', null]]);
+});
+test('V20.11: the note after a change follows the person, not the box', () => {
+  assert.equal(T.since(kase('user', 55), kase('user', 99), []), 'Your partner alone: 55 to 99.'); assert.equal(T.since(kase('user', 55), kase('user', 55), []), 'Your partner alone: still 55.'); assert.equal(T.since(null, kase('user', 1), []), '');
+  assert.equal(T.since(kase('spouse', 92), kase('user', 95), [kase('user', 95), kase('spouse', 97)]), 'You alone: 92 to 97. The lower of the two is now your partner alone, at 95.');
+  assert.equal(T.since(kase('spouse', 92), kase('user', 95), [kase('user', 95)]), 'The lower of the two is now your partner alone, at 95.');
+});
+test('V20.11: a file from the last release beside these ones shows less, and breaks nothing', () => {
+  const src = read('cover-app', 'short-start.jsx'), two = read('cover-app', 'two-scores.jsx'); assert.match(src, /if \(S\.LEFT\) window\.PensionLeft = PensionLeft/); assert.match(src, /\|\| !T\.details;/); assert.match(two, /!T\.askAbout/); assert.match(two, /!window\.MockEngine\.goesOn\) return;/);
+  const { goesOn, ...older } = ME, was = T.engine; T.engine = older; try { const c = ME.survivorCases(PENSION).map(x => ({ ...x, score: 5, exact: 5 })); assert.doesNotMatch(T.why(PENSION, c[0], { score: 9 }, c), /pension/); assert.equal(T.guess(PENSION, c[0], c), ''); } finally { T.engine = was; }
+});
 test('V20.11: one person\u2019s list still ranks and reads as before', () => {
   assert.deepEqual(S.rank([{ id: 'a', m: 2 }, { id: 'b', m: -9 }, { id: 'c', m: 4 }]).map(x => x.id), ['b', 'c', 'a']);
-  const src = read('cover-app', 'short-start.jsx'); assert.match(src, /const one = !two \|\| two\.second === false/); assert.match(src, /with the biggest first\./);
+  const src = read('cover-app', 'short-start.jsx'); assert.match(src, /one = !two \|\| two\.second === false/); assert.match(src, /with the biggest first\./);
 });

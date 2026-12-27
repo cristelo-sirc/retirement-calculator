@@ -125,14 +125,17 @@
   // V20.11: how much of a pension goes on to the one left (the second score). Asked only where that death is one Compass tests. "Not sure"
   // is where it starts, and Next never waits for it. short-start.jsx draws it (PensionLeft), and the chapters use the same one.
   function goesOn(p, i) { return ME().goesOn ? ME().goesOn(p, i ? 'spouse' : 'user') : null; }
-  function leftLabel(p, i) { var g = goesOn(p, i), what = g ? g.what : 'pension'; return i ? 'If your partner dies first, how much of their ' + what + ' goes on to you?' : 'If you die first, how much of your ' + what + ' goes on to your partner?'; }
-  var LEFT = [[100, 'All of it'], [75, 'Three quarters'], [50, 'Half'], [0, 'None'], ['other', 'Another share'], [null, 'Not sure']], LEFT_OTHER = 55;
+  function leftLabel(p, i) { var g = goesOn(p, i), what = g ? g.what : 'pension'; what = what.replace('other income', 'annuity or rent'); return i ? 'If your partner dies first, how much of their ' + what + ' goes on to you?' : 'If you die first, how much of your ' + what + ' goes on to your partner?'; }
+  var LEFT = [[100, 'All of it'], [75, 'Three quarters'], [50, 'Half'], [0, 'None'], ['other', 'Another share'], [null, 'Not sure']], LEFT_OTHER = 59;
+  // The shares are of what's PAID once the choice is made, because that's the amount Compass asks for. The military and the federal
+  // government name theirs before the cost comes out: 55% / (1 - 6.5%) = 59%, 50% / 90% = 56%, 25% / 95% = 26%, and CSRS 55% / about 90.6% = 61%.
   // Where people find their share. TRS: trs.texas.gov, annuity payment options. Military: militarypay.defense.gov, Survivor Benefit Plan.
   // Federal: opm.gov, survivor benefits. Company: 26 U.S.C. 417(b), and irs.gov on qualified joint and survivor annuities. Checked Dec 27, 2026.
   var LEFT_HELP = [['Texas teachers (TRS)', 'The standard payment stops when the teacher dies. Option 1 goes on in full, Option 5 at three quarters and Option 2 at half. Options 3 and 4 only promise the first 5 or 10 years, so choose None.'],
-    ['Military', '55% with full Survivor Benefit Plan coverage. Choose Another share. Nothing goes on without the plan.'],
-    ['Federal', 'About half with the full survivor benefit, or 55% under the older system (CSRS). A partial one pays less.'],
-    ['Company', 'For a married worker it\u2019s at least half, unless you both sign for something else.']];
+    ['Military', 'With full Survivor Benefit Plan coverage, choose Another share and type 59%. It\u2019s 55% of the pay before the plan\u2019s cost comes out, and the amount above is after it. Without the plan, choose None.'],
+    ['Federal', 'With the full survivor benefit, choose Another share and type 56%, or 61% under the older system (CSRS). A partial one can be 26%. With none, choose None.'],
+    ['Company', 'For a married worker it\u2019s at least half, unless you both sign for something else.'],
+    ['State or city', 'The papers for the option chosen give the share, like 100%, 75% or 50%.']];
   function healthOpen(p) { return !!p.healthEach && ME().healthCosts(p).open.length > 0; }
   function healthLabel(p) { var e = ME().healthCosts(p).early; return e.length === 2 ? 'Who will cover you both until 65?' : e[0] ? 'Who will cover your partner until 65?' : 'Who will cover you until 65?'; }
 
@@ -341,7 +344,8 @@
         for (var i = 0; i < n; i++) (function () {
           var w = { w: new win.Worker(src), busy: null, ok: false, late: 0 }; pool.push(w);
           w.w.onmessage = function (e) {
-            if (e.data.ready !== undefined) { if (!e.data.ready) return fail(); w.ok = true; mode = 'fast'; pump(); return; }
+            if (e.data.ready !== undefined) { if (!e.data.ready || !e.data.shares) return fail();      // V20.11: an older copy would score every pension at half
+              w.ok = true; mode = 'fast'; pump(); return; }
             win.clearTimeout(w.late); w.busy = null; land(e.data.key, e.data.r);
           };
           w.w.onerror = fail; w.w.postMessage('hello');

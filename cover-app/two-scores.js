@@ -53,7 +53,7 @@
     var left = get(p, 'left');
     if (!left) return r;
     if (left.failed || !harder(left)) { r.second = false; return r; }
-    r.cases = left; r.second = harder(left); r.half = halved(p, r.second);
+    r.cases = left; r.second = harder(left); r.half = halved(p, r.second) || left.map(function (x) { return halved(p, x); }).filter(Boolean)[0] || '';
     if (opts.list === false || !first) return r;
     var list = api.changesOf(p), got = []; r.of = list.length;
     list.forEach(function (c) {
@@ -114,8 +114,8 @@
     return out;
     function effect(r, b, l) {
       if (b.failed || l.failed || !harder(l)) return { failed: true, d1: 0, alone: [], low: 0, sum: 0, most: 0 };
-      var h = harder(l), alone = sides(r, l).map(function (x) { return { who: x.who, d: x.d }; }), all = [b.score - r.first.score].concat(alone.map(function (x) { return x.d; })).map(Math.abs);
-      return { both: b, second: h, d1: b.score - r.first.score, alone: alone, low: Math.min(b.score, h.score) - base, sum: all.reduce(function (t, n) { return t + n; }, 0), most: Math.max.apply(null, all) };
+      var h = harder(l), alone = sides(r, l).filter(function (x) { return x.d !== null; }).map(function (x) { return { who: x.who, d: x.d }; }), all = [b.score - r.first.score].concat(alone.map(function (x) { return x.d; })).map(Math.abs);
+      return { both: b, second: h, d1: b.score - r.first.score, alone: alone, low: Math.min(b.score, h.score) - base, sum: all[0] + (all[1] || 0), most: Math.max.apply(null, all) };
     }
   }
   // A row of the list for a screen reader.
@@ -123,13 +123,14 @@
     var say = function (n, d) { return n + (d ? (d > 0 ? ' up ' : ' down ') + pts(d) : ' the same'); };
     return [say('together', x.d1)].concat(x.alone.map(function (a) { return say(youLeft(a) ? 'you alone' : 'your partner alone', a.d); })).join(', ');
   }
-  // Each person alone, before and after: the one Results shows today, then the other if they become the harder case.
+  // Each person alone, before and after: the one Results shows today, then the other if they become the harder case. was or is null = that
+  // death isn't tested in that version of the plan (a plan-to age can add one or end one), so there is no difference to give either.
   function sides(r, l) {
     var h = harder(l), names = [r.second.who].concat(h && h.who !== r.second.who ? [h.who] : []);
     return names.map(function (w) {
       var was = now(r, { who: w }), is = now({ cases: l }, { who: w });
-      return was && is ? { who: w, was: was, is: is, d: is.score - was.score } : null;
-    }).filter(Boolean);
+      return { who: w, was: was, is: is, d: was && is ? is.score - was.score : null };
+    });
   }
 
   // ---- words --------------------------------------------------------------------------------
@@ -164,7 +165,8 @@
   function lines(list) { return list.length < 3 ? list.join(' and ') : list.slice(0, -1).join(', ') + ', and ' + list[list.length - 1]; }
   // What goes on of the pension of the person who died, and of any annuity or rent still coming in then (MockEngine.goesOn, V20.11).
   // halved = its name while the share is still our guess, '' once they've said, or when there is none.
-  function goes(p, c) { return ME().goesOn(p, c.who); }
+  // An older real-engine.js beside this file doesn't know the question: then nothing is said of a pension, and the page shows one score.
+  function goes(p, c) { return ME().goesOn ? ME().goesOn(p, c.who) : null; }
   function halved(p, c) { var g = goes(p, c); return g && !g.known ? g.what : ''; }
   function whose(c) { return youLeft(c) ? 'your partner\u2019s ' : 'your '; }
   // The one left's Social Security, in words. Before 60 there is no check on the record of the person who died.
@@ -182,9 +184,24 @@
       (first && c.score > first.score && !years(p, c) ? ' This score is higher than the one together because one person costs less to support.' : '');
   }
   // Until they say what goes on (V20.11 asks), half is a guess that can move this score by dozens of points, so it's said beside it.
-  function guess(p, c) {
-    var half = halved(p, c), you = youLeft(c); if (!half) return '';
-    return 'We assume half of your ' + (you ? 'partner’s ' : '') + half + ' goes on to ' + (you ? 'you' : 'them') + '. It could be all or none, and that can change this score a lot.' + (/pension/.test(half) ? ' The pension papers say which.' : '');
+  function guess(p, c, cases) {
+    var half = halved(p, c), you = youLeft(c), other = (cases || []).filter(function (x) { return x.who !== c.who && halved(p, x); })[0];
+    // Theirs is answered, or there is none: the other one of the two can still rest on our guess, and it can be the lower score in truth.
+    if (!half) return other ? 'For ' + who(other) + ' alone, we count half of ' + whose(other) + halved(p, other) + '. It could be all or none, and that can change which score is lower.' : '';
+    return 'We assume half of your ' + (you ? 'partner’s ' : '') + half + ' goes on to ' + (you ? 'you' : 'them') + '. It could be all or none, and that can change this score a lot.' + (/pension/.test(half) ? ' The pension papers say which, once it\u2019s chosen.' : ' Rent usually all goes on.');
+  }
+  // The way from Results to the question: the first share still open, or the one just answered, to change it. null = nothing to ask.
+  function askAbout(p, c, cases) {
+    var all = [c].concat((cases || []).filter(function (x) { return x.who !== c.who; })), open = all.filter(function (x) { return halved(p, x); })[0], any = open || all.filter(function (x) { return goes(p, x); })[0];
+    return !any ? null : { key: youLeft(any) ? 'spousePensionLeft' : 'pensionLeft', text: !open ? 'Change how much goes on' : open === c ? 'Say how much goes on' : 'Say how much of ' + whose(open) + goes(p, open).what + ' goes on' };
+  }
+  // What a change did to the second score, for the note above the first one. The person shown can be the other one now, so nobody is compared with someone else.
+  function since(was, is, cases) {
+    if (!was || !is) return '';
+    var step = function (a, b) { return a.score === b.score ? 'still ' + b.score : a.score + ' to ' + b.score; };
+    if (was.who === is.who) return label(is) + ': ' + step(was, is) + '.';
+    var then = now({ cases: cases }, was);
+    return (then ? label(was) + ': ' + step(was, then) + '. ' : '') + 'The lower of the two is now ' + who(is) + ' alone, at ' + is.score + '.';
   }
   // A plan that stops at your own plan-to age, whatever your partner's, covers other years than the second score does.
   function years(p, c) {
@@ -248,7 +265,7 @@
   // The same plan gives the same changes, and the screens ask again every time a score lands.
   function once(f) { var k = null, v = null; return function (p) { if (p !== k) { v = f(p); k = p; } return v; }; }
   function memo(f, n) { var m = new Map(); return function (p) { var v = m.get(p); if (!v) { v = f(p); m.set(p, v); if (m.size > n) m.delete(m.keys().next().value); } return v; }; }
-  var api = { engine: null, applies: applies, harder: harder, changes: changes, changesOf: once(changes), details: details, sides: sides, moved: moved, quickOf: memo(function (p) { return Object.assign({}, p, { numPaths: Math.min(p.numPaths || QUICK, QUICK) }); }, 40), normOf: norm, rank: rank, read: read,
+  var api = { engine: null, applies: applies, harder: harder, changes: changes, changesOf: once(changes), details: details, sides: sides, moved: moved, askAbout: askAbout, since: since, quickOf: memo(function (p) { return Object.assign({}, p, { numPaths: Math.min(p.numPaths || QUICK, QUICK) }); }, 40), normOf: norm, rank: rank, read: read,
     LONG: LONG, span: span, spoken: spoken, halved: halved, label: label, when: when, who: who, headline: headline, blurb: blurb, why: why, guess: guess, now: now, change: change, years: years, movesTitle: movesTitle, trade: trade, turned: turned, about: about, pts: pts };
   return api;
 });
