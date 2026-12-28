@@ -465,7 +465,7 @@ function cvAdjustMessage(notes) {
     currentAge: 'your age', retireAge: 'your retirement age', endAge: 'the plan-to age',
     spouseAge: "your partner's age", spouseRetireAge: "your partner's retirement age",
     ssClaimAge: 'your Social Security claim age', spouseClaimAge: "your partner's claim age",
-    numPaths: 'the number of simulation paths', stockAllocation: 'your stock allocation',
+    numPaths: 'the number of simulations', stockAllocation: 'your stock allocation',
     glidePathEndStock: 'your ending stock allocation',
   };
   var seen = [], out = [];
@@ -817,7 +817,7 @@ function cvWhatIfRows(results) {
   var cases = ME.survivorCases(p), hasSS = (p.ssBenefit || 0) > 0 || (p.hasPartner && (p.spouseSS || 0) > 0);
   // V20.11: their own answer about what goes on, or the half we count until there is one.
   var goes = function (who) { var g = ME.goesOn && ME.goesOn(p, who); return !g || !g.known ? ' and half of any pension' : g.share ? ' and ' + ME.shareWords(g.share) + ' of the ' + g.what : ' but none of the ' + g.what; };
-  var side = function (x) { return x ? { value: String(x.rate), vs: 'instead of ' + w.base + '%' } : { value: pending, vs: '' }; };
+  var side = function (x) { return x ? { value: String(x.rate), vs: x.rate === w.base ? 'no change' : 'instead of ' + w.base + '%' } : { value: pending, vs: '' }; };
   if (cases.length && !(w && !w.survivor) && !window.useTwoScores) {       // V20.10: at the top of the page now (two-scores.jsx)
     // The finished row names who dies, how old the other is then, and how long the money has to last. A score that
     // doesn't fall is explained, so it can't read as "better off alone".
@@ -1671,7 +1671,7 @@ function CoverDesktop(props) {
                         <div style={{ textAlign: 'right' }}>
                           <div style={{ fontFamily: cvStyles.display, fontSize: 30, color: cvStyles.sage,
                             lineHeight: 1 }}>+{l.delta}</div>
-                          <div style={{ ...cvKicker, fontSize: 10.5 }}>points</div>
+                          <div style={{ ...cvKicker, fontSize: 10.5 }}>{l.delta === 1 ? 'point' : 'points'}</div>
                         </div>
                       </div>
                     ))}
@@ -2191,7 +2191,7 @@ function CoverAdjust(props) {
             What each change is worth.
           </h2>
           <p style={{ fontSize: 14.5, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 620, margin: '0 0 28px' }}>
-            {pair ? 'Each change is measured against this ' + filedNoun + ', one at a time and then all together. These are the same numbers as on Results.' : <>Every bar is measured against this {filedNoun} at the full path count — the exact same
+            {pair ? 'Each change is measured against this ' + filedNoun + ', one at a time and then all together. These are the same numbers as on Results.' : <>Every bar is measured against this {filedNoun} with every simulation counted — the exact same
             numbers as the move cards on Results. Tap a suggested move above to draft one.</>}
           </p>
           {pair ? <div style={{ maxWidth: 620 }}><window.TwoMoves two={two} all /></div> : <ScenarioCompareChart data={movesData} theme={theme} labelWidth={176}
@@ -2216,7 +2216,7 @@ function CoverCharts(props) {
   return (
     <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.13" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
-        <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
+        <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} simulations</div>
         {!dirty && (
           <div style={{ display: 'inline-block', marginBottom: 14, padding: '5px 12px',
             border: `1px solid ${cvStyles.clay}`, color: cvStyles.clay, background: cvStyles.claySoft,

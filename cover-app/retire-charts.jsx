@@ -78,7 +78,7 @@ function BalanceFanChart({ results, theme: th, width = 860, height = 320 }) {
         ))}
       </svg>
       <div style={{ fontSize: 12, color: th.ink70, marginTop: 8, fontFamily: th.body, lineHeight: 1.5 }}>
-        Bold line = median (P50) balance at each age. Shaded band = 10th–90th percentile across {(results.paths.length || 0).toLocaleString()} paths;
+        Bold line = median (P50) balance at each age. Shaded band = 10th–90th percentile across {(results.paths.length || 0).toLocaleString()} simulations;
         four in five simulations land inside it. The axis tops out at the 90th percentile, so rarer high outcomes run off the top.
       </div>
     </div>
