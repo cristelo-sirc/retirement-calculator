@@ -366,7 +366,7 @@
       const did = document.querySelector('[data-did]') || document.querySelector('[data-score]'); if (did) { (document.querySelector('[data-score]') || did).scrollIntoView({ block: 'start' }); window.cvFocus(did); }
     });
     if (sample) return null;
-    const go = (id) => { back.current = id; setOpen(id); }, show = (id) => { if (onHold) onHold(() => go(id)); else go(id); };
+    const go = (id) => { back.current = id; setOpen(id); }, show = (id) => { if (onHold) onHold(() => go(id), id); else go(id); };
     const move = (q) => { if (!q) return 0; const s = score(q); return s == null || s === false ? s : s - base; };
     const more = list.more.map(x => ({ id: x.id, say: S.ITEMS[x.id].say(x.plan, p), m: one ? move(x.plan) : null })), ready = one ? more.filter(x => x.m !== null).length : both.done;
     const pairRow = (x) => { const q = more.find(m => m.id === x.id); return <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${q.say}: ${x.failed ? spoken(false) : T.moved(x)}`} style={{ ...rowBtn, display: 'block' }}>

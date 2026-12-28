@@ -214,7 +214,7 @@
           // retirement-age record and wizard position do not carry over.
           const io = window.CompassIO || {};
           let rec = retireMoveRef.current;
-          if (!same) setTried(null);                     // V20.9: a file or a new plan
+          if (!same) { setTried(null); io._arrived = (io._arrived || 0) + 1; }      // V20.9: a file or a new plan. V20.12: _arrived counts plans that came from somewhere else (phone-try.jsx)
           if (!same) io._healthBefore = null;            // V20.5: "Put them back" belongs to the plan it came from
           if (io._justLoaded) {
             io._justLoaded = false; rec = null; clearWizardPosition();
@@ -336,7 +336,7 @@
             // V20.5: "Put them back" goes when the plan does, not when the same plan comes back from another tab.
             const io = window.CompassIO, mine = io && io._current;
             if (io && !(mine && window.MockEngine.HEALTH_KEYS.concat('healthcare', 'healthcare65').every(k => mine[k] === theirs[k]))) io._healthBefore = null;
-            setTried(null);                              // V20.9: it may be someone else's plan
+            setTried(null); if (io) io._arrived = (io._arrived || 0) + 1;      // V20.9: it may be someone else's plan
             setParamsRaw(theirs);
           } catch (e) {}
         };

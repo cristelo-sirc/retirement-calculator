@@ -317,7 +317,7 @@
               {trying && <div style={{ margin: '-10px 0 -8px' }}><window.TryHint t={trying} /></div>}
               {moveCards.map(l => trying ? (
                 <window.TryCard key={l.id} t={trying} m={l}>
-                  <span style={{ display: 'block', marginTop: 6 }}><span style={{ fontFamily: cm.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{l.rate}</span><span style={{ fontSize: 15, fontWeight: 600, marginLeft: 8, color: window.cvSecondInk.green }}>+{l.delta}</span></span>
+                  <span style={{ display: 'block', marginTop: 6 }}><span style={{ fontFamily: cm.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{l.rate}</span>{' '}<span style={{ fontSize: 15, fontWeight: 600, marginLeft: 4, color: window.cvSecondInk.green }}>+{l.delta}<span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}> points</span></span></span>
                 </window.TryCard>
               ) : (
                 <div key={l.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',

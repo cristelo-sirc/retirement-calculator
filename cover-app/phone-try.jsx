@@ -23,35 +23,39 @@
   function usePhoneTry({ params, setParams, kept, setKept }) {
     const plan = useContext(window.CvPlan), own = useState(null), record = setKept ? kept : own[0], store = setKept || own[1];
     const [open, setOpen] = useState(false), [gone, setGone] = useState(null), [flash, setFlash] = useState(''), [busy, setBusy] = useState(false), [hold, setHold] = useState(null), [kept1, setKept1] = useState(null);
-    const dials = useMemo(() => window.cvTriedNow(record, params), [record, params]), ids = X.ids(dials), last = useRef(null), keeping = useRef(false), card = useRef(null), now = useRef(params), had = kept1 && kept1.on === window.cvTriedOn(params) ? kept1.dials : null;      // had: what the last Keep did, for "another 10%"
+    const dials = useMemo(() => window.cvTriedNow(record, params), [record, params]), ids = X.ids(dials), last = useRef(null), keeping = useRef(false), card = useRef(null), now = useRef(params), came = (window.CompassIO || {})._arrived || 0, [edited, setEdited] = useState(false), had = kept1 && kept1.came === came && kept1.on === window.cvTriedOn(params) ? kept1.dials : null;      // had: what the last Keep did, for "another 10%"
     now.current = params;
     useEffect(() => { if (!flash) return undefined; const t = setTimeout(() => setFlash(''), 4000); return () => clearTimeout(t); }, [flash]);
     // The plan changed under something being tried: its own number, or all of it (a file, another tab). The change goes, and the page says so.
     useEffect(() => {
-      const was = last.current; last.current = { params, dials, record };
+      const was = last.current; last.current = { params, dials, came };
       if (!was || was.params === params) return;
-      const lost = {}; Object.keys(was.dials).forEach(k => { if (dials[k] === undefined) lost[k] = was.dials[k]; });
+      const lost = {}; X.ids(was.dials).filter(id => !ids.includes(id)).forEach(id => X.GROUP[id].forEach(k => { if (was.dials[k] !== undefined) lost[k] = was.dials[k]; }));
       if (keeping.current) { keeping.current = false; return; }
       // Two numbers can be changed before anyone looks at Results, so both are named. A different plan brings no old message with it.
-      const same = !!record && window.cvTriedOn(was.params) === window.cvTriedOn(params), list = X.named(was.params, lost, had);
-      if (list.length || !same) setGone(old => !list.length ? (window.cvTriedOn(was.params) === window.cvTriedOn(params) ? old : null) : { same, list: (same && old && old.same ? old.list : []).concat(list) });
-      if (!ids.length && (open || hold)) { setOpen(false); setHold(null); setTimeout(() => window.cvFocus(document.querySelector('[data-gone]')), 60); }
+      const other = came !== was.came, same = !other && window.cvTriedOn(was.params) === window.cvTriedOn(params), list = X.named(was.params, lost, had);
+      if (list.length || other) setGone(old => !list.length ? null : { same: same && (!old || old.same), list: (old && !other ? old.list : []).concat(list) });
+      if (ids.length && !other) setEdited(true);
+      if (!ids.length && Object.keys(lost).length && (open || hold)) { setOpen(false); setHold(null); setTimeout(() => window.cvFocus(document.querySelector('[data-gone]')), 60); }
     }, [params, dials]);
     if (!plan || plan.isSample) return null;
     const set = (f) => { store(was => window.cvTriedKeep(f(window.cvTriedNow(was, params)), params, was)); };
     const title = (id, d) => X.words(id, params, d || dials, X.again(id, params, had)).title, undone = () => setFlash('Undone. Your saved plan hasn\u2019t changed.');
     return {
-      params, plan, dials, ids, open: open && ids.length > 0, gone: gone && X.gone(gone.list, gone.same), flash, busy, hold: ids.length > 0 && hold, title,
+      params, plan, dials, ids, open, edited, gone: gone && X.gone(gone.list, gone.same), flash, busy, hold: ids.length > 0 && hold, title,
       words: (m) => X.words(m.id, params, X.patchOf(m, params), X.again(m.id, params, had)),
       isOn: (m) => X.isOn(dials, m, params),
-      add: (m) => { setGone(null); setFlash(''); set(d => X.add(d, m, params)); },
-      remove: (id) => { set(d => X.without(d, id)); if (ids.length === 1) { setOpen(false); undone(); back(); } },
+      add: (m) => {
+        // The receipt of an Undo is about something finished. Left up, it reads as if it were about what's undone next.
+        const io = window.CompassIO; if (io && io._did && io._did.back !== undefined) io._did = null;
+        setGone(null); setFlash(''); if (!ids.length) setEdited(false); set(d => X.add(d, m, params)); },
+      remove: (id) => set(d => X.without(d, id)),      // the page stays, so one change can be swapped for another
       clear: () => { store(null); setOpen(false); undone(); back(); },
       show: (m) => { card.current = m || null; setGone(null); setOpen(true); },
       close: () => { setOpen(false); back(); },
       dismiss: () => setGone(null),
       // go = what they tapped, done once the try is undone. Closing the question puts them back on it.
-      block: (go) => { const at = document.activeElement; setHold({ go, back: () => { if (at && at.focus) at.focus({ preventScroll: true }); } }); },
+      block: (go, id) => setHold({ go, back: () => { const at = document.querySelector(`[data-item="${id}"]`); if (at) at.focus({ preventScroll: true }); } }),
       unblock: (how) => { const h = hold; setHold(null); if (how === 'undo') { store(null); undone(); if (h) h.go(); } else if (!how && h) setTimeout(h.back, 0); },
       // Working out the whole Results page again takes a moment on a phone, so the button says so before it starts (as a detail's does).
       keep: (two, first) => {
@@ -60,7 +64,9 @@
         setTimeout(() => {
           if (now.current !== params) { setBusy(false); return; }                      // another tab's plan arrived in between: this one was never meant for it
           window.CompassIO._did = { before: params, marks: plan.marks, after: null, say: 'You kept ' + names + '.', score: first.score, second: two && two.second, cases: two && two.cases };
-          keeping.current = true; setKept1({ on: window.cvTriedOn(params), dials: X.steps(params, dials) }); store(null); setGone(null); setParams(q => ({ ...q, ...patch })); setOpen(false); setBusy(false);
+          keeping.current = true; setKept1({ on: window.cvTriedOn(params), came, dials: { ...had, ...X.steps(params, dials) } }); store(null); setGone(null);
+          // Asked again at the very moment it's stored: a plan taken from another tab may not be on screen yet.
+          setParams(q => { if (q === params) return { ...q, ...patch }; window.CompassIO._did = null; keeping.current = false; return q; }); setOpen(false); setBusy(false);
           setTimeout(() => { const did = document.querySelector('[data-did]') || document.querySelector('[data-score]'); if (did) { (document.querySelector('[data-top]') || did).scrollIntoView({ block: 'start' }); window.cvFocus(did); } }, 80);
         }, 40);
       }
@@ -106,7 +112,7 @@
     const n = t ? t.ids.length : 0; if (!n) return null;
     return (
       <div data-strip="" style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: DARK, color: CREAM, fontFamily: cs.body, fontSize: 14, lineHeight: 1.35, padding: '4px 20px' }}>
-        <span>{tab === 'quiz' ? <><strong style={{ fontWeight: 600 }}>These are your saved numbers.</strong> You&rsquo;re still trying {X.many(n)} on Results.</> : <><strong style={{ fontWeight: 600 }}>Trying {X.many(n)}.</strong> Not in your plan yet.</>}</span>
+        <span>{tab === 'quiz' ? <><strong style={{ fontWeight: 600 }}>Edits here go into your saved plan.</strong> You&rsquo;re still trying {X.many(n)} on Results.</> : <><strong style={{ fontWeight: 600 }}>Trying {X.many(n)}.</strong> Not in your plan yet.</>}</span>
         <button type="button" onClick={() => { if (window.NumericEntry && tab === 'quiz' && window.NumericEntry.takeRejection()) return; onBack(); t.show(); }} style={{ ...link(CREAM), flex: '0 0 auto', minHeight: 48 }}>{tab === 'quiz' ? 'Go back' : n === 1 ? 'See it' : 'See them'}</button>
       </div>
     );
@@ -138,7 +144,7 @@
   // offered = the suggestions on Results now. two = both scores of a couple, or null. first = the saved plan's score.
   function TryPage(props) { return props.t && props.t.open ? <Page {...props} /> : null; }
   function Page({ t, two, first, offered }) {
-    const { params, dials, ids, plan: shell } = t, key = JSON.stringify(dials), n = ids.length, root = useRef(null), who = useRef({}).current, shut = useRef(t.close); shut.current = t.close;
+    const { params, dials, ids, plan: shell } = t, key = JSON.stringify(dials), n = ids.length, none0 = n === 0, root = useRef(null), who = useRef({}).current, shut = useRef(t.close); shut.current = t.close;
     const plan = useMemo(() => X.planOf(params, dials, shell), [params, key]), pair = !!(two && two.on && two.second !== false), alone = (pair || !two) && T.applies(plan), solo = useMemo(() => ({ ...params, hasPartner: false }), [params]);      // useTwoScores answers null for one person, and asks for nothing
     // A couple's go through useTwoScores, like every other pair on the page; one person's straight to the pool.
     const mine = window.useTwoScores(alone ? plan : solo, null, { list: false });
@@ -149,37 +155,39 @@
     // The scores without the newest change, if something else on the page has asked for them already.
     const newest = ids[n - 1], less = n > 1 ? X.planOf(params, X.without(dials, newest), shell) : null;
     const note = [s.note, less ? X.extra(t.title(newest), n - 1, s, Pool.peek(less), Pool.peek(less, 'left'), pair && alone) : ''].filter(Boolean).join(' ');
-    const guess = ready && s.second && pair && two.second ? T.guessed(plan, [two.second, s.second]) : '';
+    const guess = ready && !none0 && s.second && pair && two.second ? T.guessed(plan, [two.second, s.second]) : '';
     useEffect(() => { window.cvFocus(root.current && root.current.querySelector('h1')); const esc = (e) => { if (e.key === 'Escape') shut.current(); }; document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc); }, []);
+    // With every switch off the page stays, for as long as there is one to turn on.
+    const stay = n > 0 || offered.length > 0; useEffect(() => { if (!stay) shut.current(); }, [stay]);
     const rows = offered.map(m => ({ id: m.id, on: t.isOn(m), words: t.words(m), m })).concat(ids.filter(id => !offered.some(m => m.id === id && t.isOn(m))).map(id => ({ id, on: true, words: X.words(id, params, dials) })));
-    const cell = { padding: '7px 12px 8px' }, name = { fontSize: 13.5, lineHeight: 1.3 }, big = { fontFamily: cs.display, fontSize: 38, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }, word = { fontFamily: cs.display, fontSize: 17, lineHeight: 1.2 }, none = { fontSize: 14.5, lineHeight: 1.35, minHeight: 62, display: 'flex', alignItems: 'center' };
+    const cell = { padding: '6px 12px 7px' }, name = { fontSize: 13.5, lineHeight: 1.3 }, big = { fontFamily: cs.display, fontSize: 36, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }, word = { fontFamily: cs.display, fontSize: 17, lineHeight: 1.2 }, none = { fontSize: 14.5, lineHeight: 1.35, minHeight: 62, display: 'flex', alignItems: 'center' };
     const diff = (r) => { if (!r.was || !r.is) return null; const d = r.is.score - r.was.score; return <span style={{ fontFamily: cs.body, fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', marginLeft: 6, color: d > 0 ? UP : d < 0 ? DOWN : DIM }}>{d > 0 ? '+' + d : d < 0 ? '\u2212' + -d : 'same'}</span>; };
     return (
       <div ref={root} data-trying="" role="dialog" aria-modal="true" aria-label="Trying a change" onKeyDown={trap(root)} style={{ position: 'fixed', inset: 0, zIndex: 60, background: cs.paper, color: cs.ink, fontFamily: cs.body, display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
-        <span role="status" style={srOnly}>{X.said(s)}</span>
+        <span role="status" style={srOnly}>{none0 ? 'Nothing is on right now.' : X.said(s)}</span>
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '10px 20px 24px' }}>
           <button type="button" data-back="" onClick={t.close} style={link()}>&larr; Back to my results</button>
-          <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1.1, margin: '4px 0 6px' }}>{n === 1 ? t.title(ids[0]) : 'Trying ' + X.many(n)}</h1>
-          <p style={{ fontSize: 15, lineHeight: 1.5, color: cs.ink70, margin: '0 0 10px' }}>Nothing is saved until you tap Keep.</p>
+          <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1.1, margin: '4px 0 6px' }}>{n === 1 ? t.title(ids[0]) : none0 ? 'Nothing is on right now' : 'Trying ' + X.many(n)}</h1>
+          <p style={{ fontSize: 15, lineHeight: 1.5, color: cs.ink70, margin: '0 0 10px' }}>{none0 ? 'Turn a change on to see what it would do.' : t.edited ? 'You changed your numbers since you started, so your saved plan is different now. What you\u2019re trying isn\u2019t saved until you tap Keep.' : 'Nothing is saved until you tap Keep.'}</p>
           <div data-scores="" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', border: `1px solid ${cs.ink}` }}>
             <div style={{ padding: '9px 12px', fontSize: 14, fontWeight: 600, borderBottom: `1px solid ${cs.rule}` }}>Your saved plan</div>
-            <div style={{ padding: '9px 12px', fontSize: 14, fontWeight: 600, background: DARK, color: CREAM, borderBottom: '1px solid rgba(246,242,234,0.3)' }}>{n === 1 ? 'With this' : 'With these ' + n}</div>
+            <div style={{ padding: '9px 12px', fontSize: 14, fontWeight: 600, background: DARK, color: CREAM, borderBottom: '1px solid rgba(246,242,234,0.3)' }}>{n > 1 ? 'With these ' + n : none0 ? 'With a change' : 'With this'}</div>
             {s.rows.map((r, i) => <React.Fragment key={r.name}>
               <div style={{ ...cell, borderTop: i ? `1px solid ${cs.rule}` : 'none' }}>{r.name && <div style={{ ...name, color: cs.ink70 }}>{r.name}</div>}{r.was ? <><div style={big}>{r.was.score}</div><div style={word}>{r.was.word}.</div></> : <div style={none}>Not tested</div>}</div>
               <div style={{ ...cell, background: DARK, color: CREAM, borderTop: i ? '1px solid rgba(246,242,234,0.3)' : 'none' }}>{r.name && <div style={{ ...name, color: DIM }}>{r.name}</div>}
-                {r.is ? <><div style={big}>{r.is.score}{diff(r)}</div><div style={word}>{r.is.word}.</div></> : <div style={none}>{r.is === false ? 'Not tested any more' : s.failed ? 'We couldn\u2019t work this out here.' : 'Working it out\u2026'}</div>}</div></React.Fragment>)}
+                {none0 ? <div style={none}>&ndash;</div> : r.is ? <><div style={big}>{r.is.score}{diff(r)}</div><div style={word}>{r.is.word}.</div></> : <div style={none}>{r.is === false ? 'Not tested any more' : s.failed ? 'We couldn\u2019t work this out here.' : 'Working it out\u2026'}</div>}</div></React.Fragment>)}
           </div>
-          {ready && note && <p data-note="" style={{ fontSize: 14.5, lineHeight: 1.5, margin: '12px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 11 }}>{note}</p>}
+          {ready && !none0 && note && <p data-note="" style={{ fontSize: 14.5, lineHeight: 1.5, margin: '12px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 11 }}>{note}</p>}
           {guess && <p style={{ fontSize: 14, lineHeight: 1.5, color: cs.ink70, margin: '10px 0 0' }}>These count on half of {guess} going on.</p>}
-          <h2 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 21, lineHeight: 1.2, margin: '24px 0 4px' }}>{rows.length > 1 ? 'Turn changes on or off' : 'What you\u2019re trying'}</h2>
+          <h2 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 21, lineHeight: 1.2, margin: '16px 0 2px' }}>{rows.length > 1 ? 'Turn changes on or off' : 'What you\u2019re trying'}</h2>
           <div>{rows.map(r => <button key={r.id + r.words.title + r.words.detail} type="button" role="switch" aria-checked={r.on} data-switch={r.id} onClick={() => { if (t.busy) return; if (r.on) t.remove(r.id); else t.add(r.m); }} style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', gap: 14, textAlign: 'left', background: 'transparent', border: 'none', borderTop: `1px solid ${cs.rule}`, padding: '12px 0', minHeight: 56, cursor: 'pointer', color: cs.ink, fontFamily: cs.body }}>
             <span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{r.words.title}</span><span style={{ display: 'block', fontSize: 14, lineHeight: 1.4, color: cs.ink70 }}>{r.words.detail}</span></span>
             <span aria-hidden="true" style={{ width: 48, height: 28, borderRadius: 99, background: r.on ? DARK : '#1a18157a', position: 'relative', flex: '0 0 auto' }}><span style={{ position: 'absolute', top: 2, left: r.on ? 22 : 2, width: 24, height: 24, borderRadius: '50%', background: cs.paper, transition: 'left 160ms' }} /></span>
           </button>)}</div>
         </div>
-        <div style={{ flex: '0 0 auto', borderTop: `1px solid ${cs.ink}`, background: cs.paper, padding: '10px 20px calc(12px + env(safe-area-inset-bottom, 0px))', display: 'grid', gridTemplateColumns: 'minmax(0,1.6fr) minmax(0,1fr)', gap: 10 }}>
-          <button type="button" data-keep="" aria-disabled={!ready || t.busy} onClick={() => { if (ready && !t.busy) t.keep(two, first); }} style={{ ...btn(true), opacity: ready ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : keepWord(n)}</button>
-          <button type="button" data-undo="" onClick={() => { if (!t.busy) t.clear(); }} style={btn(false)}>{undoWord(n)}</button>
+        <div style={{ flex: '0 0 auto', borderTop: `1px solid ${cs.ink}`, background: cs.paper, padding: '10px 20px calc(12px + env(safe-area-inset-bottom, 0px))', display: 'grid', gridTemplateColumns: none0 ? '1fr' : 'minmax(0,1.6fr) minmax(0,1fr)', gap: 10 }}>
+          {none0 ? <button type="button" onClick={t.close} style={btn(false)}>Back to my results</button> : <><button type="button" data-keep="" aria-disabled={!ready || t.busy} onClick={() => { if (ready && !t.busy) t.keep(two, first); }} style={{ ...btn(true), opacity: ready ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : keepWord(n)}</button>
+          <button type="button" data-undo="" onClick={() => { if (!t.busy) t.clear(); }} style={btn(false)}>{undoWord(n)}</button></>}
         </div>
       </div>
     );

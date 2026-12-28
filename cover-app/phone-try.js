@@ -82,7 +82,7 @@
   function result(first, two, a, left) {
     var pair = !!(two && two.on && two.second !== false), out = { wait: false, failed: false, rows: [], note: '', first: a };
     var names = function (c) { return T().label(c).replace('Your partner', 'Partner'); };
-    var fresh = !two && (left === null || (left && left.length > 0)), both = pair || fresh;
+    var fresh = !two && (left === null || (left && (left.failed || left.length > 0))), both = pair || fresh;
     out.failed = !!((a && a.failed) || (both && left && left.failed)); out.wait = !out.failed && (!a || (pair && !two.second) || (both && !left));
     var known = !out.wait && !out.failed;
     out.rows.push({ name: two || fresh ? 'Together' : '', was: { score: first.score, word: first.word }, is: known ? { score: a.score, word: a.word } : null });
