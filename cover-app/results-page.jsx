@@ -122,13 +122,13 @@
   function Results({ params, setParams, results, two, compact, goQuiz, retireWarnings, onTry, wide }) {
     const t = useContext(CvTry), plan = useContext(window.CvPlan), ask = useAsk(), own = !plan.isSample, pair = !!(two && two.on), first = window.cvFirstOf(results), second = pair ? two.second : null;
     const [open, setOpen] = useState({}), show = (id, on) => setOpen(o => ({ ...o, [id]: on })), focus = useRef(0);
-    const p = useMemo(() => ME.normalizeParams(params).params, [params]), low = first.exact < C.LOW, solid = first.exact >= 90 && (!pair || (second && second.exact >= 90)), guess = plan.left.length > 0;
+    const p = useMemo(() => ME.normalizeParams(params).params, [params]), low = C.isLow({ exact: first.exact, lasts: results.lasts }), solid = first.exact >= 90 && (!pair || (second && second.exact >= 90));
     // "See it year by year" opens the fold with that row in view.
     useEffect(() => { window.cvShowYears = () => { focus.current++; show('years', true); setTimeout(() => { const el = document.querySelector('[data-fold="years"]'); if (el) el.scrollIntoView({ block: 'start' }); }, 60); }; return () => { window.cvShowYears = null; }; }, []);
     const nums = goQuiz || (() => window._coverNav('quiz')), did = window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} compact={compact} two={pair ? two : null} />;
     // The second score first, then the changes: a couple's are ranked by both.
     const wait = pair && second === null, H = solid || wait ? null : C.help(p, Pool.peek, ask, pair && second !== false, t && t.shell);
-    const line = C.headline(first, pair ? second : null, results.outcomeCounts, p, { goal: results.goal, own: own && !guess, alone: pair ? undefined : false });
+    const line = C.headline(first, pair ? second : null, results.outcomeCounts, p, { goal: results.goal });
     const danger = window.cvDangerLine(results), cuts = window.cvGuardrailLine(results), theme = window.cvTheme(window.cvVerdictColor(results.verdict));
     const fold = (id, title, body) => <Fold key={id} id={id} title={title} open={!!open[id]} onOpen={on => show(id, on)}>{open[id] ? body() : null}</Fold>;
     const story = () => window.cvPaycheckStory(params, results.paycheck), h3 = { fontFamily: cs.display, fontWeight: 400, fontSize: 20, lineHeight: 1.25, margin: '0 0 6px' };
@@ -147,6 +147,7 @@
             <p style={{ ...text, marginTop: 4 }}><strong style={{ color: tone(first) }}>{results.verdictWord}.</strong> <strong>{C.goal(results.verdictWord)}</strong></p></div>
         </div>
         <LastsCurve lasts={results.lasts} params={params} big={!compact} />
+        {results.goal > 0 && results.lasts && results.outcomeCounts && results.outcomeCounts.funded > results.outcomeCounts.success && <p data-goal-note="" style={{ ...text, marginTop: 12 }}>The picture shows only whether the money lasts. Your score also asks for {ME.formatCurrency(results.goal, { compact: true })} left at the end, and that brings it to {results.successRate}%.</p>}
         {danger && <p data-danger="" style={{ ...text, marginTop: 12 }}>{pair && <strong>Together: </strong>}{danger}</p>}
         {cuts && <p style={{ ...text, marginTop: 10 }}>{cuts}</p>}
         <window.CoverShortfallLink results={results} />
@@ -161,7 +162,7 @@
           <window.CoverConflictNote params={params} compact onFill={nums} />
         </div>
         {!own && <button type="button" onClick={nums} style={{ ...btn(true), marginTop: 16 }}>Enter your numbers</button>}
-        {first.exact >= 90 && <Room p={p} results={results} first={first} second={second} pair={pair} />}
+        {solid && <Room p={p} results={results} ask={ask} pair={pair && second !== false} shell={t && t.shell} />}
         {solid ? <Could p={p} t={t} ask={ask} pair={pair} first={first} second={second} onTry={onTry} /> : <Help H={H} wait={wait} p={p} t={t} first={first} results={results} low={low} onTry={onTry} />}
         <div style={{ marginTop: 34, borderBottom: `1px solid ${cs.rule}` }}>
           {fold('years', 'Your money, year by year', () => <Years params={params} results={results} theme={theme} compact={compact} at={focus.current} />)}
@@ -183,12 +184,12 @@
     const title = wait ? 'What would help' : low ? 'What would help most' : 'What gets you closer to 90%', far = C.far(p, results, first), ready = H && H.ready;
     const status = <span role="status" style={srOnly}>{ready ? 'The changes that would help are ready.' : 'Working out which changes would help.'}</span>;
     if (!ready) return <Sec title={title} data-moves="">{status}<div aria-hidden="true" style={{ minHeight: 300 }}><p style={soft}>{H && H.was && H.was.failed ? 'We couldn\u2019t work this out here. Reload the page to try again.' : wait || !H || !H.done ? 'Working out your scores first\u2026' : `Trying changes: ${H.done} of ${H.of}`}</p>{H && H.of > 0 && <div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: H.done / H.of * 100 + '%', background: cs.sage }} /></div>}</div></Sec>;
-    const farLine = !results.sustainableChecked && !results.extrasError ? 'Working out what spending alone would take\u2026' : far, lost = H.lost && <p style={{ ...soft, marginTop: 10 }}>One change couldn&rsquo;t be worked out here, so it isn&rsquo;t listed.</p>;
+    const farLine = first.exact >= 90 ? null : !results.sustainableChecked && !results.extrasError ? 'Working out what spending alone would take\u2026' : far, lost = H.lost && <p style={{ ...soft, marginTop: 10 }}>One change couldn&rsquo;t be worked out here, so it isn&rsquo;t listed.</p>;
     if (!H.top.length) return <Sec title={title} data-moves="">{status}<p style={text}>No single change we test helps by a full point. Start with the biggest numbers: when you stop work, what you spend, and what you&rsquo;ve saved.</p>{lost}{farLine && <p style={{ ...text, marginTop: 10 }}>{farLine}</p>}<button type="button" onClick={onTry} style={{ ...btn(false), marginTop: 16 }}>See all changes</button></Sec>;
     const row = (key, name, r, all) => { const e = C.effect(r, H.was, H.share), age = e.kind === 'age'; return (
       <li key={key} data-help={key} style={{ borderTop: `1px solid ${cs.rule}`, padding: all ? '13px 12px 15px' : '13px 0 15px', ...(all ? { background: cs.paperWarm, margin: '0 -12px' } : {}) }}>
         <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 14 }}><span style={{ ...text, fontWeight: all ? 600 : 400 }}>{name}</span>
-          {age ? <span style={{ ...soft, flex: '0 0 auto', textAlign: 'right' }}>until <strong style={{ ...num, fontWeight: 400, fontSize: 26, color: cs.ink }}>{e.is}</strong></span> : <span style={{ ...num, fontSize: 28, lineHeight: 1.1, flex: '0 0 auto' }}>{r.score}%</span>}</span>
+          {age ? <span style={{ ...soft, flex: '0 0 auto', textAlign: 'right' }}>until <strong style={{ ...num, fontWeight: 400, fontSize: 26, color: cs.ink }}>{e.is}</strong>{!C.isLow(r) && <><br />score {r.score}%</>}</span> : <span style={{ ...num, fontSize: 28, lineHeight: 1.1, flex: '0 0 auto' }}>{r.score}%</span>}</span>
         {!age && <span style={{ display: 'block', marginTop: 9 }}><Gauge was={H.was.score} now={r.score} /></span>}
         {r.alone && !age && <span style={{ ...soft, display: 'block', marginTop: 7 }}>{C.cap(C.alone(r.alone))}: {r.alone.score}%{H.was.alone && H.was.alone.who === r.alone.who ? `, now ${H.was.alone.score}%` : ''}</span>}
       </li>); };
@@ -209,11 +210,11 @@
     );
   }
   // For a plan that lasts: what it leaves room for.
-  function Room({ p, results, first, second, pair }) {
-    const far = !results.sustainableChecked ? (results.extrasError ? null : 'Working out how much more you could spend\u2026') : C.far(p, results, first), f = Math.pow(1 + p.inflation / 100, results.planEndAge - p.currentAge), left = (v) => ME.formatCurrency(Math.round((v || 0) / f / 1000) * 1000);
+  function Room({ p, results, ask, pair, shell }) {
+    const r = C.room(p, results, Pool.peek, ask, pair, shell), f = Math.pow(1 + p.inflation / 100, results.planEndAge - p.currentAge), left = (v) => ME.formatCurrency(Math.round((v || 0) / f / 1000) * 1000);
+    const line = r ? C.roomLine(r) : results.extrasError ? '' : 'Working out how much more you could spend\u2026';
     return <Sec title="Room to spare">
-      {pair && second && second.exact < 90 && <p style={{ ...text, marginBottom: 8 }}>{C.cap(C.alone(second))} would be at {second.score}%, not 90%, so that part comes first.</p>}
-      {far && <p style={text}>{far}</p>}
+      {line && <p style={text}>{line}</p>}
       {results.medianLegacy / f >= 10000 && <p style={{ ...text, marginTop: 8 }}>At {window.cvAgeBoth(results.planEndAge, p)}, about {left(results.medianLegacy)} would be left in the middle simulation, and {left(results.roughLegacy)} after rough markets.</p>}</Sec>;
   }
   function Could({ p, t, ask, pair, first, second, onTry }) {
@@ -248,11 +249,19 @@
     const peek = (q, kind) => (kind === 'both' && q === p ? base : Pool.peek(q, kind)), d = t.d, ids = t.ids, any = ids.length > 0, [pic, setPic] = useState(false);
     const was = C.judge(p, peek, ask, pair), next = useMemo(() => (any ? C.planOf(p, d, shell) : p), [p, JSON.stringify(d)]);
     const quick = useMemo(() => (any ? T.quickOf(next) : null), [next]), full = any ? C.judge(next, Pool.peek, () => {}, pair) : was, about = any && !full ? C.judge(quick, Pool.peek, ask, pair) : null; if (any && !full) C.judge(next, Pool.peek, ask, pair);
-    const now = full || (about && !about.failed ? about : null), easy = !!was && !was.failed && was.low >= 90, low = !!was && was.exact < C.LOW;
+    const now = full || (about && !about.failed ? about : null), easy = !!was && !was.failed && was.low >= 90, low = !!was && !was.failed && C.isLow(was);
     // Best first, set once for a plan, so a row never moves under a finger.
     const kept = useRef({ key: null, list: null }), key = JSON.stringify(p); if (kept.current.key !== key) kept.current = { key, list: null };
     if (!kept.current.list) kept.current.list = C.order(p, peek, ask, pair, shell, easy);
     const list = kept.current.list, rest = (l) => !ids.includes(l.id) && l.has(p);
+    // The button just tapped is gone from the page, so the reader is taken to what it did: the change now on, or the list it went back to. Two quick
+    // taps can't turn on two changes, because the rows have moved by the second.
+    const root = useRef(null), then = useRef(null), tapped = useRef(0), held = useRef(false);
+    useEffect(() => {
+      const what = then.current; then.current = null; if (!what || !root.current) return;
+      const el = root.current.querySelector(what === 'list' ? '[data-list]' : `[data-on="${what}"] [data-name]`); if (!el) return;
+      if (what !== 'list') el.scrollIntoView({ block: 'nearest' }); window.cvFocus(el);
+    }, [d]);
     const h3 = { fontFamily: cs.body, fontSize: 16, fontWeight: 600, margin: '24px 0 6px' };
     const Col = ({ title, x, sure, dark }) => (
       <div data-col={dark ? 'with' : 'plan'} style={{ minWidth: 0, padding: '9px 12px 10px', ...(dark ? { background: cs.ink, color: cs.paper } : {}) }}>
@@ -262,35 +271,40 @@
           {x.alone && <div style={{ fontSize: 14, lineHeight: 1.35, marginTop: 6 }}><span style={{ ...num, fontSize: 21 }}>{sure ? '' : 'about '}{x.alone.score}%</span><br />{T.label(x.alone)}</div>}
           {low && x.lasts && <div style={{ fontSize: 14, lineHeight: 1.35, marginTop: 6 }}>{C.until(x) === null ? 'Under 90% from the start' : 'In 90% of simulations, lasts to ' + (C.until(x) >= x.lasts.end ? 'the end' : C.until(x))}</div>}</>}
       </div>);
-    const fx = (e, x) => !e ? <span style={soft}>&hellip;</span> : e.kind === 'failed' ? <span style={{ ...soft, fontSize: 14 }}>Couldn&rsquo;t<br />work it out</span> : e.kind === 'none' ? <span style={soft}>No change</span> : e.kind === 'age' ? <span style={soft}>{e.same ? 'still ' : 'lasts until '}<strong style={{ ...num, fontWeight: 400, fontSize: 22, color: cs.ink }}>{e.is}</strong></span>
+    const fx = (e, x) => !e ? <span style={soft}>&hellip;</span> : e.kind === 'failed' ? <span style={{ ...soft, fontSize: 14 }}>Couldn&rsquo;t<br />work it out</span> : e.kind === 'none' ? <span style={soft}>No change</span> : e.kind === 'age' ? <span style={soft}>{e.same ? 'still ' : 'lasts until '}<strong style={{ ...num, fontWeight: 400, fontSize: 22, color: cs.ink }}>{e.is}</strong>{!C.isLow(x) && <><br />score {x.score}%</>}</span>
       : <span><strong style={{ ...num, fontWeight: 400, fontSize: 25, lineHeight: 1.1 }}>{x.score}%</strong>{x.alone && <span style={{ ...soft, fontSize: 14, display: 'block', whiteSpace: 'nowrap' }}>{T.label(x.alone).replace('Your partner', 'Partner')} {x.alone.score}%</span>}</span>;
     const say = (lines) => lines.length > 0 && <div style={{ ...soft, fontSize: 14, padding: '0 46px 12px 0' }}>{lines.map((s, i) => <p key={i} style={{ margin: i ? '4px 0 0' : 0 }}>{s}</p>)}</div>;
     const add = (l) => {
-      const v = C.idea(l, any ? { ...p, ...C.toStore(p, d) } : p, easy); if (v === null) return null;
-      const q = C.planOf(p, C.plus(d, l.id, v), shell), x = C.judge(q, Pool.peek, ask, pair), e = C.effect(x, full);
+      const v = C.offer(l, any ? { ...p, ...C.toStore(p, d) } : p, easy); if (v === null) return null;
+      const q = C.planOf(p, C.plus(d, l.id, v), shell), x = C.judge(q, Pool.peek, ask, pair), e = C.effect(x, full, low ? 90 : undefined);
       return <li key={l.id} data-add={l.id} style={{ borderTop: `1px solid ${cs.rule}` }}>
-        <button type="button" onClick={() => t.set(l.id, v)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 62, padding: '9px 0', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', color: cs.ink, fontFamily: cs.body }}>
+        <button type="button" onClick={() => { if (Date.now() - tapped.current < 450) return; tapped.current = Date.now(); then.current = l.id; t.set(l.id, v); }} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 62, padding: '9px 0', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', color: cs.ink, fontFamily: cs.body }}>
           <span style={{ ...text, flex: '1 1 auto', minWidth: 0 }}>{l.add(p, v, { ...p, ...C.toStore(p, d) })}</span><span style={{ flex: '0 0 auto', textAlign: 'right' }}>{fx(e, x)}</span><span aria-hidden="true" style={{ flex: '0 0 auto', width: 34, height: 34, borderRadius: '50%', border: `1px solid ${cs.ink}`, display: 'grid', placeItems: 'center', fontSize: 21, lineHeight: 1 }}>+</span></button>
         {say(C.notes(l, v, p, q, x, full, shell))}</li>;
     };
     const mains = list ? list.map(C.get).filter(rest).map(add).filter(Boolean) : null, others = list ? C.LIST.filter(l => l.other && rest(l)).map(add).filter(Boolean) : null;
-    const turn = (l, v, by) => { const s = l.step(p), to = by > 0 ? Math.floor(v / s + 1e-6) * s + s : Math.ceil(v / s - 1e-6) * s - s; if (C.fits(l, p, to)) t.set(l.id, to); };
-    const round = (off) => ({ width: 46, height: 46, borderRadius: '50%', border: `1px solid ${cs.ink}`, background: cs.paper, color: cs.ink, fontSize: 24, lineHeight: 1, cursor: off ? 'default' : 'pointer', opacity: off ? 0.35 : 1, padding: 0 });
+    // Held down, minus and plus keep going, so $1,500 isn't fifteen taps. A turn is always from the amount on screen.
+    const at = useRef(d), hold = useRef(null); at.current = d;
+    const turn = (l, by) => { const to = C.turn(l, p, at.current[l.id], by); if (to !== null) t.set(l.id, to); }, let_go = () => { clearInterval(hold.current); clearTimeout(hold.current); hold.current = null; };
+    useEffect(() => let_go, []);
+    const press = (l, by) => ({ onPointerDown: (e) => { if (e.button) return; let_go(); hold.current = setTimeout(() => { held.current = true; hold.current = setInterval(() => turn(l, by), 130); }, 450); }, onPointerUp: let_go, onPointerCancel: let_go, onPointerLeave: let_go, onContextMenu: (e) => e.preventDefault(),
+      onClick: () => { let_go(); if (held.current) { held.current = false; return; } turn(l, by); } });
+    const round = (off) => ({ width: 46, height: 46, borderRadius: '50%', border: `1px solid ${cs.ink}`, background: cs.paper, color: cs.ink, fontSize: 24, lineHeight: 1, cursor: off ? 'default' : 'pointer', opacity: off ? 0.35 : 1, padding: 0, touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' });
     const on = ids.map(id => {
-      const l = C.get(id), v = d[id], q0 = C.planOf(p, C.without(d, id), shell), x0 = ids.length > 1 ? C.judge(q0, Pool.peek, ask, pair) : was, name = l.on(p, next), was0 = l.get(p), s = l.step(p), dn = !C.fits(l, p, Math.ceil(v / s - 1e-6) * s - s), up = !C.fits(l, p, Math.floor(v / s + 1e-6) * s + s);
+      const l = C.get(id), v = d[id], q0 = C.planOf(p, C.without(d, id), shell), x0 = ids.length > 1 ? C.judge(q0, Pool.peek, ask, pair) : was, name = l.on(p, next), was0 = l.get(p), dn = C.turn(l, p, v, -1) === null, up = C.turn(l, p, v, 1) === null;
       const lines = C.notes(l, v, p, next, full, x0, shell), health = id === 'stop' && window.cvHealthTryText && window.cvHealthTryText({ ...p, ...C.toStore(p, d) }, shell && shell.kept);
       return <li key={id} data-on={id} style={{ border: `1px solid ${cs.ink}`, background: cs.paperWarm, padding: '10px 12px 4px', marginBottom: 10 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 10px' }}><span style={{ ...text, fontWeight: 600, flex: '1 1 130px' }}>{name}{l.sub && <span style={{ ...soft, fontSize: 14, fontWeight: 400, display: 'block' }}>{l.sub}</span>}</span>
-          <span style={{ display: 'flex', alignItems: 'center' }}><button type="button" aria-label={name + ': less'} aria-disabled={dn} onClick={() => { if (!dn) turn(l, v, -1); }} style={round(dn)}>&minus;</button><output style={{ ...num, minWidth: 76, textAlign: 'center', fontSize: 22 }}>{l.show(v)}</output><button type="button" aria-label={name + ': more'} aria-disabled={up} onClick={() => { if (!up) turn(l, v, 1); }} style={round(up)}>+</button></span></div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><span style={{ ...soft, fontSize: 14 }}>{l.other && C.same(was0, 0) ? 'Not in your plan' : 'Your plan: ' + l.show(was0)}</span><button type="button" onClick={() => t.off(id)} aria-label={'Turn off: ' + name} style={link}>Turn off</button></div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 10px' }}><span data-name="" style={{ ...text, fontWeight: 600, flex: '1 1 130px', scrollMarginTop: 220 }}>{name}{l.sub && <span style={{ ...soft, fontSize: 14, fontWeight: 400, display: 'block' }}>{l.sub}</span>}</span>
+          <span style={{ display: 'flex', alignItems: 'center' }}><button type="button" aria-label={name + ': less'} aria-disabled={dn} {...press(l, -1)} style={round(dn)}>&minus;</button><output style={{ ...num, minWidth: 76, textAlign: 'center', fontSize: 22 }}>{l.show(v)}</output><button type="button" aria-label={name + ': more'} aria-disabled={up} {...press(l, 1)} style={round(up)}>+</button></span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><span style={{ ...soft, fontSize: 14 }}>{l.other && C.same(was0, 0) ? 'Not in your plan' : 'Your plan: ' + l.show(was0)}</span><button type="button" onClick={() => { then.current = 'list'; t.off(id); }} aria-label={'Turn off: ' + name} style={link}>Turn off</button></div>
         {say(lines.concat(health ? [health] : []))}</li>;
     });
-    const ready = !!full && !full.failed, bold = { fontSize: 14, lineHeight: 1.45, fontWeight: 600, color: GREEN, margin: '8px 0 0' };
+    const H = wide ? 'h2' : 'h1', ready = !!full && !full.failed, bold = { fontSize: 14, lineHeight: 1.45, fontWeight: 600, color: GREEN, margin: '8px 0 0' };
     return (
-      <div data-try-page="" style={{ position: 'relative', fontFamily: cs.body, color: cs.ink, textAlign: 'left' }}>
+      <div ref={root} data-try-page="" style={{ position: 'relative', fontFamily: cs.body, color: cs.ink, textAlign: 'left' }}>
         <span role="status" style={srOnly}>{!any ? '' : !ready ? 'Working out the score.' : `With these changes: ${full.score}%${full.alone ? `, and ${C.alone(full.alone)} ${full.alone.score}%` : ''}. Not in your plan yet.`}</span>
         {!wide && <Gone t={t} />}
-        <h1 data-try-title="" style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1.15, margin: '0 0 4px' }}>Try changes</h1>
+        <H data-try-title="" style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1.15, margin: '0 0 4px' }}>Try changes</H>
         <p style={{ ...soft, marginBottom: 12 }}>Nothing changes in your plan until you tap Keep.</p>
         <div data-scores="" style={{ position: 'sticky', top: 0, zIndex: 4, background: cs.paper, paddingBottom: 8, borderBottom: `1px solid ${cs.rule}` }}><div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', border: `1px solid ${cs.ink}` }}><Col title={own ? 'Your plan' : 'The sample plan'} x={was} sure /><Col title={ids.length > 1 ? 'With these ' + ids.length : 'With this change'} x={any ? now : null} sure={!!full} dark /></div>
           <p style={bold}>The goal is 90%{was && was.alone ? ' for both scores' : ''}.</p></div>
@@ -299,10 +313,10 @@
           {ready && full.alone && two && two.half && <p style={{ ...soft, fontSize: 14, margin: '0 0 10px' }}>These count on half of {T.guessed(p, [two.second])} going on.</p>}
           {ready && full.low < 90 && was && !was.failed && was.low < 90 && <p style={{ ...text, margin: '0 0 12px' }}>{full.exact >= 90 && full.alone ? `That gets you to 90% together, but not ${C.alone(full.alone)}.` : 'That\u2019s still under 90%. Try a bigger step, or add another change.'}</p>}
           {ready && full.low < 90 && easy && <p style={{ ...text, margin: '0 0 12px' }}>That takes {full.exact >= 90 && full.alone ? C.alone(full.alone) : 'you'} under the 90% goal.</p>}
-          {own ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><button type="button" data-keep="" aria-disabled={!ready || t.busy} onClick={() => { if (ready) t.keep(first, two, onDone); }} style={{ ...btn(true), opacity: ready ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : ids.length === 1 ? 'Keep in my plan' : ids.length === 2 ? 'Keep both' : `Keep all ${ids.length}`}</button><button type="button" data-off="" onClick={t.clear} style={btn(false)}>{ids.length === 1 ? 'Turn it off' : 'Turn all off'}</button></div>
+          {own ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><button type="button" data-keep="" aria-disabled={!ready || t.busy} onClick={() => { if (ready) t.keep(first, two, onDone); }} style={{ ...btn(true), opacity: ready ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : ids.length === 1 ? 'Keep in my plan' : ids.length === 2 ? 'Keep both' : `Keep all ${ids.length}`}</button><button type="button" data-off="" onClick={() => { then.current = 'list'; t.clear(); }} style={btn(false)}>{ids.length === 1 ? 'Turn it off' : 'Turn all off'}</button></div>
             : <p style={text}>This is the sample plan. Enter your numbers to try changes on a plan of your own.</p>}
           <details open={pic} onToggle={e => setPic(e.currentTarget.open)} style={{ borderTop: `1px solid ${cs.rule}`, borderBottom: `1px solid ${cs.rule}`, marginTop: 16 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 8, minHeight: 50, cursor: 'pointer', fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Picture with {ids.length === 1 ? 'this change' : 'these changes'}</span></summary>{pic && <div style={{ paddingBottom: 16 }}>{ready && full.lasts ? <LastsCurve lasts={results.lasts} next={full.lasts} params={next} /> : <p style={soft}>Working it out&hellip;</p>}</div>}</details></>}
-        <h2 style={h3}>{any ? 'Add another' : 'Tap one to try it'}</h2>
+        <h2 data-list="" style={h3}>{any ? 'Add another' : 'Tap one to try it'}</h2>
         <p style={{ ...soft, fontSize: 14, margin: '0 0 6px' }}>{low ? 'Each age is how long your money lasts in 90% of the simulations' + (any ? ', with that change on top of what\u2019s on now.' : ', with that one change.') : any ? 'Each score is with that change on top of what\u2019s on now.' : 'Each score is with that one change.'}</p>
         {!mains ? <p role="status" style={{ ...soft, minHeight: 300 }}>Working out what each change would do&hellip;</p> : mains.length ? <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{mains}</ul> : <p style={soft}>Nothing more to add here.</p>}
         {others && others.length > 0 && <><h2 style={h3}>Other ways</h2><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{others}</ul></>}

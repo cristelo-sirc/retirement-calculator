@@ -39,31 +39,41 @@
       min: function () { return 50; }, max: function () { return 200000; }, idea: function (p, easy) { return month(p) + (easy ? 1 : -1) * step50(month(p) / 10); }, on: function () { return 'Spending a month'; }, sub: 'besides home, health costs and tax', show: usd10,
       add: function (p, v) { return 'Spend ' + usd10(v - month(p)) + ' a month ' + (v < month(p) ? 'less' : 'more'); }, brief: function (p, v) { return 'spending ' + usd10(v - month(p)) + ' a month ' + (v < month(p) ? 'less' : 'more'); } },
     { id: 'rent', kind: 'rent', has: function (p) { return p.housingType === 'rent' && p.monthlyRent >= 100; }, get: function (p) { return p.monthlyRent; }, put: set('monthlyRent'), step: function () { return 50; },
-      min: function () { return 0; }, max: function () { return 50000; }, idea: function (p, easy) { return easy ? null : p.monthlyRent - step50(p.monthlyRent * 0.15); }, on: function () { return 'Rent a month'; }, show: usd,
+      min: function () { return 0; }, max: function () { return 50000; }, idea: function (p, easy) { return p.monthlyRent + (easy ? 1 : -1) * step50(p.monthlyRent * 0.15); }, on: function () { return 'Rent a month'; }, show: usd,
       add: function (p, v) { return 'Pay ' + usd(v - p.monthlyRent) + ' a month ' + (v < p.monthlyRent ? 'less' : 'more') + ' in rent'; }, brief: function (p, v) { return 'paying ' + usd(v - p.monthlyRent) + ' a month ' + (v < p.monthlyRent ? 'less' : 'more') + ' in rent'; } },
     { id: 'save', kind: 'save', has: function (p) { return p.salary > 0; }, get: function (p) { return p.savingsRate; }, put: set('savingsRate'), step: function () { return 1; },
-      min: function () { return 0; }, max: function (p) { return Math.max(60, p.savingsRate); }, idea: function (p, easy) { return easy ? null : p.savingsRate + 3; }, on: function () { return 'Of your pay, you save'; }, show: pct, note: LEAVES,
+      min: function () { return 0; }, max: function (p) { return Math.max(60, p.savingsRate); }, idea: function (p, easy) { return p.savingsRate + (easy ? -3 : 3); }, on: function () { return 'Of your pay, you save'; }, show: pct, note: LEAVES,
       add: function (p, v) { return 'Save ' + pct(Math.abs(v - p.savingsRate)) + (v < p.savingsRate ? ' less' : ' more') + ' of your pay (' + usd10((v - p.savingsRate) / 100 * p.salary / 12) + ' a month)'; }, brief: function (p, v) { return 'saving ' + pct(v) + ' of your pay'; } },
     { id: 'save2', kind: 'save', has: function (p) { return two(p) && p.spouseSalary > 0; }, get: function (p) { return p.spouseSavingsRate; }, put: set('spouseSavingsRate'), step: function () { return 1; },
-      min: function () { return 0; }, max: function (p) { return Math.max(60, p.spouseSavingsRate); }, idea: function (p, easy) { return easy ? null : p.spouseSavingsRate + 3; }, on: function () { return 'Of their pay, your partner saves'; }, show: pct, note: LEAVES,
+      min: function () { return 0; }, max: function (p) { return Math.max(60, p.spouseSavingsRate); }, idea: function (p, easy) { return p.spouseSavingsRate + (easy ? -3 : 3); }, on: function () { return 'Of their pay, your partner saves'; }, show: pct, note: LEAVES,
       add: function (p, v) { return 'Your partner saves ' + pct(Math.abs(v - p.spouseSavingsRate)) + (v < p.spouseSavingsRate ? ' less' : ' more') + ' of their pay (' + usd10((v - p.spouseSavingsRate) / 100 * p.spouseSalary / 12) + ' a month)'; }, brief: function (p, v) { return 'your partner saving ' + pct(v) + ' of their pay'; } },
     // Ways that ask something else of someone than a number they gave. They get a heading of their own.
     { id: 'slow', kind: 'slow', other: true, has: function (p) { return p.spending >= 1200 && p.currentAge < 75; }, get: function (p) { return p.enableSpendingReduction ? p.spendingReductionPercent : 0; }, step: function () { return 5; },
       put: function (p, v) { return { enableSpendingReduction: v > 0, spendingReductionPercent: v > 0 ? v : p.spendingReductionPercent, spendingReductionAge: p.enableSpendingReduction ? p.spendingReductionAge : 75 }; },
-      min: function () { return 0; }, max: function () { return 60; }, idea: function () { return 20; }, on: function (p) { return 'From ' + (p.enableSpendingReduction ? p.spendingReductionAge : 75) + ', spend less by'; }, show: pct,
-      add: function (p, v) { return 'Spend ' + v + '% less from ' + (p.enableSpendingReduction ? p.spendingReductionAge : 75); }, brief: function (p, v) { return 'spending ' + v + '% less later in life'; } },
+      min: function () { return 0; }, max: function () { return 60; }, idea: function (p) { return p.enableSpendingReduction && p.spendingReductionPercent > 0 ? p.spendingReductionPercent + 10 : 20; }, on: function (p) { return 'From ' + (p.enableSpendingReduction ? p.spendingReductionAge : 75) + ', spend less by'; }, show: pct,
+      add: function (p, v) { var had = p.enableSpendingReduction ? p.spendingReductionPercent : 0; return (v > 0 ? 'Spend ' + pct(v) + ' less from ' : 'Keep spending the same from ') + (p.enableSpendingReduction ? p.spendingReductionAge : 75) + (had > 0 ? ', not ' + pct(had) + (v > 0 ? '' : ' less') : ''); }, brief: function (p, v) { return 'spending ' + v + '% less later in life'; } },
     { id: 'part', kind: 'part', other: true, has: function (p) { return p.salary > 0 && p.retireAge < 76 && !(p.enablePartTime && p.partTimeIncome > 0); }, get: function () { return 0; }, step: function () { return 5000; },
       put: function (p, v) { return v > 0 ? { enablePartTime: true, partTimeIncome: v, partTimeType: 'work', partTimeStartAge: p.retireAge, partTimeEndAge: p.retireAge + 4 } : {}; },
       min: function () { return 0; }, max: function () { return 200000; }, idea: function () { return 20000; }, on: function (p, now) { return 'Part-time work from ' + now.retireAge + ' to ' + (now.retireAge + 4) + ', pay a year'; }, show: usd,
       add: function (p, v, now) { now = now || p; return 'Part-time work from ' + now.retireAge + ' to ' + (now.retireAge + 4) + ', for ' + usd(v) + ' a year'; }, brief: function () { return 'part-time work'; } },
     { id: 'cuts', kind: 'cuts', other: true, has: function (p) { return p.spending >= 1200; }, get: function (p) { return p.enableGuardrails ? 100 - p.guardrailMinSpending : 0; }, step: function () { return 5; },
       put: function (p, v) { return { enableGuardrails: v > 0, guardrailMinSpending: v > 0 ? 100 - v : p.guardrailMinSpending }; },
-      min: function () { return 0; }, max: function () { return 50; }, idea: function () { return 25; }, on: function () { return 'After bad years, cut back by up to'; }, show: pct,
-      add: function (p, v) { return 'Cut back by up to ' + v + '% after bad years'; }, brief: function () { return 'cutting back after bad years'; } }
+      min: function () { return 0; }, max: function () { return 50; }, idea: function (p) { return p.enableGuardrails && p.guardrailMinSpending < 100 ? 110 - p.guardrailMinSpending : 25; }, on: function () { return 'After bad years, cut back by up to'; }, show: pct,
+      add: function (p, v) { var had = p.enableGuardrails ? 100 - p.guardrailMinSpending : 0; return v > 0 ? 'Cut back by up to ' + pct(v) + ' after bad years' + (had > 0 ? ', not ' + pct(had) : '') : 'Never cut back after bad years'; }, brief: function () { return 'cutting back after bad years'; } }
   ];
   function pct(n) { return Math.round(n * 100) / 100 + '%'; }
   function get(id) { return LIST.filter(function (x) { return x.id === id; })[0]; }
   function fits(l, p, v) { return typeof v === 'number' && v >= l.min(p) - 0.005 && v <= l.max(p) + 0.005; }
+  // Every real choice gets a row: when the usual step isn't there (Social Security already set to 70), the other way is.
+  function offer(l, p, easy) {
+    var v = idea(l, p, easy); if (v !== null || !l.has(p)) return v; if ((v = idea(l, p, !easy)) !== null) return v;
+    var g = l.get(p), s = l.step(p); if (l.kind === 'ss') v = g > 67 ? 67 : g - s; else v = g - s; if (fits(l, p, v)) return v; return fits(l, p, g + s) ? g + s : null;
+  }
+  // One tap of minus (by = -1) or plus, on round amounts, stepping over the plan's own number so that both sides of it can be tried. null = no further.
+  function turn(l, p, v, by) {
+    var s = l.step(p), next = function (x) { return by > 0 ? Math.floor(x / s + 1e-6) * s + s : Math.ceil(x / s - 1e-6) * s - s; }, to = next(v);
+    if (same(to, l.get(p))) to = next(to); return fits(l, p, to) ? to : null;
+  }
   function idea(l, p, easy) { var v = l.has(p) ? l.idea(p, easy) : null; return v !== null && fits(l, p, v) && !same(v, l.get(p)) ? v : null; }
 
   // ---- the record ---------------------------------------------------------------------------
@@ -115,6 +125,8 @@
   function gain(x, was) { return x.alone && was.alone ? x.low - was.low : x.exact - was.exact; }
   // Under this score a point says little, so the page counts the age the money lasts to.
   var LOW = 20;
+  // Low = the money itself runs out in nearly all of them. A score held down by an amount to leave behind isn't told in ages: they couldn't move.
+  function isLow(x) { var L = x.lasts, c = L && L.curve; return x.exact < LOW && !!L && (!c || !c.length || c[c.length - 1][1] < LOW); }
   function until(x) { return x.lasts ? x.lasts.at90 : null; }      // null: it's under 90% from the first year
   function at(x, share) { var L = x.lasts, a = share === 50 ? L.at50 : L.at90; return a === null ? L.from - 1 : a; }
   function years(x) { var L = x.lasts; return !L ? 0 : (L.at90 === null ? L.from - 1 : L.at90) * 1000 + (L.at50 === null ? L.from - 1 : L.at50); }
@@ -126,7 +138,7 @@
     list.forEach(function (x) { var d = {}; d[x.l.id] = x.v; x.d = d; x.plan = planOf(p, d, shell); x.r = judge(x.plan, peek, ask, pair); });
     var out = { ready: false, done: list.filter(function (x) { return x.r; }).length, of: list.length, was: was, top: [], joint: [], together: null, mix: null, low: false };
     if (!was || was.failed || list.some(function (x) { return !x.r; })) return out;
-    var low = out.low = was.exact < LOW;
+    var low = out.low = isLow(was);
     out.lost = list.some(function (x) { return x.r.failed; });
     // Low: every age on the list answers one question. The age it lasts to in 90% of the simulations, or in half when 90% has fewer than two to show.
     var ok = list.filter(function (x) { return !x.r.failed; }), longer = function (n) { return ok.filter(function (x) { return x.r.lasts && was.lasts && at(x.r, n) > at(was, n); }); };
@@ -148,9 +160,9 @@
   }
   // The rows of Try changes, best first, set once on opening so they never jump. null while scores are on their way.
   function order(p, peek, ask, pair, shell, easy) {
-    var was = judge(p, peek, ask, pair), low = was && was.exact < LOW, wait = !was;
+    var was = judge(p, peek, ask, pair), low = was && isLow(was), wait = !was;
     var rows = LIST.filter(function (l) { return !l.other && l.has(p); }).map(function (l, i) {
-      var v = idea(l, p, easy), d = {}, r; if (v === null) return { id: l.id, k: -1e9, i: i };
+      var v = offer(l, p, easy), d = {}, r; if (v === null) return { id: l.id, k: -1e9, i: i };
       if (easy) return { id: l.id, k: 0, i: i };
       d[l.id] = v; r = judge(planOf(p, d, shell), peek, ask, pair); if (!r) { wait = true; return null; }
       return { id: l.id, k: r.failed || was && was.failed ? -1e8 : low ? years(r) : r.low, i: i };
@@ -177,7 +189,7 @@
   function effect(x, from, share) {
     if (!x || !from) return null;
     if (x.failed || from.failed) return { kind: 'failed' };
-    if (x.lasts && from.lasts && (share || from.exact < LOW && x.exact < LOW)) return { kind: 'age', was: age(from, share), is: age(x, share), same: age(from, share) === age(x, share), share: share || 90 };
+    if (x.lasts && from.lasts && (share || isLow(from) && isLow(x))) return { kind: 'age', was: age(from, share), is: age(x, share), same: age(from, share) === age(x, share), share: share || 90 };
     if (x.score === from.score && (x.alone ? x.alone.score : null) === (from.alone ? from.alone.score : null)) return { kind: 'none' };
     return { kind: 'score' };
   }
@@ -192,25 +204,26 @@
     if (l.id === 'stop2' && p.spousePension > 0 && v > p.spousePensionStartAge) out.push('Their pension still starts at ' + p.spousePensionStartAge + '.');
     if (l.kind === 'ss' && v > l.get(p) && ok && until(x) !== null && until(from) !== null && until(x) < until(from)) out.push('Waiting has a catch. Savings drop faster at first, so a bad run of markets can hurt sooner.');
     if (ok && x.alone && from.alone && x.alone.exact < from.alone.exact && x.alone.score < from.alone.score && x.score >= from.score) out.push(cap(alone(x.alone)) + ' would do worse: ' + x.alone.score + '%' + (x.alone.who === from.alone.who ? ', not ' + from.alone.score + '%.' : '.'));
-    if (ok && effect(x, from).kind === 'none' && !(x.exact < LOW)) out.push(from.score >= 100 ? 'Your money already lasts in every simulation.' : 'It moves your score by less than 1 point.');
+    if (ok && effect(x, from).kind === 'none' && !isLow(x)) out.push(from.score >= 100 ? 'Your money already lasts in every simulation.' : 'It moves your score by less than 1 point.');
     return out;
   }
   // The one sentence at the top of Results. first, second = the two scores ({ score, exact, verdict }); second null = still to come, false = can't be had.
   // c = outcomeCounts. The words follow the exact score, never the rounded one.
   function headline(first, second, c, p, opts) {
-    opts = opts || {}; var x = first.exact, s, n = c && c.n || 0, unpaid = n - (c ? c.funded : 0), noSavings = !!(c && n && c.startedAtZero === n), goalOnly = !!(c && opts.goal > 0 && x < 80 && c.funded - c.success > unpaid);
+    opts = opts || {}; var x = first.exact, s, n = c && c.n || 0, unpaid = n - (c ? c.funded : 0), noSavings = !!(c && n && c.startedAtZero === n), g = !!(c && opts.goal > 0 && c.funded > c.success), goalOnly = g && x < 90 && c.funded - c.success > unpaid;
+    var pays = c && n ? c.funded * 100 / n : x;                                      // with an amount to leave behind, a miss isn't always the money running out
     var ss = p.ssBenefit > 0 || (two(p) && p.spouseSS > 0), pen = p.pension > 0 || (two(p) && p.spousePension > 0);
-    if (goalOnly) s = 'Your money usually lasts, but you leave less than you want to.';
+    if (goalOnly) s = x >= 80 ? 'Your money lasts, but in some simulations you leave less than you want to.' : 'Your money usually lasts, but you often leave less than you want to.';
     else if (noSavings && x < 90) s = 'Your income doesn\u2019t cover every bill.';
+    else if (g && x < 90 && pays >= 50) s = 'Your money runs out in some simulations, and in others you leave less than you want to.';
     else if (x >= 90) s = 'Your money lasts, even in rough markets.';
     else if (x >= 80) s = 'Your money lasts in most simulations, but a bad run of markets could still use it up.';
     else if (x >= 65) s = 'Your money lasts more often than not, but not safely.';
     else if (x >= 50) s = 'Your money lasts in at least half the simulations, but that\u2019s far from safe.';
-    else s = 'Your money runs out in ' + (x <= 0 ? 'every simulation.' : x < 5 ? 'almost every simulation.' : 'most simulations.');
-    if (x < LOW && !goalOnly && !noSavings && (ss || pen)) s += ' ' + (ss ? 'Your Social Security doesn\u2019t.' : 'Your pension doesn\u2019t.');
+    else s = 'Your money runs out in ' + (pays <= 0 ? 'every simulation.' : pays < 5 ? 'almost every simulation.' : 'most simulations.');
+    if (pays < LOW && !goalOnly && !noSavings && (ss || pen)) s += ' ' + (ss ? 'Your Social Security doesn\u2019t.' : 'Your pension doesn\u2019t.');
     var step = { green: 3, yellow: 2, orange: 1, red: 0 };
     if (second && step[second.verdict] < step[first.verdict]) s += ' The weaker case is ' + (T().who(second) === 'you' ? 'you on your own.' : 'your partner on their own.');
-    else if (x >= 90 && opts.own && (second || opts.alone === false)) s += ' Nothing has to change.';
     return s;
   }
   // After the big number. The end ages are the ones the simulations ran to.
@@ -219,17 +232,32 @@
     return 'of the simulations had enough ' + (c.n && c.startedAtZero === c.n ? 'income' : 'money') + ' until ' + (!two(p) ? 'you\u2019re ' + end : them === end ? 'you\u2019re both ' + end : 'you\u2019re ' + end + ' and your partner is ' + them) + (g > 0 ? ', with ' + ME().formatCurrency(g, { compact: true }) + ' left' : '') + '.';
   }
   function goal(word) { return word === 'On Track' ? '90% or more is On Track.' : 'The goal is 90%, which is On Track.'; }
+  // How much more a plan at 90% could spend. For a couple the confirmed amount is about both of them alive, so it's tried on the one left too, then
+  // half of it, then a quarter. null = still working it out.
+  function room(p, results, peek, ask, pair, shell) {
+    if (!results.sustainableChecked) return null;
+    var S = results.sustainableSpending, more = S == null ? 0 : Math.floor((S - p.spending) / 120) * 10; if (more < 10) return { more: 0 };
+    if (!pair) return { more: more, capped: !!results.sustainableCapped };
+    for (var i = 0, m = more; i < 4 && m >= 10; i++, m = Math.floor(m / 20) * 10) {
+      var r = judge(planOf(p, { spend: month(p) + m }, shell), peek, ask, pair); if (!r) return null; if (r.failed) return { failed: true };
+      if (r.low >= 90) return { more: m, both: !!r.alone, capped: i === 0 && !!results.sustainableCapped };
+    }
+    return { more: 0 };
+  }
+  function roomLine(r) {
+    return r.failed ? '' : r.more ? 'You could spend ' + (r.capped ? 'at least ' : 'about ') + usd(r.more) + ' a month more and ' + (r.both ? 'both scores would still be 90% or more.' : 'still be at 90%.') : 'There\u2019s no room to spend more and stay at 90%.';
+  }
   // What spending alone would take, from the confirmed safe-to-spend figure. null = nothing to say yet, or it couldn't be checked.
   function far(p, results, first) {
     if (!results.sustainableChecked) return null;
     var S = results.sustainableSpending, E = p.spending, you = two(p) ? 'the two of you' : 'you';
-    if (first.exact >= 90) { var more = Math.floor((S - E) / 120) * 10; return S != null && more >= 10 ? 'You could spend ' + (results.sustainableCapped ? 'at least ' : 'about ') + usd(more) + ' a month more and still be at 90%' + (two(p) ? ' together.' : '.') : 'There\u2019s no room to spend more and stay at 90%.'; }
+    if (first.exact >= 90) return null;                                           // see room
     if (S == null || S <= 0) return 'Spending less can\u2019t get ' + you + ' to 90% by itself.';
     var cut = E - S; if (cut <= 0) return null;
     return 'On spending alone, it would take about ' + usd10(Math.ceil(cut / 120) * 10) + ' a month less to get ' + you + ' to 90%.' + (cut > E * 0.4 ? ' That\u2019s a lot to cut, so look at several changes together.' : '');
   }
 
-  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
+  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
     judge: judge, gain: gain, until: until, years: years, help: help, order: order, many: many, lines: lines, cap: cap, names: names, quote: quote, gone: gone, alone: alone, age: age, effect: effect, notes: notes, headline: headline, scoreLine: scoreLine, goal: goal, far: far, usd: usd, usd10: usd10 };
   return api;
 });
