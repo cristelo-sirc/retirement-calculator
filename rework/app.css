@@ -123,3 +123,4 @@ small.of { font-size: 14px; font-weight: 400; white-space: nowrap; }
 .moves li { flex-wrap: wrap; gap: 8px 14px; } .scores2 .gauge { margin-top: 12px; } .folds .sec { margin-top: 0; } .folds .sec > h2 { border: 0; padding: 0; }
 .col { min-height: 92px; }
 h1 + p { margin-top: 10px; } .curve .chart .nine { font-weight: 700; fill: #3f6145; font-size: 16px; } .moves + p { margin-top: 14px; }
+#help .al small { display: block; } .arrow { white-space: nowrap; } .curve + p { margin-top: 12px; }
