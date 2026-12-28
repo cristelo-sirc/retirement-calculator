@@ -218,7 +218,7 @@ function helpers(a, isLow) {
 }
 
 /* ---------- 6. Entering numbers ---------- */
-const S = { screen: 'start', step: 1, A: emptyAnswers(), D: {}, done: false, seen: null, change: null, earlier: [], raw: {}, U: {}, errs: {}, tried: 0, open: new Set(), order: null, store: 'compass-rework-plan', said: '' };
+const S = { screen: 'start', step: 1, A: emptyAnswers(), D: {}, done: false, seen: null, change: null, earlier: [], raw: {}, U: {}, errs: {}, tried: 0, open: new Set(['pic']), order: null, store: 'compass-rework-plan', said: '' };
 const unit = k => S.U[k] || 'month';
 const shown = (k, per) => { const v = S.A[k]; return v == null ? null : !per ? v : per === unit(k) ? v : per === 'year' ? v / 12 : v * 12; };
 const fmt = v => v === null ? '' : (Math.round(v * 100) / 100 === Math.round(v) || v >= 100 ? whole(v) : Math.round(v * 100) / 100).toLocaleString('en-US');
@@ -369,25 +369,36 @@ function numbersPage() {
 
 /* ---------- 7. Results: always the saved plan, in today's dollars ---------- */
 const wait = (h, t) => `<div class="wait" style="min-height:${h}px">${t || 'Working it out'}</div>`;
-const bar = x => `<div class="scale" aria-hidden="true"><i style="width:65%"></i><i style="width:15%"></i><i style="width:10%"></i><i style="width:10%"></i><b style="left:${clamp(x, 0, 100)}%"></b></div>`;
 const about = s => s.sure ? s.score : `<span class="about">about ${s.score}</span>`;
 const sec = (t, body, id) => `<section class="sec" ${id ? `id="${id}"` : ''}><h2>${t}</h2>${body}</section>`;
 const kv = rows => `<dl class="kv">${rows.map(([k, v, c]) => `<div${c ? ` class="${c}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const ends = p => p.legacyGoal ? `, and ${usd(to(p.legacyGoal / Math.pow(1 + p.inflation / 100, endOf(p) - p.currentAge), 100))} is left` : '';
 
-function scoreBlock(p, s) {
-  const w = wordOf(s.exact), aw = s.alone && wordOf(s.alone.exact);
-  return `<div class="scores"><div class="big"><b>${about(s)}</b><span>of 100 futures: every bill paid, every year, until ${endWords(p)}${ends(p)}.${p.enableGuardrails ? ' In some of them you cut back.' : ''}</span></div>
-    ${s.alone ? `<div class="big second"><b>${s.sure ? s.alone.score : `<span class="about">about ${s.alone.score}</span>`}</b><span>${who2(s.alone)}${aw[1] !== w[1] && s.sure ? `. <em>${aw[1]}</em>` : '.'}</span></div>` : ''}
-    ${bar(s.exact)}<p class="word"><em class="w-${w[3]}">${w[1]}</em>${w[1] === 'On Track' ? '' : ' 90 of 100 and up is On Track.'}</p></div>
-    ${s.alone ? fold('second', 'What the second score counts', `<p>The same plan and the same futures, except that one of you dies at ${s.alone.age} and the other carries on alone. The one left keeps the bigger Social Security check, spends 20% less, and pays for one person's health. ${(s.alone.who === 'user' ? p.pension : p.spousePension) > 0 ? 'Of the pension, ' + ((s.alone.who === 'user' ? p.pensionLeft : p.spousePensionLeft) === null ? 'half goes on, because the plan doesn\'t say' : (s.alone.who === 'user' ? p.pensionLeft : p.spousePensionLeft) + '% goes on') + '. ' : ''}It counts every year, including those before the death. Compass tests both deaths and shows the weaker one.</p>`) : ''}`;
+// One measure for everything on this page: how many of 100 futures pay every bill. The goal is 90.
+function scoreBlock(p, s, f) {
+  const w = wordOf(s.exact);
+  return `<div class="scores"><div class="big"><b>${about(s)}</b><span>of 100 pay every bill until ${endWords(p)}${ends(p)}. <strong>The goal is 90.</strong>${p.enableGuardrails ? ' In some of them you cut back.' : ''}</span></div>${curve(p, f)}</div>`;
 }
-function howLong(p, f) {
-  if (!f) return sec('How long every bill is paid', wait(84));
-  const a = paidUntil(f, .9), b = paidUntil(f, .5), ss = p.ssBenefit > 0 || (p.hasPartner && p.spouseSS > 0), pen = p.pension > 0 || (p.hasPartner && p.spousePension > 0);
-  const c = ss && pen ? '<p>Social Security and pensions keep coming.</p>' : ss ? '<p>Social Security keeps coming.</p>' : pen ? '<p>Pensions keep coming.</p>' : '';
-  return sec('How long every bill is paid', a === null ? `<p>In 9 of 10 futures, ${untilWords(a, p)}.</p>` : kv([['In 9 of 10 futures', untilWords(a, p)], ['In half of them', untilWords(b, p)]]) + c);
+/* How many of 100 futures have paid every bill so far, birthday by birthday. It starts at 100 and ends at the score. f2 is the same plan with changes. */
+const madeIt = (p, f) => { const first = Math.min(p.retireAge, p.hasPartner ? onYours(p, p.spouseRetireAge) : 999), end = endOf(p), from = clamp(first, p.currentAge, end - 1), pts = []; let bad = 0; for (let a = p.currentAge; a <= end; a++) { if (a > p.currentAge) bad += f.runsShort.ages[a - 1] || 0; if (a >= from) pts.push([a, 100 - 100 * bad / f.n]); } return pts; };
+function curve(p, f, q, g) {
+  if (!f || (q && !g)) return wait(230, 'Drawing the picture'); const A = madeIt(p, f), B = q ? madeIt(q, g) : null, W = 340, H = 178, L = 34, R = 42, T = 16, lo = Math.min(A[0][0], B ? B[0][0] : 999), hi = endOf(p), x = a => L + (a - lo) / (hi - lo) * (W - L - R), y = v => T + (100 - v) / 100 * (H - T);
+  const path = P => P.map(([a, v], i) => (i ? 'L' : 'M') + x(a).toFixed(1) + ' ' + y(v).toFixed(1)).join(''), last = P => P[P.length - 1][1], n0 = a => Math.floor(a + 1e-9), main = B || A, end = n0(last(main)), was = n0(last(A)), nine = paidUntil(B ? g : f, .9), half = paidUntil(B ? g : f, .5), every = hi - lo > 34 ? 10 : 5;
+  let t = ''; for (let a = Math.ceil(lo / every) * every; a <= hi; a += every) if (hi - a > 1 || a === hi) t += `<text x="${x(a).toFixed(1)}" y="${H + 18}" text-anchor="middle">${a}</text>`;
+  for (const v of [0, 50, 100]) t += `<text x="${L - 6}" y="${y(v) + 5}" text-anchor="end">${v}</text><line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`;
+  const e = clamp(y(last(main)), T + 6, H - 4), goalLow = Math.abs(e - y(90)) < 17 ? (e <= y(90) ? y(90) + 19 : y(90) - 5) : y(90) + 5;
+  const mark = nine !== null && nine > lo ? `<line class="drop" x1="${x(nine)}" x2="${x(nine)}" y1="${y(90)}" y2="${H}"/><circle class="dot9" cx="${x(nine)}" cy="${y(90)}" r="4.5"/>` : '';
+  const area = path(main) + `L${x(hi).toFixed(1)} ${H}L${x(main[0][0]).toFixed(1)} ${H}Z`, say = nine === null ? `At least 90 of 100 pay every bill all the way.` : `Until you're ${nine}, at least 90 of 100 have paid every bill.${half !== null ? half === nine ? ` In that year it falls below half.` : half < hi ? ` Until ${half}, at least half have.` : '' : ''}`;
+  return `<figure class="curve"><figcaption>Of 100 futures, how many have paid every bill so far</figcaption><svg class="chart" viewBox="0 0 ${W} ${H + 40}" role="img" aria-label="A line by your age, ${lo} to ${hi}. ${B ? `Your plan ends at ${was} of 100. With these changes it ends at ${end}.` : `It ends at ${end} of 100.`} ${say} The goal is 90 at the end.">${t}<path class="area" d="${area}"/><line class="goal" x1="${L}" x2="${W - R}" y1="${y(90)}" y2="${y(90)}"/>${mark}${B ? `<path class="line old" d="${path(A)}"/>${Math.abs(y(last(A)) - e) > 18 ? `<text class="olds" x="${x(hi) + 7}" y="${clamp(y(last(A)) + 5, T + 5, H)}">${was}</text>` : ''}` : ''}<path class="line" d="${path(main)}"/><circle class="end" cx="${x(hi)}" cy="${y(last(main))}" r="5.5"/><text class="endn" x="${x(hi) + 9}" y="${e + 7}">${end}</text>${Math.abs(goalLow - y(90) - 5) < 1 ? `<text class="goalt" x="${x(hi) + 7}" y="${y(90) + 5}">90</text>` : ''}<text x="${(L + W - R) / 2}" y="${H + 37}" text-anchor="middle">Your age</text></svg>
+    <p class="key2"><span class="k-goal">Goal: 90</span>${B ? '<span class="k-old">Your plan now</span><span class="k-new">With these changes</span>' : ''}</p>${`<p>${say}</p>`}</figure>`;
 }
+const gauge = (a, b) => `<span class="gauge" aria-hidden="true"><i class="g0" style="width:${Math.min(a, b)}%"></i>${b > a ? `<i class="g1" style="width:${b - a}%"></i>` : ''}<u></u></span>`;
+function aloneBlock(p, s) {
+  if (!s.alone) return ''; const c = s.alone, n = s.sure ? c.score : c.score;
+  return `<div class="scores2"><div class="big second"><b>${s.sure ? n : `<span class="about">about ${n}</span>`}</b><span>of 100 for ${who2(c)}. The same test, and the same goal.</span></div>${gauge(n, n)}</div>`
+    + fold('second', 'What changes for the one left', `<p>The same plan and the same futures, except that one of you dies at ${c.age} and the other carries on alone. The one left keeps the bigger Social Security check, spends 20% less, and pays for one person's health. ${(c.who === 'user' ? p.pension : p.spousePension) > 0 ? 'Of the pension, ' + ((c.who === 'user' ? p.pensionLeft : p.spousePensionLeft) === null ? 'half goes on, because the plan doesn\'t say' : (c.who === 'user' ? p.pensionLeft : p.spousePensionLeft) + '% goes on') + '. ' : ''}It counts every year, including those before the death. Compass tests both deaths and shows the weaker one.</p>`);
+}
+const keepsComing = p => { const ss = p.ssBenefit > 0 || (p.hasPartner && p.spouseSS > 0), pen = p.pension > 0 || (p.hasPartner && p.spousePension > 0), c = ss && pen ? 'Social Security and pensions keep' : ss ? 'Social Security keeps' : pen ? 'Pensions keep' : ''; return c ? `<p>A bill going unpaid doesn't mean nothing is left. ${c} coming.</p>` : ''; };
 function month(p, isLow, t) {
   const n = normalAge(p); if (!t) return sec('A normal month, at ' + n, wait(150));
   const rows = rowsOf(t), m = rows.find(r => r.age === n); if (!m) return '';
@@ -412,24 +423,24 @@ function picture(p, t, f, id, floor) {
 }
 function effectWords(h, x) {                                              // for a score under 5: how far the money goes, not the score
   const w = h.was, r = x.r || x, out = [], y = a => a === null ? 'the end' : a;
-  if (r.until !== w.until) out.push(['bills paid until', y(w.until), y(r.until)]); if (r.share !== w.share && (!out.length || !x.r)) out.push(['check pays', w.share + '%', r.share + '%']);
+  if (r.until !== w.until) out.push(['90 of 100 paid until', y(w.until), y(r.until)]); if (r.share !== w.share && (!out.length || !x.r)) out.push(['check pays', w.share + '%', r.share + '%']);
   if (r.s.score >= LOW) out.push(['score', w.s.score, r.s.score, ' of 100']);
   return out;
 }
 const of100 = '<small class="of"> of 100</small>';
 const arrow = (a, b, unit = '') => `<span class="arrow"><span>${a}</span> <span aria-hidden="true">→</span><span class="sr"> to </span> <b>${b}</b>${unit}</span>`;
-function helpBlock(a, isLow, h) {
-  const t = 'What would help most'; if (!h) return sec(t, wait(300, 'Working out what each change would do'));
+function helpBlock(a, isLow, h, extra) {
+  const t = isLow ? 'What would help most' : 'What gets you closer to 90'; if (!h) return sec(t, wait(300, 'Working out what each change would do'));
   if (!h.top.length) return sec(t, '<p>None of the changes Compass tries would add a point.</p><button type="button" class="soft" data-act="toall">See all changes</button>');
-  const pair = r => `<span>${arrow(h.was.s.score, r.s.score, of100)}</span>${r.s.alone ? `<span class="al"><small>alone</small> ${arrow(h.was.s.alone.score, r.s.alone.score)}</span>` : ''}`, low = x => effectWords(h, x).map(([k, u, v, n]) => `<span class="al"><small>${k}</small> ${arrow(u, v, n || '')}</span>`).join('');
-  const li = (title, x) => { const r = x.r || x; return `<li><span class="t">${title}</span><span class="fx">${isLow ? low(x) : pair(r)}</span></li>`; };
+  const pair = r => `<span><span class="sr">${h.was.s.score} to </span><b>${r.s.score}</b>${of100}</span>`, low = x => effectWords(h, x).map(([k, u, v, n]) => `<span class="al"><small>${k}</small> ${arrow(u, v, n || '')}</span>`).join('');
+  const li = (title, x) => { const r = x.r || x; return `<li><span class="t">${title}</span><span class="fx">${isLow ? low(x) : pair(r)}</span>${isLow ? '' : gauge(h.was.s.score, r.s.score)}</li>`; };
   const ssNote = h.top.filter(x => x.l.kind === 'ss' && !isLow).map(x => ssShorter(planOf(a), x.r.p)).join('');
   const name = x => ({ stop: 'stopping at ' + x.v, stop2: 'your partner stopping at ' + x.v, part: 'the part-time work', rent: `paying ${usd10(a.monthlyRent - x.v)} a month less rent`, spend: `spending ${usd10(a.spending / 12 - x.v)} a month less`, ss: 'your Social Security at 70', ss2: 'their Social Security at 70', save: 'saving ' + x.v + '% of your pay', save2: 'your partner saving ' + x.v + '%' }[x.l.id]);
   const both = h.together ? li(h.sameThree ? `All ${h.joint.length === 2 ? 'two' : 'three'} together` : cap(list(h.joint.map(name))) + ', together', h.together) : '';
-  return sec(t, (isLow && h.top.every(x => x.r.s.score < LOW) ? `<p>None of these is enough on its own, but each makes your money go further.</p>` : '') + `<ul class="moves">${h.top.map(x => li(x.l.add(x.v, a), x)).join('')}${both ? both.replace('<li>', '<li class="all">') : ''}</ul>${ssNote}<div class="go"><button type="button" class="main" data-act="trythese">Try these</button><button type="button" class="soft" data-act="toall">See all changes</button></div>`, 'help');
+  return sec(t, (isLow && h.top.every(x => x.r.s.score < LOW) ? `<p>None of these is enough on its own, but each makes your money go further.</p>` : '') + `<ul class="moves">${h.top.map(x => li(x.l.add(x.v, a), x)).join('')}${both ? both.replace('<li>', '<li class="all">') : ''}</ul>${!isLow && h.together && h.together.s.alone ? `<p>${h.joint.length === 2 ? 'Both' : 'All three'} would take ${h.together.s.alone.who === 'user' ? 'your partner' : 'you'} alone from ${h.was.s.alone.score} to ${h.together.s.alone.score}.</p>` : ''}${extra || ''}${ssNote}<div class="go"><button type="button" class="main" data-act="trythese">Try these</button><button type="button" class="soft" data-act="toall">See all changes</button></div>`, 'help');
 }
 // Waiting for Social Security spends savings sooner. Say so when it shortens the 9-in-10 age.
-function ssShorter(p, q) { const f = futures(p, 30), g = futures(q, 31); if (!f || !g) return ''; const a = paidUntil(f, .9), b = paidUntil(g, .9); return b !== null && (a === null || b < a) ? `<p class="fine">On its own, waiting for Social Security spends savings sooner. In 9 of 10 futures every bill is then paid until ${b}, not ${a === null ? endOf(p) : a}.</p>` : ''; }
+function ssShorter(p, q) { const f = futures(p, 30), g = futures(q, 31); if (!f || !g) return ''; const a = paidUntil(f, .9), b = paidUntil(g, .9); return b !== null && (a === null || b < a) ? `<p class="fine">On its own, waiting for Social Security spends savings sooner. At least 90 of 100 then pay every bill until ${b}, not ${a === null ? endOf(p) : a}.</p>` : ''; }
 function estimateLine(a, p, s) {
   const ks = ['ssBenefit', 'spouseSS'].filter(k => a._est[k] && p[k] > 0); if (!ks.length) return a._ask && a[a._ask] === 'unsure' ? `<p class="guess">Built on an estimate: ${a._ask === 'healthPlan' ? 'your' : 'your partner\'s'} health insurance before 65. Compass uses the price of a plan you buy. <button type="button" class="link" data-act="step" data-n="4">Put in the real one</button></p>` : '';
   const q = { ...p }; ks.forEach(k => { q[k] = p[k] * .8; }); const r = scores(q, 12), n = ks.length === 2 ? 'your Social Security and your partner\'s' : ks[0] === 'ssBenefit' ? 'your Social Security' : 'your partner\'s Social Security';
@@ -443,24 +454,22 @@ function changeLine() {
 function resultsPage() {
   const a = S.A, p = planOf(a), s = scores(p, 0); let h = `<p class="kicker">Your saved plan, in today's dollars</p>` + changeLine();
   if (!s) return h + `<h1 id="head" tabindex="-1">Working out your plan</h1>` + wait(420, 'Taking it through 5,000 futures');
-  if (!s.sure) return h + `<h1 id="head" tabindex="-1">Working out your plan</h1>` + scoreBlock(p, s) + wait(300, 'Still working. The score settles in a moment');
+  if (!s.sure) return h + `<h1 id="head" tabindex="-1">Working out your plan</h1>` + scoreBlock(p, s, futures(p, 1)) + aloneBlock(p, s) + wait(300, 'Still working. The score settles in a moment');
   const isLow = lowMode(p, s), w = wordOf(s.exact), strong = s.exact >= 90, solid = strong && (!s.alone || s.alone.exact >= 90), f = futures(p, 1), safe = pool.get('safe', p, { rank: 4 }), t = tables(p, 3), weak = s.alone && WORDS.indexOf(wordOf(s.alone.exact)) > WORDS.indexOf(w) && wordOf(s.alone.exact)[1] !== w[1];
   const checks = p.hasPartner || p.pension > 0 ? 'checks pay' : 'check pays', n = normalAge(p), st = isLow ? steady(p, 2) : null, share = isLow ? checkShare(p, n, 2) : 0, helps = solid ? null : helpers(a, isLow);
   let line = w[2]; if (isLow && lifelong(p)) line += p.ssBenefit > 0 || (p.hasPartner && p.spouseSS > 0) ? ' Your Social Security doesn\'t.' : ' Your pension doesn\'t.'; if (solid) line += ' You can stop here.';
   if (goalMissed(p, s)) line = 'Most futures that miss still pay every bill, but end with less than you want to leave.';
   if (weak) line += s.alone.who === 'user' ? ' The weaker case is your partner on their own.' : ' The weaker case is you on your own.';
-  h += estimateLine(a, p, s) + `<h1 id="head" tabindex="-1">${line}</h1>`;
+  h += estimateLine(a, p, s) + `<h1 id="head" tabindex="-1">${line}</h1><p>Compass ran your plan through 5,000 futures, with good markets and bad. Here is how many out of every 100 pay every bill, every year.</p>`;
   const far = () => {
-    const title = strong && solid ? 'Room to spare' : 'How far off', E = p.spending; if (!safe) return sec(title, wait(96));
+    const title = strong && solid ? 'Room to spare' : 'How far off', E = p.spending; if (!safe) return strong ? sec(title, wait(96)) : '<p class="fine">Working out what spending alone would take.</p>';
     if (!safe.sustainableChecked) return ''; const S1 = safe.sustainableSpending;
     if (strong) {
       const more = Math.floor((S1 - E) / 120) * 10, e = f && f.balances[f.balances.length - 1], left = e && e.middle >= 10000 ? `<p>Left at ${endOf(p)}: ${e.low >= 10000 ? `more than ${bigDown(e.low)} in 9 of 10 futures, more than ${bigDown(e.middle)} in half.` : `more than ${bigDown(e.middle)} in half of the futures.`}</p>` : '';
       return sec(title, (solid ? '' : `<p>${s.alone.who === 'user' ? 'Your partner' : 'You'} alone would be at ${s.alone.score} of 100, not 90.</p>`) + (more >= 10 ? `<p>You could spend ${safe.sustainableCapped ? 'at least' : 'about'} <b>${usd(more)} a month more</b> and ${p.hasPartner ? 'the two of you would still be at 90 of 100' : 'still be at 90 of 100'}.</p>` : `<p>There's no room to spend more and stay at 90 of 100.</p>`) + left);
     }
-    if (!S1) return sec(title, `<p>Too far for spending cuts alone: ${p.housingType === 'rent' ? 'rent' : 'home costs'} and health costs are more than this plan can carry.</p>`);
-    const cut = E - S1; if (cut > E * .4) return sec(title, `<p>Too far for spending cuts alone. ${isLow ? 'Start with when you stop, housing and part-time work.' : 'Look at when you stop first, then at spending.'}</p>`);
-    const bar2 = (name, v, c) => `<div class="mbar"><span>${name}</span><b>${usd10(v / 12)}</b><i class="${c}" style="width:${(100 * v / E).toFixed(1)}%"></i></div>`;
-    return sec(title, `<div class="mbars">${bar2('Your everyday spending, a month', E, 'want')}${bar2('What this plan can carry', S1, 'can')}</div><p>Spending about <b>${usd10((E - S1) / 12)} a month less</b> would bring ${p.hasPartner ? 'the two of you' : 'you'} to 90 of 100.</p><p class="fine">Home, health costs and tax are on top of both.</p>`);
+    const cut = E - S1; if (!S1 || cut > E * .4) return `<p>Spending cuts alone can't get ${p.hasPartner ? 'the two of you' : 'you'} to 90.</p>`;
+    return `<p>On spending alone, about <b>${usd10(cut / 12)}</b> a month less would get ${p.hasPartner ? 'the two of you' : 'you'} to 90.</p>`;
   };
   const could = () => {
     const l1 = lever('stop'), l2 = lever('stop2'), d = {}; for (const l of [l1, l2]) if (l.has(a)) { const v = suggested(l, a, true); if (v !== null) d[l.id] = v; }
@@ -468,20 +477,19 @@ function resultsPage() {
     const r = scores(planOf(withChanges(a, d)), 6), title = ks.length === 2 ? d.stop === d.stop2 ? `Both stop at ${d.stop}?` : `Both stop a year earlier, at ${d.stop} and ${d.stop2}?` : d.stop ? `Stop at ${d.stop}?` : `Your partner stops at ${d.stop2}?`;
     return sec('Could you…', `<ul class="moves"><li><span class="t">${title}</span><span class="fx">${r ? `<span>${arrow(s.score, about(r), of100)}</span>${r.alone ? `<span class="al"><small>alone</small> ${arrow(s.alone.score, r.sure ? r.alone.score : 'about ' + r.alone.score)}</span>` : ''}` : '…'}</span></li></ul><button type="button" class="soft" data-act="trysooner">Try something else</button>`);
   };
-  const what = () => { if (!safe) return sec('What could change this', wait(90)); const x = safe.whatIf || {}, rows = []; if (x.ssCut) rows.push([`Social Security cut ${x.ssCut.percent}% from ${x.ssCut.year}`, x.ssCut.rate + of100]); if (x.health) rows.push(['Health costs run high', x.health.rate + of100]); return rows.length ? sec('What could change this', kv(rows) + `<p class="fine">Your score in each case, instead of ${s.score} of 100.</p>`) : ''; };
-  if (isLow) {
-    h += (st && lifelong(p) ? `<p class="lead">From ${n} your ${checks.split(' ')[0]} ${p.hasPartner || p.pension > 0 ? 'pay' : 'pays'} ${shareWords(share)} your bills, for life.</p>` : st ? '' : wait(50)) + howLong(p, f).replace(/<p>Social Security.*?<\/p>/, '') + scoreBlock(p, s) + month(p, true, t && t.average) + far() + helpBlock(a, true, helps)
-      + sec('Outside Compass', `<ul class="plain">${!p.hasPartner ? '<li>Widowed, or divorced after 10 years of marriage? Ask Social Security about their record.</li>' : ''}<li>Your Area Agency on Aging can help you look for help with rent, food and Medicare.</li></ul>`) + picture(p, t, f, 'r') + folds(a, p, s, t);
-    const m = t && rowsOf(t.average).find(r => r.age === n); if (m && m.ss > 5) h += `<p>A 22% Social Security cut would make your ${p.hasPartner ? 'Social Security checks' : 'check'} about ${usd10(m.ss * .78)} a month.</p>`;
-  } else {
-    h += scoreBlock(p, s) + howLong(p, f) + far() + (solid ? could() : helpBlock(a, false, helps)) + picture(p, t, f, 'r') + month(p, false, t && t.average) + what() + folds(a, p, s, t);
-  }
+  const what = () => { if (!safe) return sec('What could change this', wait(90)); const x = safe.whatIf || {}, rows = []; if (x.ssCut) rows.push([`Social Security cut ${x.ssCut.percent}% from ${x.ssCut.year}`, x.ssCut.rate + of100]); if (x.health) rows.push(['Health costs run high', x.health.rate + of100]); return rows.length ? sec('What could change this', kv(rows) + `<p class="fine">Your score in each case, instead of ${s.score} of 100.</p>`) : '<p>Nothing else tested for this plan.</p>'; };
+  const more = fold('money', 'Your money, year by year', S.open.has('money') ? picture(p, t, f, 'r') : '') + fold('monthly', 'A normal month', S.open.has('monthly') ? month(p, isLow, t && t.average) : '') + fold('could', 'What could lower your score', S.open.has('could') ? what() : '');
+  h += scoreBlock(p, s, f);
+  if (isLow) h += (st && lifelong(p) ? `<p class="lead">From ${n} on, your ${checks.split(' ')[0]} ${p.hasPartner || p.pension > 0 ? 'pay' : 'pays'} ${shareWords(share)} your bills, for life, even with savings gone.</p>` : st ? '' : wait(50)) + aloneBlock(p, s) + helpBlock(a, true, helps, far())
+      + sec('Outside Compass', `<ul class="plain">${!p.hasPartner ? '<li>Widowed, or divorced after 10 years of marriage? Ask Social Security about their record.</li>' : ''}<li>Your Area Agency on Aging can help you look for help with rent, food and Medicare.</li></ul>`);
+  else h += (strong ? '' : keepsComing(p)) + aloneBlock(p, s) + (strong ? far() : '') + (solid ? could() : helpBlock(a, false, helps, strong ? '' : far()));
+  h += folds(a, p, s, t, more);
   return h + '<p class="closed">Save and Load: Not in this mockup. Your plan stays in this browser.</p>';
 }
-function folds(a, p, s, t) {
+function folds(a, p, s, t, more) {
   const eff = (label, o) => { const r = S.open.has('assumed') && scores({ ...p, ...o }, 40, true); return `<li>${label}: <b>${r ? r.score : '…'}</b></li>`; }, H = S.open.has('health') ? [healthEstimate(a, true), p.hasPartner ? healthEstimate(a, false) : null] : [];
   const who = (n, stop, e, B, F) => `<li><b>${n}</b>. ${!e ? '…' : (stop < 65 ? `From ${stop} to 65: about ${usd10(e.before / 12)} a month${a[B] != null ? ', your figure' : ''}. ` : '') + `From ${Math.max(65, stop)}: about ${usd10(e.after / 12)} a month${a[F] != null ? ', your figure' : ''}.`}</li>`;
-  return '<div class="folds">' + fold('assumed', 'What Compass assumed', `<ul class="plain"><li>Prices rise ${p.inflation}% a year. Health costs rise ${p.healthcareInflation}%.</li><li>Stocks return ${p.stockReturn}% a year on average, bonds ${p.bondReturn}%, with good and bad years.</li><li>Savings are ${p.stockAllocation}% in stocks now, moving to ${p.glidePathEndStock}%.</li><li>${p.hasPartner ? 'You both live' : 'You live'} until ${endWords(p)}.</li><li>Pay rises ${p.salaryGrowth}% a year until you stop. Today's tax law stays.</li><li>While you work, pay covers life. Compass counts spending from the year ${p.hasPartner ? 'the first of you stops' : 'you stop'}.</li><li>Care in a nursing home isn't counted.</li></ul><p>What a different guess would do to your score of ${s.score}:</p><ul class="plain">${eff(`Prices rise ${p.inflation + 1}% a year`, { inflation: p.inflation + 1 })}${eff(`Stocks return ${p.stockReturn - 1}% a year`, { stockReturn: p.stockReturn - 1 })}${eff(`Health costs rise ${p.healthcareInflation + 1}% a year`, { healthcareInflation: p.healthcareInflation + 1 })}${eff(`${p.hasPartner ? 'You both live' : 'You live'} 3 years less`, { endAge: p.endAge - 3 })}</ul><button type="button" class="soft" data-act="step" data-n="6">Change these</button>`)
+  return '<div class="folds">' + more + fold('assumed', 'What Compass assumed', `<ul class="plain"><li>Prices rise ${p.inflation}% a year. Health costs rise ${p.healthcareInflation}%.</li><li>Stocks return ${p.stockReturn}% a year on average, bonds ${p.bondReturn}%, with good and bad years.</li><li>Savings are ${p.stockAllocation}% in stocks now, moving to ${p.glidePathEndStock}%.</li><li>${p.hasPartner ? 'You both live' : 'You live'} until ${endWords(p)}.</li><li>Pay rises ${p.salaryGrowth}% a year until you stop. Today's tax law stays.</li><li>While you work, pay covers life. Compass counts spending from the year ${p.hasPartner ? 'the first of you stops' : 'you stop'}.</li><li>Care in a nursing home isn't counted.</li></ul><p>What a different guess would do to your score of ${s.score}:</p><ul class="plain">${eff(`Prices rise ${p.inflation + 1}% a year`, { inflation: p.inflation + 1 })}${eff(`Stocks return ${p.stockReturn - 1}% a year`, { stockReturn: p.stockReturn - 1 })}${eff(`Health costs rise ${p.healthcareInflation + 1}% a year`, { healthcareInflation: p.healthcareInflation + 1 })}${eff(`${p.hasPartner ? 'You both live' : 'You live'} 3 years less`, { endAge: p.endAge - 3 })}</ul><button type="button" class="soft" data-act="step" data-n="6">Change these</button>`)
     + fold('health', 'Your health costs', `<ul class="plain">${who('You', p.retireAge, H[0], 'healthBefore', 'healthFrom65')}${p.hasPartner ? who('Your partner', p.spouseRetireAge, H[1], 'spouseHealthBefore', 'spouseHealthFrom65') : ''}</ul><p>In today's prices. Compass has them grow ${p.healthcareInflation}% a year.</p><button type="button" class="soft" data-act="step" data-n="4">Change these</button>`)
     + fold('table', 'Every year in a table', S.open.has('table') ? t ? yearTable(t) : wait(300) : '') + '</div>';
 }
@@ -498,10 +506,10 @@ function tryPage() {
   const tagName = isWide() ? 'h2' : 'h1', title = `<${tagName} class="trytitle" id="tryhead" tabindex="-1">Try changes</${tagName}>`;
   const a = S.A, p = planOf(a), s = scores(p, 0); if (!s || !s.sure) return title + wait(300);
   const isLow = lowMode(p, s), easy = s.exact >= 90, on = drafts(), b = withChanges(a, S.D), q = planOf(b), any = on.length > 0, n = any ? scores(q, 7) : s;
-  const f = futures(p, 6), g = futures(q, 8), un = x => { if (!x) return '…'; const u = paidUntil(x, .9); return u === null ? 'Every bill paid to the end in 9 of 10 futures' : `Every bill paid until ${p.hasPartner ? 'you\'re ' : 'you\'re '}${u} in 9 of 10 futures`; }, sAge = Math.max(shareAge(p), shareAge(q)), sh = x => { const v = checkShare(x, sAge, 8); return v === undefined ? '…' : v + '%'; };
-  const col = (t, x, fut, pl, c) => `<div class="col ${c}"><h3>${t}</h3>${x ? `<p class="n"><b>${about(x)}</b>${of100} <em>${wordOf(x.exact)[1]}</em></p>${x.alone ? `<p class="n2"><b>${x.sure ? x.alone.score : `<span class="about">about ${x.alone.score}</span>`}</b> alone <em>${wordOf(x.alone.exact)[1]}</em></p>` : ''}` : '<p class="n"><b>…</b></p>' + (s.alone ? '<p class="n2"><b>…</b> alone</p>' : '')}${c === 'new' && on.some(l => l.id === 'cuts') && S.D.cuts > 0 ? `<p class="catch">Only if you could live on up to ${S.D.cuts}% less, sometimes for years</p>` : ''}<p>${un(fut)}</p>${isLow && lifelong(p) ? `<p>Checks for life pay ${sh(pl)} of the bills</p>` : ''}</div>`;
+  const f = futures(p, 6), g = futures(q, 8), un = x => { if (!x) return '…'; const u = paidUntil(x, .9); return u === null ? '90 of 100 pay every bill to the end' : `90 of 100 pay every bill until you're ${u}`; }, sAge = Math.max(shareAge(p), shareAge(q)), sh = x => { const v = checkShare(x, sAge, 8); return v === undefined ? '…' : v + '%'; };
+  const col = (t, x, fut, pl, c) => `<div class="col ${c}"><h3>${t}</h3>${x ? `<p class="n"><b>${about(x)}</b>${of100} <em>${wordOf(x.exact)[1]}</em></p>${x.alone ? `<p class="n2"><b>${x.sure ? x.alone.score : `<span class="about">about ${x.alone.score}</span>`}</b> alone <em>${wordOf(x.alone.exact)[1]}</em></p>` : ''}` : '<p class="n"><b>…</b></p>' + (s.alone ? '<p class="n2"><b>…</b> alone</p>' : '')}${c === 'new' && on.some(l => l.id === 'cuts') && S.D.cuts > 0 ? `<p class="catch">Only if you could live on up to ${S.D.cuts}% less, sometimes for years</p>` : ''}${isLow ? `<p>${un(fut)}</p>` : ''}${isLow && lifelong(p) ? `<p>Checks for life pay ${sh(pl)} of the bills</p>` : ''}</div>`;
   let h = `${title}<div class="panel">${col('Your plan', s, f, p, 'was')}${any ? col('With these', n, g, q, 'new') : '<div class="col new empty"><h3>With these</h3><p>Nothing on yet. Add a change below.</p></div>'}</div>`;
-  h += `<details class="fold" id="fold-pic" data-open="pic" ${S.open.has('pic') ? 'open' : ''}><summary><span>${any ? 'Picture with these changes' : 'Picture of your plan'}</span></summary><div class="fold-in">${S.open.has('pic') ? picture(q, tables(q, 9), g, 't', any && tables(p, 9) ? Math.max(...rowsOf(tables(p, 9).rough).map(r => r.bills)) : 0) : ''}</div></details>`;
+  h += `<details class="fold" id="fold-pic" data-open="pic" ${S.open.has('pic') ? 'open' : ''}><summary><span>${any ? 'Picture with these changes' : 'Picture of your plan'}</span></summary><div class="fold-in">${S.open.has('pic') ? any ? curve(p, f, q, g) : curve(p, f) : ''}</div></details>`;
   if (any) h += `<h3 class="cap">On</h3><ul class="on">${on.map(l => {
     const v = S.D[l.id], dn = v - l.step(a) < l.min(a) - .005, up = v + l.step(a) > l.max(a) + .005, name = l.onOf ? l.onOf(l.set(b, v)) : l.on, zero = sameNum(l.get(a), 0) && l.other;
     const rest = { ...S.D }; delete rest[l.id]; delete rest['pen_' + l.id]; const w = n && n.sure ? scores(planOf(withChanges(a, rest)), 30, true) : null, lowNow = isLow && n && n.exact < LOW, gw = w && lowNow ? futures(planOf(withChanges(a, rest)), 31) : null, cw = gw ? checkShare(planOf(withChanges(a, rest)), sAge, 32) : 0, cn = gw ? checkShare(q, sAge, 32) : 0,
@@ -520,7 +528,7 @@ function tryPage() {
     const v = suggested(l, b, easy); if (v === null || !l.has(b)) return ''; const r = planOf(l.set(b, v)), x = scores(r, 40), base = n; let fx = '…', note = l.note && v > l.get(b) ? l.note() : '';
     if (x && base) {
       const g2 = isLow && x.exact < LOW ? futures(r, 41) : null, cs = g2 ? checkShare(r, sAge, 42) : 0, bs = isLow ? checkShare(q, sAge, 42) : 0;
-      if (isLow && x.exact < LOW) { if (g2 && g && cs !== undefined && bs !== undefined) { const u = paidUntil(g, .9), w = paidUntil(g2, .9); fx = w !== u ? `<small>bills paid until</small> <b>${w === null ? 'the end' : 'you\'re ' + w}</b>` : cs !== bs ? `<small>checks pay</small> <b>${cs}%</b>` : 'No change'; if (fx === 'No change') note = whyNothing(l, a, r, x) || note; } }
+      if (isLow && x.exact < LOW) { if (g2 && g && cs !== undefined && bs !== undefined) { const u = paidUntil(g, .9), w = paidUntil(g2, .9); fx = w !== u ? `<small>90 of 100 paid until</small> <b>${w === null ? 'the end' : 'you\'re ' + w}</b>` : cs !== bs ? `<small>checks pay</small> <b>${cs}%</b>` : 'No change'; if (fx === 'No change') note = whyNothing(l, a, r, x) || note; } }
       else { const da = x.alone ? x.alone.score - base.alone.score : 0, d = x.score - base.score; fx = `<span aria-hidden="true">→</span> <b>${about(x)}</b>${of100}${x.alone ? `<small class="al">alone → <b>${x.alone.score}</b></small>` : ''}`; if (x.sure && base.sure && !d && !da) { fx = 'No change'; note = whyNothing(l, a, r, x) || note; }
         if (l.id === 'cuts' && x.sure) note = `${base.score} → ${x.score}, because you'd be living on up to ${v}% less, sometimes for years. Count it only if you could.`; if (l.kind === 'ss' && x.sure) note = ssShorter(q, r).replace(/<\/?p[^>]*>/g, '') || note; }
     }
@@ -597,7 +605,7 @@ function announce() {                                                    // one 
 const box = () => /couple$|rosa$/.test(S.store) ? sessionStorage : localStorage;      // an example lasts until the tab closes; your own plan stays
 function keep() { if (S.screen === 'start') return; const { A, D, U, done, seen, change, earlier, screen, step } = S; try { box().setItem(S.store, JSON.stringify({ A, D, U, done, seen, change, earlier, screen, step })); } catch (e) { /* private window: nothing is kept */ } }
 function recall(store) { S.store = store; try { const x = JSON.parse(box().getItem(store) || 'null'); if (x) { Object.assign(S, x); return true; } } catch (e) { /* nothing kept */ } return false; }
-const blank = () => Object.assign(S, { step: 1, A: emptyAnswers(), D: {}, done: false, seen: null, change: null, earlier: [], raw: {}, U: {}, errs: {}, order: null, shut: '', said: '', open: new Set() });
+const blank = () => Object.assign(S, { step: 1, A: emptyAnswers(), D: {}, done: false, seen: null, change: null, earlier: [], raw: {}, U: {}, errs: {}, order: null, shut: '', said: '', open: new Set(['pic']) });
 
 function go(screen, step, quiet) {
   if (screen === 'try' && isWide()) screen = 'results'; const moved = S.screen !== screen || (step && step !== S.step);
