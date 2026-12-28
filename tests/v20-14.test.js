@@ -102,6 +102,11 @@ test('V20.14: a very low score is told in ages, not in points nobody can feel', 
   assert.ok(H.share === 90 || H.share === 50); for (const x of H.top) { const e = X.effect(x.r, H.was, H.share); assert.equal(e.kind, 'age', 'one kind of number on the whole list'); assert.equal(e.share, H.share); assert.equal(e.same, false); assert.equal(e.was, X.age(H.was, H.share)); }
   const L = (at90, at50) => ({ score: 0, exact: 0, lasts: { from: 63, end: 93, at90, at50 } }); assert.deepEqual(X.effect(L(66, 70), L(66, 68)), { kind: 'age', was: '66', is: '66', same: true, share: 90 }); assert.equal(X.effect(L(66, 70), L(66, 68), 50).is, '70'); assert.equal(X.age(L(null, 64)), 'not at any age'); assert.equal(X.age(L(93, 93)), 'the end');
 });
+test('V20.14: a very low plan also hears the other partner\u2019s version of a change, in the same measure as the picture', async () => {
+  const p = norm({ ...home, propertyTax: 0, hasPartner: true, currentAge: 57, spouseAge: 55, retireAge: 63, spouseRetireAge: 62, endAge: 93, salary: 70000, spouseSalary: 40000, savingsRate: 5, spouseSavingsRate: 4, spending: 78000, ssBenefit: 24000, spouseSS: 14000, userPreTax: 140000, userRoth: 20000, spousePreTax: 60000, spouseRoth: 0, taxable: 15000, ssClaimAge: 65, spouseClaimAge: 64 });
+  const P = pool(), H = await settle(P, () => X.help(p, P.peek, P.ask, true, null)); assert.ok(H.low);
+  assert.equal(H.share, 90, 'the same measure as the picture and Try changes'); assert.deepEqual(H.top.map(x => x.l.id), ['stop', 'stop2']); assert.ok(H.together.lasts.at90 >= H.top[0].r.lasts.at90);
+});
 test('V20.14: a couple is ranked by its lower score, and a failed score is never a zero', () => {
   const V = (s) => A.verdictForRate(s), own = (s) => ({ score: s, exact: s, verdict: V(s).verdict, word: V(s).verdictWord }), kase = (who, s) => ({ who, age: 80, otherAge: 78, endAge: 92, score: s, exact: s, verdict: V(s).verdict, word: V(s).verdictWord });
   const P = pool(); P.set(PENSION, 'both', own(90)); assert.equal(X.judge(PENSION, P.peek, () => {}, true), null, 'one score alone would look like the answer');

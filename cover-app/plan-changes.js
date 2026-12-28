@@ -140,14 +140,22 @@
     if (!was || was.failed || list.some(function (x) { return !x.r; })) return out;
     var low = out.low = isLow(was);
     out.lost = list.some(function (x) { return x.r.failed; });
-    // Low: every age on the list answers one question. The age it lasts to in 90% of the simulations, or in half when 90% has fewer than two to show.
+    // Low: every age on the list answers one question. The age it lasts to in 90% of the simulations, the same as the picture and Try changes. Half only when nothing moves that age.
     var ok = list.filter(function (x) { return !x.r.failed; }), longer = function (n) { return ok.filter(function (x) { return x.r.lasts && was.lasts && at(x.r, n) > at(was, n); }); };
-    var by90 = longer(90), by50 = longer(50), good = !low ? ok.filter(function (x) { return gain(x.r, was) >= 1; }) : by90.length > 1 || by90.length >= by50.length ? by90 : by50;
-    if (low) out.share = by90.length > 1 || by90.length >= by50.length ? 90 : 50;
-    good.sort(function (a, b) { return low ? at(b.r, out.share) - at(a.r, out.share) || years(b.r) - years(a.r) : gain(b.r, was) - gain(a.r, was) || b.r.exact - a.r.exact; });
-    var seen = {}, best = good.filter(function (x) { var first = !seen[x.l.kind]; seen[x.l.kind] = 1; return first; });
-    // Part-time work starts where full work ends, so beside a later stop it reads as the same step twice.
-    var noPart = best.some(function (x) { return x.l.kind === 'stop'; }) ? best.filter(function (x) { return x.l.kind !== 'part'; }) : best;
+    // The best of each kind. Part-time work starts where full work ends, so beside a later stop it reads as the same step twice.
+    var pick = function (good, n) {
+      good = good.slice().sort(function (a, b) { return low ? at(b.r, n) - at(a.r, n) || years(b.r) - years(a.r) : gain(b.r, was) - gain(a.r, was) || b.r.exact - a.r.exact; });
+      var seen = {}, best = good.filter(function (x) { var first = !seen[x.l.kind]; seen[x.l.kind] = 1; return first; });
+      if (best.some(function (x) { return x.l.kind === 'stop'; })) best = best.filter(function (x) { return x.l.kind !== 'part'; });
+      // Few things move a very low plan, so the other partner's version of the same change gets a free place.
+      if (low) best = best.concat(good.filter(function (x) { return best.indexOf(x) < 0 && x.l.kind !== 'part'; }).slice(0, Math.max(0, 3 - best.length)));
+      return best;
+    };
+    var noPart;
+    if (low) {
+      var by90 = pick(longer(90), 90);
+      out.share = by90.length ? 90 : 50; noPart = by90.length ? by90 : pick(longer(50), 50);
+    } else noPart = pick(ok.filter(function (x) { return gain(x.r, was) >= 1; }));
     out.top = noPart.slice(0, 3); out.joint = out.top;
     if (out.top.length > 1) {
       out.mix = {}; out.top.forEach(function (x) { out.mix[x.l.id] = x.v; });
