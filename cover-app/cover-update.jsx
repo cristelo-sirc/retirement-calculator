@@ -397,7 +397,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
         {/* V19.20 (F2): no before-score, no arrow pointing from nothing. */}
         {before != null && (
           <span style={{ fontFamily: cvu.display, fontSize: isMobile ? 34 : 44, color: cvu.ink50,
-            textDecoration: 'line-through' }}>{before}</span>
+            textDecoration: 'line-through' }}>{before}%</span>
         )}
         {before != null && (
           <span style={{ fontFamily: cvu.display, fontSize: isMobile ? 24 : 30, color: cvu.ink50 }}>&rarr;</span>
@@ -406,7 +406,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
           color: after == null ? cvu.ink20 : deltaColor }}>
           {after == null ? '—' : after}
         </span>
-        <span style={{ fontFamily: cvu.display, fontSize: isMobile ? 20 : 26, color: cvu.ink50 }}>/100</span>
+        <span style={{ fontFamily: cvu.display, fontSize: isMobile ? 20 : 26, color: cvu.ink50 }}>%</span>
       </div>
       <h2 style={{ fontFamily: cvu.display, fontSize: isMobile ? 30 : 40, lineHeight: 1.06,
         letterSpacing: '-0.01em', margin: '18px 0 12px' }}>

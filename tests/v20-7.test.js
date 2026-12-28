@@ -59,18 +59,18 @@ test('V20.7: a box takes the same numbers here as in the chapters', () => {
 });
 test('V20.7: about 20 questions for one person and 30 for two, as the opening screen says', () => {
   const home = { mortgagePayment: 1500, paymentIncludes: 'yes' };
-  for (const p of [{}, { retireAge: 62 }]) assert.equal(S.count(fresh({ ...home, ...p, hasPartner: false }), nobody), 19);
-  for (const p of [{}, { retireAge: 62, spouseRetireAge: 61 }]) assert.equal(S.count(fresh({ ...home, ...p }), nobody), 29);
+  for (const p of [{}, { retireAge: 62 }]) assert.equal(S.count(fresh({ ...home, ...p, hasPartner: false }), nobody), 20);   // V20.13: one more, optional: what your employer adds
+  for (const p of [{}, { retireAge: 62, spouseRetireAge: 61 }]) assert.equal(S.count(fresh({ ...home, ...p }), nobody), 31);
   assert.match(read('cover-app', 'compass-cover.jsx'), /Answer about 20 questions, or about 30 if you&rsquo;re planning with a partner/);
 });
 
 // ---- Next -----------------------------------------------------------------------------------------------
 test('V20.7: Next waits only for questions with no fair guess, and says which', () => {
   const p = fresh({ retireAge: 62, mortgagePayment: 1500 }), left = PR.examplesLeft(p, ['short'], D), open = (k) => left.some(e => e.key === k);
-  assert.deepEqual([0, 1, 2, 3, 4].map(i => S.missing(i, p, open).map(f => f.k)), [[], [], ['spending', 'paymentIncludes', 'propertyTax'], ['healthAsk'], ['q:pension', 'q:spousePension', 'q:tax']]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(i => S.missing(i, p, open).filter(f => !f.first).map(f => f.k)), [[], [], ['spending', 'paymentIncludes', 'propertyTax'], ['healthAsk'], ['q:pension', 'q:spousePension', 'q:tax']]);
   assert.deepEqual(S.missing(2, fresh({ housingType: 'rent' }), (k) => PR.examplesLeft(fresh({ housingType: 'rent' }), ['short', 'spending'], D).some(e => e.key === k)).map(f => f.k), ['monthlyRent']);
   assert.deepEqual(S.missing(2, fresh({}), (k) => PR.examplesLeft(fresh({}), ['short'], D).some(e => e.key === k)).map(f => f.k), ['spending', 'mortgagePayment', 'propertyTax'], 'a home that costs nothing is never assumed');
-  assert.equal(S.firstMissing(p, open), 2);
+  assert.equal(S.firstMissing(p, open), 1);   // V20.13: pay and savings are waited for too, on step two
   const said = norm(ME.healthAnswer({ ...p, paymentIncludes: 'yes' }, 'unsure', [null, null]));
   assert.equal(S.firstMissing(said, () => false), -1); assert.equal(S.missing(3, said, open).length, 0, 'not sure is an answer');
   assert.equal(S.firstMissing(norm({ retireAge: 62, spending: 60000 }), nobody), -1, 'a saved plan is never held');

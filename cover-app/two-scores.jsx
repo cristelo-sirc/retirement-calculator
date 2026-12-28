@@ -41,7 +41,7 @@
           {c && <div style={{ fontFamily: cs.display, fontSize: compact ? 22 : 27, lineHeight: 1.1, marginTop: 3, color: INK[c.verdict] }}>{c.word}.</div>}
           {note}
         </div>
-        {c ? <div data-second-score="" style={{ fontFamily: cs.display, fontSize: compact ? 58 : 78, lineHeight: 1, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums', color: cs.ink }}>{c.score}</div>
+        {c ? <div data-second-score="" style={{ fontFamily: cs.display, fontSize: compact ? 58 : 78, lineHeight: 1, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums', color: cs.ink }}>{c.score}<span style={{ fontSize: '0.5em', color: cs.ink70 }}>%</span></div>
           : <div aria-hidden="true" style={{ ...soft, minHeight: compact ? 58 : 78, maxWidth: 120, display: 'flex', alignItems: 'center' }}>{c === false ? 'We couldn\u2019t work it out here.' : 'Working it out\u2026'}</div>}
       </div>
     );
@@ -78,7 +78,7 @@
           <p style={{ ...soft, fontSize: 15.5, margin: '0 0 16px' }}>It&rsquo;s the same plan with one difference: one of you dies, and the other has to make the money last. The age is only one we test. It isn&rsquo;t a prediction.</p>
           {a.cases.map((x, n) => <div key={n} style={{ ...line, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, borderBottom: n === a.cases.length - 1 ? `1px solid ${cs.rule}` : 'none' }}>
             <span><span style={{ display: 'block', fontFamily: cs.body, fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{x.title}</span><span style={{ ...soft, display: 'block' }}>{x.body}</span></span>
-            <span style={{ textAlign: 'right', flex: '0 0 auto' }}><span style={{ display: 'block', fontFamily: cs.display, fontSize: 38, lineHeight: 1 }}>{x.score}</span><span style={{ fontFamily: cs.body, fontSize: 13, fontWeight: 600, color: INK[x.verdict] }}>{x.word}</span></span></div>)}
+            <span style={{ textAlign: 'right', flex: '0 0 auto' }}><span style={{ display: 'block', fontFamily: cs.display, fontSize: 38, lineHeight: 1 }}>{x.score}%</span><span style={{ fontFamily: cs.body, fontSize: 13, fontWeight: 600, color: INK[x.verdict] }}>{x.word}</span></span></div>)}
           <p style={{ ...soft, margin: '12px 0 0' }}>{a.pick}</p>
           <h2 style={h2}>What it assumes</h2>
           {a.facts.map(f => <div key={f[0]} style={{ ...line, fontFamily: cs.body, fontSize: 15.5, lineHeight: 1.45 }}><strong style={{ display: 'block', fontWeight: 600 }}>{f[0]}</strong>{f[1]}</div>)}
@@ -101,7 +101,7 @@
     const t = T.movesTitle(two);
     const Pair = ({ m }) => <span style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 9 }}>{[['Together', m.both, m.d1], [T.label(m.second).replace('Your partner', 'Partner'), m.second, T.change(m, two)]].map(([name, s, d], n) =>
       <span key={name} style={{ display: 'block', ...(n ? { borderLeft: `1px solid ${cs.rule}`, paddingLeft: 16 } : {}) }}><span style={{ ...soft, display: 'block', lineHeight: 1.3 }}>{name}</span>
-        <span style={{ fontFamily: cs.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: cs.ink }}>{s.score}</span>
+        <span style={{ fontFamily: cs.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: cs.ink }}>{s.score}%</span>
         <span style={{ fontFamily: cs.body, fontSize: 15, fontWeight: 600, marginLeft: 8, whiteSpace: 'nowrap', color: d > 0 ? up : d < 0 ? down : cs.ink70 }}>{d > 0 ? '+' + d : d < 0 ? '\u2212' + -d : d === 0 ? 'same' : ''}</span></span>)}</span>;
     const say = (text) => text ? <span style={{ ...soft, display: 'block', margin: '9px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 11 }}>{text}</span> : null;
     const row = { borderTop: `1px solid ${cs.rule}`, padding: '13px 0 15px' }, name = { fontFamily: cs.display, fontSize: 20, lineHeight: 1.2 };
@@ -113,7 +113,7 @@
         {!t.none && <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
           {two.moves.map(m => trying ? <li key={m.id} style={{ marginBottom: 10 }}><window.TryCard t={trying} m={m}><Pair m={m} />{say(T.trade(m, two))}{say(T.turned(m, two))}</window.TryCard></li> : <li key={m.id} style={row}><div style={name}>{m.title}</div><div style={soft}>{m.detail}</div><Pair m={m} />{say(T.trade(m, two))}{say(T.turned(m, two))}
             {onTry && <button type="button" onClick={() => onTry(m)} aria-label={'Try this on Try Changes: ' + m.title} style={{ ...linkBtn, marginTop: 2 }}>Try this on Try Changes &rarr;</button>}</li>)}
-          {all && two.moves.length > 1 && <li style={row}><div style={name}>All together</div>{two.all ? <><Pair m={two.all} />{say(T.turned(two.all, two))}</> : <div style={{ ...soft, marginTop: 6 }}>{two.all === false ? 'We couldn\u2019t work this one out here.' : 'Working it out\u2026'}</div>}</li>}</ul>}
+          {all && two.moves.length > 1 && <li style={row}><div style={name}>{two.moves.length === 2 ? 'Both' : 'All three'} together</div>{two.all ? <><Pair m={two.all} />{say(T.turned(two.all, two))}</> : <div style={{ ...soft, marginTop: 6 }}>{two.all === false ? 'We couldn\u2019t work this one out here.' : 'Working it out\u2026'}</div>}</li>}</ul>}
         {two.lost && <p style={{ ...soft, margin: '10px 0 0' }}>One change couldn&rsquo;t be worked out here, so it isn&rsquo;t listed.</p>}
       </div>
     );

@@ -161,7 +161,7 @@ test('V20.8: each question is wired to its box, in both views and both layouts',
   assert.deepEqual(asks(2), { spending: 'spending', mortgagePayment: 'payment', propertyTax: 'home' }); assert.deepEqual(asks(1), { salary: 'pay', spouseSalary: 'pay' }); assert.equal(asks(4).pension, 'pension');
   const short = read('cover-app', 'short-start.jsx');
   assert.match(short, /if \(f\.ask === 'payment'\) return window\.cvAskYearlyPayment\(params, set\);/); assert.match(short, /if \(f\.ask === 'home'\) return window\.cvAskZeroHome\(params\);/);
-  assert.match(short, /const a = asked\(f\); return a \? \{ \.\.\.f, asking: a \} : f\.need \? f : null;/, 'the question comes before "is our example"');
+  assert.match(short, /const a = asked\(f\); return a \? \{ \.\.\.f, asking: a \} : f\.need && !\(f\.first && resultsReady\) \? f : null;/, 'the question comes before "is our example"');
   assert.match(short, /if \(first\.asking\.type\) \{ type\(first\); return; \}/); assert.match(short, /\{first\.asking\.right \|\| 'No, that/); assert.match(short, /first\.asking \? first\.label \+ ': ' \+ first\.asking\.text/, 'the panel names the box: two partners can both be asked');
   for (const f of LAYOUTS) assert.match(read('cover-app', f), /label="Tax \+ home insurance \/ yr"[^\n]*ask=\{window\.cvAskZeroHome\(params\)\}/, f);
 });

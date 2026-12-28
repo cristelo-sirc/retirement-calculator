@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.12';
+      s.src = 'engine.js?v=20.13';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -835,6 +835,40 @@
     return { everDepletedShare: share, firstDepletionMedianAge: medianAge, failedCount: ages.length, n: results.length };
   }
 
+  // V20.13: how the money holds up by age, for the sentence under the score. Read from the same runs as the score, never scored again.
+  // share(a) = the simulations, in %, with every bill paid up to birthday a. at90 = the last birthday it is 90 or more, from the first year
+  // anyone stops work on. null = it is under 90 right from there, or never falls below it (then `end` holds the whole answer).
+  function lastsOf(results, m, endAge) {
+    var stop = m.hasPartner ? Math.min(m.retireAge, m.currentAge + m.spouseRetireAge - m.spouseAge) : m.retireAge, from = Math.max(m.currentAge, Math.min(stop, endAge - 1)), by = {}, n = results.length;
+    results.forEach(function (r) { var a = failedOf(r) ? firstFailAgeOf(r) : null; if (a != null) by[a] = (by[a] || 0) + 1; });
+    var bad = 0, at90 = null, share90 = null, first = null;
+    for (var a = m.currentAge; a <= endAge; a++) {
+      if (by[a - 1]) { bad += by[a - 1]; if (first === null) first = a - 1; }
+      if (a >= from && (n - bad) * 100 >= 90 * n) { at90 = a; share90 = Math.floor((n - bad) * 100 / n); }
+    }
+    return { from: from, first: first, at90: at90, share90: share90, end: endAge, endCount: n - bad, n: n };
+  }
+  // true when 1 in 100 or more of the simulations that fall short still had savings in that first year.
+  function someLeftOf(results) {
+    var short = 0, left = 0;
+    results.forEach(function (r) { if (!r.everShortfall || !r.log) return; short++; for (var i = 0; i < r.log.length; i++) if (r.log[i].age === r.firstShortfallAge) { if (r.log[i].totalBal >= 1) left++; break; } });
+    return left > 0 && left * 100 >= short;
+  }
+  // V20.13: what keeps coming once savings are gone, from the year-by-year rows (average markets, or rough ones when average markets never run out): the first year after the shortfall in which every lifelong
+  // income has started. share = the part of that year's bills and tax it pays, 0 to 100. null = no such income, or no shortfall.
+  function stillPaidOf(view, m) {
+    if (!view || view.firstShortfallAge == null || !view.rows) return null;
+    var rows = view.rows, shortAge = view.firstShortfallAge;
+    var theirs = function (age) { return m.currentAge + age - m.spouseAge; }, starts = [], bits = [], two = m.hasPartner;
+    if (m.ssBenefit > 0 || (two && m.spouseSS > 0)) { bits.push('ss'); if (m.ssBenefit > 0) starts.push(m.ssClaimAge); if (two && m.spouseSS > 0) starts.push(theirs(m.spouseClaimAge)); }
+    if (m.pension > 0 || (two && m.spousePension > 0)) { bits.push('pension'); if (m.pension > 0) starts.push(m.pensionStartAge); if (two && m.spousePension > 0) starts.push(theirs(m.spousePensionStartAge)); }
+    if (!bits.length) return null;
+    var at = Math.max.apply(null, [shortAge + 1].concat(starts)), row = rows.filter(function (r) { return r.age === at; })[0];
+    if (!row || row.wages > 0.5) return null;
+    var need = row.expenses + row.taxes + row.payrollTax, got = row.ss + (row.pension || 0);      // never part-time pay or rent: they have an end of their own, and the sentence doesn't name them
+    return !(got > 0.5) || !(need > 0) ? null : { age: at, later: at > shortAge + 1, share: Math.min(100, Math.round(got * 100 / need)), bits: bits };
+  }
+
   // V19.3: exact move deltas at the FULL path count (Cris: accuracy over speed).
   // Replaces both the old proportional buildLevers (cover cards) and the old
   // quickSuccess-based ScenarioCompareChart (Income & Odds bars) with ONE computation,
@@ -961,28 +995,31 @@
       if (counts.legacyMissedOnly > billFails) {
         var fmtG = formatCurrency(goal, { compact: true });
         v = Object.assign({}, v, { failCause: 'legacy',
-          verdictBlurb: 'Your bills are covered in ' + coveredText(counts.funded, counts.n) + ' of simulations. What falls short is the ' +
+          verdictBlurb: 'Your money lasts in ' + coveredText(counts.funded, counts.n) + ' of simulations. What falls short is the ' +
             fmtG + ' you want to leave: ' + coveredText(counts.success, counts.n) + ' of simulations get there.' });
       } else if (counts.legacyMissedOnly > 0 && rate < 80) {
         // V20.2: the score is low for BOTH reasons, so the stock sentence ("More than 1 in 5 simulations
         // leave some expenses unpaid") overstated the unpaid share: 17% in the case that exposed it.
         v = Object.assign({}, v, { failCause: 'both',
-          verdictBlurb: 'Your expenses are covered in ' + coveredText(counts.funded, counts.n) + ' of simulations, and ' +
+          verdictBlurb: 'Your money lasts in ' + coveredText(counts.funded, counts.n) + ' of simulations, and ' +
             coveredText(counts.success, counts.n) + ' also leave the ' + formatCurrency(goal, { compact: true }) + ' you want. ' +
             (rate >= 65 ? 'Worth strengthening before you count on this.' : 'Changes are needed.') });
       }
     }
+    // V20.13: with no savings to begin with, no money runs out. Income falls short.
+    if (counts && counts.n && counts.startedAtZero === counts.n && v.verdict !== 'green') return Object.assign({}, v, { verdictBlurb:
+      'Your income doesn\u2019t cover every bill in ' + (v.verdict === 'yellow' ? 'some' : v.verdict === 'orange' ? 'more than 1 in 5' : 'too many') + ' simulations.' + (v.verdict === 'red' ? ' Changes are needed.' : ' Worth strengthening before you count on this.') });
     return v;
   }
   function verdictForRate(rate) {
     if (rate >= 90) return { verdict: 'green', verdictWord: 'On Track',
       verdictBlurb: 'Your plan has strong odds. You can likely retire as planned without changes.' };
     if (rate >= 80) return { verdict: 'yellow', verdictWord: 'Tight',
-      verdictBlurb: 'Your plan works in most simulations, but a run of bad markets could squeeze you.' };
+      verdictBlurb: 'Your money lasts in most simulations, but a bad run of markets could still use it up.' };
     if (rate >= 65) return { verdict: 'orange', verdictWord: 'Shaky',
-      verdictBlurb: 'More than 1 in 5 simulations leave some expenses unpaid. Worth strengthening before you count on this.' };
+      verdictBlurb: 'Your money runs out in more than 1 in 5 simulations. Worth strengthening before you count on this.' };
     return { verdict: 'red', verdictWord: 'At Risk',
-      verdictBlurb: 'Expenses go unpaid in too many simulations. Changes are needed.' };
+      verdictBlurb: 'Your money runs out in too many simulations. Changes are needed.' };
   }
 
   // RC1 (F3d): the green verdict used to say "retire as planned without changes" even when the
@@ -1039,7 +1076,7 @@
         startBalance: y.startingBalance,
         wages: y.wages || 0,
         ss: y.ssIncome || 0,
-        pensionOther: (y.pensionIncome || 0) + (y.partTimeIncome || 0),
+        pensionOther: (y.pensionIncome || 0) + (y.partTimeIncome || 0), pension: y.pensionIncome || 0,      // V20.13: pension alone, for stillPaidOf
         // NOTE (verified V19.2): the engine's logged totalWithdrawal is DISCRETIONARY
         // only — RMDs are withdrawn first and logged separately in `rmd` (same reason
         // the paycheck sums rmd + wd*). Total portfolio outflow is the sum of both.
@@ -1220,6 +1257,23 @@
     return pen || other ? { what: pen && other ? 'pension and other income' : pen ? 'pension' : 'other income', share: leftShare(m, who), known: typeof leftAnswer(m, who) === 'number' } : null;
   }
   // "all", "three quarters", "55%": reads before "of your pension".
+  // V20.13: a rough Social Security amount at 67, for someone who doesn't have their statement. Never used unless they ask for it.
+  // Built the way Social Security's own Quick Calculator does it: work from 22 until they stop (67 at the latest), today's pay from now on, and
+  // pay that was 2% a year smaller for each year back, next to average wages. The 35 best years count (ssa.gov/oact/quickcalc/faqs.html).
+  // bend, top: ssa.gov/oact/cola/piaformula.html and cbb.html for 2027. Part of the yearly refresh. Checked against the Quick Calculator
+  // on Dec 28, 2026, with its 2026 figures: $75,000 at 50, 2,574 to its 2,568; the same stopping at 56, 2,305 to 2,286; the top pay at 38,
+  // 4,369 to 4,451; $35,000 at 61, 1,488 to 1,494. So it is within 2% of theirs, which is itself called rough.
+  var SS_EST = { year: 2027, bend: [1340, 8077], top: 192300, back: 0.02, from: 22, last: 67, years: 35 };
+  function ssEstimate(m, who, f) {
+    f = f || SS_EST;
+    var mate = who === 'spouse', pay = mate ? m.spouseSalary : m.salary, now = mate ? m.spouseAge : m.currentAge, stop = mate ? m.spouseRetireAge : m.retireAge;
+    if (!(pay > 0) || (mate && !m.hasPartner) || (mate ? m.spouseJobNoSS : m.jobNoSS)) return null;
+    var list = []; for (var a = f.from; a < Math.min(stop, f.last); a++) list.push(Math.min(f.top, pay * Math.pow(1 + f.back, Math.min(0, a - now))));
+    var sum = list.sort(function (x, y) { return y - x; }).slice(0, f.years).reduce(function (x, y) { return x + y; }, 0), avg = Math.floor(sum / f.years / 12);
+    var month = 0.9 * Math.min(avg, f.bend[0]) + 0.32 * Math.max(0, Math.min(avg, f.bend[1]) - f.bend[0]) + 0.15 * Math.max(0, avg - f.bend[1]);
+    month = Math.floor(month / 10) * 10;                       // to the ten dollars below: more digits would look like more than it is
+    return month > 0 ? { month: month, year: month * 12, pay: pay, stop: stop } : null;
+  }
   function shareWords(n) { return { 0: 'none', 25: 'a quarter', 50: 'half', 75: 'three quarters', 100: 'all' }[n] || Math.round(n * 100) / 100 + '%'; }
   // V20.10: every case of one of them dying, in the order survivorCases gives them, each with its own score and verdict.
   async function survivorRuns(m, real, tok) {
@@ -1431,6 +1485,9 @@
       path: path, incomeByYear: incomeByYear, allocByYear: allocByYear, paths: paths, totalSavings: totalSavings,
       yearTables: yearTables, depletionSummary: depletionSummary, medianDepletion: medianDepletion,
       firstShortfall: firstShortfall,                                        // RC1 (F3e)
+      // One person still at work and saving can leave a little when a bill goes unpaid. Then nobody says that savings are gone.
+      savingsLeft: someLeftOf(results),
+      lasts: lastsOf(results, m, real.endAge), stillPaid: stillPaidOf(av, m) || stillPaidOf(yearTables && yearTables.rough, m),      // V20.13
       guardrailSummary: guardrailSummary,
       helpPlan: healthHelpPlan(m, medianLog)                                  // V20.5
     }, v);
@@ -1720,6 +1777,7 @@
     SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases,  // V20.3
     survivorAsync: survivorAsync,   // V20.10
     goesOn: goesOn, leftAfter: leftAfter, leftKind: leftKind, shareWords: shareWords,   // V20.11
+    SS_EST: SS_EST, ssEstimate: ssEstimate,   // V20.13
     HEALTH: HEALTH, HEALTH_KEYS: HEALTH_KEYS, healthCosts: healthCosts, healthSplit: healthSplit, healthForNew: healthForNew, healthNewBase: healthNewBase, healthAsked: healthAsked, healthAnswer: healthAnswer, healthHelpLimit: healthHelpLimit   // V20.5
   };
 })();

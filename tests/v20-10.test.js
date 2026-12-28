@@ -126,26 +126,26 @@ test('V20.10: no sentence reassures a couple whose second score is low', () => {
   const own = A.verdictForRate(95).verdictBlurb; assert.match(own, /without changes/);
   for (const a of Object.keys(V)) for (const b of Object.keys(V)) for (const who of ['user', 'spouse']) {
     const f = { score: V[a], exact: V[a] + 0.4, verdict: a }, s = at(b, who), said = T.blurb(f, s, own), head = T.headline(f, s);
-    if (b !== 'green' && V[b] <= V[a]) { assert.doesNotMatch(said, a === 'green' ? /without changes/ : /^$/); assert.match(said, new RegExp('alone would fall short in about ' + (100 - V[b]) + ' of 100 simulations')); if (a === 'green') assert.match(said, /^Together, your plan has strong odds\. /); }
+    if (b !== 'green' && V[b] <= V[a]) { assert.doesNotMatch(said, a === 'green' ? /without changes/ : /^$/); assert.match(said, new RegExp('alone would run out of money in about ' + (100 - V[b]) + '% of simulations')); if (a === 'green') assert.match(said, /^Together, your plan has strong odds\. /); }
     if (a !== b) assert.match(head, new RegExp('for ' + (who === 'user' ? 'your partner' : 'you') + ' alone\\.$')); else assert.match(head, /either way\.$/);
   }
   assert.doesNotMatch(T.blurb({ verdict: 'green' }, null, own), /without changes|strong/, 'nor while the second is on its way');
   assert.equal(T.headline({ verdict: 'green' }, null), 'On track together.');
   // Results used to say both of these to a couple (V20.9), and one person's page still does.
   assert.equal(T.headline({ verdict: 'green' }, at('orange'), true), 'On track together, with spending cuts. Shaky for your partner alone.'); assert.equal(T.headline({ verdict: 'green' }, at('green'), true), 'On track either way, with spending cuts.');
-  assert.match(T.blurb({ verdict: 'green' }, at('orange'), 'Your plan has strong odds. Automatic adjustments reduced spending in 60% of simulations.'), /^Together, your plan has strong odds\. Automatic adjustments reduced spending in 60% of simulations\. Your partner alone would fall short/);
+  assert.match(T.blurb({ verdict: 'green' }, at('orange'), 'Your plan has strong odds. Automatic adjustments reduced spending in 60% of simulations.'), /^Together, your plan has strong odds\. Automatic adjustments reduced spending in 60% of simulations\. Your partner alone would run out of money/);
   assert.equal(T.blurb({ verdict: 'green' }, false, own), 'Together, your plan has strong odds. We couldn\u2019t work out the score for one of you alone.');
   assert.equal(T.blurb({ verdict: 'green' }, { ...at('red'), score: 0 }, own).includes('almost every simulation'), true);
 });
 test('V20.10: with money to leave, a low second score says it may be that money and not a bill', async () => {
   const p = norm({ currentAge: 66, spouseAge: 65, retireAge: 67, spouseRetireAge: 66, endAge: 90, userPreTax: 900000, taxable: 200000, userRoth: 0, spousePreTax: 0, spouseRoth: 0, salary: 0, spouseSalary: 0, spending: 88000, propertyTax: 4000, legacyGoal: 1500000, ssBenefit: 34000, spouseSS: 24000, ssClaimAge: 67, spouseClaimAge: 67, pension: 30000, enablePensionCOLA: true, numPaths: 600 });
   const c = T.harder(await left(p)); assert.equal(c.goal, 1500000); assert.equal(c.cause, 'legacy');
-  assert.match(T.blurb({ verdict: 'green' }, c, ''), /In about \d+ of 100 simulations, your partner alone couldn\u2019t pay every bill and still leave \$1\.50M\. Mostly it\u2019s the \$1\.50M that falls short, not the bills\./);
+  assert.match(T.blurb({ verdict: 'green' }, c, ''), /In about \d+% of simulations, your partner alone would run out of money or leave less than \$1\.50M\. Mostly it\u2019s the \$1\.50M that falls short, not the bills\./);
   assert.equal((await left(GAP))[0].goal, undefined);
 });
 test('V20.10: why the second score differs, and when the two can\u2019t be compared', () => {
   const c = ME.survivorCases(PENSION).map(x => ({ ...x, score: 55, exact: 55 }));
-  assert.equal(T.why(PENSION, c[0], { score: 98 }, [c[0], { ...c[1], score: 99 }]), 'Your partner, then 78, would keep the bigger Social Security check and half of your pension, spend 20% less day to day, and need the money to last to age 92. If your partner died at 80 instead, you alone would score 99.');
+  assert.equal(T.why(PENSION, c[0], { score: 98 }, [c[0], { ...c[1], score: 99 }]), 'Your partner, then 78, would keep the bigger Social Security check and half of your pension, spend 20% less day to day, and need the money to last to age 92. If your partner died at 80 instead, you alone would score 99%.');
   assert.match(T.why(PENSION, c[0], { score: 98 }, c), / you alone would score the same\.$/);
   assert.equal(T.guess(PENSION, c[0]), 'We assume half of your pension goes on to them until you say. It could be all or none, which would change this score. The pension papers say which, once it\u2019s chosen.'); assert.equal(T.guess(PENSION, c[1]), '');
   assert.equal(T.why(PENSION, c[1], { score: 40 }), 'You, then 82, would keep the bigger Social Security check, spend 20% less day to day, and need the money to last to age 92.', 'no comparison when the years differ');
@@ -181,7 +181,7 @@ test('V20.10: the "If you died at 80" row left the what-if list for the top of t
   const UI = loadBuilders(ME).window, r = { params: GAP, whatIf: { base: 90, survivor: null, ssCut: { percent: 22, year: 2033, rate: 50 }, health: { rate: 60 } } };
   UI.useTwoScores = () => {}; assert.deepEqual(plain(UI.cvWhatIfRows(r).map(x => x.key)), ['ssCut', 'health']);
   const b = UI.cvBlurb; UI.TwoScores = T; const own = { verdictBlurb: 'OWN' }, plan = { left: [], isSample: false };
-  assert.equal(b(plan, own, null), 'OWN'); assert.equal(b(plan, own, { on: false }), 'OWN'); assert.match(b(plan, own, { on: true, first: { verdict: 'green' }, second: at('red') }), /fall short/);
+  assert.equal(b(plan, own, null), 'OWN'); assert.equal(b(plan, own, { on: false }), 'OWN'); assert.match(b(plan, own, { on: true, first: { verdict: 'green' }, second: at('red') }), /run out of money/);
   assert.match(b({ left: [{ key: 'salary' }], isSample: false }, own, { on: true }), /either score yet/);
   assert.match(b({ left: [{ key: 'salary' }], isSample: false }, own, { on: true }), /still our example/, 'an unfinished plan still says so first');
 });

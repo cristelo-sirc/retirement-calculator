@@ -88,7 +88,7 @@ test('RC1-04 (RC3): the Glance sub-text drops "most you can spend" when either l
   }
   assert.doesNotMatch(sub(off, { sustainableSpending: CAP, sustainableCapped: true }), /most you can spend/);
   // the legacy goal still appears in the capped wording
-  assert.match(sub({ legacyGoal: 500000 }, { sustainableSpending: CAP, sustainableCapped: true }), /and leave \$500k in at least 9 of 10/);
+  assert.match(sub({ legacyGoal: 500000 }, { sustainableSpending: CAP, sustainableCapped: true }), /, with \$500k left, in at least 90% of simulations/);
 });
 
 // ---- RC1-08 ----
@@ -102,7 +102,7 @@ test('RC1-08 (RC3): a windfall drawn down from $300,000 to $100,000 is not descr
   assert.ok(rows.every((x, i) => i === 0 || x.endBalance < rows[i - 1].endBalance), 'savings fall every year after the windfall');
   const all = W.cvDangerLine(r) + JSON.stringify(W.cvScoreDetails(r)) + JSON.stringify(W.cvOutcomes(r));
   assert.doesNotMatch(all, /savings build|reserve builds|Leftover income is saved/i);
-  assert.match(JSON.stringify(W.cvOutcomes(r)), /Savings start at \$0\. No simulation came up short on expenses\./);
+  assert.match(JSON.stringify(W.cvOutcomes(r)), /Savings start at \$0\. The money lasted in every simulation\./);
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'cover-app', 'compass-cover.jsx'), 'utf8'), /savings build over time/, 'claim removed at both sites');
 });
 

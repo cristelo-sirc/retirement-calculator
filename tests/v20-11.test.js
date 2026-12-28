@@ -167,12 +167,12 @@ test('V20.11: a plan-to age that adds or ends one of the two cases is told as th
 });
 test('V20.11: the note after a change follows the person, not the box', () => {
   const u = (n) => kase('user', n), m = (n) => kase('spouse', n);
-  assert.equal(T.since(u(55), u(99), [u(55)], [u(99)]), 'Your partner alone: 55 to 99.'); assert.equal(T.since(u(55), u(55), [u(55), m(70)], [u(55), m(70)]), 'Your partner alone: still 55.'); assert.equal(T.since(null, u(1), [], []), '');
-  assert.equal(T.since(m(92), u(95), [u(95), m(92)], [u(95), m(97)]), 'You alone: 92 to 97. The lower of the two is now your partner alone, at 95.');
-  assert.equal(T.since(m(92), m(92), [u(95), m(92)], [u(97), m(92)]), 'You alone: still 92. Your partner alone: 95 to 97.', 'their pension answer moved the score that isn\u2019t in the box');
-  assert.equal(T.since(m(92), u(95), [u(94), m(92)], [u(95)]), 'Your partner alone: 94 to 95. The score for you alone isn’t shown any more, because this plan ends too soon to test it.', 'only one is left, so there is no "lower of the two"');
-  assert.equal(T.since(m(92), u(95), [u(95), m(92)], [u(95)]), 'The score for you alone isn’t shown any more, because this plan ends too soon to test it. That leaves your partner alone, at 95.');
-  assert.equal(T.since(m(99), u(100), [u(99), m(99)], [u(100), m(100)]), 'You alone: 99 to 100. Your partner alone: 99 to 100. Either of you alone would score 100.');
+  assert.equal(T.since(u(55), u(99), [u(55)], [u(99)]), 'Your partner alone: 55% to 99%.'); assert.equal(T.since(u(55), u(55), [u(55), m(70)], [u(55), m(70)]), 'Your partner alone: still 55%.'); assert.equal(T.since(null, u(1), [], []), '');
+  assert.equal(T.since(m(92), u(95), [u(95), m(92)], [u(95), m(97)]), 'You alone: 92% to 97%. The lower of the two is now your partner alone, at 95%.');
+  assert.equal(T.since(m(92), m(92), [u(95), m(92)], [u(97), m(92)]), 'You alone: still 92%. Your partner alone: 95% to 97%.', 'their pension answer moved the score that isn\u2019t in the box');
+  assert.equal(T.since(m(92), u(95), [u(94), m(92)], [u(95)]), 'Your partner alone: 94% to 95%. The score for you alone isn’t shown any more, because this plan ends too soon to test it.', 'only one is left, so there is no "lower of the two"');
+  assert.equal(T.since(m(92), u(95), [u(95), m(92)], [u(95)]), 'The score for you alone isn’t shown any more, because this plan ends too soon to test it. That leaves your partner alone, at 95%.');
+  assert.equal(T.since(m(99), u(100), [u(99), m(99)], [u(100), m(100)]), 'You alone: 99% to 100%. Your partner alone: 99% to 100%. Either of you alone would score 100%.');
   assert.equal(T.ended([m(92)], []), 'The score for you alone isn’t shown any more, because this plan ends too soon to test it.');
   const said = (o) => T.said(BOTH, { ...BOTH, ...o }); assert.equal(said({ spousePensionLeft: 100 }), 'You said all of your partner’s pension goes on.'); assert.equal(said({ pensionLeft: 0 }), 'You said none of your pension goes on.'); assert.equal(T.said({ ...BOTH, pensionLeft: 0 }, BOTH), 'We count half of your pension until you say.'); assert.match(T.ended([u(95), m(92)], []), /^The score for one of you alone isn/); assert.equal(said({ pensionLeft: 75, spending: 1 }), ''); assert.equal(said({}), '');
 });

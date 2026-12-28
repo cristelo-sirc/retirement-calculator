@@ -78,8 +78,8 @@ function BalanceFanChart({ results, theme: th, width = 860, height = 320 }) {
         ))}
       </svg>
       <div style={{ fontSize: 12, color: th.ink70, marginTop: 8, fontFamily: th.body, lineHeight: 1.5 }}>
-        Bold line = median (P50) balance at each age. Shaded band = 10th–90th percentile across {(results.paths.length || 0).toLocaleString()} paths;
-        four in five futures land inside it. The axis tops out at the 90th percentile, so rarer high outcomes run off the top.
+        Bold line = median (P50) balance at each age. Shaded band = 10th–90th percentile across {(results.paths.length || 0).toLocaleString()} simulations;
+        four in five simulations land inside it. The axis tops out at the 90th percentile, so rarer high outcomes run off the top.
       </div>
     </div>
   );
@@ -259,7 +259,7 @@ function ScenarioCompareChart({ data, theme: th, labelWidth = 168, baseLabel }) 
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
               <span style={{ fontFamily: th.display, fontSize: 22, color: th.ink,
-                fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{r.rate}</span>
+                fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{r.rate}%</span>
               {r.id !== 'base' && delta !== 0 && (
                 <span style={{ fontSize: 11.5, fontWeight: 600, color: delta > 0 ? th.sageInk : th.clay }}>
                   {delta > 0 ? `+${delta}` : delta}
@@ -270,7 +270,7 @@ function ScenarioCompareChart({ data, theme: th, labelWidth = 168, baseLabel }) 
         );
       })}
       <div style={{ fontSize: 12, color: th.ink70, marginTop: 4, paddingLeft: labelWidth + 14 }}>
-        Dashed line marks your plan’s current odds ({base}/100).
+        Dashed line marks your plan’s score today ({base}%).
         {/* V19.13 (Release 2a): shown wherever per-move deltas sit alongside a combined figure,
             so a 98-99 reading (say +1/+2/+1 that can't sum past 100) doesn't look like broken
             math — points cannot add past 100 by construction. */}
@@ -323,8 +323,8 @@ function YearByYearTable({ results, theme: th }) {
   const VIEWS = [
     { id: 'average', label: 'Average markets', blurb: 'Steady projection: markets earn their long-run average every year. It is a baseline, not one of the simulations behind your score.' },
     // RC2 (RC1-11): the actual simulation count, not a hard-coded 5,000.
-    { id: 'rough', label: 'Rough markets', blurb: `One simulated future from the ${nSims}: a bad run of luck. Only 1 in 10 turns out worse.` },
-    { id: 'strong', label: 'Strong markets', blurb: `One simulated future from the ${nSims}: a good run of luck. Only 1 in 10 turns out better.` }
+    { id: 'rough', label: 'Rough markets', blurb: `One simulation from the ${nSims}: a bad run of luck. Only 1 in 10 turns out worse.` },
+    { id: 'strong', label: 'Strong markets', blurb: `One simulation from the ${nSims}: a good run of luck. Only 1 in 10 turns out better.` }
   ];
   const v = yt[view] || yt.average;
   const rows = v.rows || [];
@@ -411,7 +411,7 @@ function YearByYearTable({ results, theme: th }) {
         <div style={{ padding: '10px 14px', marginBottom: 14, border: `1px solid ${th.clay}`,
           background: th.claySoft, color: th.clay, fontFamily: th.body, fontSize: 13.5 }}>
           {/* RC1 (F1, F3e): name the first UNPAID year and amount; a $0 balance alone is not a failure. */}
-          In this storyline, expenses first go unpaid at age {window.cvAgeBoth(v.firstShortfallAge, params)}: {fmt$(d(v.firstShortfallAmount, (rows.find(r => r.age === v.firstShortfallAge) || { inflation: 1 }).inflation))} short
+          In this storyline, the money runs out at age {window.cvAgeBoth(v.firstShortfallAge, params)}: {fmt$(d(v.firstShortfallAmount, (rows.find(r => r.age === v.firstShortfallAge) || { inflation: 1 }).inflation))} short
           {v.firstShortfallPayroll > 0.5 ? `, including ${fmt$(d(v.firstShortfallPayroll, (rows.find(r => r.age === v.firstShortfallAge) || { inflation: 1 }).inflation))} payroll tax` : ''}.
           {' '}Unpaid years are shaded.
         </div>
@@ -465,7 +465,7 @@ function YearByYearTable({ results, theme: th }) {
         birthday and matches the next row's Start balance. Wages are take-home pay after retirement
         contributions; payroll tax is shown on its own and is not inside Income tax. Expenses combine
         everyday spending, housing, and healthcare. Withdrawals include required minimum distributions.
-        Unpaid is the part of expenses and taxes no cash covered that year. Saved back is leftover income
+        Unpaid is the part of expenses and taxes no money was left for that year. Saved back is leftover income
         or windfall deposited into savings. Every row adds up: money in equals money out, and Start balance
         plus market growth, contributions and savings deposits, minus withdrawals, equals End balance.
         Before retirement, take-home pay left after taxes covers living costs Compass doesn't model.

@@ -699,7 +699,7 @@
     ['q:spousePension', 'whether your partner will get a pension', 4, 'two', null, function (p) { return p.hasPartner && !(p.spousePension > 0); }], ['spousePension', 'your partner\u2019s pension', 4, 'two', SHORT_EX.spousePension, function (p) { return p.hasPartner; }],
     ['spousePensionStartAge', 'when your partner\u2019s pension starts', 4, 'two', 'age', function (p) { return p.hasPartner && p.spousePension > 0; }],
     ['q:tax', 'whether your state taxes retirement income', 4, null, null, function (p) { return !(p.stateTaxRate > 0); }], ['stateTaxRate', 'your state tax rate', 4, null, SHORT_EX.stateTaxRate]];
-  var UNSURE = ['u:pension', 'u:spousePension', 'u:tax'];                           // "Not sure": counted as none, and remembered as that
+  var UNSURE = ['u:pension', 'u:spousePension', 'u:tax', 'u:ssBenefit', 'u:spouseSS'];                           // "Not sure": counted as none, and remembered as that. V20.13: on Social Security, the amount is our rough estimate
   var SHORT_CHAPTER = { mortgagePayment: 5, 'q:tax': 7, stateTaxRate: 7 };          // where the eight chapters keep them; the rest are in chapter 5 (index 4)
   var SHORT_STEP = { currentAge: 0, retireAge: 0, spouseAge: 0, spending: 2, mortgageLastAge: 2, propertyTax: 2, monthlyRent: 2, healthcare65: 3, ssBenefit: 4, spouseSS: 4 };   // everything else is on step 1
   function questionOf(k) { return k === 'stateTaxRate' ? 'q:tax' : k === 'pension' || k === 'spousePension' ? 'q:' + k : null; }
@@ -766,6 +766,9 @@
       // The same amount typed by the person, in the chapters, is theirs.
       if (!(k in SHORT_EX) || (a > 0 && filled !== k)) add.push(k);
     });
+    // V20.13: an estimate of Social Security stops being one as soon as another amount goes in, wherever it's typed.
+    var est = ['ssBenefit', 'spouseSS'].filter(function (k) { return before[k] !== after[k] && filled !== k && touched.indexOf('u:' + k) !== -1; }).map(function (k) { return 'u:' + k; });
+    if (est.length) touched = touched.filter(function (k) { return est.indexOf(k) === -1; });
     return add.length ? touched.concat(add) : touched;
   }
   // A plan file carries the boxes that still held examples (never inside the plan itself). Read back, everything else
@@ -779,7 +782,7 @@
       var k = e[0], q = /^q:/.test(k) ? (k === 'q:tax' ? 'stateTaxRate' : k.slice(2)) : null;
       if (list.indexOf(k) !== -1 || (e[3] === 'two' && !p.hasPartner)) return false;
       return q ? true : k in SHORT_EX ? p[k] > 0 : e[4] === 'age' ? e[5](p) : !e[5] || e[5](p) || p[k] !== e[4];
-    }).map(function (e) { return e[0]; })).concat(list.filter(function (k) { return UNSURE.indexOf(k) !== -1; })) : [];
+    }).map(function (e) { return e[0]; })).concat(list.filter(function (k) { return UNSURE.indexOf(k) !== -1; })) : list.filter(function (k) { return k === 'u:ssBenefit' || k === 'u:spouseSS'; });      // V20.13: an estimate stays one in any plan
     if (!mine.length && !EXAMPLES.some(function (e) { return list.indexOf(e[0]) !== -1; })) return null;
     return mine.concat(EXAMPLES.filter(function (e) { return list.indexOf(e[0]) === -1 && (shownBox(e, p) || p[e[0]] !== defaults[e[0]]); }).map(function (e) { return e[0]; }));
   }

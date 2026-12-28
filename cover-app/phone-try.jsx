@@ -175,9 +175,9 @@
             <div style={{ padding: '9px 12px', fontSize: 14, fontWeight: 600, borderBottom: `1px solid ${cs.rule}` }}>Your saved plan</div>
             <div style={{ padding: '9px 12px', fontSize: 14, fontWeight: 600, background: DARK, color: CREAM, borderBottom: '1px solid rgba(246,242,234,0.3)' }}>{n > 1 ? 'With these ' + n : none0 ? 'With a change' : 'With this'}</div>
             {s.rows.map((r, i) => <React.Fragment key={r.name}>
-              <div style={{ ...cell, borderTop: i ? `1px solid ${cs.rule}` : 'none' }}>{r.name && <div style={{ ...name, color: cs.ink70 }}>{r.name}</div>}{r.was ? <><div style={big}>{r.was.score}</div><div style={word}>{r.was.word}.</div></> : <div style={none}>Not tested</div>}</div>
+              <div style={{ ...cell, borderTop: i ? `1px solid ${cs.rule}` : 'none' }}>{r.name && <div style={{ ...name, color: cs.ink70 }}>{r.name}</div>}{r.was ? <><div style={big}>{r.was.score}%</div><div style={word}>{r.was.word}.</div></> : <div style={none}>Not tested</div>}</div>
               <div style={{ ...cell, background: DARK, color: CREAM, borderTop: i ? '1px solid rgba(246,242,234,0.3)' : 'none' }}>{r.name && <div style={{ ...name, color: DIM }}>{r.name}</div>}
-                {none0 ? <div style={none}>&ndash;</div> : r.is ? <><div style={big}>{r.is.score}{diff(r)}</div><div style={word}>{r.is.word}.</div></> : <div style={none}>{r.is === false ? 'Not tested any more' : s.failed ? 'We couldn\u2019t work this out here.' : 'Working it out\u2026'}</div>}</div></React.Fragment>)}
+                {none0 ? <div style={none}>&ndash;</div> : r.is ? <><div style={big}>{r.is.score}%{diff(r)}</div><div style={word}>{r.is.word}.</div></> : <div style={none}>{r.is === false ? 'Not tested any more' : s.failed ? 'We couldn\u2019t work this out here.' : 'Working it out\u2026'}</div>}</div></React.Fragment>)}
           </div>
           {ready && !none0 && note && <p data-note="" style={{ fontSize: 14.5, lineHeight: 1.5, margin: '12px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 11 }}>{note}</p>}
           {guess && <p style={{ fontSize: 14, lineHeight: 1.5, color: cs.ink70, margin: '10px 0 0' }}>These count on half of {guess} going on.</p>}

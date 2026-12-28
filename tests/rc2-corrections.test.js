@@ -78,7 +78,7 @@ test('RC1-02: case 05 says cuts happened, with the same-markets comparison besid
   assert.doesNotMatch(base.verdictBlurb, /relies on/);
   const r = merged(base, { sustainableChecked: true, sustainableSpending: 132000, sustainableSpendingNoCuts: 103000,
     noAdjust: { n: 5000, funded: 4737, success: 4737 }, sensitivity: [] });
-  assert.match(detailText(r), /Covered in 4,994 of 5,000 \(99\.88%\) with adjustments · 4,737 \(94\.74%\) without/);
+  assert.match(detailText(r), /Lasts in 4,994 of 5,000 \(99\.88%\) with adjustments · 4,737 \(94\.74%\) without/);
   assert.match(detailText(r), /planned 35% reduction at 75 happens in every simulation/);
 });
 
@@ -132,11 +132,11 @@ test('RC1-04: exact confirmed amounts everywhere; no percentage from a lower bou
 // ---- RC1-05 ----
 test('RC1-05: with a legacy goal, Charts, tooltip and safe-to-spend name the combined result', () => {
   const p = Object.assign({}, D, { legacyGoal: 500000 });
-  assert.match(W.cvChanceTooltip(p), /AND finish with at least \$500k/);
+  assert.match(W.cvChanceTooltip(p), /AND you finish with at least \$500k/);
   assert.equal(W.cvChanceTooltip(D), W.CV_CHANCE_TOOLTIP);
   const fact = W.cvSafeFact(p, { sustainableChecked: true, sustainableSpending: null });
-  assert.match(fact.sub, /no spending level covers every expense and leaves \$500k/);
-  assert.match(W.cvSafeFact(p, { sustainableChecked: true, sustainableSpending: 90000 }).sub, /and leave \$500k in at least 9 of 10/);
+  assert.match(fact.sub, /no spending level lasts and leaves \$500k/);
+  assert.match(W.cvSafeFact(p, { sustainableChecked: true, sustainableSpending: 90000 }).sub, /, with \$500k left, in at least 90% of simulations/);
   const cc = src('compass-cover.jsx');
   assert.doesNotMatch(cc, /label="Chance of covering all expenses"/, 'no hard-coded expenses-only label');
   assert.match(cc, /label=\{cvChanceLabel\(params\)\}/);

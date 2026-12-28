@@ -61,7 +61,7 @@ test('F3e: the steady projection is labelled apart from simulated outcomes; a li
   const src = fs.readFileSync(path.join(__dirname, '..', 'cover-app', 'retire-charts.jsx'), 'utf8');
   assert.match(src, /Steady projection: markets earn their long-run average every year/);
   // RC2 (RC1-11): the real simulation count, never a hard-coded 5,000.
-  assert.match(src, /One simulated future from the \$\{nSims\}/);
+  assert.match(src, /One simulation from the \$\{nSims\}/);
   assert.doesNotMatch(src, /from the 5,000/);
   const out = ME.compute(load(path.join(DIR, 'audit-v19.22', '01-staggered.json')));
   assert.equal(out.firstShortfall.view, 'average');
