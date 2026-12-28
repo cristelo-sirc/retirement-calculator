@@ -141,7 +141,7 @@
   var LONG = 'if you both live long lives';
   function label(c) { return c ? (youLeft(c) ? 'You alone' : 'Your partner alone') : 'One of you alone'; }
   function when(c) { return c ? (youLeft(c) ? 'if your partner died at ' : 'if you died at ') + c.age : 'if one of you died first'; }
-  function spoken(c) { return label(c) + ', ' + when(c) + ': ' + c.score + ' out of 100, ' + c.word; }
+  function spoken(c) { return label(c) + ', ' + when(c) + ': ' + c.score + '%, ' + c.word; }
   // The one sentence that names both. It never says "on track" and stops there while the second score is still coming.
   // cuts = the first score leans on automatic spending cuts often enough to say so (cvCutsMeaningful).
   function headline(first, second, cuts) {
@@ -156,9 +156,9 @@
     var ours = own.replace(/^Your plan has/, 'Together, your plan has').replace(' You can likely retire as planned without changes.', '');      // keeps what it says about automatic cuts
     if (second === false) return first.verdict === 'green' ? ours + ' We couldn’t work out the score for one of you alone.' : own;
     if (STEP[second.verdict] === 3 || STEP[second.verdict] > STEP[first.verdict]) return own;
-    var n = 100 - second.score, often = n >= 99 ? 'almost every simulation' : 'about ' + n + ' of 100 simulations', to = second.goal ? ME().formatCurrency(second.goal, { compact: true }) : '';
-    var short = to ? 'In ' + often + ', ' + who(second) + ' alone couldn’t pay every bill and still leave ' + to + '.' + (second.cause === 'legacy' ? ' Mostly it’s the ' + to + ' that falls short, not the bills.' : '')
-      : cap(who(second)) + ' alone would fall short in ' + often + '.';
+    var n = 100 - second.score, often = n >= 99 ? 'almost every simulation' : 'about ' + n + '% of simulations', to = second.goal ? ME().formatCurrency(second.goal, { compact: true }) : '';
+    var short = to ? 'In ' + often + ', ' + who(second) + ' alone would run out of money or leave less than ' + to + '.' + (second.cause === 'legacy' ? ' Mostly it’s the ' + to + ' that falls short, not the bills.' : '')
+      : cap(who(second)) + ' alone would run out of money in ' + often + '.';
     return first.verdict === 'green' ? ours + ' ' + short + (second.verdict === 'red' ? ' Strengthen that before you count on this plan.' : ' That part is worth strengthening.') : own + ' ' + short;
   }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -186,7 +186,7 @@
     var you = youLeft(c), g = goes(p, c), ss = check(p, c), other = (cases || []).filter(function (x) { return x.who !== c.who; })[0];
     var keep = (ss && ss.keep ? [ss.keep] : []).concat(g && g.share > 0 ? [ME().shareWords(g.share) + ' of ' + whose(c) + named(g.what)] : []), bits = (ss && ss.get ? [ss.get] : []).concat(keep.length ? ['keep ' + lines(keep)] : [], g && !g.share ? ['lose ' + whose(c) + named(g.what)] : []);
     return cap(who(c)) + ', then ' + c.otherAge + ', would ' + lines(bits.concat(['spend ' + (100 - ME().SURVIVOR.spending) + '% less day to day', 'need the money to last to age ' + p.endAge])) + '.' +
-      (other ? ' If ' + (you ? 'you' : 'your partner') + ' died at ' + other.age + ' instead, ' + who(other) + ' alone would score ' + (other.score === c.score ? 'the same.' : other.score + '.') : '') +
+      (other ? ' If ' + (you ? 'you' : 'your partner') + ' died at ' + other.age + ' instead, ' + who(other) + ' alone would score ' + (other.score === c.score ? 'the same.' : other.score + '%.') : '') +
       (first && c.score > first.score && !years(p, c) ? ' This score is higher than the one together because one person costs less to support.' : '');
   }
   // Until they say what goes on (V20.11 asks), half is a guess that can move this score by dozens of points, so it's said beside it.
@@ -207,7 +207,7 @@
     var moved = [was].concat((before || []).filter(function (x) { return x.who !== was.who; })).map(function (a) { return { a: a, b: now({ cases: after }, a) }; }).filter(function (x) { return x.b && x.a.score !== x.b.score; });
     // The one in the box first, moved or not: a note about the other person alone reads as if the number above were wrong.
     var same = was.who === is.who, list = same && !moved.some(function (x) { return x.a.who === was.who; }) ? [{ a: was, b: is }].concat(moved) : moved, said = list.some(function (x) { return x.a.who === is.who; });
-    return list.map(function (x) { return label(x.a) + ': ' + (x.a.score === x.b.score ? 'still ' + x.b.score : x.a.score + ' to ' + x.b.score) + '.'; }).concat(ended(before, after) || [], same ? [] : [(after || []).length > 1 ? after[0].score === after[1].score ? 'Either of you alone would score ' + is.score + '.' : 'The lower of the two is now ' + who(is) + ' alone, at ' + is.score + '.' : said ? '' : 'That leaves ' + who(is) + ' alone, at ' + is.score + '.']).filter(Boolean).join(' ');
+    return list.map(function (x) { return label(x.a) + ': ' + (x.a.score === x.b.score ? 'still ' + x.b.score + '%' : x.a.score + '% to ' + x.b.score + '%') + '.'; }).concat(ended(before, after) || [], same ? [] : [(after || []).length > 1 ? after[0].score === after[1].score ? 'Either of you alone would score ' + is.score + '%.' : 'The lower of the two is now ' + who(is) + ' alone, at ' + is.score + '%.' : said ? '' : 'That leaves ' + who(is) + ' alone, at ' + is.score + '%.']).filter(Boolean).join(' ');
   }
   // A death tested before and not any more, because a plan-to age or an age changed. Without a word its score just vanished.
   function ended(before, after) {
@@ -241,7 +241,7 @@
       : { none: true, title: 'No single change is enough', lead: (r.held ? 'No change we test helps without taking your lower score down.' : 'No change we test adds a point to either score.') + ' Start with the largest numbers: when you retire, what you spend, and what you’ve saved.' };
     if (base >= 90) return { title: 'Both are on track already', lead: 'You don’t need these, but here’s what each would add.' };
     return { title: !fix ? 'What would help most' : n === 1 ? 'One change gets both on track' : fix === n ? 'Any one of these gets both on track' : fix === 1 ? 'The first one gets both on track' : 'Either of the first two gets both on track',
-      lead: (n > 1 && r.moves[0].least > Math.min(r.first.score, r.second.score) ? 'The one that helps your lower score most comes first.' : '') + (fix ? '' : ' None of the changes we test gets both on track alone. You’d likely need more than one, and maybe bigger steps than these.') + (r.guessed ? ' These count on half of ' + r.guessed + ' going on.' : '') };
+      lead: (n > 1 && r.moves[0].least > Math.min(r.first.score, r.second.score) ? 'The one that helps your lower score most comes first.' : '') + (fix ? '' : ' None of the changes we test gets both on track alone.' + (n < 2 ? '' : r.all ? Math.min(r.all.both.exact, r.all.second.exact) >= 90 ? ' ' + (n === 2 ? 'Both' : 'All three') + ' together would.' : ' Even ' + (n === 2 ? 'both' : 'all three') + ' together wouldn’t, so you’d need bigger steps too.' : ' You’d likely need more than one.')) + (r.guessed ? ' These count on half of ' + r.guessed + ' going on.' : '') };
   }
   // The harder case can change hands: then the second number is about the other person, and only their own score today says what it did for them.
   function now(r, c) { return (r.cases || []).filter(function (x) { return x.who === c.who; })[0] || null; }

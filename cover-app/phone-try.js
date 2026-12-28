@@ -93,7 +93,7 @@
     var m = { d1: a.score - first.score, d2: h.score - two.second.score, both: a, second: h, cases: left }, low = Math.min(first.score, two.second.score), now = Math.min(a.score, h.score);
     out.second = h;
     out.note = [T().trade(m, two), left.length > 1 && h.who !== two.second.who ? 'The lower of the last two would then be ' + T().who(h) + ' alone.' : '',
-      now < low ? 'Your lowest score would go from ' + low + ' to ' + now + '.' : ''].filter(Boolean).join(' ');
+      now < low ? 'Your lowest score would go from ' + low + '% to ' + now + '%.' : ''].filter(Boolean).join(' ');
     return out;
   }
   // A change that does nothing, or does harm, on top of the others. a0 and left0 = the scores without it, if they're known.
@@ -106,7 +106,7 @@
   function said(s) {
     if (s.failed) return 'We couldn\u2019t work this one out here.';
     if (s.wait) return 'Working out the score.';
-    return s.rows.map(function (r) { return (r.name || 'Your score') + ': ' + (r.is ? r.is.score : 'not tested any more') + (r.was ? ', now ' + r.was.score : '') + '.'; }).join(' ') + ' Not in your plan yet.';
+    return s.rows.map(function (r) { return (r.name || 'Your score') + ': ' + (r.is ? r.is.score + '%' : 'not tested any more') + (r.was ? ', now ' + r.was.score + '%' : '') + '.'; }).join(' ') + ' Not in your plan yet.';
   }
 
   var api = { engine: null, scores: null, GROUP: GROUP, ids: ids, patchOf: patchOf, without: without, add: add, isOn: isOn, toStore: toStore, planOf: planOf, words: words, named: named, again: again, steps: steps, gone: gone, many: many, quote: quote, result: result, extra: extra, said: said };

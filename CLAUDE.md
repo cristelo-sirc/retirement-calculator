@@ -445,6 +445,16 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
+### V20.13 contract (test copy; not live until Cris says "ship it")
+
+- **Words (Cris, 2026-12-28):** "the money runs out", simulations, percentages. Never futures, "of 100", "expenses go unpaid" or "paycheck" on a page (tested). Differences stay "points".
+- **Every number near the score is the score or comes from the same runs.** `results.lasts` (share by age) ends at `outcomeCounts.funded`; `cvMeaning` and `cvDangerLine` may not work out a share of their own.
+- **"Savings are gone"** holds because a bill only goes unpaid once savings are at $0. `savingsLeft` marks the one exception, a partner still at work and saving. Starting with $0 has its own words.
+- **`cvInToday(pc)`** turns the whole paycheck object into today's dollars by one factor. Give it to a screen; never mix its parts with the raw object's.
+- **`need` with `first: 1`** (pay, savings, Social Security) holds Next only until the plan has been on Results. A saved plan is never held.
+- **`ssEstimate`** is never used unless someone asks, and stays marked (`u:ssBenefit`, `u:spouseSS`) until another amount goes in. `SS_EST` is part of the yearly refresh.
+- **`AllTogether`** scores the plan `PhoneTry.planOf` builds, so it is what trying them all and pressing Keep would give.
+
 ### V20.12 contract
 
 - **One record.** What a phone tries is index.html&rsquo;s `tried` (V20.9), written by `cvTriedKeep` and read only through `cvTriedNow`: dials, never a copy of the plan. No second store: the two layouts would then disagree when a phone is turned sideways.

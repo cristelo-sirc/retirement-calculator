@@ -47,8 +47,8 @@ const cvKicker = { fontFamily: cvStyles.body, fontSize: 12, letterSpacing: '0.18
 // RC1 (brief section 05): the headline is the chance of covering all expenses (Success Option A).
 function cvChanceLabel(params) {
   var g = (params && params.legacyGoal) || 0;
-  if (g > 0) return 'Chance of covering all expenses and leaving ' + window.MockEngine.formatCurrency(g, { compact: true });
-  return 'Chance of covering all expenses';
+  if (g > 0) return 'How often your money lasts and leaves ' + window.MockEngine.formatCurrency(g, { compact: true });
+  return 'How often your money lasts';
 }
 window.cvChanceLabel = cvChanceLabel;
 
@@ -56,15 +56,15 @@ window.cvChanceLabel = cvChanceLabel;
 // V19.6 scoring fix the headline literally counts only paths that never hit $0, so we
 // explain that a mid-retirement dollar-zero event is a failure even if the plan recovers.
 // RC1 (F1): a simulation fails only when some year's expenses go unpaid.
-var CV_CHANCE_TOOLTIP = 'Out of 100 simulated futures, how many pay every year\u2019s expenses in full. A year with unpaid expenses counts as a failure even if savings recover later. Reaching $0 while income still pays every bill is not a failure. Rounded down.';
+var CV_CHANCE_TOOLTIP = 'Compass runs your plan through thousands of simulations, with good markets and bad. This is the share where your money lasts: every bill gets paid, every year. If savings run out and a bill goes unpaid, that simulation doesn\u2019t count, even if savings recover later. Reaching $0 while income still pays every bill is fine. Rounded down.';
 window.CV_CHANCE_TOOLTIP = CV_CHANCE_TOOLTIP;
 // RC2 (RC1-05): with a legacy goal the score is a COMBINED result (expenses AND the goal), so every
 // place that labels or explains it says so. Shared by desktop, mobile and Charts.
 function cvChanceTooltip(params) {
   var g = (params && params.legacyGoal) || 0;
   if (!(g > 0)) return CV_CHANCE_TOOLTIP;
-  return 'Out of 100 simulated futures, how many pay every year\u2019s expenses in full AND finish with at least ' +
-    window.MockEngine.formatCurrency(g, { compact: true }) + ' left for your legacy goal. A year with unpaid expenses counts as a failure even if savings recover later; so does finishing below the goal. Reaching $0 while income still pays every bill is not a failure. Rounded down.';
+  return 'Compass runs your plan through thousands of simulations, with good markets and bad. This is the share where your money lasts (every bill gets paid, every year) AND you finish with at least ' +
+    window.MockEngine.formatCurrency(g, { compact: true }) + ' left for your legacy goal. If savings run out and a bill goes unpaid, that simulation doesn\u2019t count, even if savings recover later, and neither does one that finishes below the goal. Reaching $0 while income still pays every bill is fine. Rounded down.';
 }
 window.cvChanceTooltip = cvChanceTooltip;
 // RC2 (RC1-04, Cris 2026-12-12): safe-to-spend shows the EXACT confirmed amount, never rounded. A
@@ -84,28 +84,41 @@ window.cvCapNote = cvCapNote;
 // RC1 (brief section 05): the ONE specific sentence under the verdict, always shown. Says how
 // often expenses were covered, names the first unpaid year in the steady projection when there
 // is one, and says plainly when retirement starts with no savings behind it.
+// V20.13 (Cris: "the money runs out", simulations, percentages): when the money starts to run out, and what keeps coming when it has. How often
+// it lasts is said by cvMeaning, right under the score. One share for both: every simulation with an unpaid bill is one where savings are gone (tested).
 function cvDangerLine(results) {
   var c = results && results.outcomeCounts;
   if (!c || !c.n) return null;
-  var ME = window.MockEngine, unpaid = c.n - c.funded, s;
-  if (unpaid === 0) {
-    // RC2 (RC1-08): factual only -- a windfall or other cash may be what paid, so no attribution.
-    s = (c.startedAtZero === c.n)
-      ? 'Every simulation covered all expenses. You start retirement with no savings to fall back on.'
-      : 'Every simulation covered all expenses.';
-  } else if (unpaid * 100 < c.n) {
-    s = 'Your plan covered expenses in nearly every simulation.';
-  } else if (unpaid === c.n) {
-    s = 'Some expenses go unpaid in every simulation.';
-  } else if (c.funded * 2 >= c.n) {
-    s = 'Your plan covered all expenses in ' + (ME.coveredText || ME.shareText)(c.funded, c.n) + ' of simulations.';   // V20.9: rounds the way the score does
-  } else {
-    s = 'Some expenses go unpaid in ' + (ME.unpaidText || ME.shareText)(unpaid, c.n) + ' of simulations.';
-  }
-  var f = results.firstShortfall;
-  if (unpaid > 0 && f) s += ' In the average-markets projection, ' + ME.formatCurrency(f.amount) + ' is short at age ' + cvAgeBoth(f.age, results.params) + '.';
-  return s;
+  var ME = window.MockEngine, unpaid = c.n - c.funded, L = results.lasts, p = results.params || {}, none = c.startedAtZero === c.n;
+  // RC2 (RC1-08): factual only -- a windfall or other cash may be what paid, so no attribution.
+  if (unpaid === 0) return none ? 'You start retirement with no savings to fall back on.' : null;
+  var at = function (a) { return cvAgeBoth(a, p); }, sims = ' of the simulations', gone = (ME.unpaidText || ME.shareText)(unpaid, c.n), s;
+  if (none) s = 'You start retirement with no savings, so your income has to cover everything. It falls short in ' + (unpaid === c.n ? 'every simulation' : gone + sims) + (L && L.first != null ? ', from ' + at(L.first) + ' at the earliest' : '') + '.';
+  else if (c.funded * 100 >= 90 * c.n) s = 'The money runs out in ' + gone + sims + (L && L.first != null ? ', at ' + at(L.first) + ' at the earliest' : '') + '.';
+  else if (L && L.at90 != null && L.at90 > L.from) s = 'At ' + at(L.at90) + ', you still had enough money in ' + (L.share90 === 100 ? 'every simulation' : L.share90 + '%' + sims) + '. By ' + at(L.end) + ', ' + 'that\u2019s down to ' + ME.coveredText(c.funded, c.n) + '.';
+  else s = L && L.first != null ? 'The money starts running out at ' + at(L.first) + '.' : 'The money runs out in ' + gone + sims + '.';
+  return (s + ' ' + cvStillComing(results, none)).trim();
 }
+// Someone read "expenses go unpaid" as "nothing is left". Social Security and most pensions don't stop.
+function cvStillComing(results, none) {
+  var p = results.params || {}, k = results.stillPaid, two = !!p.hasPartner, ss = p.ssBenefit > 0 || (two && p.spouseSS > 0), pen = p.pension > 0 || (two && p.spousePension > 0);
+  if (results.outcomeCounts.funded * 100 >= 90 * results.outcomeCounts.n) return '';
+  var lead = none || results.savingsLeft ? '' : 'Running out means your savings are gone.'; if (!ss && !pen) return lead;
+  var what = [ss ? 'Social Security' : '', pen ? (p.pension > 0 && two && p.spousePension > 0 ? 'your pensions' : p.pension > 0 ? 'your pension' : 'your partner\u2019s pension') : ''].filter(Boolean).join(' and '), many = ss && pen || /pensions$/.test(what), cap = what.charAt(0).toUpperCase() + what.slice(1);
+  if (!k) return (lead + ' ' + cap + (many ? ' keep' : ' keeps') + ' coming.').trim();
+  var share = k.share >= 98 ? 'all of your bills' : 'about ' + k.share + '% of your bills';
+  return (lead + ' ' + (k.later ? 'From ' + cvAgeBoth(k.age, p) + ' on, ' + what + (many ? ' pay ' : ' pays ') + share + '.' : cap + (many ? ' keep coming and pay ' : ' keeps coming and pays ') + share + '.')).trim();
+}
+// V20.13: what the score is, in one sentence, on the page and not behind an icon. The number in it is the score's own.
+function cvMeaning(results) {
+  var c = results && results.outcomeCounts, p = results && results.params; if (!c || !c.n || !p) return null;
+  var end = results.planEndAge, g = results.goal || 0, rate = results.successRate, them = p.hasPartner ? p.spouseAge + end - p.currentAge : null;
+  var until = p.hasPartner ? (them === end ? 'until you were both ' + end : 'until you were ' + end + ' and your partner was ' + them) : 'until you were ' + end;
+  if (c.success === 0 && !g) return c.startedAtZero === c.n ? 'Your income didn\u2019t cover every bill in any of the simulations.' : 'Your money ran out before you were ' + (p.hasPartner && them === end ? 'both ' : '') + end + ' in every simulation.';
+  var left = g > 0 ? ', with ' + window.MockEngine.formatCurrency(g, { compact: true }) + ' left' : '', often = c.success === c.n ? 'every simulation' : c.success === 0 ? 'none of the simulations' : (rate === 0 ? 'under 1' : rate) + '% of the simulations';
+  return 'Your money lasted ' + until + left + (g > 0 ? ', in ' : ' in ') + often + '.';
+}
+window.cvMeaning = cvMeaning;
 window.cvDangerLine = cvDangerLine;
 
 // V19.21: the score can't show how much belt-tightening guardrails assumed, so say it.
@@ -144,7 +157,7 @@ function cvSensText(x) {
     return { kicker: 'The recommended budget depends on Roth money before 59\u00bd',
       body: 'Your entered budget of ' + fmt(x.entered) + ' doesn\u2019t use Roth savings early. At the recommended ' + cvSafeAmt(x.safeBase, x.safeBaseCapped) +
         ', ' + x.pathShare + ' of simulations would. The figure assumes that money is what you put in, which comes out tax- and penalty-free. If it\u2019s growth or a recent conversion, taxes and a 10% penalty could apply: at ' +
-        fmt(x.safeBase) + ' expenses would be covered in ' + pct2(x.fundedAtSafeStressed) + ' of simulations instead of ' + pct2(x.fundedAtSafe) + ', and ' +
+        fmt(x.safeBase) + ' your money would last in ' + pct2(x.fundedAtSafeStressed) + ' of simulations instead of ' + pct2(x.fundedAtSafe) + ', and ' +
         (x.safeAlt == null ? 'no spending level would pass the 90% test.' : 'the highest spending passing the 90% test would be ' + cvSafeAmt(x.safeAlt, x.safeAltCapped) + '.') };
   }
   if (x.kind === 'roth') return { kicker: 'Depends on Roth money before 59\u00bd',
@@ -193,11 +206,11 @@ function cvScoreDetails(results) {
   var limit = function (v, capped) { return confirming ? pendingWord : (v == null ? 'None reaches it' : cvSafeAmt(v, capped)); };
   var groups = [];
   var sec = { title: 'Financial security', rows: [] };
-  sec.rows.push({ label: 'Covered all expenses', value: of(c.funded) + ' simulations (' + pct2(c.funded) + ')' });
+  sec.rows.push({ label: 'The money lasts in', value: of(c.funded) + ' simulations (' + pct2(c.funded) + ')' });
   if (goal > 0) sec.rows.push({ label: 'Also left at least ' + fmt(goal, { compact: true }), value: of(c.success) + ' (' + pct2(c.success) + ')' });
   if (results.firstShortfall) {
     var f = results.firstShortfall;
-    sec.rows.push({ label: 'First unpaid year (average markets)', value: 'Age ' + cvAgeBoth(f.age, results.params) + ': ' + fmt(f.amount) + (f.payroll > 0.5 ? ', including ' + fmt(f.payroll) + ' payroll tax' : '') });
+    sec.rows.push({ label: 'First year it runs out (average markets)', value: 'Age ' + cvAgeBoth(f.age, results.params) + ': ' + fmt(f.amount) + ' short' + (f.payroll > 0.5 ? ', including ' + fmt(f.payroll) + ' payroll tax' : '') });
   }
   if (c.startedAtZero === n) sec.rows.push({ label: 'Savings when retirement starts', value: '$0 \u2014 no reserve to draw on' });
   else if (c.startedAtZero > 0) sec.rows.push({ label: 'Started retirement with $0 saved', value: ME.shareText(c.startedAtZero, n) + ' of simulations' });
@@ -224,7 +237,7 @@ function cvScoreDetails(results) {
     }
     // RC2 (RC1-02): the same market paths with and without adjustments, side by side.
     flex.rows.push({ label: 'Your ' + fmt(p.spending) + ' budget, same markets', value: na
-      ? 'Covered in ' + of(c.funded) + ' (' + pct2(c.funded) + ') with adjustments \u00b7 ' + na.funded.toLocaleString() + ' (' + pct2(na.funded) + ') without'
+      ? 'Lasts in ' + of(c.funded) + ' (' + pct2(c.funded) + ') with adjustments \u00b7 ' + na.funded.toLocaleString() + ' (' + pct2(na.funded) + ') without'
       : ((results.sustainableChecked || failed) ? 'Not available' : 'Calculating\u2026') });
     flex.rows.push({ label: highest, value: confirming ? pendingWord : limit(results.sustainableSpending, results.sustainableCapped) + ' with adjustments \u00b7 ' + limit(results.sustainableSpendingNoCuts, results.sustainableNoCutsCapped) + ' without' });
     if (p.enableSpendingReduction && p.spendingReductionPercent > 0) flex.note = 'Your planned ' + Math.round(p.spendingReductionPercent) + '% reduction at ' + p.spendingReductionAge + ' happens in every simulation and is not counted as a cut. ';
@@ -541,41 +554,43 @@ window.cvHorizonFact = cvHorizonFact;
 // the sources add up to what the plan CAN pay, so "you'll need $2,540/mo" sat beside "$10,299/mo is what
 // you spend". Shared by desktop and phone.
 // What the plan can pay that year. A windfall that lands in a year with bills left over pays them first.
+// V20.13: the same figures in today's dollars, which is how people think of a bill. "Monthly paycheck $14,791" read as money coming in, and scared people.
+function cvInToday(pc) {
+  var f = pc && pc.needed > 0 && pc.neededToday > 0 ? pc.neededToday / pc.needed : pc && pc.total > 0 && pc.today > 0 ? pc.today / pc.total : 1, out = Object.assign({}, pc);
+  ['total', 'needed', 'unpaid', 'windfall', 'ss', 'pension', 'wages', 'portfolio', 'taxes', 'spending', 'saved'].forEach(function (k) { if (typeof out[k] === 'number') out[k] = out[k] * f; });
+  return out;
+}
+window.cvInToday = cvInToday;
 function cvPaid(pc) { return ((pc && pc.total) || 0) + ((pc && pc.windfall) || 0); }
 window.cvPaid = cvPaid;
 function cvPaycheckFact(pc) {
-  var fmt = window.MockEngine.formatCurrency, near = function (n) { return fmt(Math.round((n || 0) / 100) * 100); };
+  var fmt = window.MockEngine.formatCurrency, near = function (n) { return fmt(Math.round((n || 0) / 100) * 100); }, t = cvInToday(pc || {});
   pc = pc || {};
-  var when = pc.fullyRetired === false ? 'in the plan\u2019s last year' : 'at ' + pc.atAge + ', once fully retired';
-  if ((pc.unpaid || 0) > 0.5) return { label: 'Monthly paycheck', value: fmt(cvPaid(pc)) + '/mo',
-    sub: when + ' \u00b7 short of the ' + fmt(pc.needed) + ' you\u2019d need, both in that year\u2019s dollars' };
-  return { label: 'Monthly paycheck', value: fmt(cvPaid(pc)) + '/mo',
-    sub: when + ' \u00b7 about ' + near((pc.windfall || 0) > 0.5 ? pc.neededToday : pc.today) + ' in today\u2019s dollars' };
+  var when = pc.fullyRetired === false ? 'in the plan\u2019s last year' : 'at ' + pc.atAge + ', once fully retired', what = when + ', with home, health and tax';
+  if ((pc.unpaid || 0) > 0.5) return { label: 'Monthly bills', value: near(t.needed) + '/mo', sub: what + ' \u00b7 your plan can pay ' + near(cvPaid(t)) + ' of it, both in today\u2019s dollars' };
+  return { label: 'Monthly bills', value: near(t.needed) + '/mo', sub: what + ' \u00b7 in today\u2019s dollars' };
 }
 window.cvPaycheckFact = cvPaycheckFact;
 function cvPaycheckStory(params, pc) {
   var fmt = window.MockEngine.formatCurrency, near = function (n) { return fmt(Math.round((n || 0) / 100) * 100); };
-  params = params || {}; pc = pc || {};
+  params = params || {}; var then = pc || {}; pc = cvInToday(then);      // V20.13: every figure below is in today's dollars
   var short = (pc.unpaid || 0) > 0.5, paid = cvPaid(pc), fromSavings = (pc.portfolio || 0) > 0.5;
   var lump = !short && (pc.windfall || 0) > 0.5;
   var hasSS = (params.ssBenefit || 0) > 0 || (params.hasPartner && (params.spouseSS || 0) > 0);
   var out = { short: short };
-  out.headline = short ? 'Your plan can pay ' + fmt(paid) + ' of the ' + fmt(pc.needed) + ' a month you\u2019d need at ' + pc.atAge + '.'
-    : lump ? fmt(paid) + ' a month at ' + pc.atAge + (paid - pc.windfall > 0.5 ? ', part of it paid by' : ', paid by') + ' your windfall.'
-    : fromSavings ? fmt(pc.total) + ' a month at ' + pc.atAge + ', and most of the worry is in one part.'
-    : fmt(pc.total) + ' a month at ' + pc.atAge + ', with nothing sold from savings.';
-  out.dollars = short ? 'Both are in the dollars of that year. In today\u2019s dollars, that\u2019s about ' + near(paid * (pc.neededToday || 0) / (pc.needed || 1)) + ' of ' + near(pc.neededToday) + '.'
-    : 'That\u2019s in the dollars of that year, about ' + near(lump ? pc.neededToday : pc.today) + ' a month in today\u2019s dollars.';
+  out.headline = short ? 'At ' + pc.atAge + ', your bills come to about ' + near(pc.needed) + ' a month. Your plan can pay ' + near(paid) + ' of it.'
+    : 'At ' + pc.atAge + ', your bills come to about ' + near(pc.needed) + ' a month' + (lump ? (paid - pc.windfall > 0.5 ? ', part of it paid by your windfall.' : ', paid by your windfall.') : fromSavings ? '.' : ', with nothing sold from savings.');
+  out.dollars = 'In today\u2019s dollars, with home, health costs and tax. Prices will have risen by then, so in that year\u2019s dollars it\u2019s about ' + near(then.needed) + '.';
   var ss = (pc.ss || 0) > 0.5 ? 'Social Security comes first and rises with inflation.'
     : hasSS ? 'Social Security hasn\u2019t started yet at that age.' : 'This plan has no Social Security in it.';
-  out.story = ss + (lump ? (fromSavings ? ' That year uses up the savings you had, and' : ' With no savings left to draw on,') + ' the windfall pays ' + fmt(pc.windfall) + '/mo of the bills. The rest of it goes into savings.' : short && fromSavings ? ' That year uses up the last of your savings, and it still isn\u2019t enough.' : fromSavings ? ' ' + ((pc.ss || 0) > 0.5 ? 'The rest' : 'What income doesn\u2019t cover') + ' is sold from your portfolio each year, the part a run of bad markets can squeeze.'
+  out.story = ss + (lump ? (fromSavings ? ' That year uses up the savings you had, and' : ' With no savings left to draw on,') + ' the windfall pays ' + fmt(pc.windfall) + '/mo of the bills. The rest of it goes into savings.' : short && fromSavings ? ' That year uses up the last of your savings, and it still isn\u2019t enough.' : fromSavings ? ' ' + ((pc.ss || 0) > 0.5 ? 'The rest' : 'What income doesn\u2019t cover') + ' comes out of your savings each year, the part a run of bad markets can squeeze.'
     : short ? ' There are no savings left to fill the gap.' : ' Income covers that year without selling investments.');
   // Under the bar: where the money goes. Taxes here are income tax plus any payroll tax.
   var taxes = (pc.needed || 0) - (pc.spending || 0);
   out.uses = short
-    ? 'You\u2019d need ' + fmt(pc.spending) + '/mo to spend' + (taxes > 0.5 ? ' and ' + fmt(taxes) + '/mo for taxes' : '') + '. ' + fmt(pc.unpaid) + '/mo of that goes unpaid.'
+    ? 'You\u2019d need ' + fmt(pc.spending) + '/mo to spend' + (taxes > 0.5 ? ' and ' + fmt(taxes) + '/mo for taxes' : '') + '. ' + fmt(pc.unpaid) + '/mo of that isn\u2019t covered.'
     : taxes > 0.5 || (pc.saved || 0) > 0.5
-    ? 'Includes ' + fmt(taxes) + '/mo for taxes; ' + fmt(pc.spending) + '/mo is what you spend' + ((pc.saved || 0) > 0.5 ? '; ' + fmt(pc.saved) + '/mo of leftover income is saved back to your portfolio' : '') + '.'
+    ? 'Includes ' + fmt(taxes) + '/mo for taxes; ' + fmt(pc.spending) + '/mo is what you spend' + ((pc.saved || 0) > 0.5 ? '; ' + fmt(pc.saved) + '/mo of leftover income is saved' : '') + '.'
     : '';
   return out;
 }
@@ -587,10 +602,10 @@ function cvSafeFact(p, r) {
 function cvSafeOf(p, r) {
   var fmt = window.MockEngine.formatCurrency, g = (p && p.legacyGoal) || 0;
   // RC2 (RC1-05): with a legacy goal the 90% test also requires the goal, so say so.
-  var goalPart = g > 0 ? ' and leave ' + fmt(g, { compact: true }) : '';
+  var goalPart = g > 0 ? ', with ' + fmt(g, { compact: true }) + ' left,' : '';
   // V20.4: it is everyday spending only. $21,000 read as the whole budget and scared people.
   var leaves = 'not counting housing and health costs, which are on top \u00b7 ';
-  var plain = leaves + 'most you can spend each year and still cover every expense' + goalPart + ' in at least 9 of 10 simulations';
+  var plain = leaves + 'most you can spend each year and still have the money last' + goalPart + ' in at least 90% of simulations';
   // RC2 (RC1-10): a figure confirmed before a later check failed still shows.
   if (!r.sustainableChecked) {
     if (r.extrasError) return { label: 'Safe to spend', value: 'Not confirmed', sub: 'the check didn\u2019t finish \u00b7 change any input or reload to try again' };
@@ -599,10 +614,10 @@ function cvSafeOf(p, r) {
   // RC2 (RC1-04): exact confirmed amounts; a capped figure reads "at least".
   var v = r.sustainableSpending != null ? cvSafeAmt(r.sustainableSpending, r.sustainableCapped) + '/yr' : 'None';
   var alt = p.enableGuardrails ? (r.sustainableSpendingNoCuts != null ? cvSafeAmt(r.sustainableSpendingNoCuts, r.sustainableNoCutsCapped) + '/yr' : 'none') + ' without automatic adjustments \u00b7 ' : '';
-  var none = g > 0 ? 'no spending level covers every expense and leaves ' + fmt(g, { compact: true }) + ' in 9 of 10 simulations' : 'no spending level passes the 90% test';
+  var none = g > 0 ? 'no spending level lasts and leaves ' + fmt(g, { compact: true }) + ' in 90% of simulations' : 'no spending level passes the 90% test';
   // RC3 (RC1-04): a figure at the cap is a lower bound, not "the most you can spend".
   var anyCap = r.sustainableCapped || (p.enableGuardrails && r.sustainableNoCutsCapped);
-  if (anyCap) plain = leaves + 'still covers every expense' + goalPart + ' in at least 9 of 10 simulations; ' + cvCapNote() + ', so an \u201cat least\u201d figure may go higher';
+  if (anyCap) plain = leaves + 'the money still lasts' + goalPart + ' in at least 90% of simulations; ' + cvCapNote() + ', so an \u201cat least\u201d figure may go higher';
   return { label: 'Safe to spend', value: v, sub: alt + (r.sustainableSpending == null ? none : plain) };
 }
 window.cvSafeFact = cvSafeFact;
@@ -690,10 +705,10 @@ function cvOutcomes(results) {
     longevityLine = 'In the middle outcome, the money lasts the full plan' +
       (endAge != null ? ' (through age ' + cvAgeBoth(endAge, r.params) + ')' : '') + '.';
   } else if (md.recovered && md.firstDepletionAge != null) {
-    longevityLine = 'In the middle outcome, expenses first go unpaid around age ' + cvAgeBoth(md.firstDepletionAge, r.params) +
+    longevityLine = 'In the middle outcome, the money runs out around age ' + cvAgeBoth(md.firstDepletionAge, r.params) +
       ', then savings later recover on new income (a windfall or leftover guaranteed income).';
   } else if (md.firstDepletionAge != null) {
-    longevityLine = 'In the middle outcome, expenses first go unpaid around age ' + cvAgeBoth(md.firstDepletionAge, r.params) + '.';
+    longevityLine = 'In the middle outcome, the money runs out around age ' + cvAgeBoth(md.firstDepletionAge, r.params) + '.';
   } else {
     longevityLine = 'In the middle outcome, the money lasts the full plan' +
       (endAge != null ? ' (through age ' + cvAgeBoth(endAge, r.params) + ')' : '') + '.';
@@ -702,14 +717,14 @@ function cvOutcomes(results) {
   // RC1 (F1): "unpaid" only when a shortfall exists; reserves reported apart from funding.
   var oc = r.outcomeCounts || {};
   if (!(d.failedCount > 0)) {
-    riskLine = 'No simulation came up short on expenses.';
+    riskLine = 'The money lasted in every simulation.';
     // RC2 (RC1-08): no "guaranteed income" or "balances build" claim unless the results show it.
     // RC3 (RC1-08): starting reserve and coverage only; no "savings build" claim.
     if (oc.n && oc.startedAtZero === oc.n) riskLine = 'Savings start at $0. ' + riskLine;
     else if (oc.depleted > 0) riskLine += ' Savings ran down to $0 in ' + (window.MockEngine.unpaidText || window.MockEngine.shareText)(oc.depleted, oc.n) + ' of simulations while income still covered the bills.';
   } else {
-    riskLine = 'Expenses went unpaid in ' + everText + ' of simulations' +
-      (d.firstDepletionMedianAge && everShare >= 10 ? ', first around age ' + cvAgeBoth(d.firstDepletionMedianAge, r.params) : '') + '.';
+    riskLine = 'The money ran out in ' + everText + ' of simulations' +
+      (d.firstDepletionMedianAge && everShare >= 10 ? ', typically around age ' + cvAgeBoth(d.firstDepletionMedianAge, r.params) : '') + '.';
   }
   var g = r.guardrailSummary;
   if (g && g.cutCount) riskLine += ' Automatic adjustments cut everyday spending in ' + window.MockEngine.shareText(g.cutCount, oc.n || r.numPaths || 1) + ' of simulations' + (g.typicalCutYears ? ', for a median ' + g.typicalCutYears + (g.typicalCutYears === 1 ? ' year' : ' years') + ' among those' : '') + '.';
@@ -1131,7 +1146,7 @@ window.CompassIO = {
     try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.12',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.13',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
@@ -1456,7 +1471,7 @@ function CoverShortfallLink({ results }) {
   return (
     <button type="button" onClick={go} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '10px 0',
       minHeight: 44, fontFamily: cvStyles.body, fontSize: 14, fontWeight: 600, color: cvStyles.ink,
-      textDecoration: 'underline', textUnderlineOffset: 3 }}>See age {f.age} in the year-by-year table →</button>
+      textDecoration: 'underline', textUnderlineOffset: 3 }}>See it year by year →</button>
   );
 }
 window.CoverShortfallLink = CoverShortfallLink;
@@ -1469,7 +1484,7 @@ function CoverDesktop(props) {
   // source the Try Changes bars also read — the cards and the bars can never disagree.
   // The headline successRate is passed in so the base run isn't repeated.
   // V20.10: a couple sees two scores, and changes ranked by both (two-scores.jsx). computeMoves is for everyone else.
-  const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(baseResults)) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
+  const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(baseResults), { all: true }) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
   const did = window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} two={pair ? two : null} />;      // V20.11: right under the scores it's about
   const moves = React.useMemo(() => (listed ? { moves: [] } : window.MockEngine.computeMoves(params, baseResults.successRate)), [params, baseResults, listed]);
   // V19.13 (Release 2a): >=1-point rule, replacing the old >=0 filter — see cvQualifyingMoves.
@@ -1547,12 +1562,13 @@ function CoverDesktop(props) {
                 color: cvStyles.ink, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums',
                 transition: 'color 300ms' }}>{results.successRate}</div>
               <div style={{ fontFamily: cvStyles.display, fontSize: 'clamp(40px, 5vw, 64px)', color: cvStyles.ink50,
-                marginTop: 36 }}>/100</div>
+                marginTop: 36 }}>%</div>
             </div>
             <div style={{ width: 220, height: 5, background: vc, margin: '4px auto 14px',
               transition: 'background 300ms' }} />
             <div style={{ fontFamily: cvStyles.display, fontSize: 56, color: vc, lineHeight: 1,
               transition: 'color 300ms' }}>{results.verdictWord}.</div>
+            <CoverMeaning results={results} />
             {pair && <window.SecondBlock two={two} params={params} did={did} />}
             {cvDangerLine(results) && (
               <div style={{ fontFamily: cvStyles.body, fontSize: 14, color: cvStyles.ink70,
@@ -1586,10 +1602,10 @@ function CoverDesktop(props) {
       <section style={{ background: cvStyles.paperWarm, borderTop: `1px solid ${cvStyles.ink}`,
         padding: '56px 64px 64px' }}>
         <div style={{ maxWidth: 940, margin: '0 auto' }}>
-          {listed && <div data-moves="" style={{ paddingBottom: 48, marginBottom: 48, borderBottom: `1px solid ${cvStyles.rule}` }}><div style={{ maxWidth: 620 }}><window.TwoMoves two={two} onTry={openMove} /></div></div>}
+          {listed && <div data-moves="" style={{ paddingBottom: 48, marginBottom: 48, borderBottom: `1px solid ${cvStyles.rule}` }}><div style={{ maxWidth: 620 }}><window.TwoMoves two={two} onTry={openMove} all /></div></div>}
           {/* V20.7: details worth adding, by points, and what Compass filled in (short-start.jsx) */}
           {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} two={pair ? two : null} />}
-          <div style={{ ...cvKicker, marginBottom: 18 }}>Feature · Your Paycheck in Retirement</div>
+          <div style={{ ...cvKicker, marginBottom: 18 }}>Feature · Who pays your bills</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 48, alignItems: 'center',
             marginBottom: 64 }}>
             <h2 style={{ fontFamily: cvStyles.display, fontSize: 40, lineHeight: 1.12, margin: 0,
@@ -1599,13 +1615,13 @@ function CoverDesktop(props) {
                 color: cvStyles.ink70, marginTop: 12 }}>{cvPaycheckStory(params, results.paycheck).dollars}</span>
             </h2>
             <div>
-              <CoverPaycheck paycheck={results.paycheck} uses={cvPaycheckStory(params, results.paycheck).uses} />
+              <CoverPaycheck paycheck={cvInToday(results.paycheck)} uses={cvPaycheckStory(params, results.paycheck).uses} />
               {results.paycheck.fullyRetired === false && (
                 <p style={{ fontSize: 13, lineHeight: 1.55, color: cvStyles.clay, marginTop: 12,
                   border: `1px solid ${cvStyles.clay}`, background: cvStyles.claySoft, padding: '8px 12px' }}>
                   Heads up: one of you is still working at the end of this plan, so there isn’t a
                   fully-retired year to show here — this snapshot still includes wages. Extend the plan
-                  horizon past both retirement ages to see a fully-retired paycheck.
+                  horizon past both retirement ages to see your bills once you&rsquo;ve both stopped.
                 </p>
               )}
               <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, marginTop: 18 }}>
@@ -1654,6 +1670,7 @@ function CoverDesktop(props) {
                         </div>
                       </div>
                     ))}
+                    {window.AllTogether && <window.AllTogether params={params} cards={moveCards} base={results.successRate} />}
                   </div>
                   <div style={{ fontSize: 12.5, color: cvStyles.ink70, marginTop: 14 }}>
                     Tap a move to draft it on <strong style={{ color: cvStyles.ink70 }}>Try Changes</strong> —
@@ -1685,13 +1702,25 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.12</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.13</div>
         </div>
       </section>
     </div>
   );
 }
 
+// V20.13: what the number means and what the four words stand for, right under it. People understood the score only after finding the small icon.
+function CoverMeaning({ results, compact }) {
+  var said = cvMeaning(results); if (!said) return null;
+  var key = [['On Track', '90% and up'], ['Tight', '80 to 89%'], ['Shaky', '65 to 79%'], ['At Risk', 'under 65%']];
+  return (
+    <div data-meaning="" style={{ fontFamily: cvStyles.body, maxWidth: compact ? 330 : 460, margin: compact ? '0 auto 12px' : '14px auto 0' }}>
+      <p style={{ fontSize: compact ? 16 : 17, lineHeight: 1.45, color: cvStyles.ink, margin: '0 0 8px', textWrap: 'balance' }}>{said}</p>
+      <p style={{ fontSize: compact ? 12.5 : 13, lineHeight: 1.6, color: cvStyles.ink70, margin: 0 }}>{key.map(function (k, i) { return <span key={k[0]} style={{ whiteSpace: 'nowrap', fontWeight: k[0] === results.verdictWord ? 600 : 400, color: k[0] === results.verdictWord ? cvStyles.ink : undefined }}>{k[0]}: {k[1]}{i < 3 ? <span aria-hidden="true">{' \u00b7 '}</span> : ''} </span>; })}</p>
+    </div>
+  );
+}
+window.CoverMeaning = CoverMeaning;
 function CoverLine({ kicker, title, body, accent, big }) {
   return (
     <div style={{ borderLeft: `3px solid ${accent || cvStyles.ink}`, paddingLeft: 16 }}>
@@ -1717,7 +1746,7 @@ function CoverPaycheck({ paycheck, uses }) {
     { key: 'ss', label: 'Social Security', val: paycheck.ss, bg: cvStyles.sage, fg: cvStyles.paper },
     { key: 'pension', label: 'Pension & other', val: paycheck.pension, bg: cvStyles.amber, fg: cvStyles.paper },
     { key: 'wages', label: 'Wages', val: paycheck.wages, bg: cvStyles.clay, fg: cvStyles.paper },
-    { key: 'port', label: 'Portfolio', val: paycheck.portfolio, bg: cvStyles.paperWarm, fg: cvStyles.ink },
+    { key: 'port', label: 'From savings', val: paycheck.portfolio, bg: cvStyles.paperWarm, fg: cvStyles.ink },
     { key: 'windfall', label: 'Windfall', val: paycheck.windfall, bg: cvStyles.rust, fg: cvStyles.paper },   // V20.2
   ].filter(s => s.val > 0.5);
   return (
@@ -2046,7 +2075,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.12" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
+    <CoverChrome active="rework" tag="V20.13" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -2060,7 +2089,7 @@ function CoverAdjust(props) {
           </div>
         )}
         <p style={{ textAlign: 'center', fontSize: 14, color: cvStyles.ink70, margin: '0 auto 36px', maxWidth: 520, lineHeight: 1.6 }}>
-          Every change is just a draft — this {filedNoun} ({pair && two.second ? `${two.first.score} together, ${two.second.score} for ${window.TwoScores.who(two.second)} alone` : `${base.successRate}/100`}) stays as it is until you tap &ldquo;Use this as my plan.&rdquo;
+          Every change is just a draft — this {filedNoun} ({pair && two.second ? `${two.first.score}% together, ${two.second.score}% for ${window.TwoScores.who(two.second)} alone` : `${base.successRate}%`}) stays as it is until you tap &ldquo;Use this as my plan.&rdquo;
           A tag shows exactly what you've changed, and resets it in one click.
           {!dirty && ' These are example numbers — enter your data for your real plan.'}
         </p>
@@ -2070,20 +2099,20 @@ function CoverAdjust(props) {
             <div style={{ ...cvKicker, marginBottom: tryTwo && tryTwo.on ? 8 : -4 }}>As proposed</div>
             {tryTwo && tryTwo.on && <div style={{ fontSize: 15, lineHeight: 1.4, color: cvStyles.ink70, marginBottom: 10 }}>Together, {window.TwoScores.span(params)}</div>}
             <div style={{ fontFamily: cvStyles.display, fontSize: 200, lineHeight: 0.85, color: cvStyles.ink,
-              letterSpacing: '-0.03em', transition: 'color 300ms' }}>{proposed.successRate}</div>
+              letterSpacing: '-0.03em', transition: 'color 300ms' }}>{proposed.successRate}<span style={{ fontSize: 60, color: cvStyles.ink50, letterSpacing: 0, verticalAlign: 'top' }}>%</span></div>
             <div style={{ width: 160, height: 4, background: vc, margin: '6px auto 12px', transition: 'background 300ms' }} />
             <div style={{ fontFamily: cvStyles.display, fontSize: 40, color: vc, lineHeight: 1 }}>{proposed.verdictWord}.</div>
             <div style={{ fontSize: 14, marginTop: 14, color: delta >= 0 ? cvStyles.sageInk : cvStyles.clay,
               fontWeight: 600 }}>
-              {delta > 0 ? `↑ ${delta} better than ${filedShort} (${base.successRate})`
-                : delta < 0 ? `↓ ${Math.abs(delta)} worse than ${filedShort} (${base.successRate})`
-                : `Same ${filedShort} (${base.successRate})`}
+              {delta > 0 ? `↑ ${delta} better than ${filedShort} (${base.successRate}%)`
+                : delta < 0 ? `↓ ${Math.abs(delta)} worse than ${filedShort} (${base.successRate}%)`
+                : `Same ${filedShort} (${base.successRate}%)`}
             </div>
             {tryTwo && tryTwo.on && <window.SecondScore c={tryTwo.second} note={(() => {
               if (!tryTwo.second || !pair || !two.second) return null; const was = window.TwoScores.now(two, tryTwo.second), line = { fontFamily: cvStyles.body, fontSize: 14, fontWeight: 600, marginTop: 6 };
               if (!was) return null; const d = tryTwo.second.score - was.score;                    // the same person as filed, even when the harder case changes hands
-              return <div style={{ ...line, color: d >= 0 ? window.cvSecondInk.green : window.cvSecondInk.red }}>{d > 0 ? `\u2191 ${d} better than ${filedShort} (${was.score})` : d < 0 ? `\u2193 ${-d} worse than ${filedShort} (${was.score})` : `Same ${filedShort} (${was.score})`}
-                {was.who !== two.second.who && <span style={{ display: 'block', fontWeight: 400, color: cvStyles.ink70 }}>Before this, the lower one was {window.TwoScores.who(two.second)} alone ({two.second.score}).</span>}</div>;
+              return <div style={{ ...line, color: d >= 0 ? window.cvSecondInk.green : window.cvSecondInk.red }}>{d > 0 ? `\u2191 ${d} better than ${filedShort} (${was.score}%)` : d < 0 ? `\u2193 ${-d} worse than ${filedShort} (${was.score}%)` : `Same ${filedShort} (${was.score}%)`}
+                {was.who !== two.second.who && <span style={{ display: 'block', fontWeight: 400, color: cvStyles.ink70 }}>Before this, the lower one was {window.TwoScores.who(two.second)} alone ({two.second.score}%).</span>}</div>;
             })()} />}
           </div>
 
@@ -2180,7 +2209,7 @@ function CoverCharts(props) {
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   return (
-    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.12" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
+    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.13" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
         {!dirty && (
@@ -2192,19 +2221,19 @@ function CoverCharts(props) {
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 52, margin: '0 0 8px',
           letterSpacing: '-0.01em', lineHeight: 1.05 }}>Where the money goes,<br />year by year.</h1>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 600, margin: '0 0 32px' }}>
-          The bold line is the median outcome — half of futures finish above it, half below. The band
+          The bold line is the median outcome — half of simulations finish above it, half below. The band
           around it spans the 10th to 90th percentile: a lucky run of markets versus an unlucky one.
         </p>
         <BalanceFanChart results={results} theme={theme} width={960} height={360} />
 
         <div style={{ marginTop: 56 }}>
-          <div style={{ ...cvKicker, marginBottom: 8 }}>Your paycheck, year by year</div>
+          <div style={{ ...cvKicker, marginBottom: 8 }}>Who pays your bills, year by year</div>
           <h2 style={{ fontFamily: cvStyles.display, fontSize: 34, margin: '0 0 8px', letterSpacing: '-0.01em' }}>
             Guaranteed income on the bottom. The portfolio fills the gap while it lasts.
           </h2>
           <p style={{ fontSize: 14.5, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 620, margin: '0 0 24px' }}>
             Social Security rises with inflation. The hatched band is what you sell from investments, including
-            what goes to taxes. A red band means bills go unpaid because savings have run out.
+            what goes to taxes. A red band means the money has run out, and that part of the bills isn&rsquo;t covered.
           </p>
           <IncomeSourceChart results={results} theme={theme} width={960} height={300} />
         </div>
@@ -2235,7 +2264,7 @@ function CoverCharts(props) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 32, marginTop: 48,
           paddingTop: 32, borderTop: `1px solid ${cvStyles.rule}` }}>
           {/* RC2 (RC1-05): the same label as Results -- names the legacy goal when there is one */}
-          <CoverBigStat big={`${results.successRate}`} unit="/100" label={cvChanceLabel(params)} />
+          <CoverBigStat big={`${results.successRate}`} unit="%" label={cvChanceLabel(params)} />
           <CoverBigStat big={fmt(results.medianLegacy, { compact: true })} label={`Median legacy at ${results.planEndAge}` + (results.planEndAge > params.endAge ? ` (partner ${params.endAge})` : '')} />
           {/* RC1 (F2b): confirmed figure only; "Confirming..." holds the space until then */}
           <CoverBigStat big={!results.sustainableChecked ? (results.extrasError ? 'Not confirmed' : 'Confirming…') : (results.sustainableSpending != null ? cvSafeAmt(results.sustainableSpending, results.sustainableCapped) : 'None')}
@@ -2395,11 +2424,11 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 'clamp(34px,8vw,54px)', lineHeight: 1.05,
           letterSpacing: '-0.01em', margin: '0 0 16px' }}>Let&rsquo;s build your plan.</h1>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 430, margin: '0 0 32px' }}>
-          Answer about 20 questions, or about 30 if you&rsquo;re planning with a partner, and get a score out of 100. Then Compass shows which
+          Answer about 20 questions, or about 30 if you&rsquo;re planning with a partner, and see how often your money would last. Then Compass shows which
           extra details could move your score, and by how much, so you can stop there or go on.
         </p>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: cvStyles.ink70, maxWidth: 430, margin: '-18px 0 32px' }}>
-          It helps to have your latest account balances and your Social Security statement handy. Your best guess works too.
+          It helps to have your latest account balances and your Social Security statement handy. Your best guess works too, and Compass can start you off with a rough Social Security estimate.
         </p>
         <div role="note" style={{ borderLeft: `3px solid ${cvStyles.clay}`, paddingLeft: 12, fontSize: 15, lineHeight: 1.55,
           maxWidth: 430, margin: '-12px 0 28px' }}>{CV_RETIRED_NOTE}</div>
@@ -2411,7 +2440,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.12</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.13</div>
       </div>
     );
   }
@@ -2439,7 +2468,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.12</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.13</div>
       </div>
     );
   }
@@ -2473,7 +2502,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
           letterSpacing: '-0.03em', color: score ? cvStyles.ink : cvStyles.ink20 }}>
           {score ? score.successRate : '—'}
         </span>
-        <span style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 23 : 34, color: cvStyles.ink50 }}>/100</span>
+        <span style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 23 : 34, color: cvStyles.ink50 }}>%</span>
         {score && <span style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 24 : 34,
           color: cvVerdictColor(score.verdict), marginLeft: 4 }}>{score.verdictWord}</span>}
       </div>
@@ -2546,7 +2575,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.12</span>
+        <span style={{ ...cvKicker }}>V20.13</span>
       </div>
     </div>
   );

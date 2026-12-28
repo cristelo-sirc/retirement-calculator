@@ -137,7 +137,7 @@ test('F3d: "without changes" never appears when automatic cuts happened (RC2: oc
   assert.doesNotMatch(c05.verdictBlurb, /relies on|assumes automatic/);
   assert.match(c05.verdictBlurb, /planned 35% reduction at 75 is separate/);
   assert.equal(W.cvGuardrailLine(c05), 'Automatic adjustments reduced spending in about 84% of simulations.');
-  assert.equal(W.cvDangerLine(c05), 'Your plan covered expenses in nearly every simulation.');
+  assert.equal(W.cvDangerLine(c05), 'The money runs out in under 1% of the simulations, at 67 at the earliest.');
 });
 
 test('F3d: across all 32 audit plans, cuts and "without changes" never appear together', () => {
@@ -177,7 +177,7 @@ test('F1 copy: Pension-Zero says income covered everything and never mentions un
   const m = edge('pension-zero'), base = ME.compute(m), r = merged(base, await extras(m, base));
   assert.equal(r.successRate, 100); assert.equal(r.verdictWord, 'On Track');
   // RC2 (RC1-08): factual statements only -- no attribution to guaranteed income.
-  assert.equal(W.cvDangerLine(r), 'Every simulation covered all expenses. You start retirement with no savings to fall back on.');
+  assert.equal(W.cvDangerLine(r), 'You start retirement with no savings to fall back on.');
   const all = W.cvDangerLine(r) + detailText(r) + JSON.stringify(W.cvOutcomes(r));
   assert.doesNotMatch(all, /unpaid|ran out of money|came up short in/i);
   assert.match(detailText(r), /Savings when retirement starts.*\$0/);
@@ -187,13 +187,13 @@ test('F1 copy: Pension-Zero says income covered everything and never mentions un
 test('F3e copy: case 01 names $24,105 at 61 including $3,825 payroll tax', () => {
   const r = ME.compute(audit('01'));
   assert.deepEqual(JSON.parse(JSON.stringify(r.firstShortfall)), { age: 61, amount: 24105, payroll: 3825, view: 'average' });
-  assert.match(W.cvDangerLine(r), /\$24,105 is short at age 61/);
-  assert.match(detailText(r), /Age 61: \$24,105, including \$3,825 payroll tax/);
+  assert.match(W.cvDangerLine(r), /^The money starts running out at 61\. /);   // V20.13: the amount is in the details and the table, not in the sentence
+  assert.match(detailText(r), /Age 61: \$24,105 short, including \$3,825 payroll tax/);
 });
 
 test('headline label: covering all expenses (and the legacy goal when set)', () => {
-  assert.equal(W.cvChanceLabel({ legacyGoal: 0 }), 'Chance of covering all expenses');
-  assert.equal(W.cvChanceLabel({ legacyGoal: 500000 }), 'Chance of covering all expenses and leaving $500k');
+  assert.equal(W.cvChanceLabel({ legacyGoal: 0 }), 'How often your money lasts');
+  assert.equal(W.cvChanceLabel({ legacyGoal: 500000 }), 'How often your money lasts and leaves $500k');
 });
 
 test('performance: progressive delivery gives confirmed figures first, then the what-ifs', async () => {

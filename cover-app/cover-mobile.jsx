@@ -148,7 +148,7 @@
       { key: 'ss', label: 'Social Security', val: paycheck.ss, bg: cm.sage, fg: cm.paper },
       { key: 'pension', label: 'Pension & other', val: paycheck.pension, bg: cm.amber, fg: cm.paper },
       { key: 'wages', label: 'Wages', val: paycheck.wages, bg: cm.clay, fg: cm.paper },
-      { key: 'port', label: 'Portfolio', val: paycheck.portfolio, bg: cm.paperWarm, fg: cm.ink },
+      { key: 'port', label: 'From savings', val: paycheck.portfolio, bg: cm.paperWarm, fg: cm.ink },
       { key: 'windfall', label: 'Windfall', val: paycheck.windfall, bg: cm.rust || cm.clay, fg: cm.paper },   // V20.2
     ].filter(s => s.val > 0.5);
     return (
@@ -170,7 +170,7 @@
           <div style={{ fontSize: 11.5, color: cm.clay, marginTop: 7, lineHeight: 1.4,
             border: `1px solid ${cm.clay}`, background: cm.claySoft, padding: '7px 10px' }}>
             One of you is still working at the plan’s end, so this still includes wages — extend the
-            plan horizon past both retirement ages to see a fully-retired paycheck.
+            plan horizon past both retirement ages to see your bills once you&rsquo;ve both stopped.
           </div>
         )}
       </div>
@@ -239,7 +239,7 @@
     // V19.3: exact move deltas at the FULL path count, from the same computeMoves
     // source the desktop Results cards and Try Changes bars read.
     // V20.10: a couple sees two scores, and changes ranked by both (two-scores.jsx). computeMoves is for everyone else.
-    const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(results)) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
+    const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(results), { all: true }) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
     const did = window.ShortDidNote && !(trying && trying.ids.length) && <window.ShortDidNote params={params} setParams={setParams} results={results} compact two={pair ? two : null} />;      // V20.11: right under the scores it's about
     const moves = React.useMemo(() => (listed ? { moves: [] } : ME.computeMoves(params, results.successRate)), [params, results, listed]);
     const story = window.cvPaycheckStory(params, results.paycheck);   // V20.2: shared wording
@@ -271,14 +271,15 @@
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
             <span data-score="" style={{ pointerEvents: 'none', fontFamily: cm.display, fontSize: pair ? 'min(132px, 36vw)' : 'min(150px, 42vw)', lineHeight: 0.84, color: cm.ink,
               letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', transition: 'color 300ms' }}>{results.successRate}</span>
-            <span style={{ fontFamily: cm.display, fontSize: 30, color: cm.ink50, marginTop: 14 }}>/100</span>
+            <span style={{ fontFamily: cm.display, fontSize: 30, color: cm.ink50, marginTop: 14 }}>%</span>
           </div>
           <div style={{ width: 130, height: 4, background: vc, margin: pair ? '4px auto 8px' : '6px auto 12px', transition: 'background 300ms' }} />
           <div style={{ fontFamily: cm.display, fontSize: pair ? 32 : 38, color: vc, lineHeight: 1, marginBottom: 10,
             transition: 'color 300ms' }}>{results.verdictWord}.</div>
+          <window.CoverMeaning results={results} compact />
           {pair && <window.SecondBlock two={two} params={params} compact goQuiz={goQuiz} did={did} />}
           {window.cvDangerLine && window.cvDangerLine(results) && (
-            <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
+            <p style={{ fontSize: 14, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 320 }}>
               {pair && <strong style={{ color: cm.ink, fontWeight: 600 }}>Together: </strong>}{window.cvDangerLine(results)}</p>
           )}
           {window.cvGuardrailLine && window.cvGuardrailLine(results) && (
@@ -317,7 +318,7 @@
               {trying && <div style={{ margin: '-10px 0 -8px' }}><window.TryHint t={trying} /></div>}
               {moveCards.map(l => trying ? (
                 <window.TryCard key={l.id} t={trying} m={l}>
-                  <span style={{ display: 'block', marginTop: 6 }}><span style={{ fontFamily: cm.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{l.rate}</span>{' '}<span style={{ fontSize: 15, fontWeight: 600, marginLeft: 4, color: window.cvSecondInk.green }}>+{l.delta}<span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}> points</span></span></span>
+                  <span style={{ display: 'block', marginTop: 6 }}><span style={{ fontFamily: cm.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{l.rate}%</span>{' '}<span style={{ fontSize: 15, fontWeight: 600, marginLeft: 4, color: window.cvSecondInk.green }}>+{l.delta}<span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}> points</span></span></span>
                 </window.TryCard>
               ) : (
                 <div key={l.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -332,6 +333,7 @@
                   </div>
                 </div>
               ))}
+              {window.AllTogether && <window.AllTogether params={params} cards={moveCards} base={results.successRate} compact />}
             </div>
           ) : (
             <p style={{ fontSize: 13, lineHeight: 1.55, color: cm.ink70, textWrap: 'pretty' }}>
@@ -339,24 +341,23 @@
             </p>
           )}
         </section>}
-        {listed && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}><window.TwoMoves two={two} compact trying={trying} /></section>}
+        {listed && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}><window.TwoMoves two={two} compact trying={trying} all /></section>}
         {/* V20.7: details worth adding, by points, and what Compass filled in */}
         {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} two={pair ? two : null} onHold={trying && trying.ids.length ? trying.block : null} />}
 
         <MGlance params={params} results={results} />
 
         <section style={{ marginBottom: 26 }}>
-          <div style={{ ...mKick, marginBottom: 10 }}>Your paycheck, explained</div>
+          <div style={{ ...mKick, marginBottom: 10 }}>Who pays your bills</div>
           <p style={{ fontFamily: cm.display, fontSize: 19, lineHeight: 1.4, margin: '0 0 14px', color: cm.ink }}>
-            {story.short ? story.headline : <React.Fragment>At {results.paycheck.atAge}, {partner ? "you'll both" : "you'll"} need{' '}
-              {ME.formatCurrency(window.cvPaid(results.paycheck))}/mo.</React.Fragment>}
+            {story.headline}
             <span style={{ display: 'block', fontFamily: cm.body, fontSize: 12.5, color: cm.ink70, marginTop: 6, lineHeight: 1.45 }}>{story.dollars}</span>
             {(window.cvPaycheckNote && window.cvPaycheckNote(params, results.paycheck.atAge))
               ? <span style={{ display: 'block', fontFamily: cm.body, fontSize: 12.5, color: cm.ink70,
                   marginTop: 6, lineHeight: 1.45 }}>{window.cvPaycheckNote(params, results.paycheck.atAge)}</span>
               : null}
           </p>
-          <MPaycheck paycheck={results.paycheck} uses={story.uses} />
+          <MPaycheck paycheck={window.cvInToday(results.paycheck)} uses={story.uses} />
           <p style={{ fontSize: 12.5, lineHeight: 1.55, color: cm.ink70, margin: '10px 0 0', textWrap: 'pretty' }}>{story.story}</p>
         </section>
 

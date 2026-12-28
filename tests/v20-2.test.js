@@ -123,13 +123,13 @@ const BROKE = { ...FAST, hasPartner: false, currentAge: 64, retireAge: 66, userP
 test('V20.2 paycheck: a plan that comes up short says so', () => {
   const r = ME.compute({ ...D, ...BROKE }), pc = r.paycheck, s = UI.cvPaycheckStory(r.params, pc);
   near(pc.total + pc.windfall + pc.unpaid, pc.needed, 1, 'paid + unpaid = needed');
-  assert.ok(s.short); assert.match(s.headline, /^Your plan can pay \$[\d,]+ of the \$[\d,]+ a month/); assert.match(s.uses, /goes unpaid/);
-  assert.match(UI.cvPaycheckFact(pc).sub, /short of/);
+  assert.ok(s.short); assert.match(s.headline, /^At 66, your bills come to about \$[\d,]+ a month\. Your plan can pay \$[\d,]+ of it\.$/); assert.match(s.uses, /of that isn\u2019t covered/);   // V20.13: bills, in today's dollars
+  assert.match(UI.cvPaycheckFact(pc).sub, /your plan can pay \$[\d,]+ of it/);
 });
 test('V20.2 paycheck: a funded plan names the year\'s dollars and today\'s', () => {
   const r = ME.compute({ ...D, ...FAST }), pc = r.paycheck, s = UI.cvPaycheckStory(r.params, pc);
   assert.ok(!s.short); near(pc.today * Math.pow(1.025, pc.atAge - 55), pc.total, 1, 'today'); near(pc.total, pc.needed + pc.saved, 1, 'uses');
-  assert.match(s.dollars, /today\u2019s dollars/); assert.match(UI.cvPaycheckFact(pc).sub, /at 67, once fully retired . about \$[\d,]+ in today/);
+  assert.match(s.dollars, /today\u2019s dollars/); assert.match(UI.cvPaycheckFact(pc).sub, /^at 67, once fully retired, with home, health and tax . in today\u2019s dollars$/);
   assert.doesNotMatch(read('cover-app', 'compass-cover.jsx'), /inflation-protected and certain/);
 });
 test('V20.2 runway: never negative', () => {
@@ -206,7 +206,7 @@ test('V20.2 paycheck: a windfall that pays the first retired year is named', () 
     employerContributionRate: 0, userPreTax: 0, userRoth: 0, taxable: 0, spending: 60000, ssClaimAge: 67, enableWindfall: true, windfallAmount: 900000, windfallAge: 62 }).params;
   const pc = ME.compute(m).paycheck, st = UI.cvPaycheckStory(m, pc);
   assert.ok(pc.total < 1 && pc.unpaid < 1); near(pc.windfall, pc.needed, 1, 'the windfall covers the year');
-  assert.match(st.headline, /^\$[1-9][\d,]* a month at 62, paid by your windfall\.$/); assert.doesNotMatch(st.story, /Income covers/);
+  assert.match(st.headline, /^At 62, your bills come to about \$[1-9][\d,]* a month, paid by your windfall\.$/); assert.doesNotMatch(st.story, /Income covers/);
   assert.match(UI.cvPaycheckFact(pc).value, /^\$[1-9]/);
 });
 test('V20.2 Try Changes: a draft holds only the dials moved there, and a loaded file clears it', () => {
