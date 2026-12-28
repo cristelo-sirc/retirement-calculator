@@ -142,244 +142,6 @@
   }
 
   // ── Paycheck mini-bar ─────────────────────────────────────────────────────
-  function MPaycheck({ paycheck, uses }) {
-    const total = window.cvPaid(paycheck) || 1;
-    const segs = [
-      { key: 'ss', label: 'Social Security', val: paycheck.ss, bg: cm.sage, fg: cm.paper },
-      { key: 'pension', label: 'Pension & other', val: paycheck.pension, bg: cm.amber, fg: cm.paper },
-      { key: 'wages', label: 'Wages', val: paycheck.wages, bg: cm.clay, fg: cm.paper },
-      { key: 'port', label: 'From savings', val: paycheck.portfolio, bg: cm.paperWarm, fg: cm.ink },
-      { key: 'windfall', label: 'Windfall', val: paycheck.windfall, bg: cm.rust || cm.clay, fg: cm.paper },   // V20.2
-    ].filter(s => s.val > 0.5);
-    return (
-      <div>
-        <div style={{ display: 'flex', height: 46, border: `1px solid ${cm.ink}` }}>
-          {segs.map((s, i) => (
-            <div key={s.key} style={{ width: `${(s.val / total) * 100}%`, background: s.bg, color: s.fg,
-              borderLeft: i ? `1px solid ${cm.ink}` : 'none', display: 'flex', alignItems: 'center',
-              flexWrap: 'wrap', fontFamily: cm.display, fontSize: 14, overflow: 'hidden', whiteSpace: 'nowrap' }}>
-              <window.CvBarAmount text={ME.formatCurrency(s.val)} pad={9} /></div>
-          ))}
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginTop: 8, fontSize: 10,
-          letterSpacing: '0.06em', textTransform: 'uppercase', color: cm.ink70 }}>
-          {segs.map(s => <span key={s.key}>{s.label} {ME.formatCurrency(s.val)} &middot; {Math.round((s.val / total) * 100)}%</span>)}
-        </div>
-        {uses && <div style={{ fontSize: 11.5, color: cm.ink70, marginTop: 7, lineHeight: 1.4 }}>{uses}</div>}
-        {paycheck.fullyRetired === false && (
-          <div style={{ fontSize: 11.5, color: cm.clay, marginTop: 7, lineHeight: 1.4,
-            border: `1px solid ${cm.clay}`, background: cm.claySoft, padding: '7px 10px' }}>
-            One of you is still working at the plan’s end, so this still includes wages — extend the
-            plan horizon past both retirement ages to see your bills once you&rsquo;ve both stopped.
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // ── V19.7: plan-at-a-glance + outcomes (shares cvGlanceFacts / cvOutcomes with desktop) ──
-  function MGlance({ params, results }) {
-    const facts = window.cvGlanceFacts(params, results);
-    return (
-      <section style={{ marginBottom: 26 }}>
-        <div style={{ ...mKick, marginBottom: 12 }}>Your plan at a glance</div>
-        <div>
-          {facts.map((f, i) => (
-            <div key={f.label} className="cv-tiny-wrap" style={{ display: 'flex', justifyContent: 'space-between',
-              alignItems: 'baseline', gap: 14, padding: '9px 0',
-              borderBottom: i < facts.length - 1 ? `1px solid ${cm.rule}` : 'none' }}>
-              <div style={{ flex: '1 1 auto', minWidth: 0 }}>
-                <div style={{ fontFamily: cm.body, fontSize: 12, letterSpacing: '0.08em',
-                  textTransform: 'uppercase', color: cm.ink70 }}>{f.label}</div>
-                {f.sub && <div style={{ fontSize: 12, color: cm.ink70, marginTop: 1, textWrap: 'pretty' }}>{f.sub}</div>}
-              </div>
-              <div style={{ fontFamily: cm.display, fontSize: 17, lineHeight: 1.2, textAlign: 'right',
-                color: cm.ink, flex: '0 0 auto' }}>{f.value}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  function MOutcomes({ results }) {
-    const o = window.cvOutcomes(results);
-    return (
-      <section style={{ marginBottom: 26 }}>
-        <div style={{ ...mKick, marginBottom: 12 }}>How it could play out</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {o.cards.map(c => (
-            <div key={c.key} style={{ display: 'flex', justifyContent: 'space-between',
-              alignItems: 'center', gap: 14, border: `1px solid ${cm.ink}`, background: cm.paperWarm,
-              padding: '12px 14px' }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontFamily: cm.body, fontSize: 11.5, letterSpacing: '0.08em',
-                  textTransform: 'uppercase', color: cm.ink70 }}>{c.label} · {c.tag}</div>
-                <div style={{ fontSize: 11.5, color: cm.ink70, marginTop: 3, textWrap: 'pretty' }}>{c.body}</div>
-              </div>
-              <div style={{ fontFamily: cm.display, fontSize: 26, color: cm.ink, lineHeight: 1,
-                flex: '0 0 auto' }}>{c.value}</div>
-            </div>
-          ))}
-        </div>
-        <p style={{ fontSize: 12.5, lineHeight: 1.55, color: cm.ink70, marginTop: 12, textWrap: 'pretty' }}>
-          {o.longevityLine} {o.riskLine}
-        </p>
-        {/* V19.9 (A4): disclose these are nominal future dollars. */}
-        <p style={{ fontSize: 11.5, lineHeight: 1.5, color: cm.ink70, marginTop: 8, fontStyle: 'italic', textWrap: 'pretty' }}>
-          {o.basisNote}
-        </p>
-      </section>
-    );
-  }
-
-  // ── Results view ──────────────────────────────────────────────────────────
-  function CoverView({ results, vc, partner, dirty, goQuiz, params, setParams, retireWarnings, trying }) {
-    const plan = React.useContext(window.CvPlan);   // V20.3
-    // V19.3: exact move deltas at the FULL path count, from the same computeMoves
-    // source the desktop Results cards and Try Changes bars read.
-    // V20.10: a couple sees two scores, and changes ranked by both (two-scores.jsx). computeMoves is for everyone else.
-    const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(results), { all: true }) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
-    const did = window.ShortDidNote && !(trying && trying.ids.length) && <window.ShortDidNote params={params} setParams={setParams} results={results} compact two={pair ? two : null} />;      // V20.11: right under the scores it's about
-    const moves = React.useMemo(() => (listed ? { moves: [] } : ME.computeMoves(params, results.successRate)), [params, results, listed]);
-    const story = window.cvPaycheckStory(params, results.paycheck);   // V20.2: shared wording
-    // V19.13 (Release 2a): >=1-point rule — matches desktop's cvQualifyingMoves exactly.
-    const moveCards = window.cvQualifyingMoves ? window.cvQualifyingMoves(moves.moves).slice(0, 3)
-      : moves.moves.filter(l => l.delta >= 1).sort((a, b) => b.delta - a.delta).slice(0, 3);
-    return (
-      <div style={{ padding: '22px 20px 28px' }}>
-        {/* RC1: compact Save / Load at the top replaces the large saved-plan box */}
-        <div style={{ marginBottom: 18 }}>
-          {trying ? <window.TryTop t={trying}><window.CoverSaveCompact params={params} setParams={setParams} compact /></window.TryTop> : <window.CoverSaveCompact params={params} setParams={setParams} compact />}
-        </div>
-        {trying && <window.TryGone t={trying} />}
-        <div style={{ textAlign: 'center', paddingBottom: 22, marginBottom: 22,
-          borderBottom: `1px solid ${cm.rule}` }}>
-          {!dirty && (
-            <div style={{ display: 'inline-block', marginBottom: 12, padding: '4px 10px',
-              border: `1px solid ${cm.clay}`, color: cm.clay, background: cm.claySoft,
-              fontFamily: cm.body, fontSize: 9, letterSpacing: '0.14em', textTransform: 'uppercase' }}>
-              Sample · not your numbers yet</div>
-          )}
-          <window.CoverExamplesNote compact above onFill={goQuiz} />
-          <div style={{ ...mKick, marginBottom: 4, display: 'inline-flex', alignItems: 'center', gap: 5,
-            justifyContent: 'center' }}>
-            {window.cvChanceLabel ? window.cvChanceLabel(params) : 'Chance of never running out'}
-            {window.InfoTip && window.CV_CHANCE_TOOLTIP && <window.InfoTip text={window.cvChanceTooltip ? window.cvChanceTooltip(params) : window.CV_CHANCE_TOOLTIP} label="how the score counts" theme={cm} />}
-          </div>
-          {pair && <div style={{ fontSize: 14, lineHeight: 1.35, color: cm.ink70, marginBottom: 8 }}>Together, {window.TwoScores.span(params)}</div>}
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
-            <span data-score="" style={{ pointerEvents: 'none', fontFamily: cm.display, fontSize: pair ? 'min(132px, 36vw)' : 'min(150px, 42vw)', lineHeight: 0.84, color: cm.ink,
-              letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', transition: 'color 300ms' }}>{results.successRate}</span>
-            <span style={{ fontFamily: cm.display, fontSize: 30, color: cm.ink50, marginTop: 14 }}>%</span>
-          </div>
-          <div style={{ width: 130, height: 4, background: vc, margin: pair ? '4px auto 8px' : '6px auto 12px', transition: 'background 300ms' }} />
-          <div style={{ fontFamily: cm.display, fontSize: pair ? 32 : 38, color: vc, lineHeight: 1, marginBottom: 10,
-            transition: 'color 300ms' }}>{results.verdictWord}.</div>
-          {window.CoverMeaning && <window.CoverMeaning results={results} compact />}
-          {pair && <window.SecondBlock two={two} params={params} compact goQuiz={goQuiz} did={did} />}
-          {window.cvDangerLine && window.cvDangerLine(results) && (
-            <p style={{ fontSize: 14, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 320 }}>
-              {pair && <strong style={{ color: cm.ink, fontWeight: 600 }}>Together: </strong>}{window.cvDangerLine(results)}</p>
-          )}
-          {window.cvGuardrailLine && window.cvGuardrailLine(results) && (
-            <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
-              {window.cvGuardrailLine(results)}</p>
-          )}
-          {!(pair && window.cvNoteInside) && did}
-          <window.CoverExamplesNote compact onFill={goQuiz} />
-          <window.CoverHealthOpenNote params={params} compact onFill={goQuiz} />
-          {window.CoverHelpNote && <window.CoverHelpNote results={results} compact onFill={goQuiz} />}
-          {!(trying && trying.ids.length) && <window.CoverChangedNote params={params} setParams={setParams} compact />}
-          {window.CoverScoreAlert && <window.CoverScoreAlert results={results} compact />}
-          {window.CoverRetireNote && <window.CoverRetireNote warnings={retireWarnings} compact />}
-          {window.CoverConflictNote && <window.CoverConflictNote params={params} compact onFill={goQuiz} />}
-          {window.CoverScoreDetails && <window.CoverScoreDetails results={results} compact />}
-          <p style={{ fontSize: 14, lineHeight: 1.55, color: cm.ink70, margin: '0 auto', maxWidth: 300,
-            textWrap: 'pretty' }}>{dirty ? window.cvBlurb(plan, results, two) : 'These are example numbers, not yours yet. Enter your data and this fills in with your real plan.'}</p>
-          {!dirty && (
-            <button onClick={goQuiz} style={{ marginTop: 16, padding: '13px 22px', background: cm.ink,
-              color: cm.paper, border: 'none', cursor: 'pointer', fontFamily: cm.body, fontSize: 11.5,
-              letterSpacing: '0.12em', textTransform: 'uppercase', fontWeight: 600 }}>
-              Enter your data →</button>
-          )}
-        </div>
-
-        {/* V20.12: right under the score, where a couple's are. They sat at the foot of the page before. */}
-        {!listed && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}>
-          {/* V19.13 (Release 2a): dynamic count + honest empty state, matching desktop. */}
-          <div style={{ ...mKick, marginBottom: 12 }}>
-            {moveCards.length > 0
-              ? (window.cvMovesTeaserTitle ? window.cvMovesTeaserTitle(moveCards.length) : 'Moves that buy better odds')
-              : window.cvNoMoves(results.successRate).kicker}
-          </div>
-          {moveCards.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {trying && <div style={{ margin: '-10px 0 -8px' }}><window.TryHint t={trying} /></div>}
-              {moveCards.map(l => trying ? (
-                <window.TryCard key={l.id} t={trying} m={l}>
-                  <span style={{ display: 'block', marginTop: 6 }}><span style={{ fontFamily: cm.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{l.rate}%</span>{' '}<span style={{ fontSize: 15, fontWeight: 600, marginLeft: 4, color: window.cvSecondInk.green }}>+{l.delta}<span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}> points</span></span></span>
-                </window.TryCard>
-              ) : (
-                <div key={l.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  gap: 14, border: `1px solid ${cm.ink}`, background: cm.paperWarm, padding: '13px 15px' }}>
-                  <div>
-                    <div style={{ fontFamily: cm.display, fontSize: 17, lineHeight: 1.15 }}>{l.title}</div>
-                    <div style={{ fontSize: 11.5, color: cm.ink70, marginTop: 2 }}>{l.detail}</div>
-                  </div>
-                  <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
-                    <div style={{ fontFamily: cm.display, fontSize: 26, color: cm.sage, lineHeight: 1 }}>+{l.delta}</div>
-                    <div style={{ ...mKick, fontSize: 10 }}>{l.delta === 1 ? 'point' : 'points'}</div>
-                  </div>
-                </div>
-              ))}
-              {window.AllTogether && <window.AllTogether params={params} cards={moveCards} base={results.successRate} compact />}
-            </div>
-          ) : (
-            <p style={{ fontSize: 13, lineHeight: 1.55, color: cm.ink70, textWrap: 'pretty' }}>
-              {window.cvNoMoves(results.successRate).message}
-            </p>
-          )}
-        </section>}
-        {listed && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}><window.TwoMoves two={two} compact trying={trying} all /></section>}
-        {/* V20.7: details worth adding, by points, and what Compass filled in */}
-        {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} two={pair ? two : null} onHold={trying && trying.ids.length ? trying.block : null} />}
-
-        <MGlance params={params} results={results} />
-
-        <section style={{ marginBottom: 26 }}>
-          <div style={{ ...mKick, marginBottom: 10 }}>Who pays your bills</div>
-          <p style={{ fontFamily: cm.display, fontSize: 19, lineHeight: 1.4, margin: '0 0 14px', color: cm.ink }}>
-            {story.headline}
-            <span style={{ display: 'block', fontFamily: cm.body, fontSize: 12.5, color: cm.ink70, marginTop: 6, lineHeight: 1.45 }}>{story.dollars}</span>
-            {(window.cvPaycheckNote && window.cvPaycheckNote(params, results.paycheck.atAge))
-              ? <span style={{ display: 'block', fontFamily: cm.body, fontSize: 12.5, color: cm.ink70,
-                  marginTop: 6, lineHeight: 1.45 }}>{window.cvPaycheckNote(params, results.paycheck.atAge)}</span>
-              : null}
-          </p>
-          <MPaycheck paycheck={window.cvInToday ? window.cvInToday(results.paycheck) : results.paycheck} uses={story.uses} />
-          <p style={{ fontSize: 12.5, lineHeight: 1.55, color: cm.ink70, margin: '10px 0 0', textWrap: 'pretty' }}>{story.story}</p>
-        </section>
-
-        <MOutcomes results={results} />
-        <window.CoverHealthCosts params={params} compact onFill={goQuiz} />
-        <window.CoverWhatIf results={results} compact />
-
-        {/* V19.4: mobile stays a two-screen companion — disclose what lives on desktop. */}
-        <section style={{ marginTop: 26, paddingTop: 20, borderTop: `1px solid ${cm.rule}` }}>
-          <p style={{ fontSize: 12, lineHeight: 1.55, color: cm.ink70, textWrap: 'pretty' }}>
-            This phone view covers your results and your inputs. Two more screens live on a
-            bigger screen: <strong style={{ color: cm.ink }}>Try Changes</strong>, where you can
-            {trying ? ' move each dial by any amount' : ' test your own moves before committing to them'}, and <strong style={{ color: cm.ink }}>
-            Charts</strong>, with the balance projection and year-by-year numbers.
-          </p>
-        </section>
-        {trying && <window.TryPage t={trying} two={pair ? two : null} first={window.cvFirstOf(results)} offered={!listed ? moveCards : two.moves && !window.TwoScores.movesTitle(two).none ? two.moves : []} />}
-        {trying && <window.TryHold t={trying} />}
-      </div>
-    );
-  }
-
   // ── V19.15: the chapter wizard (Input Data) ───────────────────────────────
   // Same sessionStorage keys as desktop cover-inputs.jsx, so crossing the 769px
   // breakpoint keeps the reader on the same chapter.
@@ -799,12 +561,12 @@
     const [localParams, setLocalParams] = React.useState(ME.DEFAULTS); const params = props.params || localParams; const setParams = props.setParams || setLocalParams;
     // V19.15: results are computed only for the Results screen — the wizard never shows
     // a score (that's the point of the redesign), so entry keystrokes skip the simulation.
-    const baseResults = React.useMemo(() => (tab === 'cover' ? ME.compute(params) : null), [tab, params]);
+    const baseResults = React.useMemo(() => (tab !== 'quiz' ? ME.compute(params) : null), [tab === 'quiz', params]);
     const results = window.useResultsExtras(params, baseResults);   // V20.0 (S6): background checks fill in
     const update = (k, v) => setParams(p => ({ ...p, [k]: v }));
-    const vc = results ? (results.verdict === 'green' ? cm.sage : results.verdict === 'yellow' ? cm.amber
-      : results.verdict === 'orange' ? cm.rust : cm.clay) : cm.ink;
-    const trying = window.usePhoneTry ? window.usePhoneTry({ params, setParams, kept: props.tried, setKept: props.onTry }) : null;   // V20.12: a suggestion being tried (phone-try.jsx)
+const two = window.useTwoScores ? window.useTwoScores(params, results ? window.cvFirstOf(results) : null, { list: false }) : null, body = React.useRef(null);
+    // V20.14: Results and Try changes are a laptop's own (results-page.jsx), one tab each.
+    const done = () => { setTab('cover'); setTimeout(() => { const el = document.querySelector('[data-did]') || document.querySelector('[data-score]'); if (el) { el.scrollIntoView({ block: 'center' }); window.cvFocus(el); } }, 120); };
     const partner = params.hasPartner;
     const dirty = JSON.stringify(params) !== JSON.stringify(ME.DEFAULTS);
 
@@ -821,20 +583,19 @@
               : <span style={{ fontFamily: cm.body, fontSize: 9, letterSpacing: '0.14em',
                   textTransform: 'uppercase', color: cm.ink70 }}>No. 6 · January 2027</span>}
           </div>
-          <window.CoverTabs tabs={window.CV_TABS.slice(0, 2)} active={tab} onSelect={setTab} stretch />
+          <window.CoverTabs tabs={window.CV_TABS} active={tab} onSelect={setTab} stretch />
         </header>
-        {trying && <window.TryStrip t={trying} tab={tab} onBack={() => setTab('cover')} />}
+        {tab !== 'rework' && window.TryStrip && <window.TryStrip screen={tab} onOpen={() => setTab('rework')} />}
 
-        {tab === 'cover'
-          ? <main style={{ flex: 1, position: 'relative', overflowY: 'auto', overflowX: 'hidden' }}>
-              <CoverView results={results} vc={vc} partner={partner} dirty={dirty}
-                goQuiz={() => setTab('quiz')} params={params} setParams={setParams}
-                retireWarnings={props.retireWarnings} trying={trying} />
+        {tab !== 'quiz'
+          ? !window.ResultsBody ? window.cvOldFiles() : <main key={tab} ref={body} style={{ flex: 1, position: 'relative', overflowY: 'auto', overflowX: 'hidden', padding: tab === 'rework' ? '16px 20px 40px' : '16px 20px 40px' }}>
+              {tab === 'rework' ? <window.TryChanges params={params} results={results} two={two} onDone={done} />
+                : <><div style={{ marginBottom: 18 }}><window.CoverSaveCompact params={params} setParams={setParams} compact /></div>
+                  <window.ResultsBody params={params} setParams={setParams} results={results} two={two} compact goQuiz={() => setTab('quiz')} retireWarnings={props.retireWarnings} onTry={() => setTab('rework')} /></>}
             </main>
           : <MNumbers params={params} update={update} setParams={setParams} partner={partner}
               hideReturning={suppressReturning} adjustNote={props.adjustNote} resultsReady={props.resultsReady}
               onFinish={() => setTab('cover')} />}
-        {trying && <window.TryFlash t={trying} />}
       </div>
     );
   }

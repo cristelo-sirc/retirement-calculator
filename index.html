@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Compass &middot; The Retirement Issue &middot; V20.13</title>
+  <title>Compass &middot; The Retirement Issue &middot; V20.14</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -46,31 +46,31 @@
   </script>
 
   <!-- Real engine adapter: defines window.MockEngine and loads engine.js (math) after DOMContentLoaded -->
-  <script src="cover-app/real-engine.js?v=20.13"></script>
+  <script src="cover-app/real-engine.js?v=20.14"></script>
 </head>
 <body>
   <div id="root"></div>
 
   <!-- The mockup design components (the exact handoff UI) -->
-  <script src="cover-app/numeric-entry.js?v=20.13"></script>
+  <script src="cover-app/numeric-entry.js?v=20.14"></script>
   <!-- V19.19: pure staleness/field-write-back helpers (window.PlanRefresh). Plain JS, not
        Babel, so the node test suite can require() the same file the browser runs. -->
-  <script src="cover-app/plan-refresh.js?v=20.13"></script>
+  <script src="cover-app/plan-refresh.js?v=20.14"></script>
   <!-- V20.7: the short first path: its questions, the details offered after the score, and scoring in the background -->
-  <script src="cover-app/short-start.js?v=20.13"></script>
+  <script src="cover-app/short-start.js?v=20.14"></script>
   <!-- V20.10: a couple's second score, and what each change does to both -->
-  <script src="cover-app/two-scores.js?v=20.13"></script>
+  <script src="cover-app/two-scores.js?v=20.14"></script>
   <!-- V20.12: trying a suggested change on a phone -->
-  <script src="cover-app/phone-try.js?v=20.13"></script>
-  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.13"></script>
-  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.13"></script>
-  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.13"></script>
-  <script type="text/babel" src="cover-app/short-start.jsx?v=20.13"></script>
-  <script type="text/babel" src="cover-app/two-scores.jsx?v=20.13"></script>
-  <script type="text/babel" src="cover-app/phone-try.jsx?v=20.13"></script>
-  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.13"></script>
-  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.13"></script>
-  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.13"></script>
+  <script src="cover-app/plan-changes.js?v=20.14"></script>
+  <script type="text/babel" src="cover-app/retire-ui.jsx?v=20.14"></script>
+  <script type="text/babel" src="cover-app/retire-charts.jsx?v=20.14"></script>
+  <script type="text/babel" src="cover-app/compass-cover.jsx?v=20.14"></script>
+  <script type="text/babel" src="cover-app/short-start.jsx?v=20.14"></script>
+  <script type="text/babel" src="cover-app/two-scores.jsx?v=20.14"></script>
+  <script type="text/babel" src="cover-app/results-page.jsx?v=20.14"></script>
+  <script type="text/babel" src="cover-app/cover-inputs.jsx?v=20.14"></script>
+  <script type="text/babel" src="cover-app/cover-mobile.jsx?v=20.14"></script>
+  <script type="text/babel" src="cover-app/cover-update.jsx?v=20.14"></script>
 
   <!-- App shell: one shared params state across all screens; nav switches screens -->
   <script type="text/babel">
@@ -165,8 +165,7 @@
       const lastMarks = React.useRef(markText());               // V20.7: the list as this tab last saved or read it (see sync)
       const storeTouched = (list) => { touchedRef.current = list; setTouched(list); storeOrDrop(TOUCHED_KEY, list); lastMarks.current = markText(); };
       const startingNew = React.useRef(false);
-      // V20.9: the dials being tried on Try Changes (cvTriedKeep), so that looking at another page doesn't lose them. Never stored.
-      // V20.12: a phone's suggestions being tried are the same record (phone-try.jsx).
+      // V20.14: the changes being tried (PlanChanges.keep: { change: amount }), so that looking at another page doesn't lose them. Never stored.
       const [tried, setTried] = useState(null);
       const [saveOk, setSaveOk] = useState(true);
       const [params, setParamsRaw] = useState(() => {
@@ -284,11 +283,6 @@
       // from the Questionnaire clears it, so a later return is treated normally.
       const [freshStart, setFreshStart] = useState(false);
       useEffect(() => { window._coverNav = (id) => { setScreen(id); setAdjustNote(null); if (id !== 'quiz') setFreshStart(false); }; }, []);
-      // V19.1: Cover is read-only; tapping one of its move cards opens Rework with that
-      // move already staged as a draft. stageLever is a one-shot id, cleared
-      // by CoverAdjust once it has applied the matching lever.
-      const [stageLever, setStageLever] = useState(null);
-      const openReworkWithLever = (leverId) => { setStageLever(leverId); setScreen('rework'); };
       const mobileRef = React.useRef(isMobile);
       useEffect(() => {
         const onResize = () => {
@@ -427,7 +421,7 @@
 
       // V20.2: Results on screen with the person's own numbers = finished once.
       const own = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
-      useEffect(() => { if (window.cvTriedPrune) setTried(k => window.cvTriedPrune(k, params)); }, [params]);   // V20.9
+      useEffect(() => { if (window.PlanChanges) setTried(k => window.PlanChanges.prune(k, params)); }, [params]);   // V20.9
       useEffect(() => { if (started && screen === 'cover' && own && !resultsReady) storeReady(true); }, [started, screen, own, resultsReady]);
 
       // V20.3: shared with every screen (retire-ui.jsx CvPlan). isSample: nothing has been changed yet, and the
@@ -453,7 +447,9 @@
         dismissChanged: () => storeChanged([]),
         swapChanged: (from, to) => storeChanged(changed.map(id => (id === from ? to : id)))
       };
-      return <window.CvPlan.Provider value={plan}>{screenNow()}</window.CvPlan.Provider>;
+      // V20.14: around every screen of a started plan, so what's being tried, and the note when a change of the plan ended it, outlive a look at another page.
+      const Host = window.TryHost;
+      return <window.CvPlan.Provider value={plan}>{started && Host ? <Host params={params} setParams={setParams} tried={tried} onTry={setTried}>{screenNow()}</Host> : screenNow()}</window.CvPlan.Provider>;
 
       function screenNow() {
       if (!started) return <CoverWelcome params={params} savedAt={savedAt} hasSession={hasSession}
@@ -471,11 +467,9 @@
       // V19.20 (F1): only while the moved age is still what's stored.
       const retireWarnings = window.PlanRefresh.retireMoveWarnings(retireMove, params);
       const shared = { params, setParams, retireWarnings, resultsReady };
-      if (isMobile)             return <CoverMobile {...shared} tried={tried} onTry={setTried} adjustNote={adjustNote} initialTab={screen === 'quiz' ? 'quiz' : 'cover'} freshStart={freshStart} onTabChange={(id) => setScreen(id)} />;
+      if (isMobile)             return <CoverMobile {...shared} adjustNote={adjustNote} initialTab={screen === 'quiz' || screen === 'rework' ? screen : 'cover'} freshStart={freshStart} onTabChange={(id) => setScreen(id)} />;
       if (screen === 'quiz')    return <window.CoverNumbers {...shared} adjustNote={adjustNote} freshStart={freshStart} />;   // V20.7: the short path or the chapters
-      if (screen === 'rework')  return <CoverAdjust {...shared} tried={tried} onTry={setTried} stageLever={stageLever} onLeverStaged={() => setStageLever(null)} />;
-      if (screen === 'chart')   return <CoverCharts {...shared} />;
-      return <CoverDesktop {...shared} onOpenRework={openReworkWithLever} />;
+      return <CoverDesktop {...shared} screen={screen} />;
       }
     }
 

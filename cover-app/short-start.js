@@ -363,7 +363,7 @@
     // The oldest scores go first; anything on screen was asked for more recently (see want).
     function land(k, r) { if (k.slice(0, 5) === 'left:' && !Array.isArray(r)) r = null;      // an older worker file answers with one score
       done.delete(k); done.set(k, r || { failed: true }); while (done.size > KEEP) done.delete(done.keys().next().value); pump(); tell(); }
-    function give(r) { return r && { score: r.successRate, exact: r.successExact, verdict: r.verdict, word: r.verdictWord }; }
+    function give(r) { return r && { score: r.successRate, exact: r.successExact, verdict: r.verdict, word: r.verdictWord, lasts: r.lasts }; }
     function boot() {
       mode = 'start';
       try {
