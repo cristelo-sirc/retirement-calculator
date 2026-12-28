@@ -1,6 +1,6 @@
 # Change log
 
-## 20.11.0 &mdash; not released
+## 20.11.0 &mdash; 2026-12-27
 
 Two changes to a couple&rsquo;s second score, the one for whoever would be left alone. No plan&rsquo;s first score changes. The second one changes only when someone answers the new question. A page for one person, and for a couple with no pension, asks nothing new.
 
