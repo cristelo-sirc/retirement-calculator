@@ -1,6 +1,6 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Phone frame</title><style>body{margin:0;background:#888}iframe{border:0;background:#fff;display:block}</style>
 <script>
 // Shows one mockup at a phone's width: phone.html?p=gap&who=couple&w=390&h=844
-const q=new URLSearchParams(location.search),p=q.get('p')==='rework'?'rework':'gap',w=+q.get('w')||390,h=+q.get('h')||844,who=q.get('who')||'';
+const q=new URLSearchParams(location.search),p=['rework','layout'].includes(q.get('p'))?q.get('p'):'gap',w=+q.get('w')||390,h=+q.get('h')||844,who=q.get('who')||'';
 addEventListener('DOMContentLoaded',()=>{const f=document.createElement('iframe');f.title='phone';f.src=p+'/index.html'+(who?'?who='+encodeURIComponent(who):'');f.style.width=w+'px';f.style.height=h+'px';document.body.append(f);const t=setInterval(()=>{const d=f.contentDocument;if(d&&d.head&&!d.getElementById('nobar')){const e=d.createElement('style');e.id='nobar';e.textContent='::-webkit-scrollbar{display:none}';d.head.append(e)}},200)});
 </script><body>
