@@ -117,17 +117,43 @@ test('V20.14: the rows of Try changes come in one order, once every score is in'
 
 // ---- Words -----------------------------------------------------------------------------------------------------
 test('V20.14: the headline agrees with the exact score, never the rounded one', () => {
-  const V = (s) => A.verdictForRate(s), at = (x, more) => X.headline({ score: Math.floor(x), exact: x, verdict: V(x).verdict }, null, { n: 5000, funded: Math.round(x * 50), success: Math.round(x * 50), startedAtZero: 0 }, ONE, { own: true, alone: false, ...more });
+  const V = (s) => A.verdictForRate(s), at = (x, more) => X.headline({ score: Math.floor(x), exact: x, verdict: V(x).verdict }, null, { n: 5000, funded: Math.round(x * 50), success: Math.round(x * 50), startedAtZero: 0 }, ONE, more);
   assert.match(at(90), /^Your money lasts, even/); assert.doesNotMatch(at(89.98), /even in rough/); assert.match(at(65), /not safely/); assert.match(at(50), /at least half/); assert.match(at(49.9), /runs out in most/); assert.match(at(2), /almost every simulation\. Your Social Security doesn/); assert.match(at(0), /every simulation/);
-  assert.doesNotMatch(at(95, { own: false }), /Nothing has to change/, 'not said about the sample, or while examples are left');
-  assert.match(X.goal('Tight'), /The goal is 90%/); assert.match(X.headline({ score: 92, exact: 92, verdict: 'green' }, kaseOf(60), { n: 1, funded: 1, success: 1 }, PENSION, { own: true }), /The weaker case is you on your own\.$/);
+  assert.match(X.goal('Tight'), /The goal is 90%/); assert.match(X.headline({ score: 92, exact: 92, verdict: 'green' }, kaseOf(60), { n: 1, funded: 1, success: 1 }, PENSION), /The weaker case is you on your own\.$/);
 });
 const kaseOf = (s) => ({ who: 'spouse', age: 80, otherAge: 78, endAge: 92, score: s, exact: s, verdict: A.verdictForRate(s).verdict });
 test('V20.14: what spending alone would take is the confirmed amount, on the safe side', () => {
   const far = (S, spending, x, more) => X.far({ ...ONE, spending }, { sustainableChecked: true, sustainableSpending: S, ...more }, { exact: x });
   assert.equal(far(null, 40000, 50, { sustainableChecked: false }), null); assert.match(far(0, 40000, 50), /can\u2019t get you to 90% by itself/);
-  assert.match(far(35000, 40000, 50), /about \$420 a month less/, 'rounded so that it is enough'); assert.match(far(47000, 40000, 95), /about \$580 a month more and still be at 90%/, 'and here so that it isn\u2019t too much');
-  assert.match(far(20000, 40000, 50), /That\u2019s a lot to cut/); assert.match(far(40050, 40000, 92), /no room/);
+  assert.match(far(35000, 40000, 50), /about \$420 a month less/, 'rounded so that it is enough');
+  assert.match(far(20000, 40000, 50), /That\u2019s a lot to cut/); assert.equal(far(47000, 40000, 95), null, 'past 90% that is room\u2019s to say');
+});
+
+// ---- Found by the independent review before release --------------------------------------------------------------
+test('V20.14 review: room to spend is room for the one left too', async () => {
+  const p = norm({ ...home, currentAge: 62, retireAge: 64, spouseAge: 60, spouseRetireAge: 62, userPreTax: 700000, spousePreTax: 0, userRoth: 0, spouseRoth: 0, taxable: 100000, salary: 90000, spouseSalary: 0, spending: 60000, ssBenefit: 26000, spouseSS: 0, pension: 60000, pensionStartAge: 64, pensionLeft: 0 });
+  const both = await score(p), alone = T.harder(await left(p)); assert.ok(both.exact >= 90, String(both.exact)); const S = 78000, P = pool(), res = { sustainableChecked: true, sustainableSpending: S };
+  assert.ok(T.harder(await left(X.planOf(p, { spend: S / 12 }))).exact < 90, 'the amount for two is too much for one');
+  const r = await settle(P, () => X.room(p, res, P.peek, P.ask, true, null)); assert.ok(r.more < 1500); if (r.more) { const q = X.planOf(p, { spend: p.spending / 12 + r.more }); assert.ok((await score(q)).exact >= 90 && T.harder(await left(q)).exact >= 90); } else assert.match(X.roomLine(r), /no room/); assert.ok(alone);
+  assert.equal(X.room(ONE, { sustainableChecked: false }, P.peek, P.ask, false, null), null); assert.deepEqual(X.room({ ...ONE, spending: 40000 }, { sustainableChecked: true, sustainableSpending: 47000 }, P.peek, P.ask, false, null), { more: 580, capped: false }); assert.equal(X.roomLine({ more: 580 }), 'You could spend about $580 a month more and still be at 90%.');
+});
+test('V20.14 review: an amount to leave behind never reads as the money running out', async () => {
+  const say = (funded, ok, goal = 600000) => X.headline({ score: Math.floor(ok / 5), exact: ok / 5, verdict: A.verdictForRate(ok / 5).verdict }, null, { n: 500, funded, success: ok, startedAtZero: 0 }, ONE, { goal });
+  assert.match(say(365, 240), /^Your money runs out in some simulations, and in others you leave less/); assert.match(say(490, 10), /^Your money usually lasts, but you often leave less/); assert.match(say(498, 430), /^Your money lasts, but in some/); assert.match(say(200, 190), /^Your money runs out in most simulations\./); assert.doesNotMatch(say(490, 10), /Social Security doesn/);
+  const p = norm({ ...ONE, legacyGoal: 3500000, spending: 30000 }), P = pool(), H = await settle(P, () => X.help(p, P.peek, P.ask, false, null)); assert.ok(H.was.exact < X.LOW, String(H.was.exact)); assert.equal(H.low, false, 'told in points, because no age could move'); assert.ok(H.top.length, 'and something does help');
+});
+test('V20.14 review: both sides of the plan\u2019s own number can be tried, and every real choice has a row', () => {
+  const stop = X.get('stop'); assert.equal(X.turn(stop, ONE, 67, -1), 65, 'over 66, the plan\u2019s own'); assert.equal(X.turn(stop, ONE, 65, 1), 67); assert.equal(X.turn(stop, ONE, 80, 1), null); assert.equal(X.turn(stop, ONE, 59, -1), null);
+  const spend = X.get('spend'), p = norm({ ...ONE, spending: 42000 }); assert.equal(X.turn(spend, p, 3400, 1), 3600); assert.equal(X.turn(spend, p, 3150, 1), 3200, 'onto round amounts');
+  const at70 = norm({ ...ONE, ssClaimAge: 70 }); assert.equal(X.idea(X.get('ss'), at70, false), null, 'nothing to recommend'); assert.equal(X.offer(X.get('ss'), at70, false), 67, 'and still something to try');
+  for (const q of PLANS) for (const easy of [false, true]) for (const l of X.LIST.filter(l => l.has(q))) { const v = X.offer(l, q, easy); assert.ok(v !== null && !X.same(v, l.get(q)), l.id); assert.doesNotMatch(l.add(q, v), /undefined|NaN/); }
+  assert.match(X.get('rent').add(RENT, X.offer(X.get('rent'), RENT, true)), /more in rent$/);
+  // Someone who already plans to spend less is asked about more of it, never offered less under the same words.
+  const less = norm({ ...ONE, enableSpendingReduction: true, spendingReductionPercent: 35, spendingReductionAge: 75, enableGuardrails: true, guardrailMinSpending: 60 }); assert.equal(X.get('slow').add(less, X.offer(X.get('slow'), less, false)), 'Spend 45% less from 75, not 35%'); assert.equal(X.get('cuts').add(less, X.offer(X.get('cuts'), less, false)), 'Cut back by up to 50% after bad years, not 40%');
+});
+test('V20.14 review: Save keeps what\u2019s being tried on both layouts, and a tap keeps the reader\u2019s place', () => {
+  const body = read('cover-app', 'results-page.jsx'); for (const f of ['compass-cover.jsx', 'cover-mobile.jsx']) assert.match(read('cover-app', f), /CoverSaveCompact params=\{params\} setParams=\{setParams\}[^>]* draft=\{draft\}/, f);
+  assert.match(body, /then\.current = l\.id; t\.set/); assert.match(body, /then\.current = 'list'; t\.off/); assert.match(body, /funded > results\.outcomeCounts\.success && <p data-goal-note/);
 });
 
 // ---- The screens -----------------------------------------------------------------------------------------------

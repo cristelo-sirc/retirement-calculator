@@ -563,6 +563,7 @@
     const results = window.useResultsExtras(params, baseResults);   // V20.0 (S6): background checks fill in
     const update = (k, v) => setParams(p => ({ ...p, [k]: v }));
 const two = window.useTwoScores ? window.useTwoScores(params, results ? window.cvFirstOf(results) : null, { list: false }) : null, body = React.useRef(null);
+    const t = React.useContext(window.CvTry || window.CvPlan), draft = t && t.d && t.ids.length ? window.PlanChanges.planOf(params, t.d, t.shell) : null;
     // V20.14: Results and Try changes are a laptop's own (results-page.jsx), one tab each.
     const done = () => { setTab('cover'); setTimeout(() => { const el = document.querySelector('[data-did]') || document.querySelector('[data-score]'); if (el) { el.scrollIntoView({ block: 'center' }); window.cvFocus(el); } }, 120); };
     const partner = params.hasPartner;
@@ -588,7 +589,7 @@ const two = window.useTwoScores ? window.useTwoScores(params, results ? window.c
         {tab !== 'quiz'
           ? !window.ResultsBody ? window.cvOldFiles() : <main key={tab} ref={body} style={{ flex: 1, position: 'relative', overflowY: 'auto', overflowX: 'hidden', padding: tab === 'rework' ? '16px 20px 40px' : '16px 20px 40px' }}>
               {tab === 'rework' ? <window.TryChanges params={params} results={results} two={two} onDone={done} />
-                : <><div style={{ marginBottom: 18 }}><window.CoverSaveCompact params={params} setParams={setParams} compact /></div>
+                : <><div style={{ marginBottom: 18 }}><window.CoverSaveCompact params={params} setParams={setParams} compact draft={draft} /></div>
                   <window.ResultsBody params={params} setParams={setParams} results={results} two={two} compact goQuiz={() => setTab('quiz')} retireWarnings={props.retireWarnings} onTry={() => setTab('rework')} /></>}
             </main>
           : <MNumbers params={params} update={update} setParams={setParams} partner={partner}

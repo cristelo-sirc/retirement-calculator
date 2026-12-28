@@ -51,7 +51,7 @@ test('V20.13: starting with no savings has words of its own', () => {
   const r = ME.compute(norm({ ...PLANS[7], numPaths: 200 })); assert.match(UI.cvDangerLine(r), /^You start retirement with no savings, so your income has to cover everything\. It falls short in every simulation/); assert.doesNotMatch(UI.cvDangerLine(r) + X.scoreLine(r), /savings are gone|money/); assert.match(X.scoreLine(r), /had enough income until/);
 });
 test('V20.13: a strong plan is not lectured, and a perfect one has nothing to add', () => {
-  const r = ME.compute(norm({ hasPartner: false, spending: 40000, userPreTax: 900000, numPaths: 300 })); assert.equal(r.successRate, 100); assert.equal(UI.cvDangerLine(r), null); assert.match(X.headline(own(r), null, r.outcomeCounts, r.params, { alone: false, own: true }), /^Your money lasts, even in rough markets\. Nothing has to change\.$/);
+  const r = ME.compute(norm({ hasPartner: false, spending: 40000, userPreTax: 900000, numPaths: 300 })); assert.equal(r.successRate, 100); assert.equal(UI.cvDangerLine(r), null); assert.match(X.headline(own(r), null, r.outcomeCounts, r.params), /^Your money lasts, even in rough markets\.$/);
 });
 test('V20.13: the bills are in today\u2019s dollars, every part by the same factor', () => {
   for (const o of PLANS) { const pc = ME.compute(norm({ ...o, numPaths: 100 })).paycheck, t = UI.cvInToday(pc), f = pc.neededToday / pc.needed;

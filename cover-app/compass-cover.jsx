@@ -1423,7 +1423,8 @@ function CoverDesktop(props) {
   const results = useResultsExtras(params, baseResults);   // V20.0 (S6)
   const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(baseResults), { list: false }) : null;
   const ok = !!(window.ResultsBody && window.TryChanges), wide = window.cvUseWide ? window.cvUseWide() : false, trying = props.screen === 'rework', left = React.useRef(null), right = React.useRef(null);
-  const save = <CoverSaveCompact params={params} setParams={setParams} />;
+  const t = React.useContext(window.CvTry || window.CvPlan), draft = t && t.d && t.ids.length ? window.PlanChanges.planOf(params, t.d, t.shell) : null;      // Save keeps what's being tried, and says so
+  const save = <CoverSaveCompact params={params} setParams={setParams} draft={draft} />;
   // Opening Try changes beside Results moves the reader there; below 1000 pixels it's a page of its own.
   const openTry = () => { if (!wide) { window._coverNav('rework'); return; } const h = right.current && right.current.querySelector('[data-try-title]'); if (right.current) right.current.scrollTop = 0; if (h) window.cvFocus(h); };
   const done = () => { if (!wide) window._coverNav('cover'); setTimeout(() => { const el = document.querySelector('[data-did]') || document.querySelector('[data-score]'); if (el) { el.scrollIntoView({ block: 'center' }); window.cvFocus(el); } }, 80); };
