@@ -449,9 +449,9 @@ Deriving values instead of using actual simulation data causes mismatches.
   reads them, one per death, so `engine.js` needed no change and the first score can't move. It takes one share for a person's pension and other income together: splitting them needs an engine change.
 - **`MockEngine.goesOn(m, who)`** is the one answer to "is there anything to ask, what is it, and is the share theirs". The question, the sentences and the guess note all read it. null when that death isn't tested or the income never pays in that check.
 - **The share is of what's PAID with that choice**, the amount the pension box asks for. Military 55% and federal 50% / 55% are of the amount before the cost, so `LEFT_HELP` says 59%, 56% and 61%. TRS and company shares are of what's paid. Keep the two in step.
-- **`leftAfter(prev, next)`** at the setParams boundary drops an answer when the KIND of income changes. Edits only: never a file, a new plan or Undo.
-- **`compassPensionLeft`** keeps the answers beside the plan, because an open V20.10 tab drops the two settings when it saves. `readStoredPlan` puts them back only for the same people and the same income.
-- **`PensionLeft`** (short-start.jsx) is the one question for the short path and both chapter layouts. Next never waits for it.
+- **`leftAfter(prev, next)`** at the setParams boundary drops an answer when the KIND of income changes, rent that starts or stops reaching the death included. The preview of a detail goes through it too (`stored` in short-start.js), so the points shown are the points saved. Edits only: never a file, a new plan or Undo.
+- **`compassPensionLeft`** keeps the answers beside the plan, because an open V20.10 tab drops the two settings when it saves. `readStoredPlan` puts each back only for the same people and that person's same income.
+- **`PensionLeft`** (short-start.jsx) is the one question for the short path and both chapter layouts. Next never waits for it. "Another share" stores null until a number is typed (NumericStepper takes the value '').
 - **`TwoScores.details`** ranks by size of change to the LOWER score (up or down), then by both. Nothing is filtered out: a detail is a fact about someone's life, not advice, so `rank` doesn't apply. `sides` compares a person only with their own case;
   was or is null = that death isn't tested in that version of the plan.
 - **The guess note speaks for either person** (`halved` of any case), and `since` names whoever's score moved, not whoever is in the box.
