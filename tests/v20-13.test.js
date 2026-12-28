@@ -8,6 +8,7 @@ const { loadBuilders } = require('./ui-builders-helper.js');
 const PR = require('../cover-app/plan-refresh.js');
 const { ShortStart: S } = require('../cover-app/short-start.js');
 const A = loadAdapter(), ME = A.engine, D = A.DEFAULTS, UI = loadBuilders(ME).window;
+const X = require('../cover-app/plan-changes.js'); X.engine = ME; X.scores = require('../cover-app/two-scores.js'); X.scores.engine = ME; const own = (r) => ({ score: r.successRate, exact: r.successExact, verdict: r.verdict });
 S.engine = ME; S.refresh = PR;
 const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
 const norm = (p) => A.normalizeParams({ ...D, ...p }).params, plain = (x) => JSON.parse(JSON.stringify(x));
@@ -19,9 +20,9 @@ const PLANS = [{}, { hasPartner: false, spending: 60000, userPreTax: 300000, tax
 test('V20.13: every share in the sentences is the score, or the share of the same runs by age', () => {
   let falls = 0;
   for (const o of PLANS) {
-    const r = ME.compute(norm({ ...o, numPaths: 400 })), L = r.lasts, c = r.outcomeCounts, said = UI.cvDangerLine(r) || '', m = UI.cvMeaning(r);
+    const r = ME.compute(norm({ ...o, numPaths: 400 })), L = r.lasts, c = r.outcomeCounts, said = UI.cvDangerLine(r) || '', m = X.scoreLine(r);
     assert.equal(L.endCount, c.funded, 'the last birthday is the whole plan'); assert.equal(L.end, r.planEndAge);
-    const pct = [...m.matchAll(/(\d+)%/g)].map(x => +x[1]); if (pct.length && !/under 1/.test(m)) assert.deepEqual(pct, [r.successRate], m);
+    assert.doesNotMatch(m, /%/, 'V20.14: the score stands beside the sentence, once'); assert.match(m, new RegExp(`\\b${r.planEndAge}\\b`));
     const at = said.match(/^At (\d+)(?:, when your partner is \d+)?, you still had enough money in (\d+)% of the simulations\. By (\d+)/);
     if (at) { falls++; assert.ok(+at[2] >= 90); assert.equal(+at[1], L.at90); assert.equal(+at[3], r.planEndAge); if (!r.goal && c.funded) assert.match(said, new RegExp(`down to ${r.successRate}%`)); }
     assert.doesNotMatch(m + said, /futures|of 100|expenses|unpaid/);
@@ -47,10 +48,10 @@ test('V20.13: what keeps coming, and how much of the bills it pays, by hand', ()
   const late = ME.compute(norm({ hasPartner: false, currentAge: 60, retireAge: 61, ssClaimAge: 70, userPreTax: 100000, userRoth: 0, taxable: 0, spending: 50000, numPaths: 200 })); assert.ok(late.stillPaid.later); assert.match(UI.cvDangerLine(late), /Social Security still comes\. At 70, it pays about \d+% of your bills\.$/);
 });
 test('V20.13: starting with no savings has words of its own', () => {
-  const r = ME.compute(norm({ ...PLANS[7], numPaths: 200 })); assert.match(UI.cvDangerLine(r), /^You start retirement with no savings, so your income has to cover everything\. It falls short in every simulation/); assert.doesNotMatch(UI.cvDangerLine(r) + UI.cvMeaning(r), /savings are gone|money ran out/);
+  const r = ME.compute(norm({ ...PLANS[7], numPaths: 200 })); assert.match(UI.cvDangerLine(r), /^You start retirement with no savings, so your income has to cover everything\. It falls short in every simulation/); assert.doesNotMatch(UI.cvDangerLine(r) + X.scoreLine(r), /savings are gone|money/); assert.match(X.scoreLine(r), /had enough income until/);
 });
 test('V20.13: a strong plan is not lectured, and a perfect one has nothing to add', () => {
-  const r = ME.compute(norm({ hasPartner: false, spending: 40000, userPreTax: 900000, numPaths: 300 })); assert.equal(r.successRate, 100); assert.equal(UI.cvDangerLine(r), null); assert.match(UI.cvMeaning(r), / in every simulation\.$/);
+  const r = ME.compute(norm({ hasPartner: false, spending: 40000, userPreTax: 900000, numPaths: 300 })); assert.equal(r.successRate, 100); assert.equal(UI.cvDangerLine(r), null); assert.match(X.headline(own(r), null, r.outcomeCounts, r.params), /^Your money lasts, even in rough markets\.$/);
 });
 test('V20.13: the bills are in today\u2019s dollars, every part by the same factor', () => {
   for (const o of PLANS) { const pc = ME.compute(norm({ ...o, numPaths: 100 })).paycheck, t = UI.cvInToday(pc), f = pc.neededToday / pc.needed;
@@ -58,11 +59,11 @@ test('V20.13: the bills are in today\u2019s dollars, every part by the same fact
   assert.deepEqual(plain(UI.cvInToday({})), {}); assert.deepEqual(plain(UI.cvInToday(null)), {});
 });
 test('V20.13: old words are gone from the pages', () => {
-  for (const f of ['compass-cover.jsx', 'cover-mobile.jsx', 'two-scores.js', 'two-scores.jsx', 'phone-try.js', 'phone-try.jsx', 'retire-charts.jsx', 'short-start.jsx', 'short-start.js', 'cover-update.jsx']) {
+  for (const f of ['compass-cover.jsx', 'cover-mobile.jsx', 'two-scores.js', 'two-scores.jsx', 'plan-changes.js', 'results-page.jsx', 'retire-charts.jsx', 'short-start.jsx', 'short-start.js', 'cover-update.jsx']) {
     const src = read('cover-app', f).split('\n').filter(l => !/^\s*(\/\/|\{?\/\*|\*)/.test(l)).map(l => l.replace(/\s\/\/ .*$/, '')).join('\n');
     assert.doesNotMatch(src, /\/100[<"']|out of 100|of 100 simul|simulated future|[Mm]onthly paycheck|Your paycheck/, f);
   }
-  const key = read('cover-app', 'compass-cover.jsx'); assert.match(key, /\['On Track', '90% and up'\], \['Tight', '80 to 89%'\], \['Shaky', '65 to 79%'\], \['At Risk', 'under 65%'\]/);
+  assert.match(UI.cvChanceTooltip(D), /On Track is 90% and up.*Tight is 80 to 89%.*Shaky is 65 to 79%.*At Risk is under 65%/, 'V20.14: the four words, behind the i');
   for (const [n, w] of [[90, 'On Track'], [89.99, 'Tight'], [80, 'Tight'], [79.99, 'Shaky'], [65, 'Shaky'], [64.99, 'At Risk']]) assert.equal(A.verdictForRate(n).verdictWord, w, String(n));
 });
 
@@ -88,10 +89,6 @@ test('V20.13 review: an estimate stays marked in a plan begun in the chapters to
 });
 
 // ---- The suggestions all together --------------------------------------------------------------------------------
-test('V20.13: all the suggestions together reach both layouts, one person and couples', () => {
-  for (const f of ['compass-cover.jsx', 'cover-mobile.jsx']) { const src = read('cover-app', f); assert.match(src, /<window\.AllTogether params=\{params\} cards=\{moveCards\}/, f); assert.match(src, /useTwoScores\(params, window\.cvFirstOf\((?:base)?[rR]esults\), \{ all: true \}\)/, f); assert.match(src, /<window\.TwoMoves two=\{two\}[^>]* all \/>/, f); }
-  assert.match(read('cover-app', 'short-start.jsx'), /X\.planOf\(params, cards\.reduce\(\(d, m\) => X\.add\(d, m, params\), \{\}\), shell\)/, 'the plan the try page would score');
-});
 
 // ---- Entry --------------------------------------------------------------------------------------------------------
 test('V20.13 estimate: the parts Social Security publishes for 2027, and the engine\u2019s own top pay', () => {

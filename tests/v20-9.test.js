@@ -15,42 +15,7 @@ const norm = (p) => A.normalizeParams({ ...D, ...p }).params, plain = (x) => JSO
 const LAYOUTS = ['cover-inputs.jsx', 'cover-mobile.jsx'];
 const mine = { hasPartner: false, currentAge: 58, retireAge: 66, propertyTax: 6000 };
 
-// ---- 1. Try Changes keeps what's being tried ------------------------------------------------------------------
-const now = (kept, p) => plain(UI.cvTriedNow(kept, p));
-test('V20.9 Try Changes: the dials being tried survive a look at another page, and an unrelated edit', () => {
-  const p = norm(mine), kept = UI.cvTriedKeep({ retireAge: 70, spending: 60000 }, p);
-  assert.deepEqual(now(kept, p), { retireAge: 70, spending: 60000 });
-  assert.deepEqual(now(kept, norm({ ...mine, userPreTax: 700000, salary: 99000 })), { retireAge: 70, spending: 60000 }, 'savings and pay are not dials');
-  assert.equal(UI.cvTriedKeep({}, p), null, 'nothing moved, nothing kept'); assert.deepEqual(now(null, p), {});
-});
-test('V20.9 Try Changes: an old plan\u2019s figure is never shown as something being tried', () => {
-  const p = norm(mine), kept = UI.cvTriedKeep({ retireAge: 70, spending: 60000 }, p);
-  assert.deepEqual(now(kept, norm({ ...mine, retireAge: 64 })), { spending: 60000 }, 'they set that one themselves since');
-  assert.deepEqual(now(kept, norm({ ...mine, retireAge: 70 })), { spending: 60000 }, 'the plan has it now');
-  assert.deepEqual(now(kept, norm({ ...mine, currentAge: 59 })), {}, 'another age'); assert.deepEqual(now(kept, norm({ ...mine, hasPartner: true })), {}, 'a second person');
-  const two = { ...mine, hasPartner: true, spouseAge: 55 }, k2 = UI.cvTriedKeep({ spouseClaimAge: 70 }, norm(two));
-  assert.deepEqual(now(k2, norm(two)), { spouseClaimAge: 70 }); assert.deepEqual(now(k2, norm({ ...two, spouseAge: 56 })), {}); assert.deepEqual(now(k2, norm(mine)), {});
-  assert.deepEqual(now(UI.cvTriedKeep({ retireAge: 70 }, norm({})), norm({ salary: 90000 })), {}, 'tried on the sample, which this no longer is');
-  assert.deepEqual(plain(Object.keys(kept)), ['on', 'from', 'set', 'held', 'card']); assert.deepEqual(plain(Object.keys(kept.set)), ['retireAge', 'spending'], 'only the dials, never a copy of the plan');
-});
-test('V20.9 Try Changes: a dial dropped because the plan changed is gone for good', () => {
-  const p = norm(mine), kept = UI.cvTriedKeep({ retireAge: 70, spending: 60000 }, p), at63 = norm({ ...mine, retireAge: 63 }), pruned = UI.cvTriedPrune(kept, at63);
-  assert.equal(UI.cvTriedPrune(kept, norm({ ...mine, salary: 99000 })), kept, 'nothing dropped, nothing changed'); assert.equal(UI.cvTriedPrune(null, p), null);
-  assert.deepEqual(now(pruned, p), { spending: 60000 }, 'the plan says 66 again, and 70 stays gone');
-  assert.equal(UI.cvTriedPrune(kept, norm({ ...mine, currentAge: 50 })), null, 'someone else');
-});
-test('V20.9 Try Changes: "already trying" is said only while both the card\u2019s change and an earlier one are on', () => {
-  const p = norm(mine), at = { on: 'x', set: { spending: 65000, retireAge: 68 }, held: ['spending'], card: ['retireAge'] }, said = (set, was = at) => { const k = UI.cvTriedKeep(set, p, was); return !!(k && k.held.length && k.card.length); };
-  assert.ok(said({ spending: 65000, retireAge: 68 })); assert.ok(said({ spending: 65000, retireAge: 68, ssClaimAge: 69 }), 'a third dial changes nothing');
-  assert.ok(!said({ retireAge: 68 }), 'the earlier one put back'); assert.ok(!said({ spending: 61000, retireAge: 68 }), 'or typed again');
-  assert.ok(!said({ spending: 65000, ssClaimAge: 69 }), 'the card\u2019s put back, another moved'); assert.ok(!said({})); assert.ok(!said({ spending: 1 }, null), 'after Reset all, a new dial');
-});
-test('V20.9 Try Changes: the app shell holds it in memory, and a file or a new plan clears it', () => {
-  const page = read('index.html');
-  assert.match(page, /const \[tried, setTried\] = useState\(null\);/); assert.match(page, /if \(!same\) setTried\(null\);/); assert.match(page, /setTried\(null\);[^\n]*\n\s*setParamsRaw\(theirs\);/, 'and so does a plan from another tab'); assert.match(page, /setTried\(k => window\.cvTriedPrune\(k, params\)\); \}, \[params\]\)/); assert.match(page, /<CoverAdjust \{\.\.\.shared\} tried=\{tried\} onTry=\{setTried\}/);
-  assert.ok(!/(setItem|storeOrDrop)\([^\n]*tried/.test(page), 'never stored');
-  assert.match(page, /const same = !startingNew\.current && !\(window\.CompassIO \|\| \{\}\)\._justLoaded;/, 'same = an edit, not a different plan');
-});
+// ---- 1. Try Changes keeps what's being tried: tests/v20-14.test.js ----
 
 // ---- 2. A partner with no pay ---------------------------------------------------------------------------------
 const pair = { ...mine, hasPartner: true, spouseAge: 57, spouseRetireAge: 65, salary: 90000, spouseSalary: 0, spouseSS: 0, userPreTax: 300000, numPaths: 400 };
@@ -80,8 +45,7 @@ test('V20.9 partner with no pay: the card, the suggested move and the plan you g
   const m55 = ME.computeMoves(r55, null, { includeCombined: true }), w55 = m55.moves.find(m => m.id === 'ss');
   assert.equal(ME.compute(norm({ ...r55, ...ME.retirePatch(r55, 54), spending: 59000, ...(w55 && w55.delta >= 0 ? w55.claim : {}) })).successRate, m55.combined.rate, 'and when the new date changes a savings rule');
   assert.doesNotMatch(ME.computeMoves(norm({ ...pair, spouseSalary: 40000 }), 50).moves[0].detail, /partner/);
-  const cs = read('cover-app', 'compass-cover.jsx');
-  assert.match(cs, /Object\.assign\(at, window\.MockEngine\.retirePatch\(params, draft\.retireAge\)\)/); assert.match(cs, /mateMoves \? \{ \.\.\.draft, spouseRetireAge: sc\.spouseRetireAge \} : draft/, 'what is used is what was scored');
+  const X = require('../cover-app/plan-changes.js'); X.engine = ME; assert.deepEqual(plain(X.toStore(p, { stop: 68 })), plain(ME.retirePatch(p, 68)), 'what is used is what was scored');
 });
 test('V20.9 partner with no pay: the same rule as the short path', () => {
   const p = norm(pair); for (const age of [60, 64, 68, 72]) assert.equal(S.ShortStart.write(p, 'retireAge', age).spouseRetireAge, ME.retirePatch(p, age).spouseRetireAge);
