@@ -782,7 +782,7 @@
       var k = e[0], q = /^q:/.test(k) ? (k === 'q:tax' ? 'stateTaxRate' : k.slice(2)) : null;
       if (list.indexOf(k) !== -1 || (e[3] === 'two' && !p.hasPartner)) return false;
       return q ? true : k in SHORT_EX ? p[k] > 0 : e[4] === 'age' ? e[5](p) : !e[5] || e[5](p) || p[k] !== e[4];
-    }).map(function (e) { return e[0]; })).concat(list.filter(function (k) { return UNSURE.indexOf(k) !== -1; })) : [];
+    }).map(function (e) { return e[0]; })).concat(list.filter(function (k) { return UNSURE.indexOf(k) !== -1; })) : list.filter(function (k) { return k === 'u:ssBenefit' || k === 'u:spouseSS'; });      // V20.13: an estimate stays one in any plan
     if (!mine.length && !EXAMPLES.some(function (e) { return list.indexOf(e[0]) !== -1; })) return null;
     return mine.concat(EXAMPLES.filter(function (e) { return list.indexOf(e[0]) === -1 && (shownBox(e, p) || p[e[0]] !== defaults[e[0]]); }).map(function (e) { return e[0]; }));
   }

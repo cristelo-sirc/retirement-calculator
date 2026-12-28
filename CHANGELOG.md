@@ -5,7 +5,7 @@
 The result in plain words, and help with the numbers people guessed at. No plan&rsquo;s score changes. One new box, and it is optional.
 
 - **The score says what it is.** &ldquo;Your money lasted until you were 94 and your partner was 92 in 39% of the simulations&rdquo; stands right under it, with what On Track, Tight, Shaky and At Risk stand for. Scores are percentages everywhere, and &ldquo;futures&rdquo; are simulations.
-- **What falling short looks like.** &ldquo;At 80, you still had enough money in 91% of the simulations. By 94, that&rsquo;s down to 39%. Running out means your savings are gone. Social Security keeps coming and pays about 44% of your bills.&rdquo; Before, it said that expenses go unpaid, which people read as having nothing.
+- **What falling short looks like.** &ldquo;At 80, you still had enough money in 91% of the simulations. By 94, that&rsquo;s down to 39%. Running out means your savings are gone. Social Security keeps coming. At 81, it pays about 44% of your bills.&rdquo; Before, it said that expenses go unpaid, which people read as having nothing.
 - **&ldquo;Monthly paycheck&rdquo; is now &ldquo;Monthly bills&rdquo;,** in today&rsquo;s dollars. The old figure was in the dollars of a year far off and read as money coming in.
 - **All the suggestions together** have a score of their own on Results, on a phone too, for one person and for couples.
 - **A total under spending:** &ldquo;$34,800 everyday + $13,800 rent = $48,600 a year, before health costs and tax.&rdquo;

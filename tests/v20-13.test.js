@@ -42,9 +42,9 @@ test('V20.13: "the money runs out" is true: savings are gone in the first year a
 test('V20.13: what keeps coming, and how much of the bills it pays, by hand', () => {
   const r = ME.compute(norm({ hasPartner: false, spending: 60000, userPreTax: 300000, taxable: 20000, numPaths: 300 })), k = r.stillPaid, v = r.yearTables.average.firstShortfallAge != null ? r.yearTables.average : r.yearTables.rough, row = v.rows.find(x => x.age === k.age);
   assert.ok(v.firstShortfallAge != null); assert.equal(k.age, v.firstShortfallAge + 1); near(k.share, row.ss * 100 / (row.expenses + row.taxes + row.payrollTax), 0.51); assert.deepEqual(plain(k.bits), ['ss']);
-  assert.match(UI.cvDangerLine(r), new RegExp(`Running out means your savings are gone\\. Social Security keeps coming and pays about ${k.share}% of your bills\\.$`));
+  assert.match(UI.cvDangerLine(r), new RegExp(`Running out means your savings are gone\\. Social Security keeps coming\\. At ${k.age}, it pays about ${k.share}% of your bills\\.$`));
   const none = ME.compute(norm({ hasPartner: false, ssBenefit: 0, spending: 80000, numPaths: 200 })); assert.equal(none.stillPaid, null); assert.match(UI.cvDangerLine(none), /Running out means your savings are gone\.$/);
-  const late = ME.compute(norm({ hasPartner: false, currentAge: 60, retireAge: 61, ssClaimAge: 70, userPreTax: 100000, userRoth: 0, taxable: 0, spending: 50000, numPaths: 200 })); assert.ok(late.stillPaid.later); assert.match(UI.cvDangerLine(late), /From 70 on, Social Security pays about \d+% of your bills\.$/);
+  const late = ME.compute(norm({ hasPartner: false, currentAge: 60, retireAge: 61, ssClaimAge: 70, userPreTax: 100000, userRoth: 0, taxable: 0, spending: 50000, numPaths: 200 })); assert.ok(late.stillPaid.later); assert.match(UI.cvDangerLine(late), /Social Security still comes\. At 70, it pays about \d+% of your bills\.$/);
 });
 test('V20.13: starting with no savings has words of its own', () => {
   const r = ME.compute(norm({ ...PLANS[7], numPaths: 200 })); assert.match(UI.cvDangerLine(r), /^You start retirement with no savings, so your income has to cover everything\. It falls short in every simulation/); assert.doesNotMatch(UI.cvDangerLine(r) + UI.cvMeaning(r), /savings are gone|money ran out/);
@@ -69,6 +69,22 @@ test('V20.13: old words are gone from the pages', () => {
 test('V20.13: a partner still saving is the one case with something left, and the sentence leaves "gone" out', () => {
   const m = A.normalizeParams(JSON.parse(read('tests', 'fixtures', 'audit-v19.22', '01-staggered.json')).params).params, r = ME.compute({ ...m, numPaths: 200 });
   assert.equal(r.savingsLeft, true); assert.doesNotMatch(UI.cvDangerLine(r), /savings are gone/); assert.equal(ME.compute(norm({ numPaths: 100 })).savingsLeft, false);
+});
+
+test('V20.13 review: a job is never counted as Social Security, and nothing that hasn\u2019t started keeps coming', () => {
+  const one = { hasPartner: false, userRoth: 0, taxable: 0, salary: 0, savingsRate: 0, numPaths: 100 };
+  const job = ME.compute(norm({ ...one, currentAge: 60, retireAge: 61, ssBenefit: 12000, ssClaimAge: 62, userPreTax: 60000, spending: 40000, enablePartTime: true, partTimeIncome: 20000, partTimeStartAge: 61, partTimeEndAge: 70 }));
+  const row = job.yearTables.average.rows.find(x => x.age === job.stillPaid.age); assert.ok(row.pensionOther > 15000); near(job.stillPaid.share, row.ss * 100 / (row.expenses + row.taxes + row.payrollTax), 0.51); assert.ok(job.stillPaid.share < 25);
+  const wait = ME.compute(norm({ currentAge: 62, spouseAge: 50, retireAge: 63, ssClaimAge: 70, spouseRetireAge: 67, spouseSalary: 45000, salary: 0, savingsRate: 0, spouseSavingsRate: 0, userPreTax: 30000, userRoth: 0, taxable: 0, spousePreTax: 0, spouseRoth: 0, spending: 75000, ssBenefit: 20000, spouseSS: 0, numPaths: 100 }));
+  assert.match(UI.cvDangerLine(wait), /Social Security still comes, from age 70\.$/);
+});
+test('V20.13 review: two shares at the same age say why they differ, and $0 savings never run out', () => {
+  const r = ME.compute(norm({ legacyGoal: 500000, numPaths: 300 })); assert.notEqual(r.outcomeCounts.success, r.outcomeCounts.funded); assert.match(UI.cvDangerLine(r), /, before counting the \$500k you want left\./);
+  const z = ME.compute(norm({ ...PLANS[7], numPaths: 100 })), o = UI.cvOutcomes(z); assert.doesNotMatch(z.verdictBlurb + o.riskLine + o.longevityLine, /money r[au]ns? out|money ran/i); assert.match(z.verdictBlurb, /^Your income doesn\u2019t cover every bill in too many simulations\./);
+});
+test('V20.13 review: an estimate stays marked in a plan begun in the chapters too, through a file', () => {
+  const p = norm({ salary: 60000, spending: 50000 }), back = PR.touchedFromFile(['spouseSalary', 'u:ssBenefit'], p, D); assert.ok(back.includes('u:ssBenefit')); assert.ok(!back.includes('short'));
+  assert.match(read('index.html'), /k === 'u:ssBenefit' \|\| k === 'u:spouseSS'/);
 });
 
 // ---- The suggestions all together --------------------------------------------------------------------------------

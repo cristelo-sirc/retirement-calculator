@@ -95,7 +95,7 @@ function cvDangerLine(results) {
   var at = function (a) { return cvAgeBoth(a, p); }, sims = ' of the simulations', gone = (ME.unpaidText || ME.shareText)(unpaid, c.n), s;
   if (none) s = 'You start retirement with no savings, so your income has to cover everything. It falls short in ' + (unpaid === c.n ? 'every simulation' : gone + sims) + (L && L.first != null ? ', from ' + at(L.first) + ' at the earliest' : '') + '.';
   else if (c.funded * 100 >= 90 * c.n) s = 'The money runs out in ' + gone + sims + (L && L.first != null ? ', at ' + at(L.first) + ' at the earliest' : '') + '.';
-  else if (L && L.at90 != null && L.at90 > L.from) s = 'At ' + at(L.at90) + ', you still had enough money in ' + (L.share90 === 100 ? 'every simulation' : L.share90 + '%' + sims) + '. By ' + at(L.end) + ', ' + 'that\u2019s down to ' + ME.coveredText(c.funded, c.n) + '.';
+  else if (L && L.at90 != null && L.at90 > L.from) s = 'At ' + at(L.at90) + ', you still had enough money in ' + (L.share90 === 100 ? 'every simulation' : L.share90 + '%' + sims) + '. By ' + at(L.end) + ', ' + 'that\u2019s down to ' + ME.coveredText(c.funded, c.n) + (results.goal > 0 && c.success !== c.funded ? ', before counting the ' + ME.formatCurrency(results.goal, { compact: true }) + ' you want left.' : '.');
   else s = L && L.first != null ? 'The money starts running out at ' + at(L.first) + '.' : 'The money runs out in ' + gone + sims + '.';
   return (s + ' ' + cvStillComing(results, none)).trim();
 }
@@ -105,9 +105,13 @@ function cvStillComing(results, none) {
   if (results.outcomeCounts.funded * 100 >= 90 * results.outcomeCounts.n) return '';
   var lead = none || results.savingsLeft ? '' : 'Running out means your savings are gone.'; if (!ss && !pen) return lead;
   var what = [ss ? 'Social Security' : '', pen ? (p.pension > 0 && two && p.spousePension > 0 ? 'your pensions' : p.pension > 0 ? 'your pension' : 'your partner\u2019s pension') : ''].filter(Boolean).join(' and '), many = ss && pen || /pensions$/.test(what), cap = what.charAt(0).toUpperCase() + what.slice(1);
-  if (!k) return (lead + ' ' + cap + (many ? ' keep' : ' keeps') + ' coming.').trim();
+  // The ages are yours. An income that hasn't started when the money first runs out can't be said to keep coming.
+  var theirs = function (a) { return p.currentAge + a - p.spouseAge; }, starts = [p.ssBenefit > 0 ? p.ssClaimAge : null, two && p.spouseSS > 0 ? theirs(p.spouseClaimAge) : null, p.pension > 0 ? p.pensionStartAge : null, two && p.spousePension > 0 ? theirs(p.spousePensionStartAge) : null].filter(function (a) { return typeof a === 'number' && isFinite(a); });
+  var last = Math.max.apply(null, starts), first = results.lasts && results.lasts.first, wait = first != null && last > first, comes = cap + (many ? (wait ? ' still come' : ' keep coming') : wait ? ' still comes' : ' keeps coming');
+  if (!k) return (lead + ' ' + (wait && last > results.planEndAge ? '' : comes + (wait ? (Math.min.apply(null, starts) === last ? ', from ' : ', all of it from ') + 'age ' + last + '.' : '.'))).trim();
   var share = k.share >= 98 ? 'all of your bills' : 'about ' + k.share + '% of your bills';
-  return (lead + ' ' + (k.later ? 'From ' + cvAgeBoth(k.age, p) + ' on, ' + what + (many ? ' pay ' : ' pays ') + share + '.' : cap + (many ? ' keep coming and pay ' : ' keeps coming and pays ') + share + '.')).trim();
+  // One year's share, so it says which year: a pension without raises shrinks, and a loan that ends lifts it.
+  return (lead + ' ' + comes + '. At ' + cvAgeBoth(k.age, p) + ', ' + (many ? 'they pay ' : 'it pays ') + share + '.').trim();
 }
 // V20.13: what the score is, in one sentence, on the page and not behind an icon. The number in it is the score's own.
 function cvMeaning(results) {
@@ -694,6 +698,7 @@ function cvOutcomes(results) {
   var d = r.depletionSummary || {};
   var endAge = r.planEndAge != null ? r.planEndAge : (r.params ? r.params.endAge : null);   // V20.3
   var everShare = d.everDepletedShare || 0;
+  var noneSaved = !!(r.outcomeCounts && r.outcomeCounts.n && r.outcomeCounts.startedAtZero === r.outcomeCounts.n);   // V20.13: nothing to run out of
   var everText = (window.MockEngine.unpaidText || window.MockEngine.shareText)(d.failedCount != null ? d.failedCount : Math.round(everShare), d.n || 100);   // V20.0 (S6)
   // V19.9 (A2): base the longevity claim on the median path's LATCHING depletion facts, not on
   // runwayYears derived from the end-state depletionAge (which V19.5 clears on recovery). Reserve
@@ -705,10 +710,10 @@ function cvOutcomes(results) {
     longevityLine = 'In the middle outcome, the money lasts the full plan' +
       (endAge != null ? ' (through age ' + cvAgeBoth(endAge, r.params) + ')' : '') + '.';
   } else if (md.recovered && md.firstDepletionAge != null) {
-    longevityLine = 'In the middle outcome, the money runs out around age ' + cvAgeBoth(md.firstDepletionAge, r.params) +
+    longevityLine = 'In the middle outcome, ' + (noneSaved ? 'income stops covering the bills around age ' : 'the money runs out around age ') + cvAgeBoth(md.firstDepletionAge, r.params) +
       ', then savings later recover on new income (a windfall or leftover guaranteed income).';
   } else if (md.firstDepletionAge != null) {
-    longevityLine = 'In the middle outcome, the money runs out around age ' + cvAgeBoth(md.firstDepletionAge, r.params) + '.';
+    longevityLine = 'In the middle outcome, ' + (noneSaved ? 'income stops covering the bills around age ' : 'the money runs out around age ') + cvAgeBoth(md.firstDepletionAge, r.params) + '.';
   } else {
     longevityLine = 'In the middle outcome, the money lasts the full plan' +
       (endAge != null ? ' (through age ' + cvAgeBoth(endAge, r.params) + ')' : '') + '.';
@@ -723,7 +728,7 @@ function cvOutcomes(results) {
     if (oc.n && oc.startedAtZero === oc.n) riskLine = 'Savings start at $0. ' + riskLine;
     else if (oc.depleted > 0) riskLine += ' Savings ran down to $0 in ' + (window.MockEngine.unpaidText || window.MockEngine.shareText)(oc.depleted, oc.n) + ' of simulations while income still covered the bills.';
   } else {
-    riskLine = 'The money ran out in ' + everText + ' of simulations' +
+    riskLine = (noneSaved ? 'Income fell short of the bills in ' : 'The money ran out in ') + everText + ' of simulations' +
       (d.firstDepletionMedianAge && everShare >= 10 ? ', typically around age ' + cvAgeBoth(d.firstDepletionMedianAge, r.params) : '') + '.';
   }
   var g = r.guardrailSummary;

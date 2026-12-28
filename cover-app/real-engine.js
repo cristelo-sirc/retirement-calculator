@@ -848,6 +848,12 @@
     }
     return { from: from, first: first, at90: at90, share90: share90, end: endAge, endCount: n - bad, n: n };
   }
+  // true when 1 in 100 or more of the simulations that fall short still had savings in that first year.
+  function someLeftOf(results) {
+    var short = 0, left = 0;
+    results.forEach(function (r) { if (!r.everShortfall || !r.log) return; short++; for (var i = 0; i < r.log.length; i++) if (r.log[i].age === r.firstShortfallAge) { if (r.log[i].totalBal >= 1) left++; break; } });
+    return left > 0 && left * 100 >= short;
+  }
   // V20.13: what keeps coming once savings are gone, from the year-by-year rows (average markets, or rough ones when average markets never run out): the first year after the shortfall in which every lifelong
   // income has started. share = the part of that year's bills and tax it pays, 0 to 100. null = no such income, or no shortfall.
   function stillPaidOf(view, m) {
@@ -859,7 +865,7 @@
     if (!bits.length) return null;
     var at = Math.max.apply(null, [shortAge + 1].concat(starts)), row = rows.filter(function (r) { return r.age === at; })[0];
     if (!row || row.wages > 0.5) return null;
-    var need = row.expenses + row.taxes + row.payrollTax, got = row.ss + (row.pensionOther || 0);
+    var need = row.expenses + row.taxes + row.payrollTax, got = row.ss + (row.pension || 0);      // never part-time pay or rent: they have an end of their own, and the sentence doesn't name them
     return !(got > 0.5) || !(need > 0) ? null : { age: at, later: at > shortAge + 1, share: Math.min(100, Math.round(got * 100 / need)), bits: bits };
   }
 
@@ -1000,6 +1006,9 @@
             (rate >= 65 ? 'Worth strengthening before you count on this.' : 'Changes are needed.') });
       }
     }
+    // V20.13: with no savings to begin with, no money runs out. Income falls short.
+    if (counts && counts.n && counts.startedAtZero === counts.n && v.verdict !== 'green') return Object.assign({}, v, { verdictBlurb:
+      'Your income doesn\u2019t cover every bill in ' + (v.verdict === 'yellow' ? 'some' : v.verdict === 'orange' ? 'more than 1 in 5' : 'too many') + ' simulations.' + (v.verdict === 'red' ? ' Changes are needed.' : ' Worth strengthening before you count on this.') });
     return v;
   }
   function verdictForRate(rate) {
@@ -1067,7 +1076,7 @@
         startBalance: y.startingBalance,
         wages: y.wages || 0,
         ss: y.ssIncome || 0,
-        pensionOther: (y.pensionIncome || 0) + (y.partTimeIncome || 0),
+        pensionOther: (y.pensionIncome || 0) + (y.partTimeIncome || 0), pension: y.pensionIncome || 0,      // V20.13: pension alone, for stillPaidOf
         // NOTE (verified V19.2): the engine's logged totalWithdrawal is DISCRETIONARY
         // only — RMDs are withdrawn first and logged separately in `rmd` (same reason
         // the paycheck sums rmd + wd*). Total portfolio outflow is the sum of both.
@@ -1477,7 +1486,7 @@
       yearTables: yearTables, depletionSummary: depletionSummary, medianDepletion: medianDepletion,
       firstShortfall: firstShortfall,                                        // RC1 (F3e)
       // One person still at work and saving can leave a little when a bill goes unpaid. Then nobody says that savings are gone.
-      savingsLeft: !!(av && av.firstShortfallAge != null && av.rows.some(function (r) { return r.age === av.firstShortfallAge && r.endBalance >= 1; })),
+      savingsLeft: someLeftOf(results),
       lasts: lastsOf(results, m, real.endAge), stillPaid: stillPaidOf(av, m) || stillPaidOf(yearTables && yearTables.rough, m),      // V20.13
       guardrailSummary: guardrailSummary,
       helpPlan: healthHelpPlan(m, medianLog)                                  // V20.5

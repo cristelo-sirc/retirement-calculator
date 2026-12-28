@@ -276,7 +276,7 @@
           <div style={{ width: 130, height: 4, background: vc, margin: pair ? '4px auto 8px' : '6px auto 12px', transition: 'background 300ms' }} />
           <div style={{ fontFamily: cm.display, fontSize: pair ? 32 : 38, color: vc, lineHeight: 1, marginBottom: 10,
             transition: 'color 300ms' }}>{results.verdictWord}.</div>
-          <window.CoverMeaning results={results} compact />
+          {window.CoverMeaning && <window.CoverMeaning results={results} compact />}
           {pair && <window.SecondBlock two={two} params={params} compact goQuiz={goQuiz} did={did} />}
           {window.cvDangerLine && window.cvDangerLine(results) && (
             <p style={{ fontSize: 14, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 320 }}>
@@ -357,7 +357,7 @@
                   marginTop: 6, lineHeight: 1.45 }}>{window.cvPaycheckNote(params, results.paycheck.atAge)}</span>
               : null}
           </p>
-          <MPaycheck paycheck={window.cvInToday(results.paycheck)} uses={story.uses} />
+          <MPaycheck paycheck={window.cvInToday ? window.cvInToday(results.paycheck) : results.paycheck} uses={story.uses} />
           <p style={{ fontSize: 12.5, lineHeight: 1.55, color: cm.ink70, margin: '10px 0 0', textWrap: 'pretty' }}>{story.story}</p>
         </section>
 

@@ -109,9 +109,14 @@
       </div>
     );
   }
+  // Is the amount in the box our estimate? The mark says so. A plan saved before marks existed has none, so there the amount itself has to match.
+  function isEst(plan, p, k) {
+    if (plan.isUnsure(k) || plan.tracked || !window.MockEngine.ssEstimate) return plan.isUnsure(k);
+    const e = window.MockEngine.ssEstimate(p, k === 'spouseSS' ? 'spouse' : 'user'); return !!e && e.year === p[k];
+  }
   // V20.13: the last line of the spending step.
   function SpendTotal({ params }) {
-    const t = S.spendTotal(params); if (!t) return null;
+    const t = S.spendTotal && S.spendTotal(params); if (!t) return null;
     return (
       <div data-total="" role="status" style={{ ...text, borderTop: `2px solid ${cs.ink}`, padding: '12px 0 22px', fontSize: 16, lineHeight: 1.5 }}>
         <div>{t.bits.map((b, i) => <span key={b[0]}>{i ? ' + ' : ''}{money(b[1])} {b[0]}</span>)}</div>
@@ -229,7 +234,7 @@
         return <PickBox key={f.k} f={f.q && !plan.tracked ? { ...f, list: f.list.filter(o => o[0] !== 'unsure') } : f} exKey={f.k} value={value} held={isHeld(f)} onChange={v => put(f.k, v)} />;
       }
       const ex = plan.isExample(f.k);
-      return <NumBox key={f.k} f={f} exKey={f.k} value={params[f.k]} onChange={v => put(f.k, v)} mark={ex} onSame={ex ? () => plan.confirm(f.k) : undefined} note={noteFor(f)} ask={askFor(f)} hint={hintFor(f)} held={isHeld(f)}>{f.ask === 'ss' && window.MockEngine.ssEstimate ? <SSHelp mate={f.k === 'spouseSS'} est={estOf(f.k)} on={plan.isUnsure(f.k)} value={params[f.k]} onUse={() => useEst(f.k)} /> : null}</NumBox>;
+      return <NumBox key={f.k} f={f} exKey={f.k} value={params[f.k]} onChange={v => put(f.k, v)} mark={ex} onSame={ex ? () => plan.confirm(f.k) : undefined} note={noteFor(f)} ask={askFor(f)} hint={hintFor(f)} held={isHeld(f)}>{f.ask === 'ss' && window.MockEngine.ssEstimate ? <SSHelp mate={f.k === 'spouseSS'} est={estOf(f.k)} on={isEst(plan, params, f.k)} value={params[f.k]} onUse={() => useEst(f.k)} /> : null}</NumBox>;
     };
     const shown = (f) => (f.f === 'pct' ? FMT.pct(params[f.k]) + '%' : money(params[f.k]));
     const st = S.STEPS[step], list = S.fields(step, params, open), cut = list.findIndex((f, n) => n > 0 && f.t === 'part'), last = step === S.STEPS.length - 1;
@@ -255,7 +260,7 @@
     const hold = first ? (
       <div data-hold="" role="group" aria-label="Before you go on" style={holdStyle(compact)}>
         <div role="alert"><div style={{ ...text, fontSize: 14, fontWeight: 600, color: cs.clay }}>{miss.length === 1 ? 'One answer needed before you go on' : miss.length + ' answers needed before you go on'}</div>
-          <div style={{ ...text, fontSize: 17, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{first.asking ? first.label + ': ' + first.asking.text : first.t !== 'num' ? first.label : ours.length === 1 ? first.label + ' is still our example, ' + shown(first) + '.' : 'These are still our examples: ' + ours.map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1) + ' (' + shown(f) + ')').join(', ') + '.'}</div></div>
+          <div style={{ ...text, fontSize: 17, fontWeight: 600, lineHeight: 1.35, marginTop: 2 }}>{first.asking ? first.label + ': ' + first.asking.text : first.t !== 'num' ? first.label : ours.length === 1 ? first.label + ' is still our example, ' + shown(first) + '.' : ours.length > 4 ? ours.length + ' boxes on this page still hold our examples. Each one is marked \u201cExample\u201d.' : 'These are still our examples: ' + ours.map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1) + ' (' + shown(f) + ')').join(', ') + '.'}</div></div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
           {first.asking
             ? <React.Fragment><button type="button" onClick={() => { if (first.asking.type) { type(first); return; } then.current = first.k; window.cvUseAmount(plan, first.asking); }} style={holdBtn}>{first.asking.button}</button>
@@ -446,7 +451,7 @@
         </div>
         <section style={box}><Head>{plan.short ? 'What we filled in for you' : 'What your plan assumes'}</Head>
           <p style={{ ...soft, fontSize: 15, margin: 0 }}>{plan.short ? 'We didn\u2019t ask about these, so Compass used its usual numbers.' : 'These are Compass\u2019s usual numbers unless you changed them.'} Tap any of them to change it.{one ? '' : ' The points here are for your score together, and some can move the score for one of you alone much more. Tap one and change it to see both.'}</p>
-          {['ssBenefit', 'spouseSS'].filter(k => plan.isUnsure(k) && (k === 'ssBenefit' || p.hasPartner)).map(k => <p key={k} data-est={k} style={{ ...soft, margin: '8px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{k === 'ssBenefit' ? 'Your' : 'Your partner\u2019s'} Social Security, {money(p[k])} a year, is our rough estimate. <button type="button" onClick={() => { window.cvAimAtExample([{ chapter: 4, key: k }]); if (goQuiz) goQuiz(); else if (window._coverNav) window._coverNav('quiz'); }} style={{ ...linkBtn, display: 'block' }}>Type the real one</button></p>)}
+          {['ssBenefit', 'spouseSS'].filter(k => isEst(plan, p, k) && (k === 'ssBenefit' || p.hasPartner)).map(k => <p key={k} data-est={k} style={{ ...soft, margin: '8px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{k === 'ssBenefit' ? 'Your' : 'Your partner\u2019s'} Social Security, {money(p[k])} a year, is our rough estimate. <button type="button" onClick={() => { window.cvAimAtExample([{ chapter: 4, key: k }]); if (goQuiz) goQuiz(); else if (window._coverNav) window._coverNav('quiz'); }} style={{ ...linkBtn, display: 'block' }}>Type the real one</button></p>)}
           <p style={{ ...soft, margin: '8px 0 0' }}>One thing isn&rsquo;t counted at all: a nursing home or other long-term care. It can cost a lot, so keep it in mind when you read your score.</p>
           {big.length ? <React.Fragment><h3 style={{ ...text, fontSize: 14, fontWeight: 600, margin: '18px 0 0' }}>{one ? 'The ones that matter most' : 'Biggest effect together'}</h3><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 8 }}>{big.map(asmRow)}</div></React.Fragment> : <p style={{ ...soft, color: cs.ink }}><strong>None of them changes your score{one ? '' : ' together'} by 3 points or more.</strong></p>}
           <Fold title={big.length ? rest.length + ' more, with less effect' + (one ? '' : ' together') : 'See them all'}>{rest.map(asmRow)}
