@@ -30,6 +30,8 @@
   // ---- the five steps ---------------------------------------------------------------
   // open(k) = the question k still needs an answer (index.html keeps the marks beside the plan, never in it).
   // `need` on a box = Next waits for it. `ask`, `hint` and `note` name the helpers that short-start.jsx shows under a box.
+  // `first` (V20.13) = it waits only until the plan has been on Results once. After that Results asks, as it did before.
+  var EMPLOYER = 'A match, or money a job puts in a 401(k) or 403(b). A pay stub shows it. For 5% of pay, type 5. Don\u2019t count a pension.';
   var STEPS = [
     { name: 'You', title: 'About you', fields: function (p) {
       return [
@@ -39,27 +41,29 @@
         p.hasPartner && age('spouseAge', 'Your partner\u2019s age', '', 20, 85)
       ];
     } },
-    { name: 'Savings', title: 'Work and savings', lead: 'Rough numbers are fine. You can fix them any time.', fields: function (p) {
+    { name: 'Savings', title: 'Work and savings', lead: 'Rough numbers are fine. You can fix them any time.', fields: function (p, open) {
       var t = p.hasPartner;
       return [
         t && { t: 'part', label: 'You' },
-        num('salary', 'Your pay a year, before tax', t ? '$0 if you don\u2019t have a job.' : '', { max: 1000000, step: 5000, ask: 'pay' }),
-        paid(p, 0) && pct('savingsRate', 'How much of that pay you save', 'Your own part only. Leave out anything your employer adds.', 0, 60, 1, { precision: 2, high: 'share' }),
-        num('userPreTax', t ? 'In your 401(k)s, 403(b)s and traditional IRAs' : 'In 401(k)s, 403(b)s and traditional IRAs', 'Savings you haven\u2019t paid tax on yet.', { step: 10000 }),
-        num('userRoth', t ? 'In your Roth accounts' : 'In Roth accounts', 'Usually has Roth in the name. $0 if you have none.', { step: 10000 }),
-        num('taxable', t ? 'Everything else you\u2019ve both saved' : 'Everything else you\u2019ve saved', 'Bank savings and investments outside retirement accounts.', { step: 10000 }),
+        num('salary', 'Your pay a year, before tax', t ? '$0 if you don\u2019t have a job.' : '', { max: 1000000, step: 5000, ask: 'pay', need: open('salary'), first: 1 }),
+        paid(p, 0) && pct('savingsRate', 'How much of that pay you save', 'Your own part only. The next box is for what your employer adds.', 0, 60, 1, { precision: 2, high: 'share', need: open('savingsRate'), first: 1 }),
+        paid(p, 0) && pct('employerContributionRate', 'What your employer adds', EMPLOYER + (p.employerContributionRate ? '' : ' Leave it at 0% if there\u2019s nothing.'), 0, 60, 1, { precision: 2, high: 'share' }),
+        num('userPreTax', t ? 'In your 401(k)s, 403(b)s and traditional IRAs' : 'In 401(k)s, 403(b)s and traditional IRAs', 'Savings you haven\u2019t paid tax on yet.', { step: 10000, need: open('userPreTax'), first: 1 }),
+        num('userRoth', t ? 'In your Roth accounts' : 'In Roth accounts', 'Usually has Roth in the name. $0 if you have none.', { step: 10000, need: open('userRoth'), first: 1 }),
+        num('taxable', t ? 'Everything else you\u2019ve both saved' : 'Everything else you\u2019ve saved', 'Bank savings and investments outside retirement accounts.', { step: 10000, need: open('taxable'), first: 1 }),
         t && { t: 'part', label: 'Your partner' },
-        t && num('spouseSalary', 'Your partner\u2019s pay a year, before tax', '$0 if they don\u2019t have a job.', { max: 1000000, step: 5000, ask: 'pay' }),
+        t && num('spouseSalary', 'Your partner\u2019s pay a year, before tax', '$0 if they don\u2019t have a job.', { max: 1000000, step: 5000, ask: 'pay', need: open('spouseSalary'), first: 1 }),
         t && (paid(p, 1) || !inStep(p)) && age('spouseRetireAge', 'The age they\u2019ll stop working', 'Retirement spending starts when the first of you stops.', p.spouseAge + 1, 80, { low: 'If they\u2019ve already stopped, set their pay to $0.', note: 1 }),
-        paid(p, 1) && pct('spouseSavingsRate', 'How much of that pay they save', '', 0, 60, 1, { precision: 2, high: 'share' }),
-        t && num('spousePreTax', 'In their 401(k)s, 403(b)s and traditional IRAs', '', { step: 10000 }),
-        t && num('spouseRoth', 'In their Roth accounts', '', { step: 10000 })
+        paid(p, 1) && pct('spouseSavingsRate', 'How much of that pay they save', '', 0, 60, 1, { precision: 2, high: 'share', need: open('spouseSavingsRate'), first: 1 }),
+        paid(p, 1) && pct('spouseEmployerContributionRate', 'What their employer adds', EMPLOYER, 0, 60, 1, { precision: 2, high: 'share' }),
+        t && num('spousePreTax', 'In their 401(k)s, 403(b)s and traditional IRAs', '', { step: 10000, need: open('spousePreTax'), first: 1 }),
+        t && num('spouseRoth', 'In their Roth accounts', '', { step: 10000, need: open('spouseRoth'), first: 1 })
       ];
     } },
     { name: 'Spending', title: 'Spending and home', lead: 'What life costs once you stop work, at today\u2019s prices.', fields: function (p, open) {
       var own = p.housingType === 'own', pays = own && p.mortgagePayment > 0, we = p.hasPartner ? 'We ' : 'I ';
       return [
-        num('spending', 'Everyday spending a year', 'Food, utilities, cars, travel, fun. Leave out your home and health costs, because those come next.', { min: 500, max: 250000, step: 1000, ask: 'spending', need: open('spending') }),
+        num('spending', 'Everyday spending a year', 'Food, utilities, cars, travel, fun. Leave out home, health costs and income tax. Compass adds those.', { min: 500, max: 250000, step: 1000, ask: 'spending', need: open('spending') }),
         pick('housingType', 'Your home', '', [['own', we + 'own it'], ['rent', we + 'rent']]),
         own && num('mortgagePayment', 'House payment a month', 'The whole amount you pay. $0 if it\u2019s paid off.', { max: 20000, step: 50, ask: 'payment', high: 'year', need: open('mortgagePayment') }),
         pays && pick('paymentIncludes', 'Does that include property tax and home insurance?', 'It often does. Your mortgage statement shows it as escrow.', [['yes', 'Yes, both'], ['no', 'No, I pay them myself']], { need: p.paymentIncludes === 'ask' }),
@@ -71,7 +75,7 @@
     { name: 'Health', title: 'Health costs', fields: function (p) { return [{ t: 'health', k: 'healthAsk', label: healthLabel(p), need: healthOpen(p) }]; } },
     { name: 'Income', title: 'Income you can count on', lead: 'Money that keeps coming after you stop work.', fields: function (p, open) {
       var ss = function (i) { return [
-        num(i ? 'spouseSS' : 'ssBenefit', i ? 'Your partner\u2019s Social Security a year' : 'Your Social Security a year', (i ? 'Their amount at 67. $0 if they have none of their own.' : 'The monthly amount at 67 on your ssa.gov statement, times 12.') + early(p, i), { max: 80000, step: 600, ask: 'ss', hint: 'topup' }),
+        num(i ? 'spouseSS' : 'ssBenefit', i ? 'Your partner\u2019s Social Security a year' : 'Your Social Security a year', (i ? 'Their amount at 67. $0 if they have none of their own.' : 'The monthly amount at 67 on your ssa.gov statement, times 12.') + early(p, i), { max: 80000, step: 600, ask: 'ss', hint: 'topup', need: open(i ? 'spouseSS' : 'ssBenefit'), first: 1 }),
         age(i ? 'spouseClaimAge' : 'ssClaimAge', i ? 'The age they\u2019ll start it' : 'The age you\u2019ll start it', i ? '' : 'From 62 to 70. The check is bigger for life if you wait. Compass adjusts it from 67 for you.', 62, 70)]; };
       var pension = function (i) {
         var k = i ? 'spousePension' : 'pension', cola = i ? 'enableSpousePensionCOLA' : 'enablePensionCOLA', q = 'q:' + k, on = p[k] > 0;
@@ -86,6 +90,20 @@
         pick('q:tax', 'Does your state tax retirement income?', 'No in states without an income tax, like Texas and Florida. Illinois, Pennsylvania, Mississippi and Iowa don\u2019t tax most of it either.', [['no', 'No'], ['yes', 'Yes'], ['unsure', 'Not sure']], { need: !(p.stateTaxRate > 0) && open('q:tax'), q: 1 }),
         p.stateTaxRate > 0 && pct('stateTaxRate', 'About what share of your income will go to state tax?', 'Once you\u2019ve stopped work. A rough rate is fine: last year\u2019s state tax divided by your income, or less if your state goes easy on retirement income.', 0, 14, 0.5, { precision: 2 })]);
     } }];
+  // V20.13: everyday spending and home added up, so nobody counts the same money twice. Home, health and tax come on top of the box above it,
+  // and people typed one number for everything. The year = the first one after anyone stops, when the box starts to count. null = nothing to add.
+  function spendTotal(p) {
+    var own = p.housingType === 'own', stop = p.hasPartner ? Math.min(p.retireAge, p.currentAge + p.spouseRetireAge - p.spouseAge) : p.retireAge, bits = [], after = null;
+    if (!own) { if (p.monthlyRent > 0) bits.push(['rent', p.monthlyRent * 12]); }
+    else {
+      var pays = p.mortgagePayment > 0 && p.mortgageLastAge >= stop, inside = pays && p.paymentIncludes === 'yes';
+      if (pays) bits.push(['house payment', p.mortgagePayment * 12]);
+      if (p.propertyTax > 0 && !inside) bits.push(['property tax and insurance', p.propertyTax]);
+      if (pays) after = { age: p.mortgageLastAge, year: p.spending + p.propertyTax };      // the loan is the part that ends
+    }
+    if (!bits.length) return null;
+    return { bits: [['everyday', p.spending]].concat(bits), year: bits.reduce(function (n, b) { return n + b[1]; }, p.spending), after: after, home: own ? 'home costs' : 'rent' };
+  }
   // The statement counts on work right up to 67. Someone who stops well before that gets a smaller check than it says.
   function early(p, i) {
     var stop = i ? p.spouseRetireAge : p.retireAge; if (stop > 64 || !paid(p, i)) return '';
@@ -406,7 +424,7 @@
 
   var api = { engine: null, refresh: null, ScorePool: Pool, ShortStart: {
     STEPS: STEPS, ITEMS: ITEMS, ORDER: ORDER, ELSEWHERE: ELSEWHERE, CHAPTER_OF: CHAPTER_OF, STEP_OF: STEP_OF,
-    fields: fields, missing: missing, firstMissing: firstMissing, stepFor: stepFor, write: write, settle: settle, healthOpen: healthOpen, count: count, relabel: relabel, leftLabel: leftLabel, LEFT: LEFT, LEFT_HELP: LEFT_HELP,
+    fields: fields, spendTotal: spendTotal, missing: missing, firstMissing: firstMissing, stepFor: stepFor, write: write, settle: settle, healthOpen: healthOpen, count: count, relabel: relabel, leftLabel: leftLabel, LEFT: LEFT, LEFT_HELP: LEFT_HELP,
     rel: rel, isOn: isOn, isOwn: isOwn, resetPatch: resetPatch, added: added, left: left, filled: filled, title: title, why: why, withExample: withExample, examples: examples,
     opening: opening, trying: trying, change: change, patchOf: patchOf, rank: rank, same: same, norm: norm, usd: usd } };
   return api;

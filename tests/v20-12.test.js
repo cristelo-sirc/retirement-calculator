@@ -71,7 +71,7 @@ test('V20.12: the page waits, fails or shows both, and never half', () => {
   const now = two(90, 60, 74), was = own(90); let r = X.result(was, now, null, null); assert.equal(r.wait, true); assert.deepEqual(r.rows.map(x => [x.name, x.is]), [['Together', null], ['Partner alone', null]]);
   assert.equal(X.result(was, now, own(95), null).wait, true); assert.equal(X.result(was, now, own(95), null).rows[0].is, null, 'one score alone would look like the answer');
   r = X.result(was, now, own(95), { failed: true }); assert.equal(r.failed, true); assert.equal(r.wait, false); assert.match(X.said(r), /couldn\u2019t/); assert.equal(X.result(was, null, { failed: true }).failed, true);
-  r = X.result(was, null, own(95)); assert.deepEqual(r.rows, [{ name: '', was: { score: 90, word: 'On Track' }, is: { score: 95, word: 'On Track' } }]); assert.equal(X.said(r), 'Your score: 95, now 90. Not in your plan yet.');
+  r = X.result(was, null, own(95)); assert.deepEqual(r.rows, [{ name: '', was: { score: 90, word: 'On Track' }, is: { score: 95, word: 'On Track' } }]); assert.equal(X.said(r), 'Your score: 95%, now 90%. Not in your plan yet.');
   assert.equal(X.result(was, { on: true, second: false }, own(95)).rows[0].name, 'Together', 'a couple whose second score can\u2019t be worked out');
 });
 test('V20.12: a trade is said, and so is who would then have the lower score', () => {
@@ -79,7 +79,7 @@ test('V20.12: a trade is said, and so is who would then have the lower score', (
   assert.deepEqual(r.rows.map(x => [x.name, x.was.score, x.is.score]), [['Together', 90, 88], ['Partner alone', 60, 88], ['You alone', 74, 80]], 'each person against their own score');
   assert.match(r.note, /A trade: 2 points less together\. Together would go from On Track to Tight\. The lower of the last two would then be you alone\./);
   assert.match(X.result(was, two(90, 60, 74), own(88), [kase('user', 88), kase('spouse', 89)]).note, /^A trade: 2 points less together, 28 more for your partner alone\./);
-  assert.match(X.result(was, two(90, 60, 74), own(95), [kase('user', 52), kase('spouse', 89)]).note, /Your lowest score would go from 60 to 52\.$/);
+  assert.match(X.result(was, two(90, 60, 74), own(95), [kase('user', 52), kase('spouse', 89)]).note, /Your lowest score would go from 60% to 52%\.$/);
   // A plan-to age can end a test: said, never shown as a zero.
   // And a later date can start one: the second score appears, with nothing to compare it with.
   const fresh = X.result(own(13), null, own(100), [kase('user', 97)]); assert.deepEqual(fresh.rows.map(x => [x.name, x.was && x.was.score, x.is.score]), [['Together', 13, 100], ['Partner alone', null, 97]]); assert.equal(X.result(own(13), null, own(100), null).wait, true); assert.equal(X.result(own(13), null, own(100), []).rows.length, 1); assert.equal(X.result(own(13), null, own(100), { failed: true }).failed, true, 'not dropped without a word');

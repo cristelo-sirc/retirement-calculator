@@ -1,5 +1,22 @@
 # Change log
 
+## 20.13.0 &mdash; 2026-12-28
+
+The result in plain words, and help with the numbers people guessed at. No plan&rsquo;s score changes. One new box, and it is optional.
+
+- **The score says what it is.** &ldquo;Your money lasted until you were 94 and your partner was 92 in 39% of the simulations&rdquo; stands right under it, with what On Track, Tight, Shaky and At Risk stand for. Scores are percentages everywhere, and &ldquo;futures&rdquo; are simulations.
+- **What falling short looks like.** &ldquo;At 80, you still had enough money in 91% of the simulations. By 94, that&rsquo;s down to 39%. Running out means your savings are gone. Social Security keeps coming. At 81, it pays about 44% of your bills.&rdquo; Before, it said that expenses go unpaid, which people read as having nothing.
+- **&ldquo;Monthly paycheck&rdquo; is now &ldquo;Monthly bills&rdquo;,** in today&rsquo;s dollars. The old figure was in the dollars of a year far off and read as money coming in.
+- **All the suggestions together** have a score of their own on Results, on a phone too, for one person and for couples.
+- **A total under spending:** &ldquo;$34,800 everyday + $13,800 rent = $48,600 a year, before health costs and tax.&rdquo;
+- **Next waits** until pay, savings and Social Security are yours or you&rsquo;ve said our example is right. A plan that has been on Results once is never held.
+- **&ldquo;What your employer adds&rdquo;** has a box of its own on the pay step. It was hidden in the optional details, and people counted it twice or not at all.
+- **No statement at hand?** Under each Social Security box, a rough estimate from pay, and where to find the real figure. It goes in only if you ask, and Results says that it is an estimate until you type another.
+
+**Under the hood:** `engine.js` is unchanged. `lasts` and `stillPaid` (real-engine.js) are read from the runs already made for the score.
+
+**Known limits:** the entry help is on the short path only; the long view has the new Results words and nothing new to fill in. The estimate assumes work from 22 and pay that grew 2% a year faster than prices of wages, as Social Security&rsquo;s own Quick Calculator does; it was within 2% of that calculator on the plans compared.
+
 ## 20.12.0 &mdash; 2026-12-27
 
 Suggested changes can be tried on a phone. No plan&rsquo;s score changes, nothing new is asked, and the laptop works as before, apart from one line of explanation (the last item).

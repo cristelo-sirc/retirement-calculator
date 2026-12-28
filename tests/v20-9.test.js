@@ -119,12 +119,12 @@ test('V20.9 score: the sentences beside it round the same way, for every count',
 });
 test('V20.9 score: the sentence, the outcomes line and the verdict all use it', () => {
   const at = (funded, o = {}) => ({ outcomeCounts: { n: 5000, funded, success: funded, startedAtZero: 0, depleted: 0 }, params: norm(mine), depletionSummary: { failedCount: 5000 - funded, n: 5000, everDepletedShare: Math.round((5000 - funded) / 50) }, ...o });
-  assert.match(UI.cvDangerLine(at(3431)), /covered all expenses in 68% of simulations/); assert.match(UI.cvOutcomes(at(3431)).riskLine, /unpaid in 32% of simulations/);
-  assert.match(UI.cvDangerLine(at(1580)), /unpaid in 69% of simulations/, 'a score of 31'); assert.match(UI.cvDangerLine(at(4999)), /nearly every/);
+  assert.match(UI.cvDangerLine(at(3431)), /runs out in 32% of the simulations/); assert.match(UI.cvOutcomes(at(3431)).riskLine, /ran out in 32% of simulations/);
+  assert.match(UI.cvDangerLine(at(1580)), /runs out in 69% of the simulations/, 'a score of 31'); assert.match(UI.cvDangerLine(at(4999)), /runs out in under 1% of the simulations/);
   // Real plans: whatever number of futures a sentence gives, it is the score or what the score leaves.
   let seen = 0; for (const spending of [50000, 60000, 65000, 70000, 80000, 95000]) for (const legacyGoal of [0, 300000]) {
     const r = ME.compute(norm({ ...mine, spending, legacyGoal, numPaths: 300 })), c = r.outcomeCounts, covered = Math.floor(c.funded * 100 / c.n);
-    for (const m of (UI.cvDangerLine(r) + ' ' + UI.cvOutcomes(r).riskLine).matchAll(/(covered all expenses|unpaid) in (\d+)% of simulations/g)) { assert.equal(+m[2], m[1] === 'unpaid' ? 100 - covered : covered); seen++; }
+    for (const m of (UI.cvDangerLine(r) + ' ' + UI.cvOutcomes(r).riskLine).matchAll(/(ran out|runs out|down to)(?: in)? (\d+)%/g)) { assert.equal(+m[2], m[1] !== 'down to' ? 100 - covered : covered); seen++; }
     if (r.failCause) { const said = [...r.verdictBlurb.matchAll(/(\d+)% (?:of simulations|also)/g)].map(m => +m[1]); assert.ok(said.includes(r.successRate) && said.includes(covered), r.verdictBlurb + ' ' + r.successRate); seen++; }
   }
   assert.ok(seen >= 10, String(seen));

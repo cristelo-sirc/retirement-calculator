@@ -159,8 +159,8 @@ test('V20.3 what if: the rows match separate runs, show the harder death, and ne
   assert.equal(r.whatIf.ssCut.exact, pct(q, 500, { ssCutPercent: 0.22, ssCutYear: 2033 }));
   assert.equal(r.successRate, ME.compute(norm({ ...D, numPaths: 500, ...q })).successRate);
   const rows = UI.cvWhatIfRows(r);
-  assert.deepEqual(plain(rows.map(x => [x.label, x.value, x.vs])), [[r.whatIf.survivor.who === 'user' ? 'If you died at 80' : 'If your partner died at 80', String(r.whatIf.survivor.rate), 'instead of ' + r.successRate], ['If Social Security is cut', String(r.whatIf.ssCut.rate), 'instead of ' + r.successRate],
-    ['If your health costs run high', String(r.whatIf.health.rate), 'instead of ' + r.successRate]]);   // V20.5: the third row
+  assert.deepEqual(plain(rows.map(x => [x.label, x.value, x.vs])), [[r.whatIf.survivor.who === 'user' ? 'If you died at 80' : 'If your partner died at 80', String(r.whatIf.survivor.rate), 'instead of ' + r.successRate + '%'], ['If Social Security is cut', String(r.whatIf.ssCut.rate), 'instead of ' + r.successRate + '%'],
+    ['If your health costs run high', String(r.whatIf.health.rate), 'instead of ' + r.successRate + '%']]);   // V20.5: the third row
 });
 test('V20.3 what if: rows that don\u2019t apply are left out, and a failed check ends', async () => {
   const labels = (r) => plain(UI.cvWhatIfRows(r).filter(x => x.key !== 'health').map(x => x.label + ':' + x.value));   // V20.5: the health row always applies

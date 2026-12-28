@@ -5,11 +5,12 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.12 &mdash; released 2026-12-27 (Cris: "Ship it")
-**Resume point (2026-12-27):** V20.12 is live: a phone can try a suggested change on a page of its own, then keep or undo it (see the V20.12 contract). Rollback: V20.11, main `6b19aa9`.
-Nothing else is approved. Next on the calendar: early January, recheck the 2027 tax and Medicare figures for late law changes.
-Not checked: Cris's own iPhone, Safari's engine, a screen reader, his own plan on V20.12. The "Known limits" lines in CHANGELOG 20.12.0 and before are not approved work. Never merge
-`v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Current Version:** 20.13 &mdash; released 2026-12-28 (Cris: "Ship it")
+**Resume point (2026-12-28):** V20.13 is live: the result says when the money runs out, in simulations and percentages, and the first path helps with employer money and Social Security (see the V20.13 contract). Rollback: V20.12, main `e9d27da`.
+Approved next (Cris, 2026-12-28: "Start building"): the rest of "Rearranged", a new order for Results and one place to try changes, as a test copy first; going live needs its own "ship it". Next on the calendar: early January, recheck the 2027 tax and Medicare figures for late law changes.
+Not checked: Cris's own iPhone, Safari's engine, a screen reader, his own plan on V20.13. The "Known limits" lines in CHANGELOG 20.13.0 and before are not approved work. Never merge
+`ux-mockups-preview`, `v20.13-preview`, `v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-27):** V20.12, a phone can try a suggested change on a page of its own. No score changed. Rollback = V20.11 (main `6b19aa9`).
 **Released before that (2026-12-27):** V20.11, what share of a pension goes on, and details ranked by both scores. No first score changed. Rollback = V20.10 (main `deff006`).
 **Released before that (2026-12-27):** V20.10, a couple's second score and changes ranked by both. No first score changed. Rollback = V20.9 (main `2a8b899`).
 **Released before that (2026-12-27):** V20.9, nine small fixes. No score changed. Rollback = V20.8 (main `e2e9314`).
@@ -445,6 +446,16 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
+### V20.13 contract (2026-12-28)
+
+- **Words (Cris, 2026-12-28):** "the money runs out", simulations, percentages. Never futures, "of 100", "expenses go unpaid" or "paycheck" on a page (tested). Differences stay "points".
+- **Every number near the score is the score or comes from the same runs.** `results.lasts` (share by age) ends at `outcomeCounts.funded`; `cvMeaning` and `cvDangerLine` may not work out a share of their own.
+- **"Savings are gone"** holds because a bill only goes unpaid once savings are at $0. `savingsLeft` marks the one exception, a partner still at work and saving. Starting with $0 has its own words.
+- **`cvInToday(pc)`** turns the whole paycheck object into today's dollars by one factor. Give it to a screen; never mix its parts with the raw object's.
+- **`need` with `first: 1`** (pay, savings, Social Security) holds Next only until the plan has been on Results. A saved plan is never held.
+- **`ssEstimate`** is never used unless someone asks, and stays marked (`u:ssBenefit`, `u:spouseSS`) until another amount goes in. `SS_EST` is part of the yearly refresh.
+- **`AllTogether`** scores the plan `PhoneTry.planOf` builds, so it is what trying them all and pressing Keep would give.
+
 ### V20.12 contract
 
 - **One record.** What a phone tries is index.html&rsquo;s `tried` (V20.9), written by `cvTriedKeep` and read only through `cvTriedNow`: dials, never a copy of the plan. No second store: the two layouts would then disagree when a phone is turned sideways.
@@ -783,7 +794,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 608 checks (V20.12). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 628 checks (V20.13). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.
