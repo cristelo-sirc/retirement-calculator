@@ -492,6 +492,7 @@ function go(name, o) {                                                   // draw
 const topBar = (act, words, right) => `<header class="bar"><button class="link" data-act="${act}"><span aria-hidden="true">‹</span> ${words}</button>${right || ''}</header>`;
 const monthYear = d => new Date(d).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
+const framed = window.parent !== window;                                 // inside the proposals page, where downloads and printing are blocked
 function startPage() {
   const kept = shelf.get();
   return `<div class="narrow start"><p class="brand">Compass</p>
@@ -503,7 +504,7 @@ function startPage() {
     <p>For people who haven't retired yet. <button class="link inline" data-act="limits">What this can't tell me</button></p>
     <p class="small">Or look at a made-up example: <button class="link inline" data-act="example" data-who="couple">Sam and Jo</button> <span aria-hidden="true">/</span> <button class="link inline" data-act="example" data-who="rosa">Rosa</button></p>
     <p class="small">Or walk through the questions with their answers filled in: <button class="link inline" data-act="walk" data-who="couple">Sam and Jo</button> <span aria-hidden="true">/</span> <button class="link inline" data-act="walk" data-who="rosa">Rosa</button></p>
-    <p class="small"><label class="link inline filelabel">Open a saved copy<input type="file" accept=".json,application/json" data-file></label></p><p class="err" id="fileErr" role="alert"></p></div>`;
+    <p class="small"${framed ? ' hidden' : ''}><label class="link inline filelabel">Open a saved copy<input type="file" accept=".json,application/json" data-file></label></p><p class="err" id="fileErr" role="alert"></p></div>`;
 }
 const limitsPage = () => `${topBar('back', 'Back')}<div class="narrow read"><h1 tabindex="-1">What this can't tell you</h1>
     <p>It tries your plan in 5,000 made-up market futures and counts how often every bill is paid. It isn't a forecast, and it isn't advice.</p>
@@ -591,7 +592,7 @@ function resultPage() {
         <details class="row" id="row1"><summary id="row1Title">When money would run short</summary><div id="row1Body"></div></details>
         <details class="row" id="row2"><summary id="row2Title">Where the money would come from</summary><div id="row2Body"></div></details>
         <details class="row" id="row3"><summary id="row3Title">Check our estimates</summary><div id="row3Body"></div></details>
-        <div class="end"><h2>Keep it</h2><p>Browsers may clear what they store. A copy is safer.</p><button class="second" data-act="copy">Save a copy</button> <button class="second" data-act="print">Print one page</button></div>
+        <div class="end"${framed ? ' hidden' : ''}><h2>Keep it</h2><p>Browsers may clear what they store. A copy is safer.</p><button class="second" data-act="copy">Save a copy</button> <button class="second" data-act="print">Print one page</button></div>
         <button class="link row-link" data-act="numbers">All the numbers <span aria-hidden="true">›</span></button></section></div>`;
 }
 function leverList(isMore) {
@@ -997,7 +998,7 @@ window.addEventListener('popstate', e => {
 });
 let resizing; window.addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { drawIncome(); drawSavings(); }, 150); });
 
-const asks = new URLSearchParams(location.search).get('who');
+const asks = (/who=([\w-]+)/.exec(location.search + ' ' + location.hash + ' ' + window.name) || [])[1];
 if (asks === 'couple' || asks === 'rosa') open(modelExample(asks), true); else if (asks === 'walk-rosa' || asks === 'walk-couple') { hideShelf = true; ACTIONS.walk({ dataset: { who: asks.slice(5) } }); } else { hideShelf = asks === 'new'; go('start', { first: true, replace: true }); }
 window.GapTest = { state: () => S, plan: planNow, base, solve, planFrom, socialSecurity, estimates, settings, tableRows, withChanges, LEVERS, screen: () => screen };   // for the checks only
 })();

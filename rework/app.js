@@ -614,7 +614,7 @@ function results() { const g = firstGap(S.A); if (g) { if (g !== S.step) go('num
 function commit(A, kind) { const from = S.A; S.A = A; S.raw = {}; S.seen = A; S.change = { from, kind }; S.order = null; S.screen === 'results' ? (paint(), window.scrollTo(0, 0)) : go('results'); }
 
 const ACTS = {
-  fresh() { if ((S.done || S.A._who) && S.store === 'compass-rework-plan' && !window.confirm('Start over? This clears the numbers you typed.')) return; S.store = 'compass-rework-plan'; blank(); go('numbers', 1); },
+  fresh(b) { if ((S.done || S.A._who) && S.store === 'compass-rework-plan' && b && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to clear your numbers'; return; } S.store = 'compass-rework-plan'; blank(); go('numbers', 1); },
   resume() { go(S.done ? 'results' : 'numbers', S.done ? 0 : firstGap(S.A) || S.step); },
   example(b) { openExample(b.dataset.who); go('results'); }, walk(b) { walkExample(b.dataset.who); go('numbers', 1); },
   home() { if (/couple$|rosa$/.test(S.store)) { blank(); recall('compass-rework-plan') || (S.store = 'compass-rework-plan'); } S.raw = {}; go('start'); },
@@ -667,7 +667,7 @@ window.addEventListener('popstate', e => { const s = e.state; if (!s) return; if
 if (window.matchMedia) { const m = window.matchMedia('(min-width: 1000px)'); if (m.addEventListener) m.addEventListener('change', () => paint()); }
 
 const walkExample = w => { openExample(w); S.done = false; S.screen = 'numbers'; S.step = 1; };       // the five steps with an example's answers already in the boxes
-const who = (/[?&]who=([\w-]+)/.exec(location.search) || [])[1], walk = (/^walk-(\w+)$/.exec(who) || [])[1];
+const who = (/who=([\w-]+)/.exec(location.search + ' ' + location.hash + ' ' + window.name) || [])[1], walk = (/^walk-(\w+)$/.exec(who) || [])[1];
 if (window.PEOPLE[who]) { openExample(who); S.screen = 'results'; } else if (window.PEOPLE[walk]) walkExample(walk); else { if (who === 'new') S.store = 'compass-rework-plan'; else recall('compass-rework-plan'); S.screen = 'start'; }
 try { history.replaceState({ screen: S.screen, step: S.step }, ''); } catch (e) { /* fine without */ }
 paint();
