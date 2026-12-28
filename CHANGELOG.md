@@ -1,6 +1,6 @@
 # Change log
 
-## 20.14.0 &mdash; test copy, not live yet
+## 20.14.0 &mdash; 2026-12-28
 
 Results in the order people ask about it, and one place to try changes. The same two pages on a phone and a laptop. No plan&rsquo;s score changes and nothing new is asked.
 
