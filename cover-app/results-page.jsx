@@ -83,9 +83,9 @@
 
   // ---- pictures -------------------------------------------------------------------------------
   // The share of simulations with enough money so far, birthday by birthday. It ends at the score. next = the same with changes.
-  function LastsCurve({ lasts, next, params, note }) {
+  function LastsCurve({ lasts, next, params, big }) {
     const A = lasts && lasts.curve, B = next && next.curve; if (!A || A.length < 2 || (next && !B)) return null;
-    const main = B || A, L = next || lasts, W = 340, H = 178, l = 44, r = 62, t = 14, lo = Math.min(A[0][0], main[0][0]), hi = Math.max(A[A.length - 1][0], main[main.length - 1][0]);
+    const main = B || A, L = next || lasts, W = big ? 480 : 340, H = big ? 210 : 178, l = 44, r = 62, t = 14, lo = Math.min(A[0][0], main[0][0]), hi = Math.max(A[A.length - 1][0], main[main.length - 1][0]);
     const x = a => l + (a - lo) / (hi - lo) * (W - l - r), y = v => t + (100 - v) / 100 * (H - t), path = P => P.map(([a, v], i) => (i ? 'L' : 'M') + x(a).toFixed(1) + ' ' + y(v).toFixed(1)).join(''), end = P => P[P.length - 1], say = v => (v > 0 && v < 1 ? 'under 1%' : Math.floor(v + 1e-9) + '%');
     const at = L.at90 !== null && L.at90 > lo && L.at90 < L.end ? L.at90 : null, room = Math.max(4, (hi - lo) * 0.11), ticks = [lo, hi].concat(at !== null && at - lo >= room && hi - at >= room ? [at] : []);
     for (let a = Math.ceil(lo / 5) * 5; a < hi; a += hi - lo > 34 ? 10 : 5) if (ticks.every(b => Math.abs(a - b) >= room)) ticks.push(a);
@@ -94,7 +94,7 @@
     return (
       <figure data-curve="" style={{ margin: '20px 0 0' }}>
         <figcaption style={{ ...text, fontWeight: 600 }}>How often your money lasts{params.hasPartner ? ' together' : ''}, by your age</figcaption>
-        <svg viewBox={`0 0 ${W} ${H + 38}`} role="img" aria-label={aria} style={{ display: 'block', width: '100%', maxWidth: 560, marginTop: 6 }}>
+        <svg viewBox={`0 0 ${W} ${H + 38}`} role="img" aria-label={aria} style={{ display: 'block', width: '100%', maxWidth: big ? 620 : 440, marginTop: 6 }}>
           {[0, 50, 100].map(v => <g key={v}><line x1={l} x2={W - r} y1={y(v)} y2={y(v)} stroke={cs.rule} /><text x={l - 6} y={y(v) + 4.5} textAnchor="end" style={words}>{v}%</text></g>)}
           <path d={`${path(main)}L${x(z[0])} ${H}L${x(main[0][0])} ${H}Z`} fill="#ecdfc8" />
           <line x1={l} x2={W - r} y1={y(90)} y2={y(90)} stroke={cs.sage} strokeWidth="2.5" strokeDasharray="7 4" />
@@ -107,7 +107,6 @@
           <text x={(l + W - r) / 2} y={H + 35} textAnchor="middle" style={words}>Your age</text>
         </svg>
         <p style={{ ...soft, fontSize: 14, display: 'flex', flexWrap: 'wrap', gap: '2px 18px', marginTop: 4 }}>{[['The goal: 90%', `3px dashed ${cs.sage}`]].concat(B ? [['Your plan now', '3px dotted #8d8472'], ['With these changes', `3px solid ${cs.ink}`]] : []).map(k => <span key={k[0]} style={{ whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ display: 'inline-block', width: 22, marginRight: 7, verticalAlign: 4, borderTop: k[1] }} />{k[0]}</span>)}</p>
-        {note}
       </figure>
     );
   }
@@ -147,7 +146,7 @@
           <div><p style={text}>{C.scoreLine(results)}{window.InfoTip && <window.InfoTip text={window.cvChanceTooltip(params)} label="how the score counts" theme={cs} />}</p>
             <p style={{ ...text, marginTop: 4 }}><strong style={{ color: tone(first) }}>{results.verdictWord}.</strong> <strong>{C.goal(results.verdictWord)}</strong></p></div>
         </div>
-        <LastsCurve lasts={results.lasts} params={params} />
+        <LastsCurve lasts={results.lasts} params={params} big={!compact} />
         {danger && <p data-danger="" style={{ ...text, marginTop: 12 }}>{pair && <strong>Together: </strong>}{danger}</p>}
         {cuts && <p style={{ ...text, marginTop: 10 }}>{cuts}</p>}
         <window.CoverShortfallLink results={results} />
@@ -173,15 +172,15 @@
           {own && fold('more', 'Details you could add', () => <window.ShortResults part="more" params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} two={pair ? two : null} />)}
           {own && fold('asm', plan.short ? 'What Compass filled in for you' : 'What your plan assumes', () => <window.ShortResults part="asm" params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} two={pair ? two : null} />)}
           {fold('glance', 'Your plan at a glance', () => <><window.CoverGlance params={params} results={results} /><div style={{ marginTop: 20 }}><window.CoverHealthCosts params={params} compact onFill={nums} /></div></>)}
+          <window.CoverScoreDetails results={results} />
         </div>
-        <window.CoverScoreDetails results={results} compact />
         <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.14</p>
       </div>
     );
   }
   // What gets it there: the best three changes of different kinds, and all of them together.
   function Help({ H, wait, p, t, first, results, low, onTry }) {
-    const title = low ? 'What would help most' : 'What gets you closer to 90%', far = C.far(p, results, first), ready = H && H.ready;
+    const title = wait ? 'What would help' : low ? 'What would help most' : 'What gets you closer to 90%', far = C.far(p, results, first), ready = H && H.ready;
     const status = <span role="status" style={srOnly}>{ready ? 'The changes that would help are ready.' : 'Working out which changes would help.'}</span>;
     if (!ready) return <Sec title={title} data-moves="">{status}<div aria-hidden="true" style={{ minHeight: 300 }}><p style={soft}>{H && H.was && H.was.failed ? 'We couldn\u2019t work this out here. Reload the page to try again.' : wait || !H || !H.done ? 'Working out your scores first\u2026' : `Trying changes: ${H.done} of ${H.of}`}</p>{H && H.of > 0 && <div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: H.done / H.of * 100 + '%', background: cs.sage }} /></div>}</div></Sec>;
     const farLine = !results.sustainableChecked && !results.extrasError ? 'Working out what spending alone would take\u2026' : far, lost = H.lost && <p style={{ ...soft, marginTop: 10 }}>One change couldn&rsquo;t be worked out here, so it isn&rsquo;t listed.</p>;
@@ -298,6 +297,7 @@
           <h2 style={h3}>On now</h2><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{on}</ul>
           {ready && full.alone && two && two.half && <p style={{ ...soft, fontSize: 14, margin: '0 0 10px' }}>These count on half of {T.guessed(p, [two.second])} going on.</p>}
           {ready && full.low < 90 && was && !was.failed && was.low < 90 && <p style={{ ...text, margin: '0 0 12px' }}>{full.exact >= 90 && full.alone ? `That gets you to 90% together, but not ${C.alone(full.alone)}.` : 'That\u2019s still under 90%. Try a bigger step, or add another change.'}</p>}
+          {ready && full.low < 90 && easy && <p style={{ ...text, margin: '0 0 12px' }}>That takes {full.exact >= 90 && full.alone ? C.alone(full.alone) : 'you'} under the 90% goal.</p>}
           {own ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><button type="button" data-keep="" aria-disabled={!ready || t.busy} onClick={() => { if (ready) t.keep(first, two, onDone); }} style={{ ...btn(true), opacity: ready ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : ids.length === 1 ? 'Keep in my plan' : ids.length === 2 ? 'Keep both' : `Keep all ${ids.length}`}</button><button type="button" data-off="" onClick={t.clear} style={btn(false)}>{ids.length === 1 ? 'Turn it off' : 'Turn all off'}</button></div>
             : <p style={text}>This is the sample plan. Enter your numbers to try changes on a plan of your own.</p>}
           <details open={pic} onToggle={e => setPic(e.currentTarget.open)} style={{ borderTop: `1px solid ${cs.rule}`, borderBottom: `1px solid ${cs.rule}`, marginTop: 16 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 8, minHeight: 50, cursor: 'pointer', fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Picture with {ids.length === 1 ? 'this change' : 'these changes'}</span></summary>{pic && <div style={{ paddingBottom: 16 }}>{ready && full.lasts ? <LastsCurve lasts={results.lasts} next={full.lasts} params={next} /> : <p style={soft}>Working it out&hellip;</p>}</div>}</details></>}
