@@ -1,5 +1,24 @@
 # Change log
 
+## 20.12.0 &mdash; 2026-12-27
+
+Suggested changes can be tried on a phone. No plan&rsquo;s score changes, nothing new is asked, and the laptop works as before, apart from one line of explanation (the last item).
+
+- **Tap a suggestion on Results** and it opens on a page of its own: your saved plan on one side, the change on the other, with the score, or both scores for a couple. **Keep** puts it in the plan, **Undo** leaves the plan as it was. Before, the suggestions on a phone looked like buttons and did nothing.
+- **One rule for the colors:** cream is the saved plan, dark is something being tried. While something is being tried, a dark line under the tabs says so on both pages, and Save and Load on Results give way to &ldquo;Your saved plan, without what you&rsquo;re trying&rdquo;.
+- **More than one at a time.** The page has a switch for each suggestion, so one can be swapped for another. It says when a change helps one score and costs the other, when it would make your lowest score lower, and when a second change adds nothing on top of the first.
+- **Looking away keeps it.** Going to My numbers or back to Results loses nothing. If you change the very number a suggestion starts from, that suggestion goes and Results says so. It is held in memory only, so closing the page drops it and leaves the plan as it was.
+- **After Keep,** the note above the score says what it did, with its own Undo. If the same kind of change would still help, the list offers &ldquo;another 10%&rdquo; or &ldquo;2 more years&rdquo;.
+- **An optional detail** goes straight into the plan, so opening one while something is being tried asks you to keep or undo that first, and opens it if you undo.
+- **One person&rsquo;s suggestions** sit right under the score on a phone, where a couple&rsquo;s already were. They were at the foot of the page.
+- **It is the same draft as Try Changes.** Turning a phone sideways can bring up the laptop layout: what you were trying is on Try Changes there, and the other way round.
+- **&ldquo;And your partner at 54&rdquo;** on a phone now says that your partner has no pay, so their date just follows yours.
+- **&ldquo;How fast prices rise&rdquo;** no longer says a higher number always makes the test harder. For a household living mostly on Social Security it can raise the first score, because the check rises with prices and health costs have a rate of their own. The list now says that beside the points when it happens. The math is unchanged and right: with both rates raised, the score falls.
+
+**Under the hood:** `engine.js` is unchanged. Two new files, `phone-try.js` (rules and words) and `phone-try.jsx` (screens). If one is missing or an older neighbor is still held by the browser, the phone shows its suggestions as before.
+
+**Known limits:** a phone can try only the suggested changes; moving a dial by any amount is still on a laptop. The sample plan&rsquo;s suggestions can&rsquo;t be tapped, because there is nothing of yours to keep. The score of what&rsquo;s being tried isn&rsquo;t shown on Results itself, only on its own page.
+
 ## 20.11.0 &mdash; 2026-12-27
 
 Two changes to a couple&rsquo;s second score, the one for whoever would be left alone. No plan&rsquo;s first score changes. The second one changes only when someone answers the new question. A page for one person, and for a couple with no pension, asks nothing new.

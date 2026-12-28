@@ -255,7 +255,7 @@
 
     end: { grp: 'assume', name: 'How long the plan lasts', keys: ['endAge'], eg: function (p) { return { endAge: Math.min(110, p.endAge + 3) }; }, eg2: function (p) { return { endAge: Math.max(p.retireAge + 1, p.endAge - 3) }; }, say: function (d) { return 'To age ' + d.endAge; }, val: function (p) { return 'To age ' + p.endAge; },
       why: 'Nobody knows this one. A longer plan is a safer test, because running out late in life is the hardest time to fix it.', fields: function (d, p) { return [age('endAge', 'The age the plan should reach', '', p.retireAge + 1, 110)]; } },
-    infl: rate('How fast prices rise', 'inflation', 0, 8, 0.5, 0.5, 'Prices rise, a year', 'Everyday prices. A higher number makes the test harder.'),
+    infl: rate('How fast prices rise', 'inflation', 0, 8, 0.5, 0.5, 'Prices rise, a year', 'Everyday prices. A higher number usually makes the test harder. It can go the other way if you live mostly on Social Security, because that rises with prices and health costs have a rate of their own.'),
     stock: rate('What stocks earn', 'stockReturn', 3, 12, 0.5, -1, 'Stocks earn, in an average year', 'The average year, before inflation. Real years swing a lot around it, and Compass counts those swings.'),
     hinfl: rate('How fast health costs rise', 'healthcareInflation', 0, 12, 0.5, 1, 'Health costs rise, a year', 'Health costs have usually risen faster than other prices.'),
     bond: rate('What bonds earn', 'bondReturn', 1, 7, 0.5, -1, 'Bonds earn, in an average year', 'The average year, before inflation.'),

@@ -89,27 +89,29 @@
     );
   }
 
-  // What each change does to both scores. onTry(move): the laptop's way to Try Changes; without it (a phone) nothing here looks like a button.
+  // What each change does to both scores. onTry(move): the laptop's way to Try Changes. trying: the phone's, where each one opens on a page of its
+  // own (phone-try.jsx, V20.12). With neither, nothing here looks like a button.
   function TwoMoves(props) {
     const { two } = props;
     return <div style={{ position: 'relative' }}><span role="status" style={srOnly}>{two.second !== null && two.moves ? 'The changes that would help are ready.' : 'Working out which changes would help.'}</span><Moves {...props} /></div>;
   }
-  function Moves({ two, compact, onTry, title, all }) {
+  function Moves({ two, compact, onTry, trying, title, all }) {
     if (!two.second) return two.second === false ? <div><Head>What would help</Head><p style={{ ...soft, margin: 0 }}>We couldn&rsquo;t work out the second score here, so there&rsquo;s nothing to compare. Reload the page to try again.</p></div> : <Waiting two={two} />;
     if (!two.moves) return <Waiting two={two} />;
     const t = T.movesTitle(two);
-    const Pair = ({ m }) => <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 9 }}>{[['Together', m.both, m.d1], [T.label(m.second).replace('Your partner', 'Partner'), m.second, T.change(m, two)]].map(([name, s, d], n) =>
-      <div key={name} style={n ? { borderLeft: `1px solid ${cs.rule}`, paddingLeft: 16 } : undefined}><span style={{ ...soft, display: 'block', lineHeight: 1.3 }}>{name}</span>
+    const Pair = ({ m }) => <span style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 9 }}>{[['Together', m.both, m.d1], [T.label(m.second).replace('Your partner', 'Partner'), m.second, T.change(m, two)]].map(([name, s, d], n) =>
+      <span key={name} style={{ display: 'block', ...(n ? { borderLeft: `1px solid ${cs.rule}`, paddingLeft: 16 } : {}) }}><span style={{ ...soft, display: 'block', lineHeight: 1.3 }}>{name}</span>
         <span style={{ fontFamily: cs.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: cs.ink }}>{s.score}</span>
-        <span style={{ fontFamily: cs.body, fontSize: 15, fontWeight: 600, marginLeft: 8, whiteSpace: 'nowrap', color: d > 0 ? up : d < 0 ? down : cs.ink70 }}>{d > 0 ? '+' + d : d < 0 ? '\u2212' + -d : d === 0 ? 'same' : ''}</span></div>)}</div>;
-    const say = (text) => text ? <p style={{ ...soft, margin: '9px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 11 }}>{text}</p> : null;
+        <span style={{ fontFamily: cs.body, fontSize: 15, fontWeight: 600, marginLeft: 8, whiteSpace: 'nowrap', color: d > 0 ? up : d < 0 ? down : cs.ink70 }}>{d > 0 ? '+' + d : d < 0 ? '\u2212' + -d : d === 0 ? 'same' : ''}</span></span>)}</span>;
+    const say = (text) => text ? <span style={{ ...soft, display: 'block', margin: '9px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 11 }}>{text}</span> : null;
     const row = { borderTop: `1px solid ${cs.rule}`, padding: '13px 0 15px' }, name = { fontFamily: cs.display, fontSize: 20, lineHeight: 1.2 };
     return (
       <div>
         <Head>{title || t.title}</Head>
         <p style={{ ...soft, fontSize: 15, margin: 0 }}>{t.lead}</p>
+        {trying && !t.none && <window.TryHint t={trying} />}
         {!t.none && <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
-          {two.moves.map(m => <li key={m.id} style={row}><div style={name}>{m.title}</div><div style={soft}>{m.detail}</div><Pair m={m} />{say(T.trade(m, two))}{say(T.turned(m, two))}
+          {two.moves.map(m => trying ? <li key={m.id} style={{ marginBottom: 10 }}><window.TryCard t={trying} m={m}><Pair m={m} />{say(T.trade(m, two))}{say(T.turned(m, two))}</window.TryCard></li> : <li key={m.id} style={row}><div style={name}>{m.title}</div><div style={soft}>{m.detail}</div><Pair m={m} />{say(T.trade(m, two))}{say(T.turned(m, two))}
             {onTry && <button type="button" onClick={() => onTry(m)} aria-label={'Try this on Try Changes: ' + m.title} style={{ ...linkBtn, marginTop: 2 }}>Try this on Try Changes &rarr;</button>}</li>)}
           {all && two.moves.length > 1 && <li style={row}><div style={name}>All together</div>{two.all ? <><Pair m={two.all} />{say(T.turned(two.all, two))}</> : <div style={{ ...soft, marginTop: 6 }}>{two.all === false ? 'We couldn\u2019t work this one out here.' : 'Working it out\u2026'}</div>}</li>}</ul>}
         {two.lost && <p style={{ ...soft, margin: '10px 0 0' }}>One change couldn&rsquo;t be worked out here, so it isn&rsquo;t listed.</p>}

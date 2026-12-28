@@ -8,6 +8,8 @@ projection with a plain-English verdict.
 
 ## Current release
 
+**V20.12** (2026-12-27) lets you try a suggested change on a phone: see your saved plan beside it, then keep it or undo it. No plan's score changes. See `CHANGELOG.md`.
+
 **V20.11** (2026-12-27) asks couples what share of a pension goes on to the one left, and shows what each optional detail does to both of a couple's scores. No plan's first score changes. See `CHANGELOG.md`.
 
 **V20.10** (2026-12-27) gives a couple two scores: one together, and one for whoever would be left alone. Suggested changes show both and are ranked by the lower one. No plan's first score changes, and one person's page is as before.

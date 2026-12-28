@@ -5,11 +5,12 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.11 &mdash; released 2026-12-27 (Cris: "Ship it")
-**Resume point (2026-12-27):** V20.11 is live: couples say what share of a pension goes on to the one left, and the optional details are ranked by both scores (see the V20.11 contract). Rollback: V20.10, main `deff006`.
-Suggestions to try and undo on a phone ("Look 2, its own page", Cris's pick) are being built as V20.12 on top of this; that release needs its own "ship it".
-Not checked: Cris's own iPhone, Safari's engine, his own plan on V20.11. The "Known limits" lines in CHANGELOG 20.11.0 and before are not approved work. Never merge
-`v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Current Version:** 20.12 &mdash; released 2026-12-27 (Cris: "Ship it")
+**Resume point (2026-12-27):** V20.12 is live: a phone can try a suggested change on a page of its own, then keep or undo it (see the V20.12 contract). Rollback: V20.11, main `6b19aa9`.
+Nothing else is approved. Next on the calendar: early January, recheck the 2027 tax and Medicare figures for late law changes.
+Not checked: Cris's own iPhone, Safari's engine, a screen reader, his own plan on V20.12. The "Known limits" lines in CHANGELOG 20.12.0 and before are not approved work. Never merge
+`v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-27):** V20.11, what share of a pension goes on, and details ranked by both scores. No first score changed. Rollback = V20.10 (main `deff006`).
 **Released before that (2026-12-27):** V20.10, a couple's second score and changes ranked by both. No first score changed. Rollback = V20.9 (main `2a8b899`).
 **Released before that (2026-12-27):** V20.9, nine small fixes. No score changed. Rollback = V20.8 (main `e2e9314`).
 **Released before that (2026-12-27):** V20.8, a question for four typing mistakes that could skew a score with nothing said. No score changed. Rollback = V20.7 (main `4c887a2`).
@@ -444,6 +445,20 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
+### V20.12 contract
+
+- **One record.** What a phone tries is index.html&rsquo;s `tried` (V20.9), written by `cvTriedKeep` and read only through `cvTriedNow`: dials, never a copy of the plan. No second store: the two layouts would then disagree when a phone is turned sideways.
+- **Rules and words** are in `cover-app/phone-try.js` (plain JS, tested in node), screens in `phone-try.jsx`. Neither scores anything. Every use in `cover-mobile.jsx` is behind `trying`, which is null for the sample and when a file is missing.
+- **`PhoneTry.planOf` must equal what the `setParams` boundary stores**, `healthForNew` included, or the page promises a score Keep doesn&rsquo;t give. A new step at that boundary that these dials can set off needs the same line there.
+- **`words` reads the dials, not the suggestion,** because a dial moved on a laptop can hold any value. Titles must stay the ones the other lists use (tested). Only the detail line differs from `computeMoves` / `changes`: it never says &ldquo;and your partner at 54&rdquo;.
+- **Cream is saved, dark is being tried.** Don&rsquo;t show a tried score on cream, or a saved one on dark.
+- **Each person against their own score** (`T.sides`), so a third row shows when the harder case changes hands.
+- **Anything on Results that writes straight to the plan** and could be mixed up with a try goes through `trying.block`, as `ShortResults`&rsquo; `onHold` does, or is hidden meanwhile, as `CoverChangedNote` is.
+- **`CompassIO._arrived`** counts plans that came from a file, a new start or another tab. What belongs to one plan (the &ldquo;no longer being tried&rdquo; note, &ldquo;another 10%&rdquo;) ends when it moves. Comparing ages isn&rsquo;t enough: an older file of the same people matches. Every `setTried(null)` in index.html goes with it.
+- **The phone&rsquo;s Results `<main>` is `position: relative`** on purpose: hidden words for screen readers are `position: absolute`, and without it they make the whole screen slide, tabs and all. jsdom can&rsquo;t show this, only a real browser.
+- **An earlier Undo&rsquo;s receipt survives a try.** Its button is the only way back, so its words change instead.
+- **Keep checks inside the updater** that the plan is the one on screen, because another tab&rsquo;s can arrive in between.
+
 ### V20.11 contract (2026-12-27)
 
 - **`pensionLeft` / `spousePensionLeft`** (0-100, or null) = the share of that person's pension and "other" income that goes on when THEY die. null = "Not sure" = `SURVIVOR.pension`, said to be a guess. Only `survivorReal`
@@ -768,7 +783,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 598 checks (V20.11). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 608 checks (V20.12). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

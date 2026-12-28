@@ -234,13 +234,13 @@
   }
 
   // ── Results view ──────────────────────────────────────────────────────────
-  function CoverView({ results, vc, partner, dirty, goQuiz, params, setParams, retireWarnings }) {
+  function CoverView({ results, vc, partner, dirty, goQuiz, params, setParams, retireWarnings, trying }) {
     const plan = React.useContext(window.CvPlan);   // V20.3
     // V19.3: exact move deltas at the FULL path count, from the same computeMoves
     // source the desktop Results cards and Try Changes bars read.
     // V20.10: a couple sees two scores, and changes ranked by both (two-scores.jsx). computeMoves is for everyone else.
     const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(results)) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
-    const did = window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} compact two={pair ? two : null} />;      // V20.11: right under the scores it's about
+    const did = window.ShortDidNote && !(trying && trying.ids.length) && <window.ShortDidNote params={params} setParams={setParams} results={results} compact two={pair ? two : null} />;      // V20.11: right under the scores it's about
     const moves = React.useMemo(() => (listed ? { moves: [] } : ME.computeMoves(params, results.successRate)), [params, results, listed]);
     const story = window.cvPaycheckStory(params, results.paycheck);   // V20.2: shared wording
     // V19.13 (Release 2a): >=1-point rule — matches desktop's cvQualifyingMoves exactly.
@@ -250,8 +250,9 @@
       <div style={{ padding: '22px 20px 28px' }}>
         {/* RC1: compact Save / Load at the top replaces the large saved-plan box */}
         <div style={{ marginBottom: 18 }}>
-          <window.CoverSaveCompact params={params} setParams={setParams} compact />
+          {trying ? <window.TryTop t={trying}><window.CoverSaveCompact params={params} setParams={setParams} compact /></window.TryTop> : <window.CoverSaveCompact params={params} setParams={setParams} compact />}
         </div>
+        {trying && <window.TryGone t={trying} />}
         <div style={{ textAlign: 'center', paddingBottom: 22, marginBottom: 22,
           borderBottom: `1px solid ${cm.rule}` }}>
           {!dirty && (
@@ -288,7 +289,7 @@
           <window.CoverExamplesNote compact onFill={goQuiz} />
           <window.CoverHealthOpenNote params={params} compact onFill={goQuiz} />
           {window.CoverHelpNote && <window.CoverHelpNote results={results} compact onFill={goQuiz} />}
-          <window.CoverChangedNote params={params} setParams={setParams} compact />
+          {!(trying && trying.ids.length) && <window.CoverChangedNote params={params} setParams={setParams} compact />}
           {window.CoverScoreAlert && <window.CoverScoreAlert results={results} compact />}
           {window.CoverRetireNote && <window.CoverRetireNote warnings={retireWarnings} compact />}
           {window.CoverConflictNote && <window.CoverConflictNote params={params} compact onFill={goQuiz} />}
@@ -303,9 +304,44 @@
           )}
         </div>
 
-        {listed && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}><window.TwoMoves two={two} compact /></section>}
+        {/* V20.12: right under the score, where a couple's are. They sat at the foot of the page before. */}
+        {!listed && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}>
+          {/* V19.13 (Release 2a): dynamic count + honest empty state, matching desktop. */}
+          <div style={{ ...mKick, marginBottom: 12 }}>
+            {moveCards.length > 0
+              ? (window.cvMovesTeaserTitle ? window.cvMovesTeaserTitle(moveCards.length) : 'Moves that buy better odds')
+              : window.cvNoMoves(results.successRate).kicker}
+          </div>
+          {moveCards.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {trying && <div style={{ margin: '-10px 0 -8px' }}><window.TryHint t={trying} /></div>}
+              {moveCards.map(l => trying ? (
+                <window.TryCard key={l.id} t={trying} m={l}>
+                  <span style={{ display: 'block', marginTop: 6 }}><span style={{ fontFamily: cm.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{l.rate}</span>{' '}<span style={{ fontSize: 15, fontWeight: 600, marginLeft: 4, color: window.cvSecondInk.green }}>+{l.delta}<span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}> points</span></span></span>
+                </window.TryCard>
+              ) : (
+                <div key={l.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  gap: 14, border: `1px solid ${cm.ink}`, background: cm.paperWarm, padding: '13px 15px' }}>
+                  <div>
+                    <div style={{ fontFamily: cm.display, fontSize: 17, lineHeight: 1.15 }}>{l.title}</div>
+                    <div style={{ fontSize: 11.5, color: cm.ink70, marginTop: 2 }}>{l.detail}</div>
+                  </div>
+                  <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
+                    <div style={{ fontFamily: cm.display, fontSize: 26, color: cm.sage, lineHeight: 1 }}>+{l.delta}</div>
+                    <div style={{ ...mKick, fontSize: 10 }}>points</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p style={{ fontSize: 13, lineHeight: 1.55, color: cm.ink70, textWrap: 'pretty' }}>
+              {window.cvNoMoves(results.successRate).message}
+            </p>
+          )}
+        </section>}
+        {listed && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}><window.TwoMoves two={two} compact trying={trying} /></section>}
         {/* V20.7: details worth adding, by points, and what Compass filled in */}
-        {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} two={pair ? two : null} />}
+        {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} two={pair ? two : null} onHold={trying && trying.ids.length ? trying.block : null} />}
 
         <MGlance params={params} results={results} />
 
@@ -328,45 +364,17 @@
         <window.CoverHealthCosts params={params} compact onFill={goQuiz} />
         <window.CoverWhatIf results={results} compact />
 
-        {!listed && <section data-moves="">
-          {/* V19.13 (Release 2a): dynamic count + honest empty state, matching desktop. */}
-          <div style={{ ...mKick, marginBottom: 12 }}>
-            {moveCards.length > 0
-              ? (window.cvMovesTeaserTitle ? window.cvMovesTeaserTitle(moveCards.length) : 'Moves that buy better odds')
-              : window.cvNoMoves(results.successRate).kicker}
-          </div>
-          {moveCards.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {moveCards.map(l => (
-                <div key={l.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  gap: 14, border: `1px solid ${cm.ink}`, background: cm.paperWarm, padding: '13px 15px' }}>
-                  <div>
-                    <div style={{ fontFamily: cm.display, fontSize: 17, lineHeight: 1.15 }}>{l.title}</div>
-                    <div style={{ fontSize: 11.5, color: cm.ink70, marginTop: 2 }}>{l.detail}</div>
-                  </div>
-                  <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
-                    <div style={{ fontFamily: cm.display, fontSize: 26, color: cm.sage, lineHeight: 1 }}>+{l.delta}</div>
-                    <div style={{ ...mKick, fontSize: 10 }}>points</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p style={{ fontSize: 13, lineHeight: 1.55, color: cm.ink70, textWrap: 'pretty' }}>
-              {window.cvNoMoves(results.successRate).message}
-            </p>
-          )}
-        </section>}
-
         {/* V19.4: mobile stays a two-screen companion — disclose what lives on desktop. */}
         <section style={{ marginTop: 26, paddingTop: 20, borderTop: `1px solid ${cm.rule}` }}>
           <p style={{ fontSize: 12, lineHeight: 1.55, color: cm.ink70, textWrap: 'pretty' }}>
             This phone view covers your results and your inputs. Two more screens live on a
             bigger screen: <strong style={{ color: cm.ink }}>Try Changes</strong>, where you can
-            test your own moves before committing to them, and <strong style={{ color: cm.ink }}>
+            {trying ? ' move each dial by any amount' : ' test your own moves before committing to them'}, and <strong style={{ color: cm.ink }}>
             Charts</strong>, with the balance projection and year-by-year numbers.
           </p>
         </section>
+        {trying && <window.TryPage t={trying} two={pair ? two : null} first={window.cvFirstOf(results)} offered={!listed ? moveCards : two.moves && !window.TwoScores.movesTitle(two).none ? two.moves : []} />}
+        {trying && <window.TryHold t={trying} />}
       </div>
     );
   }
@@ -795,6 +803,7 @@
     const update = (k, v) => setParams(p => ({ ...p, [k]: v }));
     const vc = results ? (results.verdict === 'green' ? cm.sage : results.verdict === 'yellow' ? cm.amber
       : results.verdict === 'orange' ? cm.rust : cm.clay) : cm.ink;
+    const trying = window.usePhoneTry ? window.usePhoneTry({ params, setParams, kept: props.tried, setKept: props.onTry }) : null;   // V20.12: a suggestion being tried (phone-try.jsx)
     const partner = params.hasPartner;
     const dirty = JSON.stringify(params) !== JSON.stringify(ME.DEFAULTS);
 
@@ -813,16 +822,18 @@
           </div>
           <window.CoverTabs tabs={window.CV_TABS.slice(0, 2)} active={tab} onSelect={setTab} stretch />
         </header>
+        {trying && <window.TryStrip t={trying} tab={tab} onBack={() => setTab('cover')} />}
 
         {tab === 'cover'
-          ? <main style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
+          ? <main style={{ flex: 1, position: 'relative', overflowY: 'auto', overflowX: 'hidden' }}>
               <CoverView results={results} vc={vc} partner={partner} dirty={dirty}
                 goQuiz={() => setTab('quiz')} params={params} setParams={setParams}
-                retireWarnings={props.retireWarnings} />
+                retireWarnings={props.retireWarnings} trying={trying} />
             </main>
           : <MNumbers params={params} update={update} setParams={setParams} partner={partner}
               hideReturning={suppressReturning} adjustNote={props.adjustNote} resultsReady={props.resultsReady}
               onFinish={() => setTab('cover')} />}
+        {trying && <window.TryFlash t={trying} />}
       </div>
     );
   }
