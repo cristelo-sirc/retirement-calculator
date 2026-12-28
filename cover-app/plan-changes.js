@@ -116,6 +116,7 @@
   // Under this score a point says little, so the page counts the age the money lasts to.
   var LOW = 20;
   function until(x) { return x.lasts ? x.lasts.at90 : null; }      // null: it's under 90% from the first year
+  function at(x, share) { var L = x.lasts, a = share === 50 ? L.at50 : L.at90; return a === null ? L.from - 1 : a; }
   function years(x) { var L = x.lasts; return !L ? 0 : (L.at90 === null ? L.from - 1 : L.at90) * 1000 + (L.at50 === null ? L.from - 1 : L.at50); }
 
   // "What would help most": each suggestion scored whole, the best one of each kind, the best three, then those together.
@@ -127,8 +128,11 @@
     if (!was || was.failed || list.some(function (x) { return !x.r; })) return out;
     var low = out.low = was.exact < LOW;
     out.lost = list.some(function (x) { return x.r.failed; });
-    var good = list.filter(function (x) { return !x.r.failed && (low ? years(x.r) > years(was) || gain(x.r, was) >= 1 : gain(x.r, was) >= 1); });
-    good.sort(function (a, b) { return low ? years(b.r) - years(a.r) || b.r.low - a.r.low : gain(b.r, was) - gain(a.r, was) || b.r.exact - a.r.exact; });
+    // Low: every age on the list answers one question. The age it lasts to in 90% of the simulations, or in half when 90% has fewer than two to show.
+    var ok = list.filter(function (x) { return !x.r.failed; }), longer = function (n) { return ok.filter(function (x) { return x.r.lasts && was.lasts && at(x.r, n) > at(was, n); }); };
+    var by90 = longer(90), by50 = longer(50), good = !low ? ok.filter(function (x) { return gain(x.r, was) >= 1; }) : by90.length > 1 || by90.length >= by50.length ? by90 : by50;
+    if (low) out.share = by90.length > 1 || by90.length >= by50.length ? 90 : 50;
+    good.sort(function (a, b) { return low ? at(b.r, out.share) - at(a.r, out.share) || years(b.r) - years(a.r) : gain(b.r, was) - gain(a.r, was) || b.r.exact - a.r.exact; });
     var seen = {}, best = good.filter(function (x) { var first = !seen[x.l.kind]; seen[x.l.kind] = 1; return first; });
     // Part-time work starts where full work ends, so beside a later stop it reads as the same step twice.
     var noPart = best.some(function (x) { return x.l.kind === 'stop'; }) ? best.filter(function (x) { return x.l.kind !== 'part'; }) : best;
@@ -167,14 +171,13 @@
   }
   function alone(c) { return T().who(c) + ' alone'; }                                                                      // "your partner alone"
   // An age the money lasts to in 90% of the simulations.
-  function age(x) { var a = until(x), L = x.lasts; return !L ? '\u2026' : a === null ? 'not at any age' : a >= L.end ? 'the end' : String(a); }
-  // What a change does, for a row. from = the scores without it. kind: 'score', 'age' or 'none'.
-  function effect(x, from) {
+  function age(x, share) { var L = x.lasts, a = L ? (share === 50 ? L.at50 : L.at90) : null; return !L ? '\u2026' : a === null ? 'not at any age' : a >= L.end ? 'the end' : String(a); }
+  // What a change does, for a row. from = the scores without it. kind: 'score', 'age' (same = it doesn't move that age) or 'none'. share = tell it in
+  // ages whatever the score, for a list that has to speak of one thing.
+  function effect(x, from, share) {
     if (!x || !from) return null;
     if (x.failed || from.failed) return { kind: 'failed' };
-    if (from.exact < LOW && x.exact < LOW) {
-      if (x.lasts && from.lasts && years(x) !== years(from)) return until(x) !== until(from) ? { kind: 'age', was: age(from), is: age(x), share: 90 } : { kind: 'age', was: from.lasts.at50 === null ? 'not at any age' : String(from.lasts.at50), is: x.lasts.at50 >= x.lasts.end ? 'the end' : String(x.lasts.at50), share: 50 };
-    }
+    if (x.lasts && from.lasts && (share || from.exact < LOW && x.exact < LOW)) return { kind: 'age', was: age(from, share), is: age(x, share), same: age(from, share) === age(x, share), share: share || 90 };
     if (x.score === from.score && (x.alone ? x.alone.score : null) === (from.alone ? from.alone.score : null)) return { kind: 'none' };
     return { kind: 'score' };
   }
@@ -189,7 +192,7 @@
     if (l.id === 'stop2' && p.spousePension > 0 && v > p.spousePensionStartAge) out.push('Their pension still starts at ' + p.spousePensionStartAge + '.');
     if (l.kind === 'ss' && v > l.get(p) && ok && until(x) !== null && until(from) !== null && until(x) < until(from)) out.push('Waiting has a catch. Savings drop faster at first, so a bad run of markets can hurt sooner.');
     if (ok && x.alone && from.alone && x.alone.exact < from.alone.exact && x.alone.score < from.alone.score && x.score >= from.score) out.push(cap(alone(x.alone)) + ' would do worse: ' + x.alone.score + '%' + (x.alone.who === from.alone.who ? ', not ' + from.alone.score + '%.' : '.'));
-    if (ok && effect(x, from).kind === 'none') out.push(from.score >= 100 ? 'Your money already lasts in every simulation.' : 'It moves your score by less than 1 point.');
+    if (ok && effect(x, from).kind === 'none' && !(x.exact < LOW)) out.push(from.score >= 100 ? 'Your money already lasts in every simulation.' : 'It moves your score by less than 1 point.');
     return out;
   }
   // The one sentence at the top of Results. first, second = the two scores ({ score, exact, verdict }); second null = still to come, false = can't be had.

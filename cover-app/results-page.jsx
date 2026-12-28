@@ -185,17 +185,17 @@
     if (!ready) return <Sec title={title} data-moves="">{status}<div aria-hidden="true" style={{ minHeight: 300 }}><p style={soft}>{H && H.was && H.was.failed ? 'We couldn\u2019t work this out here. Reload the page to try again.' : wait || !H || !H.done ? 'Working out your scores first\u2026' : `Trying changes: ${H.done} of ${H.of}`}</p>{H && H.of > 0 && <div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: H.done / H.of * 100 + '%', background: cs.sage }} /></div>}</div></Sec>;
     const farLine = !results.sustainableChecked && !results.extrasError ? 'Working out what spending alone would take\u2026' : far, lost = H.lost && <p style={{ ...soft, marginTop: 10 }}>One change couldn&rsquo;t be worked out here, so it isn&rsquo;t listed.</p>;
     if (!H.top.length) return <Sec title={title} data-moves="">{status}<p style={text}>No single change we test helps by a full point. Start with the biggest numbers: when you stop work, what you spend, and what you&rsquo;ve saved.</p>{lost}{farLine && <p style={{ ...text, marginTop: 10 }}>{farLine}</p>}<button type="button" onClick={onTry} style={{ ...btn(false), marginTop: 16 }}>See all changes</button></Sec>;
-    const row = (key, name, r, all) => { const e = C.effect(r, H.was), age = e.kind === 'age'; return (
+    const row = (key, name, r, all) => { const e = C.effect(r, H.was, H.share), age = e.kind === 'age'; return (
       <li key={key} data-help={key} style={{ borderTop: `1px solid ${cs.rule}`, padding: all ? '13px 12px 15px' : '13px 0 15px', ...(all ? { background: cs.paperWarm, margin: '0 -12px' } : {}) }}>
         <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 14 }}><span style={{ ...text, fontWeight: all ? 600 : 400 }}>{name}</span>
-          {age ? <span style={{ ...soft, flex: '0 0 auto', textAlign: 'right' }}>until <strong style={{ ...num, fontWeight: 400, fontSize: 24, color: cs.ink }}>{e.is}</strong><br />not {e.was}</span> : <span style={{ ...num, fontSize: 28, lineHeight: 1.1, flex: '0 0 auto' }}>{r.score}%</span>}</span>
+          {age ? <span style={{ ...soft, flex: '0 0 auto', textAlign: 'right' }}>until <strong style={{ ...num, fontWeight: 400, fontSize: 26, color: cs.ink }}>{e.is}</strong></span> : <span style={{ ...num, fontSize: 28, lineHeight: 1.1, flex: '0 0 auto' }}>{r.score}%</span>}</span>
         {!age && <span style={{ display: 'block', marginTop: 9 }}><Gauge was={H.was.score} now={r.score} /></span>}
         {r.alone && !age && <span style={{ ...soft, display: 'block', marginTop: 7 }}>{C.cap(C.alone(r.alone))}: {r.alone.score}%{H.was.alone && H.was.alone.who === r.alone.who ? `, now ${H.was.alone.score}%` : ''}</span>}
       </li>); };
-    const e0 = H.top.map(x => C.effect(x.r, H.was)), ages = e0.filter(e => e.kind === 'age'), n = H.top.length, ss = H.top.map(x => C.notes(x.l, x.v, p, x.plan, x.r, H.was).filter(s => /^Waiting/.test(s))[0]).filter(Boolean)[0];
+    const n = H.top.length, ss = H.top.map(x => C.notes(x.l, x.v, p, x.plan, x.r, H.was).filter(s => /^Waiting/.test(s))[0]).filter(Boolean)[0];
     return (
       <Sec title={title} data-moves="">{status}
-        {ages.length > 0 ? <p style={text}>Each of these makes your money last longer. The ages are how long it lasts in {ages.every(e => e.share === 50) ? 'half' : ages.some(e => e.share === 50) ? '90% or half' : '90%'} of the simulations.</p>
+        {H.share ? <p style={text}>With a score this low, look at how long your money lasts. In {H.share === 50 ? 'half' : '90%'} of the simulations, it now lasts {C.age(H.was, H.share) === 'not at any age' ? 'less than a year' : 'until you\u2019re ' + C.age(H.was, H.share)}. Here is the age with each change.</p>
           : <p style={{ ...soft, fontSize: 14, display: 'flex', flexWrap: 'wrap', gap: '2px 16px' }}>{[['Now, ' + H.was.score + '%', '#5b564c', 14], ['With the change', GOLD, 14], ['The goal, 90%', cs.sage, 3]].map(k => <span key={k[0]} style={{ whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ display: 'inline-block', width: k[2], height: 12, marginRight: 6, verticalAlign: -1, background: k[1] }} />{k[0]}</span>)}</p>}
         <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0 }}>
           {H.top.map(x => row(x.l.id, x.l.add(p, x.v), x.r))}
@@ -262,7 +262,7 @@
           {x.alone && <div style={{ fontSize: 14, lineHeight: 1.35, marginTop: 6 }}><span style={{ ...num, fontSize: 21 }}>{sure ? '' : 'about '}{x.alone.score}%</span><br />{T.label(x.alone)}</div>}
           {low && x.lasts && <div style={{ fontSize: 14, lineHeight: 1.35, marginTop: 6 }}>{C.until(x) === null ? 'Under 90% from the start' : 'In 90% of simulations, lasts to ' + (C.until(x) >= x.lasts.end ? 'the end' : C.until(x))}</div>}</>}
       </div>);
-    const fx = (e, x) => !e ? <span style={soft}>&hellip;</span> : e.kind === 'failed' ? <span style={{ ...soft, fontSize: 14 }}>Couldn&rsquo;t<br />work it out</span> : e.kind === 'none' ? <span style={soft}>No change</span> : e.kind === 'age' ? <span style={soft}>lasts until <strong style={{ ...num, fontWeight: 400, fontSize: 22, color: cs.ink }}>{e.is}</strong>{e.share === 50 && <><br />in half</>}</span>
+    const fx = (e, x) => !e ? <span style={soft}>&hellip;</span> : e.kind === 'failed' ? <span style={{ ...soft, fontSize: 14 }}>Couldn&rsquo;t<br />work it out</span> : e.kind === 'none' ? <span style={soft}>No change</span> : e.kind === 'age' ? <span style={soft}>{e.same ? 'still ' : 'lasts until '}<strong style={{ ...num, fontWeight: 400, fontSize: 22, color: cs.ink }}>{e.is}</strong></span>
       : <span><strong style={{ ...num, fontWeight: 400, fontSize: 25, lineHeight: 1.1 }}>{x.score}%</strong>{x.alone && <span style={{ ...soft, fontSize: 14, display: 'block', whiteSpace: 'nowrap' }}>{T.label(x.alone).replace('Your partner', 'Partner')} {x.alone.score}%</span>}</span>;
     const say = (lines) => lines.length > 0 && <div style={{ ...soft, fontSize: 14, padding: '0 46px 12px 0' }}>{lines.map((s, i) => <p key={i} style={{ margin: i ? '4px 0 0' : 0 }}>{s}</p>)}</div>;
     const add = (l) => {
@@ -303,7 +303,7 @@
             : <p style={text}>This is the sample plan. Enter your numbers to try changes on a plan of your own.</p>}
           <details open={pic} onToggle={e => setPic(e.currentTarget.open)} style={{ borderTop: `1px solid ${cs.rule}`, borderBottom: `1px solid ${cs.rule}`, marginTop: 16 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 8, minHeight: 50, cursor: 'pointer', fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Picture with {ids.length === 1 ? 'this change' : 'these changes'}</span></summary>{pic && <div style={{ paddingBottom: 16 }}>{ready && full.lasts ? <LastsCurve lasts={results.lasts} next={full.lasts} params={next} /> : <p style={soft}>Working it out&hellip;</p>}</div>}</details></>}
         <h2 style={h3}>{any ? 'Add another' : 'Tap one to try it'}</h2>
-        <p style={{ ...soft, fontSize: 14, margin: '0 0 6px' }}>{any ? 'Each score is with that change on top of what\u2019s on now.' : 'Each score is with that one change.'}</p>
+        <p style={{ ...soft, fontSize: 14, margin: '0 0 6px' }}>{low ? 'Each age is how long your money lasts in 90% of the simulations' + (any ? ', with that change on top of what\u2019s on now.' : ', with that one change.') : any ? 'Each score is with that change on top of what\u2019s on now.' : 'Each score is with that one change.'}</p>
         {!mains ? <p role="status" style={{ ...soft, minHeight: 300 }}>Working out what each change would do&hellip;</p> : mains.length ? <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{mains}</ul> : <p style={soft}>Nothing more to add here.</p>}
         {others && others.length > 0 && <><h2 style={h3}>Other ways</h2><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{others}</ul></>}
       </div>
