@@ -211,7 +211,8 @@
   }
   // A death tested before and not any more, because a plan-to age or an age changed. Without a word its score just vanished.
   function ended(before, after) {
-    return (before || []).filter(function (x) { return !now({ cases: after }, x); }).map(function (x) { return 'The score for ' + who(x) + ' alone isn\u2019t shown any more, because this plan ends too soon to test it.'; }).join(' ');
+    var gone = (before || []).filter(function (x) { return !now({ cases: after }, x); });
+    return !gone.length ? '' : gone.length > 1 ? 'The score for one of you alone isn\u2019t shown any more, because this plan ends too soon to test it.' : 'The score for ' + who(gone[0]) + ' alone isn\u2019t shown any more, because this plan ends too soon to test it.';
   }
   // What someone just said about what goes on, when that's all that changed: "You said all of your partner’s pension goes on." '' = something else changed.
   function said(before, after) {
@@ -219,7 +220,7 @@
     if (!keys.length || keys.some(function (k) { return K.indexOf(k) === -1; })) return '';
     return keys.map(function (k) {
       var c = { who: k === K[0] ? 'user' : 'spouse' }, g = goes(after, c); if (!g) return '';
-      return (g.known ? 'You said ' + ME().shareWords(g.share) : 'We count half') + ' of ' + whose(c) + named(g.what) + (/ and /.test(g.what) ? ' go' : ' goes') + ' on' + (g.known ? '.' : ' until you say.');
+      return (g.known ? 'You said ' + ME().shareWords(g.share) : 'We count half') + ' of ' + whose(c) + named(g.what) + (g.known ? (/ and /.test(g.what) ? ' go' : ' goes') + ' on.' : ' until you say.');
     }).filter(Boolean).join(' ');
   }
   // A plan that stops at your own plan-to age, whatever your partner's, covers other years than the second score does.
