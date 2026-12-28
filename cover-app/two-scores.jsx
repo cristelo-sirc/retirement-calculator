@@ -1,4 +1,4 @@
-// two-scores.jsx — V20.10: the second score on Results and Try Changes, and the changes that help, with what each does to both scores.
+// two-scores.jsx — V20.10: a couple's second score on Results, why it differs, and what it counts. (V20.14: the changes that help are in results-page.jsx.)
 // One set of pieces for both layouts. Rules and words are in two-scores.js; nothing here is shown for one person.
 (function () {
   const { useState, useEffect, useMemo, useRef } = React;
@@ -10,7 +10,6 @@
   const linkBtn = { background: 'none', border: 'none', padding: 0, minHeight: 44, cursor: 'pointer', fontFamily: cs.body, fontSize: 14.5, fontWeight: 600, color: cs.ink, textDecoration: 'underline', textUnderlineOffset: 3, textAlign: 'left' };
   // The verdict colors, dark enough to read as words this size (the big one keeps Compass's own).
   const INK = { green: '#45644a', yellow: '#85591a', orange: '#96481f', red: '#93402f' };
-  const up = INK.green, down = INK.red;
   const srOnly = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
   const Head = ({ children }) => <h2 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 25, lineHeight: 1.15, margin: '0 0 6px' }}>{children}</h2>;
 
@@ -89,40 +88,5 @@
     );
   }
 
-  // What each change does to both scores. onTry(move): the laptop's way to Try Changes. trying: the phone's, where each one opens on a page of its
-  // own (phone-try.jsx, V20.12). With neither, nothing here looks like a button.
-  function TwoMoves(props) {
-    const { two } = props;
-    return <div style={{ position: 'relative' }}><span role="status" style={srOnly}>{two.second !== null && two.moves ? 'The changes that would help are ready.' : 'Working out which changes would help.'}</span><Moves {...props} /></div>;
-  }
-  function Moves({ two, compact, onTry, trying, title, all }) {
-    if (!two.second) return two.second === false ? <div><Head>What would help</Head><p style={{ ...soft, margin: 0 }}>We couldn&rsquo;t work out the second score here, so there&rsquo;s nothing to compare. Reload the page to try again.</p></div> : <Waiting two={two} />;
-    if (!two.moves) return <Waiting two={two} />;
-    const t = T.movesTitle(two);
-    const Pair = ({ m }) => <span style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 9 }}>{[['Together', m.both, m.d1], [T.label(m.second).replace('Your partner', 'Partner'), m.second, T.change(m, two)]].map(([name, s, d], n) =>
-      <span key={name} style={{ display: 'block', ...(n ? { borderLeft: `1px solid ${cs.rule}`, paddingLeft: 16 } : {}) }}><span style={{ ...soft, display: 'block', lineHeight: 1.3 }}>{name}</span>
-        <span style={{ fontFamily: cs.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: cs.ink }}>{s.score}%</span>
-        <span style={{ fontFamily: cs.body, fontSize: 15, fontWeight: 600, marginLeft: 8, whiteSpace: 'nowrap', color: d > 0 ? up : d < 0 ? down : cs.ink70 }}>{d > 0 ? '+' + d : d < 0 ? '\u2212' + -d : d === 0 ? 'same' : ''}</span></span>)}</span>;
-    const say = (text) => text ? <span style={{ ...soft, display: 'block', margin: '9px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 11 }}>{text}</span> : null;
-    const row = { borderTop: `1px solid ${cs.rule}`, padding: '13px 0 15px' }, name = { fontFamily: cs.display, fontSize: 20, lineHeight: 1.2 };
-    return (
-      <div>
-        <Head>{title || t.title}</Head>
-        <p style={{ ...soft, fontSize: 15, margin: 0 }}>{t.lead}</p>
-        {trying && !t.none && <window.TryHint t={trying} />}
-        {!t.none && <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
-          {two.moves.map(m => trying ? <li key={m.id} style={{ marginBottom: 10 }}><window.TryCard t={trying} m={m}><Pair m={m} />{say(T.trade(m, two))}{say(T.turned(m, two))}</window.TryCard></li> : <li key={m.id} style={row}><div style={name}>{m.title}</div><div style={soft}>{m.detail}</div><Pair m={m} />{say(T.trade(m, two))}{say(T.turned(m, two))}
-            {onTry && <button type="button" onClick={() => onTry(m)} aria-label={'Try this on Try Changes: ' + m.title} style={{ ...linkBtn, marginTop: 2 }}>Try this on Try Changes &rarr;</button>}</li>)}
-          {all && two.moves.length > 1 && <li style={row}><div style={name}>{two.moves.length === 2 ? 'Both' : 'All three'} together</div>{two.all ? <><Pair m={two.all} />{say(T.turned(two.all, two))}</> : <div style={{ ...soft, marginTop: 6 }}>{two.all === false ? 'We couldn\u2019t work this one out here.' : 'Working it out\u2026'}</div>}</li>}</ul>}
-        {two.lost && <p style={{ ...soft, margin: '10px 0 0' }}>One change couldn&rsquo;t be worked out here, so it isn&rsquo;t listed.</p>}
-      </div>
-    );
-  }
-  function Waiting({ two }) {
-    const at = two.of ? two.done / two.of * 100 : 0;
-    return <div aria-hidden="true"><Head>What would help</Head><p style={{ ...soft, fontSize: 15, margin: 0 }}>{two.of ? `Trying changes on both scores: ${two.done} of ${two.of}` : 'Working out both scores first\u2026'}</p>
-      <div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: at + '%', background: cs.sage }} /></div></div>;
-  }
-
-  Object.assign(window, { cvNoteInside: true, useTwoScores, cvFirstOf: firstOf, SecondScore, SecondBlock, TwoMoves, cvSecondInk: INK });
+  Object.assign(window, { cvNoteInside: true, useTwoScores, cvFirstOf: firstOf, SecondScore, SecondBlock, cvSecondInk: INK });
 })();

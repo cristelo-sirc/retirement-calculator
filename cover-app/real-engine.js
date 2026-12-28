@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.13';
+      s.src = 'engine.js?v=20.14';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -841,12 +841,13 @@
   function lastsOf(results, m, endAge) {
     var stop = m.hasPartner ? Math.min(m.retireAge, m.currentAge + m.spouseRetireAge - m.spouseAge) : m.retireAge, from = Math.max(m.currentAge, Math.min(stop, endAge - 1)), by = {}, n = results.length;
     results.forEach(function (r) { var a = failedOf(r) ? firstFailAgeOf(r) : null; if (a != null) by[a] = (by[a] || 0) + 1; });
-    var bad = 0, at90 = null, share90 = null, first = null;
+    var bad = 0, at90 = null, share90 = null, first = null, at50 = null, curve = [];      // V20.14: curve = [age, share still paid up, unrounded] for the picture; at50 = the last age with at least half
     for (var a = m.currentAge; a <= endAge; a++) {
       if (by[a - 1]) { bad += by[a - 1]; if (first === null) first = a - 1; }
       if (a >= from && (n - bad) * 100 >= 90 * n) { at90 = a; share90 = Math.floor((n - bad) * 100 / n); }
+      if (a >= from) { curve.push([a, (n - bad) * 100 / n]); if ((n - bad) * 2 >= n) at50 = a; }
     }
-    return { from: from, first: first, at90: at90, share90: share90, end: endAge, endCount: n - bad, n: n };
+    return { from: from, first: first, at90: at90, share90: share90, end: endAge, endCount: n - bad, n: n, curve: curve, at50: at50 };
   }
   // true when 1 in 100 or more of the simulations that fall short still had savings in that first year.
   function someLeftOf(results) {
@@ -1165,7 +1166,7 @@
       var t0 = Date.now();
       while (i < total) {
         var r = window.simulatePath(real, i);
-        slim.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance,
+        slim.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance, firstShortfallAge: r.firstShortfallAge,   // V20.14: when, for lastsOf
           reserveDepleted: r.reserveDepleted, retireStartBalance: r.retireStartBalance,   // RC1 (F1)
           cut: r.log.some(isCutYear) });   // RC1 (F3d); RC2 (RC1-06): same definition as the summary
         i++;
@@ -1176,7 +1177,7 @@
       var cuts = m.enableGuardrails ? slim.filter(function (x) { return x.cut; }).length : null;
       var v = verdictWithCuts(verdictFor(exact, outcomeCountsOf(slim, goal), goal), m, cuts, total);   // RC1 (F3g, F3d): exact rate
       onDone({ params: m, successRate: rate, successExact: exact, numPaths: total, verdict: v.verdict,
-        verdictWord: v.verdictWord, verdictBlurb: v.verdictBlurb });
+        verdictWord: v.verdictWord, verdictBlurb: v.verdictBlurb, lasts: lastsOf(slim, m, real.endAge) });   // V20.14: the same shares by age that compute() gives
     }
     setTimeout(step, 0);
     return function () { cancelled = true; };
@@ -1535,7 +1536,7 @@
     var out = [], t0 = Date.now();
     for (var i = 0; i < real.numPaths; i++) {
       var r = window.simulatePath(real, i);
-      out.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance,
+      out.push({ everDepleted: r.everDepleted, everShortfall: r.everShortfall, finalBalance: r.finalBalance, firstShortfallAge: r.firstShortfallAge,   // V20.14: when, for lastsOf
           reserveDepleted: r.reserveDepleted, retireStartBalance: r.retireStartBalance,   // RC1 (F1)
           rothEarly: r.rothEarlyTotal > 1 });                                               // RC2 (RC1-01)
       if ((i & 15) === 15 && Date.now() - t0 >= 40) {

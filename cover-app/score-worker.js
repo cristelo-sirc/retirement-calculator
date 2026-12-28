@@ -5,13 +5,13 @@ self.window = self;
 self.document = { addEventListener() {}, getElementById() { return null; }, querySelector() { return null; }, querySelectorAll() { return []; },
   createElement() { return { style: {}, setAttribute() {}, appendChild() {} }; }, body: { style: {}, classList: { add() {}, remove() {}, contains() { return false; } }, appendChild() {} }, head: { appendChild() {} } };
 try { if (!self.localStorage) throw 0; } catch (e) { try { Object.defineProperty(self, 'localStorage', { value: { getItem() { return null; }, setItem() {}, removeItem() {} } }); } catch (x) {} }
-importScripts('../engine.js?v=20.13', 'real-engine.js?v=20.13');
+importScripts('../engine.js?v=20.14', 'real-engine.js?v=20.14');
 self.onmessage = (e) => {
   if (e.data === 'hello') { self.postMessage({ ready: typeof self.simulatePath === 'function' && !!self.MockEngine, shares: !!(self.MockEngine && self.MockEngine.goesOn) }); return; }
   const { key, plan, kind } = e.data;
   try {
     // V20.10: 'left' = the score for each case where one of a couple dies (two-scores.js). The answer is a list.
     if (kind === 'left') { self.MockEngine.survivorAsync(plan, (r) => { self.postMessage({ key, r }); }); return; }
-    self.MockEngine.scoreAsync(plan, (r) => { self.postMessage({ key, r: r && { score: r.successRate, exact: r.successExact, verdict: r.verdict, word: r.verdictWord } }); }); }
+    self.MockEngine.scoreAsync(plan, (r) => { self.postMessage({ key, r: r && { score: r.successRate, exact: r.successExact, verdict: r.verdict, word: r.verdictWord, lasts: r.lasts } }); }); }
   catch (err) { self.postMessage({ key, r: null }); }
 };
