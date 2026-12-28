@@ -122,3 +122,4 @@ small.of { font-size: 14px; font-weight: 400; white-space: nowrap; }
 .gauge { position: relative; display: flex; flex-basis: 100%; height: 12px; background: #e6dfd0; border-radius: 3px; } .gauge i { display: block; height: 12px; } .gauge .g0 { background: #5b564c; border-radius: 3px 0 0 3px; } .gauge .g1 { background: #b8843a; } .gauge u { position: absolute; left: 90%; top: -4px; width: 3px; height: 20px; margin-left: -1px; background: var(--sage); }
 .moves li { flex-wrap: wrap; gap: 8px 14px; } .scores2 .gauge { margin-top: 12px; } .folds .sec { margin-top: 0; } .folds .sec > h2 { border: 0; padding: 0; }
 .col { min-height: 92px; }
+h1 + p { margin-top: 10px; } .curve .chart .nine { font-weight: 700; fill: #3f6145; font-size: 16px; } .moves + p { margin-top: 14px; }
