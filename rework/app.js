@@ -550,7 +550,8 @@ function startPage() {
   return `<main class="start"><p class="brand">Compass</p><h1 id="head" tabindex="-1">Will your money last as long as you do?</h1><p class="lead">Five short steps. Then Compass takes your plan through 5,000 made-up market futures and shows how often every bill gets paid, how long, and what would help most.</p>
     <ul class="plain"><li>Bring your pay, your savings, what you spend in a month, and your Social Security estimate if you have it.</li><li>Your numbers stay in this browser. Nothing is sent anywhere.</li><li>It's a calculator, not advice.</li></ul>
     <div class="go">${has ? `<button type="button" class="main" data-act="resume">${S.done ? 'Open my plan' : 'Carry on'}</button><button type="button" class="soft" data-act="fresh">Start over</button>` : '<button type="button" class="main" data-act="fresh">Start with my numbers</button>'}</div>
-    <p class="see"><b>See an example result.</b> Or look at a made-up example: <button type="button" class="link" data-act="example" data-who="couple">Sam and Jo</button> / <button type="button" class="link" data-act="example" data-who="rosa">Rosa</button></p></main>`;
+    <p class="see"><b>See an example result.</b> Or look at a made-up example: <button type="button" class="link" data-act="example" data-who="couple">Sam and Jo</button> / <button type="button" class="link" data-act="example" data-who="rosa">Rosa</button></p>
+    <p class="see">Or walk through the five steps with their answers filled in: <button type="button" class="link" data-act="walk" data-who="couple">Sam and Jo</button> / <button type="button" class="link" data-act="walk" data-who="rosa">Rosa</button></p></main>`;
 }
 function page() {
   if (S.screen === 'start') return startPage();
@@ -611,7 +612,7 @@ function commit(A, kind) { const from = S.A; S.A = A; S.raw = {}; S.seen = A; S.
 const ACTS = {
   fresh() { if ((S.done || S.A._who) && S.store === 'compass-rework-plan' && !window.confirm('Start over? This clears the numbers you typed.')) return; S.store = 'compass-rework-plan'; blank(); go('numbers', 1); },
   resume() { go(S.done ? 'results' : 'numbers', S.done ? 0 : firstGap(S.A) || S.step); },
-  example(b) { openExample(b.dataset.who); go('results'); },
+  example(b) { openExample(b.dataset.who); go('results'); }, walk(b) { walkExample(b.dataset.who); go('numbers', 1); },
   home() { if (/couple$|rosa$/.test(S.store)) { blank(); recall('compass-rework-plan') || (S.store = 'compass-rework-plan'); } S.raw = {}; go('start'); },
   tab(b) {
     const v = b.dataset.v; if (v === 'numbers') return go('numbers', S.done ? 1 : S.step);
@@ -661,8 +662,9 @@ document.addEventListener('toggle', e => { const id = e.target.dataset && e.targ
 window.addEventListener('popstate', e => { const s = e.state; if (!s) return; if (S.screen === 'start' && !S.done && !S.A._who) return; go(s.screen, s.step, true); });
 if (window.matchMedia) { const m = window.matchMedia('(min-width: 1000px)'); if (m.addEventListener) m.addEventListener('change', () => paint()); }
 
-const who = (/[?&]who=(\w+)/.exec(location.search) || [])[1];
-if (window.PEOPLE[who]) { openExample(who); S.screen = 'results'; } else { if (who === 'new') S.store = 'compass-rework-plan'; else recall('compass-rework-plan'); S.screen = 'start'; }
+const walkExample = w => { openExample(w); S.done = false; S.screen = 'numbers'; S.step = 1; };       // the five steps with an example's answers already in the boxes
+const who = (/[?&]who=([\w-]+)/.exec(location.search) || [])[1], walk = (/^walk-(\w+)$/.exec(who) || [])[1];
+if (window.PEOPLE[who]) { openExample(who); S.screen = 'results'; } else if (window.PEOPLE[walk]) walkExample(walk); else { if (who === 'new') S.store = 'compass-rework-plan'; else recall('compass-rework-plan'); S.screen = 'start'; }
 try { history.replaceState({ screen: S.screen, step: S.step }, ''); } catch (e) { /* fine without */ }
 paint();
 window.CompassTest = { S, planOf, withChanges, scores, helpers, pool, paint, gaps, firstGap, paidUntil, normalAge };

@@ -159,6 +159,12 @@ function stopsOf(a) {                                                    // some
 }
 const YOU = { pre: 'userPreTax', roth: 'userRoth', rate: 'savingsRate', emp: 'employerContributionRate', pension: 'pension', from: 'pensionStartAge', left: 'pensionLeft', noSS: 'jobNoSS', ss: 'ssBenefit', claim: 'ssClaimAge', stop: 'retireAge', age: 'currentAge', pay: 'salary' };
 const PARTNER = { pre: 'spousePreTax', roth: 'spouseRoth', rate: 'spouseSavingsRate', emp: 'spouseEmployerContributionRate', pension: 'spousePension', from: 'spousePensionStartAge', left: 'spousePensionLeft', noSS: 'spouseJobNoSS', ss: 'spouseSS', claim: 'spouseClaimAge', stop: 'spouseRetireAge', age: 'spouseAge', pay: 'spouseSalary' };
+// The made-up people's own answers, to walk through the questions with every box already filled in.
+const WALK = {
+  rosa: { who: 'me', age: 60, stop: 65, pay: 48000, state: 'Florida', month: 3250, home: 'rent', homeCost: 1250, pen: 'no', pre: 96000, other: 14000, add: 'yes', addAmt: 5, emp: 3, health: 'own' },
+  couple: { who: 'both', age: 58, age2: 56, stop: 64, stop2: 62, pay: 96000, pay2: 54000, state: 'Texas', month: 6880, home: 'mortgage', homeCost: 2050, homeEnd: YEAR0 + 10, pen: 'yes', penAmt: 800, penFrom: 65, pen2: 'no',
+    pre: 340000, roth: 45000, other: 60000, pre2: 120000, roth2: 15000, add: 'yes', addAmt: 8, add2: 'yes', addAmt2: 5, health: 'own', health2: 'own' } };
+let walking = null, walkStart = '';
 function planFrom(a) {
   const two = a.who === 'both', { s1, s2, tied, p1, p2 } = stopsOf(a), age = num(a.age), month = num(a.month) || 0, cost = num(a.homeCost), src = {};
   const p = { ...ZERO, hasPartner: two, currentAge: age, retireAge: s1, salary: p1, priorYearWages: p1 };
@@ -496,6 +502,7 @@ function startPage() {
     <p>No account. Nothing to buy. Your answers stay in this browser.</p>
     <p>For people who haven't retired yet. <button class="link inline" data-act="limits">What this can't tell me</button></p>
     <p class="small">Or look at a made-up example: <button class="link inline" data-act="example" data-who="couple">Sam and Jo</button> <span aria-hidden="true">/</span> <button class="link inline" data-act="example" data-who="rosa">Rosa</button></p>
+    <p class="small">Or walk through the questions with their answers filled in: <button class="link inline" data-act="walk" data-who="couple">Sam and Jo</button> <span aria-hidden="true">/</span> <button class="link inline" data-act="walk" data-who="rosa">Rosa</button></p>
     <p class="small"><label class="link inline filelabel">Open a saved copy<input type="file" accept=".json,application/json" data-file></label></p><p class="err" id="fileErr" role="alert"></p></div>`;
 }
 const limitsPage = () => `${topBar('back', 'Back')}<div class="narrow read"><h1 tabindex="-1">What this can't tell you</h1>
@@ -877,8 +884,9 @@ function showMore() { const b = $('#moreBtn'); if (b) { b.setAttribute('aria-exp
 function closeEdit(id) { editing = null; const f = $('#setForm'); if (f) { f.remove(); $('#setList')._html = ''; } paintSettings(); const e = $(`[data-act="edit"][data-id="${id}"]`); if (e) e.focus({ preventScroll: true }); }
 
 const ACTIONS = {
-  start() { S = { ...BLANK }; gen++; A = emptyAnswers(); back = null; go('q1'); },
+  start() { S = { ...BLANK }; gen++; A = emptyAnswers(); walking = null; back = null; go('q1'); },
   limits() { cameFrom = screen; go('limits'); }, back() { go(S.model || !/answer|levers|numbers/.test(cameFrom) ? cameFrom : 'start'); }, home() { go('start'); }, welcome() { go('welcome'); },
+  walk(b) { S = { ...BLANK }; gen++; walking = b.dataset.who; A = Object.assign(emptyAnswers(), JSON.parse(JSON.stringify(WALK[walking]))); for (const k in A) if (typeof A[k] === 'number') A[k] = String(A[k]); walkStart = JSON.stringify(A); back = null; go('q1'); },
   example(b) { open(modelExample(b.dataset.who)); }, answers() { go('answers'); }, result() { go('answer'); recalc(); },
   qback() { if (back) { back = null; return go('answers'); } const k = prevQ(Number(screen.slice(1))); go(k ? 'q' + k : 'start'); },
   nudge(b) { const id = b.dataset.id, v = clamp((num(A[id]) || 65) + Number(b.dataset.by), 19, 80); A[id] = v; $('#' + id).value = v; announce(String(v)); },
@@ -916,7 +924,7 @@ const ACTIONS = {
   copy() { download('compass-plan.json', JSON.stringify({ app: 'compass-gap', version: 1, seen: new Date().toISOString(), model: S.model, result: S.start }, null, 1), 'application/json'); announce('The copy is downloading.'); },
   print() { window.print(); },
   editq(b) { const i = Number(b.dataset.i), p = base().plan; A = JSON.parse(JSON.stringify(S.model.answers)); if (i === 3) { A.stop = p.retireAge; if (both()) A.stop2 = p.spouseRetireAge; } back = i; go('q' + i); },
-  fresh() { if (S.model && S.model.kind === 'typed') shelf.clear(); S = { ...BLANK }; gen++; A = emptyAnswers(); back = null; go('q1'); }
+  fresh() { if (S.model && S.model.kind === 'typed') shelf.clear(); S = { ...BLANK }; gen++; A = emptyAnswers(); walking = null; back = null; go('q1'); }
 };
 function showErrors(e) {                                                 // true when there are none
   $$('.err').forEach(x => { x.textContent = ''; }); $$('[aria-invalid]').forEach(x => x.removeAttribute('aria-invalid')); const ids = Object.keys(e); if (!ids.length) return true;
@@ -925,7 +933,7 @@ function showErrors(e) {                                                 // true
 }
 function sendQuestion(i) {
   const Q = QUESTIONS[i]; if (!showErrors(Q.check())) return; if (Q.leave) Q.leave();
-  if (!back) { const n = nextQ(i); return n ? go('q' + n) : open(modelFrom(JSON.parse(JSON.stringify(A)))); }
+  if (!back) { const n = nextQ(i); return n ? go('q' + n) : walking && JSON.stringify(A) === walkStart ? open(modelExample(walking)) : open(modelFrom(JSON.parse(JSON.stringify(A)))); }
   const need = QUESTIONS.findIndex((q, k) => k > 0 && asked(k) && Object.keys(q.check()).length); if (need > 0) { back = need; return go('q' + need); }   // a changed answer can open a question that wasn't asked
   S.model.answers = A; const keys = FROM_QUESTION[i]; if (keys) keys.forEach(k => delete S.model.edits[k]); else S.model.edits = {}; S.model.earlier = null; back = null; newGround(); go('answer'); recalc();
 }
@@ -990,6 +998,6 @@ window.addEventListener('popstate', e => {
 let resizing; window.addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { drawIncome(); drawSavings(); }, 150); });
 
 const asks = new URLSearchParams(location.search).get('who');
-if (asks === 'couple' || asks === 'rosa') open(modelExample(asks), true); else { hideShelf = asks === 'new'; go('start', { first: true, replace: true }); }
+if (asks === 'couple' || asks === 'rosa') open(modelExample(asks), true); else if (asks === 'walk-rosa' || asks === 'walk-couple') { hideShelf = true; ACTIONS.walk({ dataset: { who: asks.slice(5) } }); } else { hideShelf = asks === 'new'; go('start', { first: true, replace: true }); }
 window.GapTest = { state: () => S, plan: planNow, base, solve, planFrom, socialSecurity, estimates, settings, tableRows, withChanges, LEVERS, screen: () => screen };   // for the checks only
 })();
