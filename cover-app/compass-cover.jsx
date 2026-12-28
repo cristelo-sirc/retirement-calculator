@@ -279,19 +279,17 @@ function cvJobDraw(results) {
       '. If that money is in a 401(k) at the current job, most plans won\u2019t pay it out yet, and you\u2019d need another way to cover those years. An IRA or an old 401(k) works; the 10% penalty is already counted.' };
 }
 window.cvJobDraw = cvJobDraw;
-function CoverScoreDetails({ results, compact }) {
+function CoverScoreDetails({ results }) {
   var groups = cvScoreDetails(results);
   if (!groups.length) return null;
   var more = Math.max(0, cvMaterialSens(results).length - 1) + (cvJobDraw(results) ? 1 : 0);   // V20.3
-  var body = { fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.5, color: cvStyles.ink };
+  var body = { fontFamily: cvStyles.body, fontSize: 14, lineHeight: 1.5, color: cvStyles.ink };
   return (
-    <details style={{ textAlign: 'left', margin: compact ? '4px 0 14px' : '18px auto 0', maxWidth: compact ? 'none' : 520,
-      borderTop: `1px solid ${cvStyles.rule}` }}>
+    <details style={{ textAlign: 'left', borderTop: `1px solid ${cvStyles.rule}` }}>
       <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-        minHeight: 44, fontFamily: cvStyles.body, fontSize: 11.5, letterSpacing: '0.14em', textTransform: 'uppercase',
-        color: cvStyles.ink, fontWeight: 600 }}>
-        <span><span className="cv-chev" aria-hidden="true"></span> What’s behind this score?</span>
-        {more > 0 && <span style={{ color: cvStyles.clay, letterSpacing: '0.04em', textTransform: 'none', fontSize: 12.5 }}>{more} more warning{more > 1 ? 's' : ''}</span>}
+        minHeight: 52, fontFamily: cvStyles.body, fontSize: 16, color: cvStyles.ink, fontWeight: 600 }}>
+        <span><span className="cv-chev" aria-hidden="true"></span> What’s behind this score</span>
+        {more > 0 && <span style={{ color: cvStyles.clay, fontSize: 13 }}>{more} more warning{more > 1 ? 's' : ''}</span>}
       </summary>
       {groups.map((gr) => (
         <div key={gr.title} style={{ borderTop: `1px solid ${cvStyles.rule}`, padding: '12px 0 6px' }}>

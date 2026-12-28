@@ -207,10 +207,10 @@
     if (x < LOW && !goalOnly && !noSavings && (ss || pen)) s += ' ' + (ss ? 'Your Social Security doesn\u2019t.' : 'Your pension doesn\u2019t.');
     var step = { green: 3, yellow: 2, orange: 1, red: 0 };
     if (second && step[second.verdict] < step[first.verdict]) s += ' The weaker case is ' + (T().who(second) === 'you' ? 'you on your own.' : 'your partner on their own.');
-    else if (x >= 90 && opts.own && (second || opts.alone === false)) s += ' You can stop here.';
+    else if (x >= 90 && opts.own && (second || opts.alone === false)) s += ' Nothing has to change.';
     return s;
   }
-  // After the big number. Same end ages as cvMeaning.
+  // After the big number. The end ages are the ones the simulations ran to.
   function scoreLine(results) {
     var p = results.params, end = results.planEndAge, g = results.goal || 0, c = results.outcomeCounts || {}, them = two(p) ? p.spouseAge + end - p.currentAge : null;
     return 'of the simulations had enough ' + (c.n && c.startedAtZero === c.n ? 'income' : 'money') + ' until ' + (!two(p) ? 'you\u2019re ' + end : them === end ? 'you\u2019re both ' + end : 'you\u2019re ' + end + ' and your partner is ' + them) + (g > 0 ? ', with ' + ME().formatCurrency(g, { compact: true }) + ' left' : '') + '.';
