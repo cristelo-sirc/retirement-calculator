@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Test plans</title><body><script>
+// Test page only, never shipped. Opens the test copy with a made-up plan: demo.html?couple, ?low, ?strong, ?single, add &phone for phone size.
+var P={single:{hasPartner:false,currentAge:52,retireAge:64,endAge:92,salary:95000,savingsRate:10,spending:54000,ssBenefit:27000,ssClaimAge:67},
+couple:{hasPartner:true,currentAge:55,spouseAge:53,retireAge:65,spouseRetireAge:64,endAge:92,salary:98000,spouseSalary:62000,savingsRate:9,spouseSavingsRate:7,spending:72000,ssBenefit:30000,spouseSS:20000,ssClaimAge:67,spouseClaimAge:67},
+low:{hasPartner:true,currentAge:57,spouseAge:55,retireAge:63,spouseRetireAge:62,endAge:93,salary:70000,spouseSalary:40000,savingsRate:5,spouseSavingsRate:4,spending:78000,ssBenefit:24000,spouseSS:14000,ssClaimAge:65,spouseClaimAge:64},
+lowone:{hasPartner:false,currentAge:58,retireAge:63,endAge:93,salary:60000,savingsRate:4,spending:52000,ssBenefit:20000,ssClaimAge:64,traditional:90000,roth:10000,taxable:5000},
+strong:{hasPartner:false,currentAge:50,retireAge:65,endAge:90,salary:140000,savingsRate:18,spending:42000,ssBenefit:33000,ssClaimAge:68}};
+var q=location.search.slice(1).split('&'),k=q[0];if(P[k]){localStorage.clear();localStorage.setItem('compassParams',JSON.stringify(P[k]));localStorage.setItem('compassResultsReady','1');location.href=q.indexOf('phone')>0?'phone.html':'index.html';}
+</script>
