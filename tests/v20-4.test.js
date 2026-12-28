@@ -122,7 +122,6 @@ test('V20.4 safe to spend: always says it leaves out housing and health', () => 
   const p = norm(D);
   for (const r of [{ sustainableChecked: false }, { sustainableChecked: true, sustainableSpending: 21000 }, { sustainableChecked: true, sustainableSpending: 2000000, sustainableCapped: true }])
     assert.match(UI.cvSafeFact(p, r).sub, /not counting housing and health costs/);
-  assert.match(read('cover-app', 'compass-cover.jsx'), /label=\{'Safe to spend \/ yr, not counting housing and health'/);
 });
 test('V20.4 load: asks before replacing a plan of your own, and only then', () => {
   const io = UI.CompassIO, mine = norm({ ...D, spending: 60000 });

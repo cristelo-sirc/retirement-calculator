@@ -231,9 +231,10 @@
         <p style={{ ...soft, marginBottom: 12 }}>In the middle simulation, in each year&rsquo;s own dollars. Red means the money has run out, and that part of the bills isn&rsquo;t covered.</p>
         <window.IncomeSourceChart results={results} theme={theme} width={W} height={H} />
         <h3 style={h3}>What your savings could do</h3>
-        <p style={{ ...soft, marginBottom: 12 }}>The line is the middle simulation. Four in five simulations land inside the band.</p>
+        <p style={{ ...soft, marginBottom: 12 }}>The line is the middle simulation. Four in five simulations land inside the band, and the best ones run off the top.</p>
         <window.BalanceFanChart results={results} theme={theme} width={W} height={H} />
-        <div style={{ marginTop: 26 }}><window.CoverOutcomes results={results} compact={compact} /></div>
+        <h3 style={h3}>What could be left at the end</h3>
+        <window.CoverOutcomes results={results} compact={compact} />
         <h3 style={h3}>Every year in a table</h3>
         <window.YearByYearTable key={at} results={results} theme={theme} />
       </div>

@@ -100,14 +100,6 @@ test('V20.2 moves: nobody already collecting is told to wait until 70', () => {
   assert.equal(ss({ currentAge: 60, retireAge: 63, spouseAge: 68, spouseRetireAge: 69, spouseClaimAge: 66 }).detail, 'You claim at 70 instead of 67');
   assert.match(ss({}).detail, /both of you/, 'a couple who can both wait still sees it');
 });
-test('V20.2 moves: Try Changes takes who can wait from the same rule', () => {
-  assert.match(read('cover-app', 'compass-cover.jsx'), /const _wait = window\.MockEngine\.ssWaitable\(params\)/);
-});
-test('V20.2 no moves: the message depends on the score', () => {
-  assert.match(UI.cvNoMoves(98).message, /already at the top/); assert.doesNotMatch(UI.cvNoMoves(92).message, /top of the range/);
-  for (const r of [0, 45, 89]) { assert.doesNotMatch(UI.cvNoMoves(r).message, /top|on track/); assert.match(UI.cvNoMoves(r).message, /bigger change/); }
-  for (const f of ['cover-mobile.jsx', 'retire-charts.jsx']) assert.match(read('cover-app', f), /cvNoMoves\(/, f);
-});
 test('V20.2 verdict: with a legacy goal, the sentence never overstates unpaid bills', () => {
   let seen = 0;
   for (const goal of [200000, 500000, 800000]) for (const spending of [85000, 95000, 105000]) {
@@ -193,7 +185,7 @@ test('V20.2 saving: every save and load is remembered, wherever it happens', () 
 });
 test('V20.2 tabs: one list of names for both layouts, and the old step labels are gone', () => {
   const cover = read('cover-app', 'compass-cover.jsx'), phone = read('cover-app', 'cover-mobile.jsx');
-  assert.match(cover, /label: 'My numbers' \}, \{ id: 'cover', label: 'Results' \}/); assert.match(phone, /window\.CV_TABS\.slice\(0, 2\)/);
+  assert.match(cover, /label: 'My numbers' \}, \{ id: 'cover', label: 'Results' \}/); assert.match(phone, /window\.CV_TABS\b/); assert.match(cover, /label: 'Try changes' \}\]/);
   for (const [f, s] of [['cover', cover], ['phone', phone], ['inputs', read('cover-app', 'cover-inputs.jsx')], ['update', read('cover-app', 'cover-update.jsx')]]) {
     const screen = s.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(screen, /Step 1 ·|Step 2 ·|Input Data/, f);
@@ -208,14 +200,6 @@ test('V20.2 paycheck: a windfall that pays the first retired year is named', () 
   assert.ok(pc.total < 1 && pc.unpaid < 1); near(pc.windfall, pc.needed, 1, 'the windfall covers the year');
   assert.match(st.headline, /^At 62, your bills come to about \$[1-9][\d,]* a month, paid by your windfall\.$/); assert.doesNotMatch(st.story, /Income covers/);
   assert.match(UI.cvPaycheckFact(pc).value, /^\$[1-9]/);
-});
-test('V20.2 Try Changes: a draft holds only the dials moved there, and a loaded file clears it', () => {
-  const cs = read('cover-app', 'compass-cover.jsx');
-  assert.match(cs, /const draft = React\.useMemo\(\(\) => cvTriedNow\(kept, filed\), \[kept, filed\]\);/);   // V20.9: kept between visits (tests/v20-9.test.js)
-  assert.match(cs, /setParams\(p => \(\{ \.\.\.p, \.\.\.mine \}\)\); setDraft\(\{\}\);/);
-  assert.match(cs, /if \(n\[k\] === params\[k\]\) delete n\[k\];/, 'a dial put back is no draft');
-  assert.match(cs, /const loadPlan = \(next\) => \{ setDraft\(\{\}\); setParams\(next\); \};/);
-  assert.match(cs, /active="rework"[^\n]*setParams=\{loadPlan\}/);
 });
 test('V20.2 start over: storage is asked at the moment of the tap', () => {
   assert.match(read('index.html'), /holdsPlan = holdsPlan \|\| isOwnPlan\(readStored\(\)\);[\s\S]{0,60}if \(holdsPlan && !window\.confirm/);

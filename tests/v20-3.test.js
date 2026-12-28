@@ -9,6 +9,7 @@ const PR = require('../cover-app/plan-refresh.js');
 const NE = require('../cover-app/numeric-entry.js');
 const { loadBuilders } = require('./ui-builders-helper.js');
 const A = loadAdapter(), ME = A.engine, D = A.DEFAULTS, E = loadFinancialEngine(), UI = loadBuilders(ME).window;
+const X = require('../cover-app/plan-changes.js'); X.engine = ME; X.scores = require('../cover-app/two-scores.js'); X.scores.engine = ME;
 const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
 const norm = (p) => A.normalizeParams(p).params, plain = (o) => JSON.parse(JSON.stringify(o));
 const real = (p, n) => A.mapToReal(norm({ ...D, ...p }), n || 1);
@@ -42,7 +43,7 @@ test('V20.3 wait card: a partner living on the top-up is not told to wait', () =
   assert.deepEqual(plain(m.claim), { ssClaimAge: 70 });
   assert.equal(m.detail, 'You claim at 70 instead of 67; your partner stays at 67');
 });
-test('V20.3 wait card: never beaten by "both of you", and it stages exactly what it scored', () => {
+test('V20.3 wait card: never beaten by "both of you", and the claim it carries is the one it scored', () => {
   const { r, U } = rng(9);
   for (let i = 0; i < 14; i++) {
     const ca = U(50, 61), sa = U(48, 61), q = { currentAge: ca, spouseAge: sa, retireAge: Math.max(ca + 1, U(58, 67)), spouseRetireAge: Math.max(sa + 1, U(56, 67)), userPreTax: U(300, 1500) * 1000,
@@ -51,8 +52,6 @@ test('V20.3 wait card: never beaten by "both of you", and it stages exactly what
     assert.ok(m.rate >= both - 1, `card ${m.rate}, both ${both}`);
     assert.equal(m.rate, Math.floor(pct({ ...q, ...m.claim }, 1000)), 'the claim it carries gives the score it shows');
   }
-  const cs = read('cover-app', 'compass-cover.jsx');
-  assert.match(cs, /ssClaimAge: _claim\.ssClaimAge \|\| params\.ssClaimAge, spouseClaimAge: _claim\.spouseClaimAge \|\| params\.spouseClaimAge/);
 });
 
 // ---- 3. The younger partner -------------------------------------------------------------------------
@@ -232,7 +231,7 @@ test('V20.3 refused numbers: the next move stops once, then goes on', () => {
 });
 test('V20.3 spending: under $40,000 can be entered everywhere', () => {
   for (const f of ['cover-inputs.jsx', 'cover-mobile.jsx']) assert.match(read('cover-app', f), /field="spending"[^\n]*min=\{10000\}/, f);
-  assert.match(read('cover-app', 'compass-cover.jsx'), /min=\{10000\} max=\{250000\} step=\{5000\}/); assert.ok(!/40000/.test(read('cover-app', 'compass-cover.jsx')));
+  const l = X.get('spend'); assert.ok(l.min(norm({})) * 12 <= 10000 && l.max(norm({})) * 12 >= 250000, 'V20.14: and tried');
 });
 test('V20.3 saving: "Auto-saved" only when it was', () => {
   assert.equal(UI.cvFileStatus(D, true).text, 'Auto-saved in this browser');

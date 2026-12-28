@@ -1,15 +1,13 @@
 // cover-mobile.jsx — 07 · Cover · Mobile
-// Phone view of the magazine-cover concept. Two screens:
-//   • Results    — the hero success number, verdict, paycheck, and the moves.
-//   • Input Data — V19.15: the 8-chapter wizard (design_handoff_input_chapters),
+// Phone view of the magazine-cover concept. Three tabs:
+//   • Results and Try changes — the same pages a laptop has (results-page.jsx, V20.14).
+//   • My numbers — V19.15: the 8-chapter wizard (design_handoff_input_chapters),
 //                  single-column, with a CONTENTS bottom sheet instead of the
 //                  desktop chapter rail, a sticky Back/Save/Next footer, and NO
 //                  score shown anywhere during entry (no masthead chip, no
 //                  result card — the number appears only on Results).
 // V20.2 header: wordmark (+ Save while entering numbers), then the "My numbers" / "Results" tabs shared with
 // desktop. Replaces V19.15's "Step 1 / Step 2" row.
-// V19.4 (mobile-parity decision, Option B): mobile deliberately stays this two-screen
-// companion — Try Changes and Charts are desktop-only, disclosed in CoverView copy.
 // Reuses window.cvStyles / window.FIELD_INFO / window.InfoTip / window.MockEngine /
 // window.CV_CHAPTERS. Loaded after compass-cover.jsx + cover-inputs.jsx.
 

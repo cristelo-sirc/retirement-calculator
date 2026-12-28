@@ -7,8 +7,8 @@
 //   • BalanceFanChart      — median balance + good/bad market band over time
 //   • IncomeSourceChart    — stacked: where each retirement dollar comes from
 
-// V19.8: matches real-engine.js's verdictFor tiers (90 / 80 / 65), so a Try Changes bar
-// is always the same color as the Results verdict at that same score.
+// V19.8: matches real-engine.js's verdictFor tiers (90 / 80 / 65), so a color here
+// always means what the Results verdict means at that same score.
 function rcVerdictColor(rate, th) {
   return rate >= 90 ? th.sage : rate >= 80 ? th.amber : rate >= 65 ? th.rust : th.clay;
 }
@@ -75,10 +75,6 @@ function BalanceFanChart({ results, theme: th, width = 860, height = 320 }) {
             fontFamily={th.body}>Age {a}{a > results.params.endAge ? ` (partner ${results.params.spouseAge + a - results.params.currentAge})` : ''}</text>
         ))}
       </svg>
-      <div style={{ fontSize: 12, color: th.ink70, marginTop: 8, fontFamily: th.body, lineHeight: 1.5 }}>
-        Bold line = median (P50) balance at each age. Shaded band = 10th–90th percentile across {(results.paths.length || 0).toLocaleString()} simulations;
-        four in five simulations land inside it. The axis tops out at the 90th percentile, so rarer high outcomes run off the top.
-      </div>
     </div>
   );
 }
@@ -155,7 +151,7 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
         <Legend c={th.sage} label="Social Security" />
         {hasGuar && <Legend c={th.amber} label="Pension & other income" />}
         {hasWages && <Legend c={th.rust || th.clay} label="Take-home pay (still working)" />}
-        <Legend hatch label="Drawn from your portfolio" />
+        <Legend hatch label="From your savings" />
         {hasUnpaid && <Legend c={th.clay} label="Unpaid: savings have run out" />}
       </div>
     </div>
@@ -169,7 +165,7 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
 // final outcome. Every row reconciles — this doubles as an engine spot-check.
 // RC1 (F3e): every money movement has a column, each row reconciles (the "Adds up" column), unpaid
 // years are highlighted, and the Results link can open the table on the exact row it named
-// (window.__cvYearFocus = { view, age }), with a way back.
+// (window.__cvYearFocus = { view, age }).
 function rcRowChecks(r) {
   const bal = r.startBalance + r.growth + r.contributions - r.grossWithdrawals + r.savedBack - r.endBalance;
   const cash = r.retired ? (r.wages + r.ss + r.pensionOther + r.grossWithdrawals + r.windfallToBills + r.unpaid
@@ -276,11 +272,6 @@ function YearByYearTable({ results, theme: th }) {
             <button key={String(o.id)} onClick={() => setTodays(o.id)} aria-pressed={todays === o.id} style={segBtn(todays === o.id)}>{o.label}</button>
           ))}
         </div>
-        {focus.current && window._coverNav && (
-          <button onClick={() => window._coverNav('cover')} style={{ background: 'transparent', border: 'none',
-            cursor: 'pointer', color: th.ink, fontFamily: th.body, fontSize: 13, fontWeight: 600, minHeight: 44,
-            textDecoration: 'underline', textUnderlineOffset: 3 }}>&larr; Back to results</button>
-        )}
         <button onClick={() => setOpen(false)} style={{ marginLeft: 'auto', background: 'transparent',
           border: 'none', cursor: 'pointer', color: th.ink70, fontFamily: th.body, fontSize: 12 }}>
           Hide table &uarr;

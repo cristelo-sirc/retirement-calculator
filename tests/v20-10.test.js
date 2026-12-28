@@ -185,16 +185,6 @@ test('V20.10: the "If you died at 80" row left the what-if list for the top of t
   assert.match(b({ left: [{ key: 'salary' }], isSample: false }, own, { on: true }), /either score yet/);
   assert.match(b({ left: [{ key: 'salary' }], isSample: false }, own, { on: true }), /still our example/, 'an unfinished plan still says so first');
 });
-test('V20.10: both layouts and Try Changes draw the same pieces, for couples only', () => {
-  const lap = read('cover-app', 'compass-cover.jsx'), ph = read('cover-app', 'cover-mobile.jsx');
-  for (const [name, src] of [['laptop', lap], ['phone', ph]]) {
-    assert.match(src, /\{pair && <window\.SecondBlock two=\{two\} params=\{params\}/, name); assert.match(src, /\{listed && <(section|div) data-moves=""[^\n]*<window\.TwoMoves two=\{two\}/, name);
-    assert.match(src, /listed \? \{ moves: \[\] \} : (window\.MockEngine|ME)\.computeMoves\(/, name + ': one person\u2019s moves still come from computeMoves');
-    assert.ok(src.indexOf('window.SecondBlock') < src.indexOf('{pair && <strong'), name + ': the second score comes right after the first verdict');
-  }
-  assert.match(lap, /const card = typeof props\.stageLever === 'object'/, 'a card stages the change it scored');
-  assert.match(lap, /tryTwo\.on && <window\.SecondScore c=\{tryTwo\.second\}/);
-});
 test('V20.10: the lines lower down say when they are about the two of you together', () => {
   const UI = loadBuilders(ME).window, r = { sustainableChecked: true, sustainableSpending: 64000 };
   assert.equal(UI.cvSafeFact(GAP, r).label, 'Safe to spend', 'no second score on the page, no change');
@@ -220,7 +210,7 @@ test('V20.10: the background scorer answers both kinds, and an old worker\u2019s
     vm.runInThisContext(fs.readFileSync(path.join(${JSON.stringify(dir)}, 'score-worker.js'), 'utf8')); parentPort.on('message', d => globalThis.onmessage({ data: d }));`;
   const w = new Worker(shim, { eval: true }), ask = (m) => new Promise(r => { w.once('message', r); w.postMessage(m); }), p = plain(norm({ ...GAP, numPaths: 500 }));
   const l = await ask({ key: 'a', plan: p, kind: 'left' }), s = await ask({ key: 'b', plan: p }); await w.terminate();
-  assert.deepEqual(plain(l.r), plain(await left(p))); assert.deepEqual(s.r, await score(p));
+  assert.deepEqual(plain(l.r), plain(await left(p))); assert.equal(typeof s.r.lasts.end, 'number', 'V20.14: how long it lasts comes along'); { const { lasts, ...r } = s.r; assert.deepEqual(r, await score(p)); }
   // The pool: the two kinds are kept apart, and the page works them out itself when there are no workers.
   const load = (win) => { const m = { exports: {} }; new Function('window', 'module', read('cover-app', 'short-start.js'))(win, m); m.exports.engine = ME; return m.exports.ScorePool; };
   const until = async (f) => { for (let i = 0; i < 2000; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 5)); } throw Error('never came'); };
