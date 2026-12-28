@@ -812,7 +812,7 @@ function cvWhatIfRows(results) {
   var cases = ME.survivorCases(p), hasSS = (p.ssBenefit || 0) > 0 || (p.hasPartner && (p.spouseSS || 0) > 0);
   // V20.11: their own answer about what goes on, or the half we count until there is one.
   var goes = function (who) { var g = ME.goesOn && ME.goesOn(p, who); return !g || !g.known ? ' and half of any pension' : g.share ? ' and ' + ME.shareWords(g.share) + ' of the ' + g.what : ' but none of the ' + g.what; };
-  var side = function (x) { return x ? { value: String(x.rate), vs: 'instead of ' + w.base } : { value: pending, vs: '' }; };
+  var side = function (x) { return x ? { value: String(x.rate), vs: 'instead of ' + w.base + '%' } : { value: pending, vs: '' }; };
   if (cases.length && !(w && !w.survivor) && !window.useTwoScores) {       // V20.10: at the top of the page now (two-scores.jsx)
     // The finished row names who dies, how old the other is then, and how long the money has to last. A score that
     // doesn't fall is explained, so it can't read as "better off alone".
@@ -862,7 +862,7 @@ function CoverWhatIf({ results, compact }) {
               <div style={{ fontFamily: cvStyles.body, fontSize: compact ? 13 : 14, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 3, textWrap: 'pretty' }}>{r.body}</div>
             </div>
             <div style={{ flex: '0 0 auto', textAlign: 'right' }}>
-              <div style={{ fontFamily: cvStyles.display, fontSize: r.vs ? (compact ? 28 : 34) : 15, lineHeight: 1, color: r.vs ? cvStyles.ink : cvStyles.ink70 }}>{r.value}</div>
+              <div style={{ fontFamily: cvStyles.display, fontSize: r.vs ? (compact ? 28 : 34) : 15, lineHeight: 1, color: r.vs ? cvStyles.ink : cvStyles.ink70 }}>{r.value}{r.vs ? '%' : ''}</div>
               {r.vs && <div style={{ fontFamily: cvStyles.body, fontSize: 12.5, color: cvStyles.ink70, marginTop: 4, whiteSpace: 'nowrap' }}>{r.vs}</div>}
             </div>
           </div>
@@ -1714,9 +1714,9 @@ function CoverMeaning({ results, compact }) {
   var said = cvMeaning(results); if (!said) return null;
   var key = [['On Track', '90% and up'], ['Tight', '80 to 89%'], ['Shaky', '65 to 79%'], ['At Risk', 'under 65%']];
   return (
-    <div data-meaning="" style={{ fontFamily: cvStyles.body, maxWidth: compact ? 330 : 460, margin: compact ? '0 auto 12px' : '14px auto 0' }}>
+    <div data-meaning="" style={{ fontFamily: cvStyles.body, maxWidth: compact ? 330 : 520, margin: compact ? '0 auto 14px' : '14px auto 0' }}>
       <p style={{ fontSize: compact ? 16 : 17, lineHeight: 1.45, color: cvStyles.ink, margin: '0 0 8px', textWrap: 'balance' }}>{said}</p>
-      <p style={{ fontSize: compact ? 12.5 : 13, lineHeight: 1.6, color: cvStyles.ink70, margin: 0 }}>{key.map(function (k, i) { return <span key={k[0]} style={{ whiteSpace: 'nowrap', fontWeight: k[0] === results.verdictWord ? 600 : 400, color: k[0] === results.verdictWord ? cvStyles.ink : undefined }}>{k[0]}: {k[1]}{i < 3 ? <span aria-hidden="true">{' \u00b7 '}</span> : ''} </span>; })}</p>
+      <ul aria-label="What the four words mean" style={{ fontSize: 13, lineHeight: 1.55, color: cvStyles.ink70, margin: '0 auto', padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: compact ? 'auto auto' : 'repeat(4, auto)', justifyContent: 'center', gap: compact ? '2px 22px' : '0 18px', textAlign: 'left' }}>{key.map(function (k) { return <li key={k[0]} style={{ whiteSpace: 'nowrap', fontWeight: k[0] === results.verdictWord ? 600 : 400, color: k[0] === results.verdictWord ? cvStyles.ink : undefined }}>{k[0]}: {k[1]}</li>; })}</ul>
     </div>
   );
 }
