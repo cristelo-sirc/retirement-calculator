@@ -23,19 +23,19 @@
   function usePhoneTry({ params, setParams, kept, setKept }) {
     const plan = useContext(window.CvPlan), own = useState(null), record = setKept ? kept : own[0], store = setKept || own[1];
     const [open, setOpen] = useState(false), [gone, setGone] = useState(null), [flash, setFlash] = useState(''), [busy, setBusy] = useState(false), [hold, setHold] = useState(null), [kept1, setKept1] = useState(null);
-    const dials = useMemo(() => window.cvTriedNow(record, params), [record, params]), ids = X.ids(dials), last = useRef(null), keeping = useRef(false), card = useRef(null), now = useRef(params), came = (window.CompassIO || {})._arrived || 0, [edited, setEdited] = useState(false), had = kept1 && kept1.came === came && kept1.on === window.cvTriedOn(params) ? kept1.dials : null;      // had: what the last Keep did, for "another 10%"
+    const dials = useMemo(() => window.cvTriedNow(record, params), [record, params]), ids = X.ids(dials), last = useRef(null), keeping = useRef(false), card = useRef(null), from = useRef(null), now = useRef(params), came = (window.CompassIO || {})._arrived || 0, [edited, setEdited] = useState(false), had = kept1 && kept1.came === came && kept1.on === window.cvTriedOn(params) ? kept1.dials : null;      // had: what the last Keep did, for "another 10%"
     now.current = params;
     useEffect(() => { if (!flash) return undefined; const t = setTimeout(() => setFlash(''), 4000); return () => clearTimeout(t); }, [flash]);
     // The plan changed under something being tried: its own number, or all of it (a file, another tab). The change goes, and the page says so.
     useEffect(() => {
-      const was = last.current; last.current = { params, dials, came };
+      const was = last.current; last.current = { params, dials, came }; if (!ids.length) from.current = null;      // from: the plan as it was when they started trying
       if (!was || was.params === params) return;
       const lost = {}; X.ids(was.dials).filter(id => !ids.includes(id)).forEach(id => X.GROUP[id].forEach(k => { if (was.dials[k] !== undefined) lost[k] = was.dials[k]; }));
       if (keeping.current) { keeping.current = false; return; }
       // Two numbers can be changed before anyone looks at Results, so both are named. A different plan brings no old message with it.
       const other = came !== was.came, same = !other && window.cvTriedOn(was.params) === window.cvTriedOn(params), list = X.named(was.params, lost, had);
       if (list.length || other) setGone(old => !list.length ? null : { same: same && (!old || old.same), list: (old && !other ? old.list : []).concat(list) });
-      if (ids.length && !other) setEdited(true);
+      if (ids.length && !other) { from.current = from.current || JSON.stringify(was.params); setEdited(JSON.stringify(params) !== from.current); }
       if (!ids.length && Object.keys(lost).length && (open || hold)) { setOpen(false); setHold(null); setTimeout(() => window.cvFocus(document.querySelector('[data-gone]')), 60); }
     }, [params, dials]);
     if (!plan || plan.isSample) return null;
@@ -46,12 +46,12 @@
       words: (m) => X.words(m.id, params, X.patchOf(m, params), X.again(m.id, params, had)),
       isOn: (m) => X.isOn(dials, m, params),
       add: (m) => {
-        // The receipt of an Undo is about something finished. Left up, it reads as if it were about what's undone next.
-        const io = window.CompassIO; if (io && io._did && io._did.back !== undefined) io._did = null;
+        // The receipt of an earlier Undo stays, since its button is the only way back. "That's undone" would soon read as if it were about this try.
+        const io = window.CompassIO; if (io && io._did && io._did.back !== undefined) io._did.say = io._did.back ? 'Your earlier change is undone.' : 'Your earlier change is back in.';
         setGone(null); setFlash(''); if (!ids.length) setEdited(false); set(d => X.add(d, m, params)); },
       remove: (id) => set(d => X.without(d, id)),      // the page stays, so one change can be swapped for another
       clear: () => { store(null); setOpen(false); undone(); back(); },
-      show: (m) => { card.current = m || null; setGone(null); setOpen(true); },
+      show: (m) => { card.current = m || null; setOpen(true); },
       close: () => { setOpen(false); back(); },
       dismiss: () => setGone(null),
       // go = what they tapped, done once the try is undone. Closing the question puts them back on it.
@@ -159,6 +159,8 @@
     useEffect(() => { window.cvFocus(root.current && root.current.querySelector('h1')); const esc = (e) => { if (e.key === 'Escape') shut.current(); }; document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc); }, []);
     // With every switch off the page stays, for as long as there is one to turn on.
     const stay = n > 0 || offered.length > 0; useEffect(() => { if (!stay) shut.current(); }, [stay]);
+    // A switch that isn't one of the suggestions goes away when it's turned off, and takes the focus with it.
+    useEffect(() => { if (document.activeElement === document.body) window.cvFocus(root.current && root.current.querySelector('h1')); }, [n]);
     const rows = offered.map(m => ({ id: m.id, on: t.isOn(m), words: t.words(m), m })).concat(ids.filter(id => !offered.some(m => m.id === id && t.isOn(m))).map(id => ({ id, on: true, words: X.words(id, params, dials) })));
     const cell = { padding: '6px 12px 7px' }, name = { fontSize: 13.5, lineHeight: 1.3 }, big = { fontFamily: cs.display, fontSize: 36, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }, word = { fontFamily: cs.display, fontSize: 17, lineHeight: 1.2 }, none = { fontSize: 14.5, lineHeight: 1.35, minHeight: 62, display: 'flex', alignItems: 'center' };
     const diff = (r) => { if (!r.was || !r.is) return null; const d = r.is.score - r.was.score; return <span style={{ fontFamily: cs.body, fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', marginLeft: 6, color: d > 0 ? UP : d < 0 ? DOWN : DIM }}>{d > 0 ? '+' + d : d < 0 ? '\u2212' + -d : 'same'}</span>; };
@@ -168,7 +170,7 @@
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '10px 20px 24px' }}>
           <button type="button" data-back="" onClick={t.close} style={link()}>&larr; Back to my results</button>
           <h1 style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1.1, margin: '4px 0 6px' }}>{n === 1 ? t.title(ids[0]) : none0 ? 'Nothing is on right now' : 'Trying ' + X.many(n)}</h1>
-          <p style={{ fontSize: 15, lineHeight: 1.5, color: cs.ink70, margin: '0 0 10px' }}>{none0 ? 'Turn a change on to see what it would do.' : t.edited ? 'You changed your numbers since you started, so your saved plan is different now. What you\u2019re trying isn\u2019t saved until you tap Keep.' : 'Nothing is saved until you tap Keep.'}</p>
+          <p style={{ fontSize: 15, lineHeight: 1.5, color: cs.ink70, margin: '0 0 10px' }}>{none0 ? 'Turn a change on to see what it would do.' : t.gone ? t.gone + ' Nothing is saved until you tap Keep.' : t.edited ? 'You changed your numbers since you started, so your saved plan is different now. What you\u2019re trying isn\u2019t saved until you tap Keep.' : 'Nothing is saved until you tap Keep.'}</p>
           <div data-scores="" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', border: `1px solid ${cs.ink}` }}>
             <div style={{ padding: '9px 12px', fontSize: 14, fontWeight: 600, borderBottom: `1px solid ${cs.rule}` }}>Your saved plan</div>
             <div style={{ padding: '9px 12px', fontSize: 14, fontWeight: 600, background: DARK, color: CREAM, borderBottom: '1px solid rgba(246,242,234,0.3)' }}>{n > 1 ? 'With these ' + n : none0 ? 'With a change' : 'With this'}</div>

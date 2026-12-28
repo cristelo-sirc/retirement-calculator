@@ -454,6 +454,8 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Each person against their own score** (`T.sides`), so a third row shows when the harder case changes hands.
 - **Anything on Results that writes straight to the plan** and could be mixed up with a try goes through `trying.block`, as `ShortResults`&rsquo; `onHold` does, or is hidden meanwhile, as `CoverChangedNote` is.
 - **`CompassIO._arrived`** counts plans that came from a file, a new start or another tab. What belongs to one plan (the &ldquo;no longer being tried&rdquo; note, &ldquo;another 10%&rdquo;) ends when it moves. Comparing ages isn&rsquo;t enough: an older file of the same people matches. Every `setTried(null)` in index.html goes with it.
+- **The phone&rsquo;s Results `<main>` is `position: relative`** on purpose: hidden words for screen readers are `position: absolute`, and without it they make the whole screen slide, tabs and all. jsdom can&rsquo;t show this, only a real browser.
+- **An earlier Undo&rsquo;s receipt survives a try.** Its button is the only way back, so its words change instead.
 - **Keep checks inside the updater** that the plan is the one on screen, because another tab&rsquo;s can arrive in between.
 
 ### V20.11 contract (2026-12-27)

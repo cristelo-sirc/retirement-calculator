@@ -107,6 +107,10 @@ test('V20.12: the screens', () => {
   assert.doesNotMatch(laptop, /usePhoneTry|TryPage|trying=\{/); assert.match(lists, /two\.moves\.map\(m => trying \? /); assert.match(short, /show = \(id\) => \{ if \(onHold\) onHold\(\(\) => go\(id\), id\); else go\(id\); \}/);
   // A plan from a file, a new start or another tab is counted, so no message or "another 10%" follows the old one onto it.
   assert.equal(page.match(/setTried\(null\)/g).length, page.match(/io\._arrived = /g).length); assert.match(try_, /if \(q === params\) return \{ \.\.\.q, \.\.\.patch \};/);
+  // Words only a screen reader gets are position: absolute. Without this they hang below the screen, and a scroll slides the header and tabs away.
+  assert.match(read('cover-app/cover-mobile.jsx'), /<main style=\{\{ flex: 1, position: 'relative', overflowY: 'auto'/);
+  // Trying and undoing must never take away the only way back from an earlier change.
+  assert.ok(!/_did\.back !== undefined\) io\._did = null/.test(try_)); assert.match(try_, /Your earlier change is undone\./);
   // Nothing being tried is ever stored, and only Keep writes the plan.
   assert.doesNotMatch(try_ + read('cover-app', 'phone-try.js'), /localStorage|sessionStorage/); assert.equal(try_.match(/setParams\(/g).length, 1);
 });

@@ -825,7 +825,7 @@
         {trying && <window.TryStrip t={trying} tab={tab} onBack={() => setTab('cover')} />}
 
         {tab === 'cover'
-          ? <main style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
+          ? <main style={{ flex: 1, position: 'relative', overflowY: 'auto', overflowX: 'hidden' }}>
               <CoverView results={results} vc={vc} partner={partner} dirty={dirty}
                 goQuiz={() => setTab('quiz')} params={params} setParams={setParams}
                 retireWarnings={props.retireWarnings} trying={trying} />
