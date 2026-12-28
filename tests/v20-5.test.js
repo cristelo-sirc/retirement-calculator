@@ -198,7 +198,7 @@ test('V20.5 new plans: asked as soon as someone types an early age, never given 
   assert.equal(edit(D, { healthcare65: 5000 }).healthFrom65, 5000, 'an amount typed in the box is kept'); assert.equal(edit(D, { healthcare65: 6800 }).health65Plan, 'medigap');
   const flat = norm({ retireAge: 60, spending: 60000 }); assert.equal(edit(flat, { retireAge: 61 }).healthEach, false, 'a plan already paying the $8,000 is left alone');
   const html = read('index.html'); assert.match(html, /if \(same && !back && \(touchedRef\.current \|\| !isOwnPlan\(prev\)\) && window\.MockEngine\.healthForNew\)/); assert.match(html, /isNew: !own \|\| !!touched/);
-  assert.match(read('cover-app', 'compass-cover.jsx'), /fresh && window\.MockEngine\.healthNewBase \?/, 'Try Changes starts from the same plan');
+  assert.match(read('cover-app', 'plan-changes.js'), /if \(shell && shell\.isNew && ME\(\)\.healthForNew\)/, 'Try changes gives the same plan (tests/v20-14.test.js)');
 });
 test('V20.5 Results: the old example before 65 is pointed out once, only where someone pays it', () => {
   const ids = (p) => PR.findConflicts(norm(p)).map(c => c.id).filter(x => /health/i.test(x));
@@ -211,7 +211,7 @@ test('V20.5 Results: the costs shown are the costs counted', () => {
   assert.deepEqual(plain(UI.cvHealthRows(p)), [{ who: 'You', late: true, list: [{ label: '60 to 62', amount: 11100, early: true }, { label: '62 to 65', amount: 6800, early: true }, { label: '65 to 67', amount: 9300, early: false }, { label: 'From 67', amount: 5600, early: false }] },
     { who: 'Your partner', late: false, list: [{ label: '60 to 65', amount: 3300, early: true }, { label: 'From 65', amount: 4000, early: false }] }]);
   assert.deepEqual(plain(UI.cvHealthRows(norm(EARLY))), []);
-  for (const f of ['compass-cover.jsx', 'cover-mobile.jsx']) for (const c of ['CoverHealthCosts', 'CoverHealthOpenNote']) assert.ok(read('cover-app', f).includes('<' + (f[0] === 'c' && f[3] === 'p' ? '' : 'window.') + c) , f + c);
+  for (const c of ['CoverHealthCosts', 'CoverHealthOpenNote']) assert.ok(read('cover-app', 'results-page.jsx').includes('<window.' + c), c);
 });
 
 // ---- Found by the independent reviewers before release ----
@@ -292,7 +292,7 @@ test('V20.5 review 2: help is questioned when the plan itself makes too much inc
   // The same spending from Roth money makes almost none, so there is nothing to question.
   assert.equal(UI.cvHelpNote(at({ spending: 60000, userPreTax: 0, spousePreTax: 0, userRoth: 3000000 })), null);
   assert.equal(ME.compute(norm({ ...answer({ ...base, spending: 90000 }, 'buy') })).helpPlan, null, 'no help counted, nothing to say'); assert.equal(ME.compute(norm({ ...EARLY, numPaths: 500 })).helpPlan, null);
-  for (const f of ['compass-cover.jsx', 'cover-mobile.jsx']) assert.match(read('cover-app', f), /<(window\.)?CoverHelpNote results=\{results\}/);
+  assert.match(read('cover-app', 'results-page.jsx'), /<window\.CoverHelpNote results=\{results\}/);
 });
 test('V20.5 review 2: an amount confirmed for one plan never becomes the next plan\u2019s own', () => {
   const html = read('index.html'), i = html.indexOf('} else if (startingNew.current) {'); assert.ok(i > 0); assert.match(html.slice(i, i + 260), /keptRef\.current = \{\}; setKept\(\{\}\); storeOrDrop\(KEPT_KEY, null\);/);
@@ -311,7 +311,7 @@ test('V20.5 review 2: the old notes still appear where they apply, and only ther
 test('V20.5 review 2: the buttons and links do what they say', () => {
   const ui = read('cover-app', 'retire-ui.jsx'), cover = read('cover-app', 'compass-cover.jsx');
   assert.match(ui, /set\(\{ healthEach: false, healthcare: b\.healthcare, healthcare65: b\.healthcare65 \}\)/, 'Put them back'); assert.match(ui, /block: ask \|\| tall \? 'start' : 'center'/, 'a question starts at its heading (V20.6: and so does a tall box)');
-  assert.match(cover, /n\.health && <div/); assert.match(cover, /plan\.keep\('healthcare', params\.healthcare\)/); assert.match(cover, /cvHealthTryText\(\{ \.\.\.params, \.\.\.sc \}, shell && shell\.kept\) && <div/);
+  assert.match(cover, /n\.health && <div/); assert.match(cover, /plan\.keep\('healthcare', params\.healthcare\)/); assert.match(read('cover-app', 'results-page.jsx'), /cvHealthTryText\(\{ \.\.\.p, \.\.\.C\.toStore\(p, d\) \}, shell && shell\.kept\)/);
   assert.match(ui, /data-ex="healthHelp"/); assert.match(cover, /cvGoHealth\(onFill, 'healthHelp'\)/);
   assert.match(read('index.html'), /if \(!same\) io\._healthBefore = null;/);
 });

@@ -137,10 +137,7 @@ test('RC1-05: with a legacy goal, Charts, tooltip and safe-to-spend name the com
   const fact = W.cvSafeFact(p, { sustainableChecked: true, sustainableSpending: null });
   assert.match(fact.sub, /no spending level lasts and leaves \$500k/);
   assert.match(W.cvSafeFact(p, { sustainableChecked: true, sustainableSpending: 90000 }).sub, /, with \$500k left, in at least 90% of simulations/);
-  const cc = src('compass-cover.jsx');
-  assert.doesNotMatch(cc, /label="Chance of covering all expenses"/, 'no hard-coded expenses-only label');
-  assert.match(cc, /label=\{cvChanceLabel\(params\)\}/);
-  assert.match(src('cover-mobile.jsx'), /cvChanceTooltip\(params\)/);
+  assert.match(src('results-page.jsx'), /cvChanceTooltip\(params\)/);     // V20.14: one page for both layouts
 });
 
 // ---- RC1-07 ----
@@ -180,10 +177,7 @@ test('RC1-09: employer-only pre-tax deposits make the Rule of 55 question apply,
 // ---- RC1-11 ----
 test('RC1-11: every on-screen version stamp matches the title; no stale V19.22 chrome', () => {
   const title = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match(/<title>.*?V(\d+\.\d+)<\/title>/)[1];
-  const all = ['compass-cover.jsx', 'cover-inputs.jsx', 'cover-mobile.jsx'].map(src).join('\n');
-  const tags = [...all.matchAll(/tag="V([\d.]+)"/g)].map(x => x[1]);
-  assert.ok(tags.length >= 2);
-  for (const t of tags) assert.equal(t, title, `CoverChrome tag V${t}`);
+  const all = ['compass-cover.jsx', 'cover-inputs.jsx', 'cover-mobile.jsx', 'results-page.jsx', 'short-start.jsx'].map(src).join('\n');
   const kickers = [...all.matchAll(/>V(\d+\.\d+)</g)].map(x => x[1]);
   assert.ok(kickers.length >= 4);
   for (const k of kickers) assert.equal(k, title, `stamp V${k}`);

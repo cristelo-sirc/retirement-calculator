@@ -33,7 +33,7 @@ test('V20.6 state tax: Results says when none is counted, and where to add it', 
   assert.ok(!PR.findConflicts(norm({})).some(c => /tax rate/i.test(c.text)), 'information, never one of the settings to check');
   // The place it names exists, on both layouts, and both show the same list of facts.
   for (const f of LAYOUTS) assert.match(read('cover-app', f).split('Fine-tuning ──')[1], /label="State tax rate"/, f);
-  assert.match(read('cover-app', 'cover-mobile.jsx'), /const facts = window\.cvGlanceFacts\(params, results\);[^]{0,300}\{facts\.map\(/);
+  assert.match(read('cover-app', 'results-page.jsx'), /<window\.CoverGlance params=\{params\} results=\{results\} \/>/);
 });
 
 // ---- 2. Rent -----------------------------------------------------------------------------------------------
@@ -113,8 +113,7 @@ test('V20.6 landing: a box taller than the screen opens at its top, with the cur
 // ---- 4. Wording --------------------------------------------------------------------------------------------
 test('V20.6 wording: nothing on screen says a plan gets published', () => {
   const Babel = require('../vendor/babel.min.js'), cover = read('cover-app', 'compass-cover.jsx');
-  assert.match(cover, /<button onClick=\{commit\}[^]{0,400}>Use this as my plan<\/button>/);
-  assert.match(cover, /until you tap &ldquo;Use this as my plan\.&rdquo;/, 'the line above the dials names the button');
+  assert.match(read('cover-app', 'results-page.jsx'), /Nothing changes in your plan until you tap Keep\./); assert.match(read('cover-app', 'results-page.jsx'), /'Keep in my plan'/, 'the line above the changes names the button');
   // Every string and every piece of text in every screen, comments left out.
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'cover-app'))) {
     const code = Babel.transform(read('cover-app', f), { presets: ['react'], comments: false }).code;

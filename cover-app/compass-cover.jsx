@@ -2,11 +2,9 @@
 // Compass sibling pushed toward a magazine COVER: the hero art IS the success
 // number, set enormous. Low density, lots of air. DM Serif Display.
 //
-// This file holds the Results (cover), Try Changes, and Charts screens plus shared
-// display primitives. The Input Data questionnaire lives in cover-inputs.jsx (loaded
+// This file holds the laptop's frame for Results and Try changes (V20.14: the pages themselves are in
+// results-page.jsx), the welcome screen, and the shared words and display primitives. The Input Data questionnaire lives in cover-inputs.jsx (loaded
 // after this one) and reuses window.cvStyles / window.CoverChrome / window.cvTheme.
-// V19.3: Income & Odds retired — its glide path lives on Charts, its comparison
-// bars on Try Changes; tabs renamed (internal screen ids unchanged).
 
 const cvStyles = {
   paper: '#f6f2ea',
@@ -56,7 +54,8 @@ window.cvChanceLabel = cvChanceLabel;
 // V19.6 scoring fix the headline literally counts only paths that never hit $0, so we
 // explain that a mid-retirement dollar-zero event is a failure even if the plan recovers.
 // RC1 (F1): a simulation fails only when some year's expenses go unpaid.
-var CV_CHANCE_TOOLTIP = 'Compass runs your plan through thousands of simulations, with good markets and bad. This is the share where your money lasts: every bill gets paid, every year. If savings run out and a bill goes unpaid, that simulation doesn\u2019t count, even if savings recover later. Reaching $0 while income still pays every bill is fine. Rounded down.';
+var CV_KEY = ' On Track is 90% and up. Tight is 80 to 89%. Shaky is 65 to 79%. At Risk is under 65%.';
+var CV_CHANCE_TOOLTIP = 'Compass runs your plan through thousands of simulations, with good markets and bad. This is the share where your money lasts: every bill gets paid, every year. If savings run out and a bill goes unpaid, that simulation doesn\u2019t count, even if savings recover later. Reaching $0 while income still pays every bill is fine. Rounded down.' + CV_KEY;
 window.CV_CHANCE_TOOLTIP = CV_CHANCE_TOOLTIP;
 // RC2 (RC1-05): with a legacy goal the score is a COMBINED result (expenses AND the goal), so every
 // place that labels or explains it says so. Shared by desktop, mobile and Charts.
@@ -64,7 +63,7 @@ function cvChanceTooltip(params) {
   var g = (params && params.legacyGoal) || 0;
   if (!(g > 0)) return CV_CHANCE_TOOLTIP;
   return 'Compass runs your plan through thousands of simulations, with good markets and bad. This is the share where your money lasts (every bill gets paid, every year) AND you finish with at least ' +
-    window.MockEngine.formatCurrency(g, { compact: true }) + ' left for your legacy goal. If savings run out and a bill goes unpaid, that simulation doesn\u2019t count, even if savings recover later, and neither does one that finishes below the goal. Reaching $0 while income still pays every bill is fine. Rounded down.';
+    window.MockEngine.formatCurrency(g, { compact: true }) + ' left for your legacy goal. If savings run out and a bill goes unpaid, that simulation doesn\u2019t count, even if savings recover later, and neither does one that finishes below the goal. Reaching $0 while income still pays every bill is fine. Rounded down.' + CV_KEY;
 }
 window.cvChanceTooltip = cvChanceTooltip;
 // RC2 (RC1-04, Cris 2026-12-12): safe-to-spend shows the EXACT confirmed amount, never rounded. A
@@ -771,15 +770,13 @@ function CoverOutcomes({ results, compact }) {
   const o = window.cvOutcomes(results);
   return (
     <div>
-      <div style={{ ...cvKicker, marginBottom: 18 }}>How It Could Play Out</div>
       <div style={{ display: 'grid', gridTemplateColumns: compact ? '1fr' : 'repeat(3, 1fr)', gap: compact ? 18 : 26, marginBottom: 20 }}>
         {o.cards.map(c => (
           <div key={c.key}>
-            <div style={{ ...cvKicker, fontSize: 11, marginBottom: 6 }}>{c.label}
-              <span style={{ color: cvStyles.ink70, marginLeft: 6 }}>· {c.tag}</span></div>
+            <div style={{ fontFamily: cvStyles.body, fontSize: 15, fontWeight: 600, marginBottom: 4 }}>{c.label}
+              <span style={{ color: cvStyles.ink70, fontWeight: 400 }}> · {c.tag}</span></div>
             <div style={{ fontFamily: cvStyles.display, fontSize: 32, lineHeight: 1,
               letterSpacing: '-0.02em' }}>{c.value}</div>
-            <div style={{ ...cvKicker, fontSize: 10.5, marginTop: 6 }}>at plan's end</div>
             <div style={{ fontSize: 13, color: cvStyles.ink70, lineHeight: 1.5, marginTop: 10 }}>{c.body}</div>
           </div>
         ))}
@@ -1086,7 +1083,7 @@ window.CompassIO = {
     try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.13',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.14',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
