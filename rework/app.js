@@ -373,7 +373,7 @@ const wait = (h, t) => `<div class="wait" style="min-height:${h}px">${t || 'Work
 const about = s => s.sure ? s.score + '%' : `<span class="about">about ${s.score}%</span>`;
 const sec = (t, body, id) => `<section class="sec" ${id ? `id="${id}"` : ''}><h2>${t}</h2>${body}</section>`;
 const kv = rows => `<dl class="kv">${rows.map(([k, v, c]) => `<div${c ? ` class="${c}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
-const ends = p => p.legacyGoal ? `, and ${usd(to(p.legacyGoal / Math.pow(1 + p.inflation / 100, endOf(p) - p.currentAge), 100))} is left` : '';
+const ends = p => p.legacyGoal ? `, with ${usd(to(p.legacyGoal / Math.pow(1 + p.inflation / 100, endOf(p) - p.currentAge), 100))} left` : '';
 
 // One measure for everything on this page: the share of simulations in which the money lasts. The goal is 90%.
 function scoreBlock(p, s, f) {
