@@ -103,3 +103,7 @@ main { display: block; padding: 20px 16px 56px; max-width: 680px; margin: 0 auto
   .sec p { max-width: 62ch; }
 }
 @media (prefers-reduced-motion: no-preference) { .main, .soft, .plus { transition: background .15s; } }
+/* After the first tests: units on every score, and two bars for how far off */
+small.of { font-size: 14px; font-weight: 400; white-space: nowrap; }
+.mbars { margin: 4px 0 10px; } .mbar { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 8px 0; } .mbar i { grid-column: 1 / -1; display: block; height: 14px; border-radius: 3px; background: #3d3a33; } .mbar i.can { background: #5a7d60; }
+.col .n { white-space: nowrap; }
