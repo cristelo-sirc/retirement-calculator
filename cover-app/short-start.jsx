@@ -388,15 +388,15 @@
   window.cvUsePoolTick = usePoolTick;
 
   // two = both scores of a couple (two-scores.js), or null.
-  // onHold = on a phone, a suggestion is being tried: a detail goes straight into the plan, so opening one asks to settle that first (V20.12).
-  function ShortResults({ params, setParams, results, compact, goQuiz, two, onHold }) {
+  // V20.14: part = 'more' (details to add) or 'asm' (what Compass filled in). Each has a place of its own on Results, and is worked out only once opened.
+  function ShortResults({ params, setParams, results, compact, goQuiz, two, part }) {
     const plan = useContext(window.CvPlan), [open, setOpen] = useState(null), back = useRef(null), root = useRef(null);
     const sample = plan.isSample, base = results.successRate, p = useMemo(() => S.norm(params), [params]);
     const list = useMemo(() => {
       if (sample) return { more: [], asm: [], plans: [] };
-      const more = S.left(p).map(id => ({ id, plan: S.withExample(id, p) })), asm = S.filled(p).map(id => ({ id, fx: S.examples(id, p) }));
+      const more = part === 'asm' ? [] : S.left(p).map(id => ({ id, plan: S.withExample(id, p) })), asm = part === 'more' ? [] : S.filled(p).map(id => ({ id, fx: S.examples(id, p) }));
       return { more, asm, plans: more.map(x => x.plan).concat(...asm.map(x => x.fx.map(y => y.plan).filter(Boolean))) };
-    }, [p, sample]);
+    }, [p, sample, part]);
     // V20.11: a couple's details are worked out, shown and ordered by both scores. `one` = the page for one person, and for a couple whose
     // second score can't be worked out: the first score only, as before.
     const T = window.TwoScores, one = !two || two.second === false || !T.details;
@@ -409,7 +409,7 @@
       const did = document.querySelector('[data-did]') || document.querySelector('[data-score]'); if (did) { (document.querySelector('[data-score]') || did).scrollIntoView({ block: 'start' }); window.cvFocus(did); }
     });
     if (sample) return null;
-    const go = (id) => { back.current = id; setOpen(id); }, show = (id) => { if (onHold) onHold(() => go(id), id); else go(id); };
+    const go = (id) => { back.current = id; setOpen(id); }, show = go;
     const move = (q) => { if (!q) return 0; const s = score(q); return s == null || s === false ? s : s - base; };
     const more = list.more.map(x => ({ id: x.id, say: S.ITEMS[x.id].say(x.plan, p), m: one ? move(x.plan) : null })), ready = one ? more.filter(x => x.m !== null).length : both.done;
     const pairRow = (x) => { const q = more.find(m => m.id === x.id); return <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${q.say}: ${x.failed ? spoken(false) : T.moved(x)}`} style={{ ...rowBtn, display: 'block' }}>
@@ -438,18 +438,18 @@
     const asmRow = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 15.5, lineHeight: 1.3 }}>{S.title(x.id, p)}</span>
       {x.fx.length > 0 && <span style={{ ...soft, fontSize: 13.5, display: 'block' }}>{wait ? '\u2026' : x.top === 0 ? (two ? 'Under 1 point together' : 'Barely matters') : x.fx.map((y, n) => <span key={n} style={{ display: 'block' }}>{y.words}: {signed(y.m)}</span>)}{!wait && x.id === 'infl' && x.fx[0].m > 0 && <span style={{ display: 'block' }}>Social Security rises with prices, and health costs have a rate of their own.</span>}</span>}</span>
       <span style={{ flex: '0 1 auto', textAlign: 'right', fontSize: 15, fontWeight: 600, maxWidth: '48%' }}>{S.ITEMS[x.id].val(p)}{plan.short && S.isOwn(x.id, p) && <span style={{ ...soft, fontSize: 12.5, fontWeight: 400, display: 'block' }}>Changed by you</span>}</span></button>;
-    const box = { marginBottom: compact ? 30 : 0, minWidth: 0 };
+    const box = { minWidth: 0 };
     const every = () => { try { sessionStorage.setItem('compassChapter', '7'); } catch (e) {} plan.setView('all'); if (goQuiz) goQuiz(); else if (window._coverNav) window._coverNav('quiz'); };
     return (
-      <div ref={root} data-short="" style={compact ? { borderBottom: `1px solid ${cs.rule}`, marginBottom: 24 } : { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 56, alignItems: 'start', paddingBottom: 56, borderBottom: `1px solid ${cs.rule}`, marginBottom: 56 }}>
-        <div>
-          <section style={box}><Head>Want to sharpen your score?</Head>
+      <div ref={root} data-short="">
+        {part !== 'asm' && <div>
+          <section style={box}>
             <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, start with the main answers: when you stop, what you spend and when Social Security starts.' : two && !(two.second && two.second.verdict === 'green') ? 'These details are optional. The changes above come first.' : 'You can stop here. These details are optional' + (one ? ', with the biggest first.' : '.')} {one ? <>Each line shows what its example would do to {two ? 'your score together' : <em>your</em>}{two ? '' : ' score'}, up or down.</> : 'Each line shows how many points its example would add to both scores, or take off. The one that moves your lower score the most comes first.' + (both.rows && both.rows.some(x => x.alone.length > 1) ? ' A third number means the lower score would switch to that person.' : '')}</p>
             {results.verdict === 'red' && document.querySelector && <button type="button" onClick={() => { const m = document.querySelector('[data-moves]'); if (m) { m.scrollIntoView({ block: 'start' }); window.cvFocus(m); } }} style={linkBtn}>See which main answers move it most</button>}
             {details}</section>
           {on.length > 0 && <section style={{ ...box, marginTop: 30 }}><Head>Details you&rsquo;ve added</Head><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 12 }}>{on.map(id => <button key={id} type="button" data-item={id} onClick={() => show(id)} style={rowBtn}><span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(id, p)}</span><span style={{ fontSize: 15, textAlign: 'right', maxWidth: '50%' }}>{S.ITEMS[id].val(p)}</span></button>)}</div></section>}
-        </div>
-        <section style={box}><Head>{plan.short ? 'What we filled in for you' : 'What your plan assumes'}</Head>
+        </div>}
+        {part !== 'more' && <section style={box}>
           <p style={{ ...soft, fontSize: 15, margin: 0 }}>{plan.short ? 'We didn\u2019t ask about these, so Compass used its usual numbers.' : 'These are Compass\u2019s usual numbers unless you changed them.'} Tap any of them to change it.{one ? '' : ' The points here are for your score together, and some can move the score for one of you alone much more. Tap one and change it to see both.'}</p>
           {['ssBenefit', 'spouseSS'].filter(k => isEst(plan, p, k) && (k === 'ssBenefit' || p.hasPartner)).map(k => <p key={k} data-est={k} style={{ ...soft, margin: '8px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{k === 'ssBenefit' ? 'Your' : 'Your partner\u2019s'} Social Security, {money(p[k])} a year, is our rough estimate. <button type="button" onClick={() => { window.cvAimAtExample([{ chapter: 4, key: k }]); if (goQuiz) goQuiz(); else if (window._coverNav) window._coverNav('quiz'); }} style={{ ...linkBtn, display: 'block' }}>Type the real one</button></p>)}
           <p style={{ ...soft, margin: '8px 0 0' }}>One thing isn&rsquo;t counted at all: a nursing home or other long-term care. It can cost a lot, so keep it in mind when you read your score.</p>
@@ -457,24 +457,8 @@
           <Fold title={big.length ? rest.length + ' more, with less effect' + (one ? '' : ' together') : 'See them all'}>{rest.map(asmRow)}
 </Fold>
           <p style={{ ...soft, margin: '10px 0 0' }}>Part-time work, a one-time sum and the other extras count only once you add them.</p>
-          <button type="button" onClick={every} style={linkBtn}>See every setting</button></section>
+          <button type="button" onClick={every} style={linkBtn}>See every setting</button></section>}
         {open && <Detail key={open} id={open} params={p} setParams={setParams} base={base} onClose={close} compact={compact} two={two} />}
-      </div>
-    );
-  }
-
-  // V20.13: one person's suggestions, all at once. "You need several changes" was as far as the page went, with the answer only on a laptop.
-  // The plan is the one the phone's own try page would build, so the two can't differ. A couple's list has its own (two-scores.jsx).
-  function AllTogether({ params, cards, base, compact }) {
-    const X = window.PhoneTry, shell = useContext(window.CvPlan), n = cards.length, on = !!(X && X.planOf && n > 1);
-    const plan = useMemo(() => (on ? X.planOf(params, cards.reduce((d, m) => X.add(d, m, params), {}), shell) : null), [params, on, cards.map(m => m.id).join()]);
-    const score = useScores(plan ? [plan] : [], true, 0); if (!plan) return null;
-    const s = score(plan), both = n === 2 ? 'Both' : 'All three';
-    return (
-      <div data-together="" role="status" style={{ ...text, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, borderTop: `2px solid ${cs.ink}`, padding: compact ? '12px 2px 0' : '14px 20px 0 2px' }}>
-        <div><div style={{ fontFamily: cs.display, fontSize: 20, lineHeight: 1.2 }}>{both} together</div>
-          <div style={{ ...soft, marginTop: 2 }}>{s === null ? 'Working it out\u2026' : s === false ? 'We couldn\u2019t work this one out here.' : base >= 90 ? 'Your plan is on track without them.' : s >= 90 ? 'That gets you past 90%, which is On Track.' : 'Even together they don\u2019t reach 90%, so you\u2019d need bigger steps too.'}</div></div>
-        {typeof s === 'number' && <div style={{ flex: '0 0 auto', whiteSpace: 'nowrap' }}><span style={{ fontFamily: cs.display, fontSize: 32, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{s}%</span>{s !== base && <span style={{ fontSize: 15, fontWeight: 600, marginLeft: 6, color: s > base ? cs.sageInk : cs.clay }}>{s > base ? '+' + (s - base) : '\u2212' + (base - s)}</span>}</div>}
       </div>
     );
   }
@@ -558,7 +542,7 @@
     const a = did.score, b = results.successRate, yours = window.cvPair && window.cvPair(params) && window.cvPair(io._did.before) ? 'Your score together' : 'Your score', was = did.second, is = two && two.second;      // V20.10: and the second score, once it's known
     const T = window.TwoScores, said = did.say === 'You changed your numbers.' && T && T.said && T.said(did.before, params) || did.say;      // V20.11: an answer about what goes on is said in its own words
     return (
-      <div data-did="" role="status" style={{ ...text, fontSize: compact ? 14.5 : 15, lineHeight: 1.5, background: cs.paperWarm, border: `1px solid ${cs.rule}`, padding: '10px 14px 4px', margin: compact ? '0 0 16px' : two ? '18px auto 14px' : '18px auto 0', maxWidth: compact ? 'none' : 460, textAlign: 'center' }}>
+      <div data-did="" role="status" style={{ ...text, fontSize: compact ? 14.5 : 15, lineHeight: 1.5, background: cs.paperWarm, border: `1px solid ${cs.rule}`, padding: '10px 14px 4px', margin: '0 0 16px' }}>
         {said} {a === b ? yours + ' is still ' + b + '%.' : <React.Fragment>{yours} went from {a}% to <strong>{b}%</strong>.</React.Fragment>}
         {was && is ? window.TwoScores.since ? ' ' + window.TwoScores.since(was, is, did.cases, two.cases) : '' : was && !two && T && T.ended && T.applies(did.before) && params.hasPartner && !T.applies(params) ? ' ' + T.ended(did.cases, []) : ''}
         <div><button type="button" onClick={() => {
@@ -570,5 +554,5 @@
   }
 
   if (S.LEFT) window.PensionLeft = PensionLeft;             // an older short-start.js beside this file has no words for it: then nobody is asked
-  Object.assign(window, { AllTogether, ShortNumbers, CoverNumbers, useNumbersView, ShortResults, ShortDidNote: DidNote });
+  Object.assign(window, { ShortNumbers, CoverNumbers, useNumbersView, ShortResults, ShortDidNote: DidNote });
 })();

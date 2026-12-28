@@ -6,8 +6,6 @@
 // Charts:
 //   • BalanceFanChart      — median balance + good/bad market band over time
 //   • IncomeSourceChart    — stacked: where each retirement dollar comes from
-//   • GlidePathChart       — stock vs bond mix over time
-//   • ScenarioCompareChart — success odds across what-if moves, horizontal bars
 
 // V19.8: matches real-engine.js's verdictFor tiers (90 / 80 / 65), so a Try Changes bar
 // is always the same color as the Results verdict at that same score.
@@ -159,122 +157,6 @@ function IncomeSourceChart({ results, theme: th, width = 860, height = 300 }) {
         {hasWages && <Legend c={th.rust || th.clay} label="Take-home pay (still working)" />}
         <Legend hatch label="Drawn from your portfolio" />
         {hasUnpaid && <Legend c={th.clay} label="Unpaid: savings have run out" />}
-      </div>
-    </div>
-  );
-}
-
-// ── Stock vs bond mix over time ───────────────────────────────────────────
-function GlidePathChart({ results, theme: th, width = 860, height = 240 }) {
-  const data = results.allocByYear;
-  if (!data || !data.length) return null;
-  const W = width, H = height, pad = { l: 48, r: 16, t: 18, b: 34 };
-  const minAge = data[0].age, maxAge = data[data.length - 1].age;
-  const xs = a => pad.l + ((a - minAge) / (maxAge - minAge || 1)) * (W - pad.l - pad.r);
-  const ys = v => pad.t + (1 - v / 100) * (H - pad.t - pad.b);
-  let stockUp = '', stockLo = '';
-  data.forEach((d, i) => { stockUp += (i === 0 ? 'M' : 'L') + xs(d.age) + ',' + ys(d.stock) + ' '; });
-  stockLo = `L${xs(maxAge)},${ys(0)} L${xs(minAge)},${ys(0)} Z`;
-  let line = '';
-  data.forEach((d, i) => { line += (i === 0 ? 'M' : 'L') + xs(d.age) + ',' + ys(d.stock) + ' '; });
-  const retireX = xs(results.params.retireAge);
-  const first = data[0], last = data[data.length - 1];
-  return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block', background: th.amberSoft,
-        border: `1px solid ${th.ink}` }}>
-        {/* bonds fill the whole field (background tint); stocks overlay from the floor */}
-        <path d={stockUp + stockLo} fill={th.sage} opacity="0.85" />
-        <path d={line} fill="none" stroke={th.ink} strokeWidth="2" />
-        <line x1={retireX} x2={retireX} y1={pad.t} y2={H - pad.b} stroke={th.ink}
-          strokeDasharray="5 4" strokeWidth="1.2" opacity="0.6" />
-        <text x={retireX + 6} y={pad.t + 12} fontSize="10.5" fill={th.ink70} fontFamily={th.body}>Retirement</text>
-        {[0, 50, 100].map(v => (
-          <g key={v}>
-            <text x={pad.l - 8} y={ys(v) + 4} textAnchor="end" fontSize="11.5" fill={th.ink70}
-              fontFamily={th.body}>{v}%</text>
-          </g>
-        ))}
-        <text x={xs(first.age) + 4} y={ys(first.stock / 2) + 4} fontSize="12" fill={th.paper}
-          fontFamily={th.display}>{first.stock}% stocks</text>
-        <text x={xs(maxAge)} y={ys(95)} textAnchor="end" fontSize="11" fill={th.ink70}
-          fontFamily={th.body}>{100 - last.stock}% bonds at {maxAge}</text>
-        {[minAge, results.params.retireAge, maxAge].map(a => (
-          <text key={a} x={xs(a)} y={H - 12} textAnchor={a === maxAge ? 'end' : 'middle'} fontSize="10.5" fill={th.ink70}
-            fontFamily={th.body}>Age {a}{a > results.params.endAge ? ` (partner ${results.params.spouseAge + a - results.params.currentAge})` : ''}</text>
-        ))}
-      </svg>
-    </div>
-  );
-}
-
-// ── Success odds across what-if moves (horizontal bars) ───────────────────
-// V19.3: no longer computes its own odds. Takes precomputed `data` from
-// window.MockEngine.computeMoves() — the SAME full-path-count runs that feed the
-// Results move cards — so a move can never show two different values on two screens.
-// V19.13 (UX-FIX-PLAN Release 2a): at or near the score ceiling every move's bar reads the
-// same width as "Your plan today" — several identical full-width bars, all saying "100," rank
-// changes that buy nothing. Filter to the same >=1-point set the Results cards and Try Changes
-// buttons use (window.cvQualifyingMoves — single source, so this chart can never disagree with
-// the cards about which moves qualify), and when none clear the bar, replace the whole chart
-// with the same honest empty-state line those surfaces show.
-function ScenarioCompareChart({ data, theme: th, labelWidth = 168, baseLabel }) {
-  if (!data) return null;
-  const base = data.base;
-  const qualifying = window.cvQualifyingMoves ? window.cvQualifyingMoves(data.moves)
-    : data.moves.filter(m => m.delta >= 1).sort((a, b) => b.delta - a.delta);
-  if (qualifying.length === 0) {
-    return (
-      <div style={{ fontSize: 14, lineHeight: 1.6, color: th.ink70, fontFamily: th.body,
-        border: `1px solid ${th.rule}`, background: th.paperWarm, padding: '18px 20px' }}>
-        {window.cvNoMoves(base).message}
-      </div>
-    );
-  }
-  const rows = [
-    { id: 'base', label: baseLabel || 'Your plan today', rate: base, note: 'as entered' },
-    ...qualifying.map(m => ({ id: m.id, label: m.title, rate: m.rate, note: m.note })),
-    ...(data.combined ? [{ id: 'all', label: 'All together', rate: data.combined.rate, note: 'combined' }] : []),
-  ];
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: th.body }}>
-      {rows.map(r => {
-        const c = rcVerdictColor(r.rate, th);
-        const delta = r.rate - base;
-        return (
-          <div key={r.id} style={{ display: 'grid', gridTemplateColumns: `${labelWidth}px 1fr 96px`,
-            alignItems: 'center', gap: 14 }}>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 13, color: th.ink, fontWeight: r.id === 'base' ? 600 : 400 }}>{r.label}</div>
-              <div style={{ fontSize: 11.5, color: th.ink70, letterSpacing: '0.03em' }}>{r.note}</div>
-            </div>
-            <div style={{ position: 'relative', height: 26, background: th.paperWarm,
-              border: `1px solid ${th.rule}` }}>
-              <div style={{ position: 'absolute', inset: 0, width: `${r.rate}%`, background: c,
-                transition: 'width 400ms cubic-bezier(.2,.7,.3,1), background 300ms' }} />
-              {r.id !== 'base' && (
-                <div style={{ position: 'absolute', top: -3, bottom: -3, left: `${base}%`,
-                  borderLeft: `1.5px dashed ${th.ink}`, opacity: 0.5 }} />
-              )}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-              <span style={{ fontFamily: th.display, fontSize: 22, color: th.ink,
-                fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{r.rate}%</span>
-              {r.id !== 'base' && delta !== 0 && (
-                <span style={{ fontSize: 11.5, fontWeight: 600, color: delta > 0 ? th.sageInk : th.clay }}>
-                  {delta > 0 ? `+${delta}` : delta}
-                </span>
-              )}
-            </div>
-          </div>
-        );
-      })}
-      <div style={{ fontSize: 12, color: th.ink70, marginTop: 4, paddingLeft: labelWidth + 14 }}>
-        Dashed line marks your plan’s score today ({base}%).
-        {/* V19.13 (Release 2a): shown wherever per-move deltas sit alongside a combined figure,
-            so a 98-99 reading (say +1/+2/+1 that can't sum past 100) doesn't look like broken
-            math — points cannot add past 100 by construction. */}
-        {data.combined ? ' ' + (window.CV_OVERLAP_FOOTNOTE || 'Moves overlap — together they can’t push past 100.') : ''}
       </div>
     </div>
   );
@@ -482,4 +364,4 @@ function YearByYearTable({ results, theme: th }) {
   );
 }
 
-Object.assign(window, { BalanceFanChart, IncomeSourceChart, GlidePathChart, ScenarioCompareChart, YearByYearTable, rcVerdictColor });
+Object.assign(window, { BalanceFanChart, IncomeSourceChart, YearByYearTable, rcVerdictColor });
