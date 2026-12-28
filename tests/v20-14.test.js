@@ -99,7 +99,8 @@ test('V20.14: the three that help most are of different kinds, best first, and "
 });
 test('V20.14: a very low score is told in ages, not in points nobody can feel', async () => {
   const P = pool(), H = await settle(P, () => X.help(POOR, P.peek, P.ask, false, null)); assert.ok(H.was.exact < X.LOW && H.low && H.top.length);
-  const e = H.top.map(x => X.effect(x.r, H.was)); assert.ok(e.some(x => x.kind === 'age'), JSON.stringify(e)); for (const x of e) if (x.kind === 'age') { assert.match(x.share + '', /^(90|50)$/); assert.notEqual(x.is, x.was); }
+  assert.ok(H.share === 90 || H.share === 50); for (const x of H.top) { const e = X.effect(x.r, H.was, H.share); assert.equal(e.kind, 'age', 'one kind of number on the whole list'); assert.equal(e.share, H.share); assert.equal(e.same, false); assert.equal(e.was, X.age(H.was, H.share)); }
+  const L = (at90, at50) => ({ score: 0, exact: 0, lasts: { from: 63, end: 93, at90, at50 } }); assert.deepEqual(X.effect(L(66, 70), L(66, 68)), { kind: 'age', was: '66', is: '66', same: true, share: 90 }); assert.equal(X.effect(L(66, 70), L(66, 68), 50).is, '70'); assert.equal(X.age(L(null, 64)), 'not at any age'); assert.equal(X.age(L(93, 93)), 'the end');
 });
 test('V20.14: a couple is ranked by its lower score, and a failed score is never a zero', () => {
   const V = (s) => A.verdictForRate(s), own = (s) => ({ score: s, exact: s, verdict: V(s).verdict, word: V(s).verdictWord }), kase = (who, s) => ({ who, age: 80, otherAge: 78, endAge: 92, score: s, exact: s, verdict: V(s).verdict, word: V(s).verdictWord });

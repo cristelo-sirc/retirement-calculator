@@ -6,10 +6,11 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 &mdash; only its DOM init is bypassed.
 
 **Current Version:** 20.13 &mdash; released 2026-12-28 (Cris: "Ship it")
+**Test copy, NOT live:** V20.14 on branch `v20.14` (preview `v20.14-preview`): one Results page and one Try changes page for both layouts. It needs Cris's own "ship it".
 **Resume point (2026-12-28):** V20.13 is live: the result says when the money runs out, in simulations and percentages, and the first path helps with employer money and Social Security (see the V20.13 contract). Rollback: V20.12, main `e9d27da`.
 Approved next (Cris, 2026-12-28: "Start building"): the rest of "Rearranged", a new order for Results and one place to try changes, as a test copy first; going live needs its own "ship it". Next on the calendar: early January, recheck the 2027 tax and Medicare figures for late law changes.
 Not checked: Cris's own iPhone, Safari's engine, a screen reader, his own plan on V20.13. The "Known limits" lines in CHANGELOG 20.13.0 and before are not approved work. Never merge
-`ux-mockups-preview`, `v20.13-preview`, `v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+`ux-mockups-preview`, `v20.14-preview`, `v20.13-preview`, `v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
 **Released before that (2026-12-27):** V20.12, a phone can try a suggested change on a page of its own. No score changed. Rollback = V20.11 (main `6b19aa9`).
 **Released before that (2026-12-27):** V20.11, what share of a pension goes on, and details ranked by both scores. No first score changed. Rollback = V20.10 (main `deff006`).
 **Released before that (2026-12-27):** V20.10, a couple's second score and changes ranked by both. No first score changed. Rollback = V20.9 (main `2a8b899`).
@@ -430,7 +431,7 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`yearlyRentNote`** ($5,000 and up) is the one rule for a yearly rent in the monthly box: `cvAskYearlyRent` under the box, `monthlyRentYearly` on Results. A "No" covers rents within a
   quarter of it (`isKept`); every other kept amount is asked about again when it changes. `ask.period` sets the words of the "No" button. `aboveMax` is what a box adds when a number is refused for being too big.
 - **`useAimedBox` lands a box taller than the screen on its top** and puts the focus on its first answer (`data-hrecap`, `data-hcard`), never on a number far below: a phone scrolls to whatever has the cursor.
-- The button on Try Changes is "Use this as my plan". Nothing on screen says "publish" (tested).
+- The button on Try changes is "Keep" (V20.14; it was "Use this as my plan"). Nothing on screen says "publish" (tested).
 
 ### V20.7 contract (2026-12-27)
 
@@ -446,20 +447,28 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
+### V20.14 contract (2026-12-28)
+
+- **Two pages, both layouts:** `ResultsBody` and `TryChanges` in `cover-app/results-page.jsx`. `CoverDesktop` puts them side by side from 1000px (`cvUseWide`), one tab each below that; `CoverMobile` gives each a tab. A change to either page is a change to both layouts. If a file is missing or old, nothing is defined and both layouts show `cvOldFiles` ("Reload the page").
+- **Rules and words** are in `cover-app/plan-changes.js` (plain JS, tested in node: tests/v20-14.test.js). It scores nothing: `judge(plan, peek, ask, pair)` reads ScorePool and asks for what's missing. A couple is ranked by its lower score. Nothing shows until both scores are in.
+- **What's being tried** is `tried` in index.html: `{ on, from, set }`, change ids and amounts, never a copy of the plan and never stored. A change goes when the plan's own number for it changes (`prune`), all of them when the plan is about someone else. `TryHost` (inside `CvPlan.Provider`) holds the note about it across screens. `planOf` must equal what the setParams boundary stores (tested). Only Keep writes the plan, and only onto the plan it was tried on.
+- **One number, one meaning.** The picture ends at the score. Under a score of 20 (`LOW`) the whole list speaks in ages, all for the same share of the simulations (`help().share`), never a mix.
+- **Cutting back after bad years** and **spending less later** are never among the suggested three. They ask people to live on less, so they stand under "Other ways" with what they mean.
+- **Not used by the screens any more:** `MockEngine.computeMoves`, and the lists in two-scores.js (`changes`, `movesTitle`). They stay for now because tests and `short-start` rules lean on them.
+
 ### V20.13 contract (2026-12-28)
 
 - **Words (Cris, 2026-12-28):** "the money runs out", simulations, percentages. Never futures, "of 100", "expenses go unpaid" or "paycheck" on a page (tested). Differences stay "points".
-- **Every number near the score is the score or comes from the same runs.** `results.lasts` (share by age) ends at `outcomeCounts.funded`; `cvMeaning` and `cvDangerLine` may not work out a share of their own.
+- **Every number near the score is the score or comes from the same runs.** `results.lasts` (share by age) ends at `outcomeCounts.funded`; `PlanChanges.scoreLine` and `cvDangerLine` may not work out a share of their own.
 - **"Savings are gone"** holds because a bill only goes unpaid once savings are at $0. `savingsLeft` marks the one exception, a partner still at work and saving. Starting with $0 has its own words.
 - **`cvInToday(pc)`** turns the whole paycheck object into today's dollars by one factor. Give it to a screen; never mix its parts with the raw object's.
 - **`need` with `first: 1`** (pay, savings, Social Security) holds Next only until the plan has been on Results. A saved plan is never held.
 - **`ssEstimate`** is never used unless someone asks, and stays marked (`u:ssBenefit`, `u:spouseSS`) until another amount goes in. `SS_EST` is part of the yearly refresh.
-- **`AllTogether`** scores the plan `PhoneTry.planOf` builds, so it is what trying them all and pressing Keep would give.
 
-### V20.12 contract
+### V20.12 contract (V20.14 replaced the phone's own try page: read its contract first)
 
 - **One record.** What a phone tries is index.html&rsquo;s `tried` (V20.9), written by `cvTriedKeep` and read only through `cvTriedNow`: dials, never a copy of the plan. No second store: the two layouts would then disagree when a phone is turned sideways.
-- **Rules and words** are in `cover-app/phone-try.js` (plain JS, tested in node), screens in `phone-try.jsx`. Neither scores anything. Every use in `cover-mobile.jsx` is behind `trying`, which is null for the sample and when a file is missing.
+- (V20.14 replaced both files, see its contract.) **Rules and words** were in `cover-app/phone-try.js`, screens in `phone-try.jsx`. Neither scores anything. Every use in `cover-mobile.jsx` is behind `trying`, which is null for the sample and when a file is missing.
 - **`PhoneTry.planOf` must equal what the `setParams` boundary stores**, `healthForNew` included, or the page promises a score Keep doesn&rsquo;t give. A new step at that boundary that these dials can set off needs the same line there.
 - **`words` reads the dials, not the suggestion,** because a dial moved on a laptop can hold any value. Titles must stay the ones the other lists use (tested). Only the detail line differs from `computeMoves` / `changes`: it never says &ldquo;and your partner at 54&rdquo;.
 - **Cream is saved, dark is being tried.** Don&rsquo;t show a tried score on cream, or a saved one on dark.
@@ -619,7 +628,7 @@ Don't present them as the plan getting better.
   prop on `CField` / `MStep` (keyed by param, NOT by the FIELD_INFO `field`, which partners share);
   Results uses the shared `cvConflictNote` / `CoverConflictNote` on both layouts.
 - **A rising glide path is allowed on purpose** (Cris, 2026-11-10): "Stocks by end" max is 100, not
-  "Stocks now". Copy that describes the glide path must branch on direction (Charts does).
+  "Stocks now". Copy that describes the glide path must branch on direction.
 - Fixing a broken pair: the stepper's +/&minus; clamps to the box's min, so one tap repairs it.
 
 ## Shipped Accuracy Disclosures
@@ -697,7 +706,7 @@ These are known, deliberate limits currently live in the app. Don't "fix" them s
 - **`bump-version.mjs` does NOT cover everything.** It rewrites `<title>` tags and `?v=`
   cache-busters (including the `engine.js?v=` in `real-engine.js` &mdash; without that one, browsers
   serve a stale engine against new HTML). It does NOT touch: the **five on-screen version stamps**
-  (Welcome footer, Desktop-cover footer, the Rework/Charts `CoverChrome tag=` props, and the wizard
+  (Welcome footer, Desktop-cover footer, results-page.jsx, and the wizard
   chapter-rail stamp) or the **saved-plan `version` field** in `CompassIO.buildPlanJSON`. Those are a
   manual step every release. V19.11 shipped a mismatched footer by forgetting; the saved-plan stamp
   silently drifted from V19.10 through V19.16. **Grep the OLD version string** after running the
