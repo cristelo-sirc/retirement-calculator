@@ -795,6 +795,8 @@ function cvWhatIfRows(results) {
   var r = results || {}, p = r.params || {}, ME = window.MockEngine, w = r.whatIf, rows = [];
   var pending = r.extrasError ? 'Not available' : 'Checking\u2026';
   var cases = ME.survivorCases(p), hasSS = (p.ssBenefit || 0) > 0 || (p.hasPartner && (p.spouseSS || 0) > 0);
+  // V20.11: their own answer about what goes on, or the half we count until there is one.
+  var goes = function (who) { var g = ME.goesOn && ME.goesOn(p, who); return !g || !g.known ? ' and half of any pension' : g.share ? ' and ' + ME.shareWords(g.share) + ' of the ' + g.what : ' but none of the ' + g.what; };
   var side = function (x) { return x ? { value: String(x.rate), vs: 'instead of ' + w.base } : { value: pending, vs: '' }; };
   if (cases.length && !(w && !w.survivor) && !window.useTwoScores) {       // V20.10: at the top of the page now (two-scores.jsx)
     // The finished row names who dies, how old the other is then, and how long the money has to last. A score that
@@ -802,8 +804,8 @@ function cvWhatIfRows(results) {
     var s = w && w.survivor, one = s || (cases.length === 1 ? cases[0] : null), you = one && one.who === 'spouse', less = 100 - ME.SURVIVOR.spending;
     var longer = one ? one.endAge - ME.planEndAge(p) : 0, many = Math.abs(longer) + (Math.abs(longer) === 1 ? ' year' : ' years');   // both are ages of yours
     rows.push(Object.assign({ key: 'survivor', label: !one ? 'If one of you died at ' + Math.min.apply(null, cases.map(function (c) { return c.age; })) : (you ? 'If your partner died at ' : 'If you died at ') + one.age,
-      body: (!one ? 'The other keeps the bigger Social Security check and half of any pension, and spends ' + less + '% less.'
-        : (you ? 'You, then ' : 'Your partner, then ') + one.otherAge + (you ? ', keep' : ', keeps') + ' the bigger Social Security check and half of any pension, ' +
+      body: (!one ? 'The other keeps the bigger Social Security check' + (cases.some(function (c) { var g = ME.goesOn && ME.goesOn(p, c.who); return g && g.known; }) ? ' and the share of any pension that goes on' : ' and half of any pension') + ', and spends ' + less + '% less.'
+        : (you ? 'You, then ' : 'Your partner, then ') + one.otherAge + (you ? ', keep' : ', keeps') + ' the bigger Social Security check' + goes(one.who) + ', ' +
           (you ? 'spend ' : 'spends ') + less + '% less, and ' + (you ? 'need' : 'needs') + ' the money to last to ' + p.endAge + '.') +
         (s && cases.length > 1 ? ' This is the harder of the two cases.' : '') +
         // Years only one of the two scores covers would read as the effect of the death, so that comparison isn't made.
@@ -1129,7 +1131,7 @@ window.CompassIO = {
     try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.10',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.11',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
@@ -1468,6 +1470,7 @@ function CoverDesktop(props) {
   // The headline successRate is passed in so the base run isn't repeated.
   // V20.10: a couple sees two scores, and changes ranked by both (two-scores.jsx). computeMoves is for everyone else.
   const two = window.useTwoScores ? window.useTwoScores(params, window.cvFirstOf(baseResults)) : null, pair = !!(two && two.on), listed = pair && two.second !== false;   // no second score: the list from before
+  const did = window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} two={pair ? two : null} />;      // V20.11: right under the scores it's about
   const moves = React.useMemo(() => (listed ? { moves: [] } : window.MockEngine.computeMoves(params, baseResults.successRate)), [params, baseResults, listed]);
   // V19.13 (Release 2a): >=1-point rule, replacing the old >=0 filter — see cvQualifyingMoves.
   const moveCards = window.cvQualifyingMoves(moves.moves).slice(0, 3);
@@ -1550,7 +1553,7 @@ function CoverDesktop(props) {
               transition: 'background 300ms' }} />
             <div style={{ fontFamily: cvStyles.display, fontSize: 56, color: vc, lineHeight: 1,
               transition: 'color 300ms' }}>{results.verdictWord}.</div>
-            {pair && <window.SecondBlock two={two} params={params} />}
+            {pair && <window.SecondBlock two={two} params={params} did={did} />}
             {cvDangerLine(results) && (
               <div style={{ fontFamily: cvStyles.body, fontSize: 14, color: cvStyles.ink70,
                 marginTop: 16, maxWidth: 440, marginLeft: 'auto', marginRight: 'auto', lineHeight: 1.5 }}>
@@ -1564,7 +1567,7 @@ function CoverDesktop(props) {
               </div>
             )}
             <CoverShortfallLink results={results} />
-            {window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} two={pair ? two : null} />}
+            {!(pair && window.cvNoteInside) && did}
             <CoverExamplesNote />
             <CoverHealthOpenNote params={params} />
             <CoverHelpNote results={results} />
@@ -1682,7 +1685,7 @@ function CoverDesktop(props) {
             </div>
           </div>
 
-          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.10</div>
+          <div style={{ ...cvKicker, textAlign: 'center', marginTop: 48 }}>V20.11</div>
         </div>
       </section>
     </div>
@@ -2043,7 +2046,7 @@ function CoverAdjust(props) {
     : null);
 
   return (
-    <CoverChrome active="rework" tag="V20.10" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
+    <CoverChrome active="rework" tag="V20.11" right={<CoverSaveCompact params={filed} setParams={loadPlan} draft={anyChange ? { ...params, ...sc } : null} />}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, textAlign: 'center', marginBottom: 10 }}>Try Changes · live</div>
         <h1 style={{ fontFamily: cvStyles.display, fontSize: 44, textAlign: 'center', margin: '0 0 8px',
@@ -2177,7 +2180,7 @@ function CoverCharts(props) {
   // V19.1: honest sample-state labeling, matching Cover/Questionnaire/Rework.
   const dirty = JSON.stringify(params) !== JSON.stringify(window.MockEngine.DEFAULTS);
   return (
-    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.10" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
+    <CoverChrome active="chart" bg={cvStyles.paperWarm} tag="V20.11" right={<CoverSaveCompact params={params} setParams={props.setParams || (() => {})} />}>
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '48px 32px 0' }}>
         <div style={{ ...cvKicker, marginBottom: 10 }}>The Charts · {(results.numPaths || 0).toLocaleString()} paths</div>
         {!dirty && (
@@ -2408,7 +2411,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.10</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.11</div>
       </div>
     );
   }
@@ -2436,7 +2439,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.10</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.11</div>
       </div>
     );
   }
@@ -2543,7 +2546,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.10</span>
+        <span style={{ ...cvKicker }}>V20.11</span>
       </div>
     </div>
   );

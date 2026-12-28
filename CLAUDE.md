@@ -5,11 +5,12 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.10 &mdash; released 2026-12-27 (Cris: "Ship it")
-**Resume point (2026-12-27):** V20.10 is live: a couple's second score at the top of Results, and changes ranked by both (see the V20.10 contract). Look picked by Cris: "One big score" (mockup: https://claude.ai/artifact/RFLZFvw3NQMaGMZWbbve2K).
-No plan's first score changed. Five independent reviewers in two rounds; the fixes after the second were tested, not reviewed again. Rollback = V20.9 (main `2a8b899`).
-Not checked: Cris's own iPhone, Safari's engine, his own plan. Next, none of it approved: the "Known limits" lines in CHANGELOG 20.10.0, 20.9.0, 20.8.0 and 20.7.0. Never merge
-`v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Current Version:** 20.11 &mdash; released 2026-12-27 (Cris: "Ship it")
+**Resume point (2026-12-27):** V20.11 is live: couples say what share of a pension goes on to the one left, and the optional details are ranked by both scores (see the V20.11 contract). Rollback: V20.10, main `deff006`.
+Suggestions to try and undo on a phone ("Look 2, its own page", Cris's pick) are being built as V20.12 on top of this; that release needs its own "ship it".
+Not checked: Cris's own iPhone, Safari's engine, his own plan on V20.11. The "Known limits" lines in CHANGELOG 20.11.0 and before are not approved work. Never merge
+`v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-27):** V20.10, a couple's second score and changes ranked by both. No first score changed. Rollback = V20.9 (main `2a8b899`).
 **Released before that (2026-12-27):** V20.9, nine small fixes. No score changed. Rollback = V20.8 (main `e2e9314`).
 **Released before that (2026-12-27):** V20.8, a question for four typing mistakes that could skew a score with nothing said. No score changed. Rollback = V20.7 (main `4c887a2`).
 **Released before that (2026-12-27):** V20.7, the shorter start: new plans open five short steps, then a score, then optional details ranked by points; saved plans keep the eight chapters and can
@@ -46,7 +47,7 @@ Earlier: V20.0 (2026-12-12, PR #6) followed three Codex review rounds; RC1's PR 
 in RC3's history.
 **GitHub Repo:** https://github.com/cristelo-sirc/retirement-calculator
 **GitHub Pages:** https://cristelo-sirc.github.io/retirement-calculator/
-**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`, `compassHealthAnswers`, `compassNumbersView`)
+**Tech Stack:** HTML5, CSS3, React + Babel (self-hosted in `vendor/`), Chart.js v3.9.1, localStorage (`compassParams`, `compassParamsSavedAt`, `compassRetireAgeMoved`, `compassYearlyDone`, `compassSampleYear`, `compassResultsReady`, `compassTouched`, `compassWhatChanged`, `compassPaymentAsk`, `compassKeptAmounts`, `compassHealthAnswers`, `compassPensionLeft`, `compassNumbersView`)
 
 **Where the history lives.** `CHANGELOG.md` is the concise release record. `CLAUDE-legacy.md` holds
 the pre-V18 architecture (Part I), the V18.0&ndash;V19.8 detailed releases (Part II), and the
@@ -443,6 +444,20 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
+### V20.11 contract (2026-12-27)
+
+- **`pensionLeft` / `spousePensionLeft`** (0-100, or null) = the share of that person's pension and "other" income that goes on when THEY die. null = "Not sure" = `SURVIVOR.pension`, said to be a guess. Only `survivorReal`
+  reads them, one per death, so `engine.js` needed no change and the first score can't move. It takes one share for a person's pension and other income together: splitting them needs an engine change.
+- **`MockEngine.goesOn(m, who)`** is the one answer to "is there anything to ask, what is it, and is the share theirs". The question, the sentences and the guess note all read it. null when that death isn't tested or the income never pays in that check.
+- **The share is of what's PAID with that choice**, the amount the pension box asks for. Military 55% and federal 50% / 55% are of the amount before the cost, so `LEFT_HELP` says 59%, 56% and 61%. TRS and company shares are of what's paid. Keep the two in step.
+- **`leftAfter(prev, next)`** at the setParams boundary drops an answer when the KIND of income changes, rent that starts or stops reaching the death included. The preview of a detail goes through it too (`stored` in short-start.js), so the points shown are the points saved. Edits only: never a file, a new plan or Undo.
+- **`compassPensionLeft`** keeps the answers beside the plan, because an open V20.10 tab drops the two settings when it saves. `readStoredPlan` puts each back only for the same people and that person's same income.
+- **`PensionLeft`** (short-start.jsx) is the one question for the short path and both chapter layouts. Next never waits for it. "Another share" stores null until a number is typed (NumericStepper takes the value '').
+- **`TwoScores.details`** ranks by size of change to the LOWER score (up or down), then by both. Nothing is filtered out: a detail is a fact about someone's life, not advice, so `rank` doesn't apply. `sides` compares a person only with their own case;
+  was or is null = that death isn't tested in that version of the plan.
+- **The guess note speaks for either person** (`halved` of any case), and `since` names whoever's score moved, not whoever is in the box.
+- **`score-worker.js` says `shares: true`.** The pool drops a worker that doesn't, because an older copy would score every pension at half without anyone knowing.
+
 ### V20.10 contract (2026-12-27)
 
 - **Rules and words** are in `cover-app/two-scores.js` (plain JS, tested in node); the screens in `two-scores.jsx`, one set for both layouts. The math is `scoreAsync` and `survivorAsync`: neither file scores anything.
@@ -753,7 +768,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 576 checks (V20.10). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 598 checks (V20.11). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

@@ -5,7 +5,7 @@
   const T = window.TwoScores, Pool = window.ScorePool, cs = window.cvStyles;
   // A browser can hold one old file for a moment during a release, and a download can fail. Then nothing here is defined, and both
   // layouts show one score and the list from before, as they do for one person.
-  if (!T || !Pool || !Pool.kinds || !window.cvUsePoolTick || !window.MockEngine || !window.MockEngine.survivorAsync) return;
+  if (!T || !T.askAbout || !Pool || !Pool.kinds || !window.cvUsePoolTick || !window.MockEngine || !window.MockEngine.survivorAsync || !window.MockEngine.goesOn) return;
   const soft = { fontFamily: cs.body, fontSize: 14, lineHeight: 1.5, color: cs.ink70, textWrap: 'pretty' };
   const linkBtn = { background: 'none', border: 'none', padding: 0, minHeight: 44, cursor: 'pointer', fontFamily: cs.body, fontSize: 14.5, fontWeight: 600, color: cs.ink, textDecoration: 'underline', textUnderlineOffset: 3, textAlign: 'left' };
   // The verdict colors, dark enough to read as words this size (the big one keeps Compass's own).
@@ -47,13 +47,15 @@
     );
   }
   // The second score, why it differs, and the way to what it counts.
-  function SecondBlock({ two, params, compact }) {
-    const [on, setOpen] = useState(null), open = on === params, c = two.second, back = useRef(null), years = c ? T.years(params, c) : '';
+  function SecondBlock({ two, params, compact, goQuiz, did }) {
+    const [on, setOpen] = useState(null), open = on === params, c = two.second, back = useRef(null), years = c ? T.years(params, c) : '', asks = c ? T.askAbout(params, c, two.cases) : null;
     return (
       <div style={{ margin: compact ? '0 0 14px' : '0 auto', maxWidth: compact ? 'none' : 440 }}>
         <SecondScore c={c} compact={compact} />
+        {did}
         {c && <p style={{ ...soft, margin: 0, textAlign: 'left' }}>{T.why(params, c, two.first, two.cases)}</p>}
-        {c && two.half && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{T.guess(params, c)}</p>}
+        {c && two.half && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{T.guess(params, c, two.cases)}</p>}
+        {asks && window.PensionLeft && <div style={{ textAlign: 'left' }}><button type="button" onClick={() => { window.cvAimAtExample([{ chapter: 4, key: asks.key }]); if (goQuiz) goQuiz(); else window._coverNav('quiz'); }} style={linkBtn}>{asks.text}</button></div>}
         {years && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{years}</p>}
         {c && <div style={{ textAlign: 'left' }}><button ref={back} type="button" onClick={() => setOpen(params)} style={linkBtn}>What the second score counts</button></div>}
         {open && c && <About two={two} params={params} compact={compact} onClose={() => { setOpen(null); setTimeout(() => { if (back.current) back.current.focus({ preventScroll: true }); }, 0); }} />}
@@ -120,5 +122,5 @@
       <div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: at + '%', background: cs.sage }} /></div></div>;
   }
 
-  Object.assign(window, { useTwoScores, cvFirstOf: firstOf, SecondScore, SecondBlock, TwoMoves, cvSecondInk: INK });
+  Object.assign(window, { cvNoteInside: true, useTwoScores, cvFirstOf: firstOf, SecondScore, SecondBlock, TwoMoves, cvSecondInk: INK });
 })();

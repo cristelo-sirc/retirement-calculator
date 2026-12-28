@@ -1,5 +1,25 @@
 # Change log
 
+## 20.11.0 &mdash; 2026-12-27
+
+Two changes to a couple&rsquo;s second score, the one for whoever would be left alone. No plan&rsquo;s first score changes. The second one changes only when someone answers the new question. A page for one person, and for a couple with no pension, asks nothing new.
+
+- **What share of a pension goes on.** The second score has counted half since V20.3, and the real share can be all or nothing. Couples with a pension, an annuity or rent can now say: all, three quarters, half, none, another share, or not sure. Each partner has their own answer. &ldquo;Not sure&rdquo; is where it starts, still counts half and still says so, so a saved plan scores as before. Asked right after the pension on the short path and in the chapters, never required, and only where it can change a score. Results links to it (&ldquo;Say how much of your pension goes on&rdquo;) and, once answered, uses the real share in its sentences.
+- **&ldquo;Which one fits my pension?&rdquo;** says what Texas teachers (TRS), the military, federal, company, and state or city plans offer. The military and the federal government name their share of the pension <em>before</em> the cost of the survivor benefit comes out, while Compass asks for what&rsquo;s paid, so the shares to type are 59% (not 55%), 56% (not 50%) and 61% for the older federal system (not 55%).
+- **An answer belongs to the income it was given for.** Adding rent to a pension, or taking the pension out, asks again. So does rent that now lasts long enough to matter.
+- **The amount and the choice go together.** Under each answer Compass says which amount belongs in the pension box, because a full pension typed with &ldquo;All of it&rdquo; makes both scores too good.
+- **The optional details show both scores** for couples, and the one that moves the lower score most, up or down, comes first. Before, they were ranked by the first score only: for one made-up couple, cutting back after bad years is worth 2 points together and 44 to the partner left alone, and it was listed as a detail with little effect. A detail&rsquo;s own page shows both scores before and after.
+- **The note after a change** names whichever of the two people&rsquo;s scores moved, and says when the lower score is now the other person&rsquo;s, or when a shorter plan means a score isn&rsquo;t shown any more. For a couple it sits right under the two scores.
+- **The guess is named for either of you.** If the lower score rests on an answer but the other one still rests on our half, Results says so, because the true share could change which is lower. The list of changes says whose half it counts on.
+
+**Under the hood:** `engine.js` is unchanged. It already took one share for each death it tests. The details take about 1.5 times as many scoring runs as before, in the background, so for a couple that list fills in later: about 35 to 40 seconds instead of 20 on the machine we measured. Both scores at the top, the suggested changes and &ldquo;Safe to spend&rdquo; are not slower.
+
+**Known limits:** &ldquo;What your plan assumes&rdquo; still gives its points, and is ranked, by the score together, and says so. One answer covers a person&rsquo;s pension and their annuity or rent together. Compass can&rsquo;t work out how much smaller a pension gets when more of it goes on: it asks for the amount that goes with the choice. Income that would only start after the death is described as if it were already coming in. A pension that only promises a number of years counts as none. &ldquo;Update my numbers&rdquo; doesn&rsquo;t ask about the share. A plan that ends early still reads as strong, as in V20.10: nothing near the score says it stops at 80, say.
+
+**Reviewed** in four rounds by seven independent reviewers (numbers; code; ease of use; then the fixes, three times). No score was wrong and nothing crashed in any round. Fixed from their findings: an answer about a pension could stay on when rent took its place; the guess note was missing for one of two people; an older open tab could drop the answer; a detail&rsquo;s preview could differ from what saving gave; the shares for military and federal pensions were of the wrong amount; how much smaller a pension gets was too narrow; &ldquo;Another share&rdquo; counted as an answer before a number was typed. The last small fixes were tested by running that reviewer&rsquo;s own checks again, not by a new reviewer. Looked at in Chrome&rsquo;s engine at phone, tablet and laptop sizes. Not checked: a real iPhone, Safari&rsquo;s engine, a screen reader.
+
+**Tests:** 22 new checks. More than 1,200 made-up plans score the same as in V20.10 when nobody has answered.
+
 ## 20.10.0 &mdash; 2026-12-27
 
 A couple now sees two scores on Results: one for the two of you together, and right under it one for the one who would be left. No plan&rsquo;s first score changes. A page for one person looks and works as before.

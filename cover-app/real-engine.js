@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.10';
+      s.src = 'engine.js?v=20.11';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -104,6 +104,9 @@
 
     pension: 0, pensionStartAge: 65, enablePensionCOLA: false,              // annual
     spousePension: 0, spousePensionStartAge: 65, enableSpousePensionCOLA: false,
+    // V20.11: the share (%) of each person's pension, and of any annuity or rent, that goes on to the one left. null = not
+    // answered, or "Not sure": the second score counts SURVIVOR.pension and says it's a guess. The first score never reads these.
+    pensionLeft: null, spousePensionLeft: null,
 
     enablePartTime: false, partTimeIncome: 0, partTimeStartAge: 65, partTimeEndAge: 70,  // annual — YOUR part-time channel
     // V19.10: second, independent part-time channel for the partner (supersedes V19.9's
@@ -167,7 +170,8 @@
     guardrailCeiling: [0, 30], guardrailFloor: [0, 30], guardrailAdjustment: [0, 100],
     guardrailMinSpending: [50, 100],
     spendingReductionPercent: [0, 100], numPaths: [500, 10000],
-    healthBefore: [0, 60000], spouseHealthBefore: [0, 60000], healthFrom65: [0, 60000], spouseHealthFrom65: [0, 60000], healthIncome: [0, 1000000]   // V20.5
+    healthBefore: [0, 60000], spouseHealthBefore: [0, 60000], healthFrom65: [0, 60000], spouseHealthFrom65: [0, 60000], healthIncome: [0, 1000000],   // V20.5
+    pensionLeft: [0, 100], spousePensionLeft: [0, 100]   // V20.11
   };
   var ENUMS = {
     savingsDest: ['pretax', 'roth', 'split'], spouseSavingsDest: ['pretax', 'roth', 'split'],
@@ -189,7 +193,7 @@
   // stored sample is still the sample, and normalizeParams gives it the new setting's sample value.
   var HEALTH_KEYS = ['healthEach', 'healthPlan', 'spouseHealthPlan', 'health65Plan', 'spouseHealth65Plan', 'healthLevel', 'spouseHealthLevel',
     'healthBefore', 'spouseHealthBefore', 'healthFrom65', 'spouseHealthFrom65', 'healthIncome'];   // V20.5
-  var LATER_KEYS = ['coverPartner', 'paymentIncludes'].concat(HEALTH_KEYS);
+  var LATER_KEYS = ['coverPartner', 'paymentIncludes', 'pensionLeft', 'spousePensionLeft'].concat(HEALTH_KEYS);
   function laterAndAbsent(raw, k) { return LATER_KEYS.indexOf(k) !== -1 && raw[k] === undefined; }
   // An untouched V20.1/V20.2 sample: every setting present and equal to the sample's, except those.
   function isStoredSample(raw) {
@@ -1166,7 +1170,8 @@
   // income covering 78% of benefits. Recheck when a new report comes out (each spring or summer).
   var SS_CUT = { percent: 22, year: 2033 };
   // One of you dies: at 80, or at the next step up for someone already near it. The one left keeps the
-  // bigger Social Security check, spends 20% less, and gets half of the other's pension. The check follows
+  // bigger Social Security check, spends 20% less, and gets the share of the other's pension that goes on: the
+  // person's own answer (goesOn), or half until there is one. The check follows
   // that person to the plan-to age, whatever the main score covers: ending it with the couple's plan left a
   // younger widow's last 12 years out, and ran an older widower past 100.
   var SURVIVOR = { age: 80, spending: 80, pension: 50 };
@@ -1181,8 +1186,41 @@
     }).filter(Boolean);
   }
   function survivorReal(real, c, m) {
-    return Object.assign({}, real, lifelongIncome(m, true) ? { spousePartTimeEndAge: FOR_LIFE } : {}, { endAge: c.endAge, survivorWho: c.who, survivorAge: c.age, survivorSpending: SURVIVOR.spending / 100, survivorPension: SURVIVOR.pension / 100 });
+    return Object.assign({}, real, lifelongIncome(m, true) ? { spousePartTimeEndAge: FOR_LIFE } : {}, { endAge: c.endAge, survivorWho: c.who, survivorAge: c.age, survivorSpending: SURVIVOR.spending / 100, survivorPension: leftShare(m, c.who) / 100 });
   }
+  // V20.11: what goes on to the one left when `who` ('user' | 'spouse') dies. engine.js runs one death at a time, so each of the two
+  // can have a share of their own; it takes one share for that person's pension and any annuity or rent together.
+  function leftAnswer(m, who) { return who === 'spouse' ? m.spousePensionLeft : m.pensionLeft; }
+  function leftShare(m, who) { var v = leftAnswer(m, who); return typeof v === 'number' ? v : SURVIVOR.pension; }
+  // An answer is about the income it was given for. When that changes kind (rent added to a pension, or the pension taken out), the old one is
+  // dropped, so "None" said of a pension never counts for rent. For the setParams boundary in index.html, on edits only, and for the preview of one.
+  // 'p' = a pension, 'o' = annuity or rent that is still paid at the age the check has that person die. Rent that stops before then was never
+  // part of the question. A plan-to age or "Just me" can take the question away for a while: that alone drops nothing.
+  // near = by its ages alone. Rent that ends with the plan counts as paid for life, so a shorter plan would otherwise turn a pension's answer into one about both.
+  function leftKind(m, mate, near) {
+    var at = SURVIVOR.age, last = mate ? m.spouseAge : m.currentAge, from = mate ? m.spousePartTimeStartAge : m.partTimeStartAge, to = mate ? m.spousePartTimeEndAge : m.partTimeEndAge; while (at <= last + 1) at += 5;
+    var other = mate ? m.spouseEnablePartTime && m.spousePartTimeIncome > 0 && m.spousePartTimeType === 'other' : m.enablePartTime && m.partTimeIncome > 0 && m.partTimeType === 'other';
+    return ((mate ? m.spousePension : m.pension) > 0 ? 'p' : '') + (other && from <= to && (to >= at || (!near && lifelongIncome(m, mate))) ? 'o' : '');
+  }
+  function leftAfter(prev, next) {
+    var o = null; ['pensionLeft', 'spousePensionLeft'].forEach(function (k, i) {
+      if (typeof next[k] !== 'number' || next[k] !== prev[k]) return;
+      var who = i ? 'spouse' : 'user', a = goesOn(prev, who), b = goesOn(next, who);
+      if (a && b ? a.what !== b.what : leftKind(prev, i, true) !== leftKind(next, i, true)) (o = o || {})[k] = null;
+    });
+    return o ? Object.assign({}, next, o) : next;
+  }
+  // null = there is nothing to ask: no such income in the years tested, or that death isn't one of the cases tested. Otherwise
+  // { what: 'pension' | 'other income' | 'pension and other income', share, known: whether the share is their own answer }.
+  function goesOn(m, who) {
+    var c = survivorCases(m).filter(function (x) { return x.who === who; })[0], mate = who === 'spouse'; if (!c) return null;
+    var kind = leftKind(m, mate), end = mate ? c.endAge + m.spouseAge - m.currentAge : c.endAge;      // the age that person would be when the check ends
+    var pen = kind.indexOf('p') !== -1 && (mate ? m.spousePensionStartAge : m.pensionStartAge) < end;
+    var other = kind.indexOf('o') !== -1 && (mate ? m.spousePartTimeStartAge : m.partTimeStartAge) < end;
+    return pen || other ? { what: pen && other ? 'pension and other income' : pen ? 'pension' : 'other income', share: leftShare(m, who), known: typeof leftAnswer(m, who) === 'number' } : null;
+  }
+  // "all", "three quarters", "55%": reads before "of your pension".
+  function shareWords(n) { return { 0: 'none', 25: 'a quarter', 50: 'half', 75: 'three quarters', 100: 'all' }[n] || Math.round(n * 100) / 100 + '%'; }
   // V20.10: every case of one of them dying, in the order survivorCases gives them, each with its own score and verdict.
   async function survivorRuns(m, real, tok) {
     var goal = m.legacyGoal || 0, cases = survivorCases(m), out = [];
@@ -1535,7 +1573,7 @@
       var whatIf = { base: base.successRate, survivor: null, ssCut: null, health: null };
       // V20.10: opts.noSurvivor when the page already shows that score at the top (two-scores.js works it out).
       (opts && opts.noSurvivor ? [] : await survivorRuns(m, real, tok)).forEach(function (c) {
-        if (!whatIf.survivor || c.exact < whatIf.survivor.exact) whatIf.survivor = { who: c.who, age: c.age, otherAge: c.otherAge, endAge: c.endAge, rate: c.score, exact: c.exact, spending: SURVIVOR.spending, pension: SURVIVOR.pension };
+        if (!whatIf.survivor || c.exact < whatIf.survivor.exact) whatIf.survivor = { who: c.who, age: c.age, otherAge: c.otherAge, endAge: c.endAge, rate: c.score, exact: c.exact, spending: SURVIVOR.spending, pension: leftShare(m, c.who) };
       });
       if (hasSocialSecurity(m)) {
         var cRes = await runPathsAsync(ssCutReal(real), tok);
@@ -1681,6 +1719,7 @@
     planEndAge: planEndAge, lifelongIncome: lifelongIncome, spousalTopUp: spousalTopUp,               // V20.3
     SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases,  // V20.3
     survivorAsync: survivorAsync,   // V20.10
+    goesOn: goesOn, leftAfter: leftAfter, leftKind: leftKind, shareWords: shareWords,   // V20.11
     HEALTH: HEALTH, HEALTH_KEYS: HEALTH_KEYS, healthCosts: healthCosts, healthSplit: healthSplit, healthForNew: healthForNew, healthNewBase: healthNewBase, healthAsked: healthAsked, healthAnswer: healthAnswer, healthHelpLimit: healthHelpLimit   // V20.5
   };
 })();

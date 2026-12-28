@@ -254,7 +254,7 @@ test('V20.5 review: answers an older version dropped come back, and only then', 
   assert.equal(PR.healthAnswers(norm(EARLY), ME), null); assert.equal(PR.healthAnswers(norm({ ...D, healthEach: true }), ME), null, 'nothing answered, nothing kept');
   const html = read('index.html');
   assert.match(html, /fromOtherTab\.current = theirs;/); assert.match(html, /const adopted = fromOtherTab\.current === params; fromOtherTab\.current = null;\n\s*if \(adopted\) return;/, 'a plan taken from another tab is never written back');
-  assert.match(html, /storeOrDrop\(HEALTH_KEY, window\.PlanRefresh\.healthAnswers \? window\.PlanRefresh\.healthAnswers\(params, window\.MockEngine\) : null\)/, 'kept whenever the plan is'); assert.match(html, /readStoredPlan\([^\n]*, localStorage\.getItem\(HEALTH_KEY\)\)/, 'and read with it');
+  assert.match(html, /storeOrDrop\(HEALTH_KEY, window\.PlanRefresh\.healthAnswers \? window\.PlanRefresh\.healthAnswers\(params, window\.MockEngine\) : null\)/, 'kept whenever the plan is'); assert.match(html, /readStoredPlan\([^\n]*, localStorage\.getItem\(HEALTH_KEY\), localStorage\.getItem\(LEFT_KEY\)\)/, 'and read with it');
   assert.equal(open({ ...old, currentAge: 58 }, kept).healthEach, false, 'another plan with the same amounts');
 });
 test('V20.5 review: help with the premium starts empty, and Results says when it is counted', () => {

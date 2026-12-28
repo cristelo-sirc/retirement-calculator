@@ -79,7 +79,8 @@
           pick(q, i ? 'Will your partner get a pension?' : 'Will you get a pension?', i ? '' : 'Monthly pay for life from an employer or the military. Social Security and 401(k)s don\u2019t count.', [['no', 'No'], ['yes', 'Yes'], ['unsure', 'Not sure']], { need: !on && open(q), q: 1 }),
           on && num(k, i ? 'Their pension a year' : 'Your pension a year', 'What the statement says ' + (i ? 'they' : 'you') + '\u2019ll get when it starts.', { max: 200000, step: 1000, ask: 'pension' }),
           on && age(k + 'StartAge', i ? 'The age theirs starts' : 'The age it starts', '', 50, 75, { hint: 'early' }),
-          on && pick(cola, 'Does it go up as prices rise?', 'Many military and government pensions do. Most company ones, and Texas teachers\u2019, don\u2019t.', YESNO)];
+          on && pick(cola, 'Does it go up as prices rise?', 'Many military and government pensions do. Most company ones, and Texas teachers\u2019, don\u2019t.', YESNO),
+          on && goesOn(p, i) && drawn() && { t: 'left', k: i ? 'spousePensionLeft' : 'pensionLeft', label: leftLabel(p, i) }];
       };
       return ss(0).concat(p.hasPartner ? ss(1) : [], pension(0), p.hasPartner ? pension(1) : [], [
         pick('q:tax', 'Does your state tax retirement income?', 'No in states without an income tax, like Texas and Florida. Illinois, Pennsylvania, Mississippi and Iowa don\u2019t tax most of it either.', [['no', 'No'], ['yes', 'Yes'], ['unsure', 'Not sure']], { need: !(p.stateTaxRate > 0) && open('q:tax'), q: 1 }),
@@ -112,7 +113,7 @@
   // `was` = what they had typed before they said No, if they did: Yes brings it back.
   function write(p, k, v, was) {
     var o = {};
-    if (was && v === 'yes' && k.slice(0, 2) === 'q:') return settle(p, merge(p, was));
+    if (was && v === 'yes' && k.slice(0, 2) === 'q:') return settle(p, giveBack(p, k.slice(2), was));
     if (k === 'q:tax') o.stateTaxRate = v === 'yes' ? p.stateTaxRate || PR().SHORT_EX.stateTaxRate : 0;
     else if (k === 'q:pension' || k === 'q:spousePension') {
       var key = k.slice(2), mate = key !== 'pension';
@@ -121,6 +122,27 @@
     } else o[k] = v;
     return settle(p, merge(p, o));
   }
+  // What goes on comes back with the pension only if it would still be about the same income: `was.kind` = what it was about (MockEngine.leftKind).
+  function giveBack(p, name, was) {
+    var set = merge(was.set || was, {}), k = name + 'Left';
+    if (k in set && (!ME().leftKind || ME().leftKind(merge(p, set), name === 'spousePension') !== was.kind)) delete set[k];
+    return merge(p, set);
+  }
+  // V20.11: how much of a pension goes on to the one left (the second score). Asked only where that death is one Compass tests. "Not sure"
+  // is where it starts, and Next never waits for it. short-start.jsx draws it (PensionLeft), and the chapters use the same one.
+  function drawn() { return !win || !win.React || !!win.PensionLeft; }      // an older short-start.jsx beside this file would draw it as a number box
+  function goesOn(p, i) { return ME().goesOn ? ME().goesOn(p, i ? 'spouse' : 'user') : null; }
+  function leftLabel(p, i) { var g = goesOn(p, i), what = g ? g.what : 'pension'; what = what.replace('other income', 'annuity or rent'); return i ? 'If your partner dies first, how much of their ' + what + ' goes on to you?' : 'If you die first, how much of your ' + what + ' goes on to your partner?'; }
+  var LEFT = [[100, 'All of it'], [75, 'Three quarters'], [50, 'Half'], [0, 'None'], ['other', 'Another share'], [null, 'Not sure']];
+  // The shares are of what's PAID once the choice is made, because that's the amount Compass asks for. The military and the federal
+  // government name theirs before the cost comes out: 55% / (1 - 6.5%) = 59%, 50% / 90% = 56%, 25% / 95% = 26%, and CSRS 55% / about 90.6% = 61%.
+  // Where people find their share. TRS: trs.texas.gov, annuity payment options. Military: militarypay.defense.gov, Survivor Benefit Plan.
+  // Federal: opm.gov, survivor benefits. Company: 26 U.S.C. 417(b), and irs.gov on qualified joint and survivor annuities. Checked Dec 27, 2026.
+  var LEFT_HELP = [['Texas teachers (TRS)', 'The standard payment stops when the teacher dies. Option 1 goes on in full, Option 5 at three quarters and Option 2 at half. Options 3 and 4 only promise the first 5 or 10 years, so choose None.'],
+    ['Military', 'With full Survivor Benefit Plan coverage, choose Another share and type 59%. It\u2019s 55% of the pay before the plan\u2019s cost comes out, and the amount above is after it. If you\u2019ve finished paying for it (30 years of payments and age 70), type 55%. Without the plan, choose None.'],
+    ['Federal', 'With the full survivor benefit, choose Another share and type 56%, or 61% under the older system (CSRS). A partial one can be 26%. With none, choose None.'],
+    ['Company', 'For a married worker it\u2019s at least half, unless you chose something else and your spouse agreed in writing.'],
+    ['State or city', 'The papers for the option chosen give the share, like 100%, 75% or 50%.']];
   function healthOpen(p) { return !!p.healthEach && ME().healthCosts(p).open.length > 0; }
   function healthLabel(p) { var e = ME().healthCosts(p).early; return e.length === 2 ? 'Who will cover you both until 65?' : e[0] ? 'Who will cover your partner until 65?' : 'Who will cover you until 65?'; }
 
@@ -283,7 +305,9 @@
   function title(id, p) { return ITEMS[id].title ? ITEMS[id].title(p) : ITEMS[id].name; }
   function why(id, p) { var it = ITEMS[id], w = typeof it.why === 'function' ? it.why(p) : it.why; return it.usual && !isOn(id, p) ? w + ' ' + it.usual : w; }
   // The plan with an example in it, exactly as adding it would store it. null = there is no such example.
-  function withExample(id, p, second) { var it = ITEMS[id], f = second ? it.eg2 : it.eg, o = f && f(p); return o ? norm(merge(p, o)) : null; }
+  function withExample(id, p, second) { var it = ITEMS[id], f = second ? it.eg2 : it.eg, o = f && f(p); return o ? stored(p, merge(p, o)) : null; }
+  // As adding it would store it: an answer about what goes on is dropped where the change makes it about other income (MockEngine.leftAfter).
+  function stored(p, d) { return norm(ME().leftAfter ? ME().leftAfter(p, d) : d); }
   // What other values of one filled-in number are worth trying: [{ words, plan }]. plan null = the same plan, so no change.
   function examples(id, p) {
     if (ITEMS[id].grp === 'more' && isOn(id, p)) return [];
@@ -293,7 +317,7 @@
   // A detail being tried is only the settings it moved, laid over the plan as it is now: an answer that changes meanwhile, in another
   // tab, is kept. opening = where a detail starts: its example, or what the plan holds.
   function opening(id, p) { var it = ITEMS[id]; return it.grp === 'more' && !isOn(id, p) ? it.eg(p) : it.start ? it.start(p) : {}; }
-  function trying(id, p, c) { var it = ITEMS[id], d = merge(p, c); return norm(it.fix ? it.fix(d) : d); }
+  function trying(id, p, c) { var it = ITEMS[id], d = merge(p, c); return stored(p, it.fix ? it.fix(d) : d); }
   function change(id, p, c, k, v) {
     var it = ITEMS[id], o = merge(c, {}), d = merge(p, c); o[k] = v; d[k] = v;
     if (it.fix) { var f = it.fix(d); it.keys.forEach(function (x) { if (f[x] !== d[x]) o[x] = f[x]; }); }
@@ -329,7 +353,8 @@
         for (var i = 0; i < n; i++) (function () {
           var w = { w: new win.Worker(src), busy: null, ok: false, late: 0 }; pool.push(w);
           w.w.onmessage = function (e) {
-            if (e.data.ready !== undefined) { if (!e.data.ready) return fail(); w.ok = true; mode = 'fast'; pump(); return; }
+            if (e.data.ready !== undefined) { if (!e.data.ready || !e.data.shares) return fail();      // V20.11: an older copy would score every pension at half
+              w.ok = true; mode = 'fast'; pump(); return; }
             win.clearTimeout(w.late); w.busy = null; land(e.data.key, e.data.r);
           };
           w.w.onerror = fail; w.w.postMessage('hello');
@@ -381,7 +406,7 @@
 
   var api = { engine: null, refresh: null, ScorePool: Pool, ShortStart: {
     STEPS: STEPS, ITEMS: ITEMS, ORDER: ORDER, ELSEWHERE: ELSEWHERE, CHAPTER_OF: CHAPTER_OF, STEP_OF: STEP_OF,
-    fields: fields, missing: missing, firstMissing: firstMissing, stepFor: stepFor, write: write, settle: settle, healthOpen: healthOpen, count: count, relabel: relabel,
+    fields: fields, missing: missing, firstMissing: firstMissing, stepFor: stepFor, write: write, settle: settle, healthOpen: healthOpen, count: count, relabel: relabel, leftLabel: leftLabel, LEFT: LEFT, LEFT_HELP: LEFT_HELP,
     rel: rel, isOn: isOn, isOwn: isOwn, resetPatch: resetPatch, added: added, left: left, filled: filled, title: title, why: why, withExample: withExample, examples: examples,
     opening: opening, trying: trying, change: change, patchOf: patchOf, rank: rank, same: same, norm: norm, usd: usd } };
   return api;

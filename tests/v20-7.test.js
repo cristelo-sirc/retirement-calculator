@@ -193,7 +193,7 @@ test('V20.7: the background worker gives the app\u2019s own score', async () => 
     globalThis.self = globalThis; globalThis.addEventListener = () => {}; globalThis.postMessage = m => parentPort.postMessage(m); globalThis.importScripts = (...f) => f.forEach(x => vm.runInThisContext(fs.readFileSync(path.join(${JSON.stringify(dir)}, x.split('?')[0]), 'utf8')));
     vm.runInThisContext(fs.readFileSync(path.join(${JSON.stringify(dir)}, 'score-worker.js'), 'utf8')); parentPort.on('message', d => globalThis.onmessage({ data: d }));`;
   const w = new Worker(shim, { eval: true }), ask = (m) => new Promise((res, rej) => { w.once('message', res); w.once('error', rej); w.postMessage(m); });
-  assert.deepEqual(await ask('hello'), { ready: true });
+  assert.deepEqual(await ask('hello'), { ready: true, shares: true });
   for (const p of [norm({}), ...PLANS.slice(0, 12).map(x => norm({ ...x, numPaths: 1000 }))]) {
     const here = await new Promise(res => ME.scoreAsync(plain(p), res)), there = await ask({ key: 'k', plan: plain(p) });
     assert.deepEqual([there.r.score, there.r.exact, there.r.verdict], [here.successRate, here.successExact, here.verdict]);
@@ -208,6 +208,6 @@ test('V20.7: without workers the page works through the list itself, and what is
   let l = landed(); assert.equal(pool.want({ n: 1 }, 'a'), null); assert.equal(pool.mode(), 'slow'); await l; assert.equal(pool.peek({ n: 1 }).score, 1);
   l = landed(); pool.want({ n: 2 }, 'a'); pool.want({ n: 3 }, 'a'); pool.want({ n: 5 }, 'a'); pool.want({ n: 5 }, 'b'); pool.drop('a'); pool.want({ n: 4 }, 'b', true); await l; await landed(); assert.equal(pool.peek({ n: 4 }).score, 4); assert.equal(pool.peek({ n: 3 }), null); assert.equal(pool.peek({ n: 5 }).score, 5, 'someone else still wanted it');
   // A worker that breaks hands its plan back.
-  const broken = run({ setTimeout, clearTimeout, navigator: { hardwareConcurrency: 2 }, Worker: class { postMessage(m) { setTimeout(() => (m === 'hello' ? this.onmessage({ data: { ready: true } }) : this.onerror()), 1); } terminate() {} }, MockEngine: win.MockEngine });
+  const broken = run({ setTimeout, clearTimeout, navigator: { hardwareConcurrency: 2 }, Worker: class { postMessage(m) { setTimeout(() => (m === 'hello' ? this.onmessage({ data: { ready: true, shares: true } }) : this.onerror()), 1); } terminate() {} }, MockEngine: win.MockEngine });
   l = new Promise(res => broken.on(res)); broken.want({ n: 9 }, 'a'); await l; assert.equal(broken.peek({ n: 9 }).score, 9);
 });
