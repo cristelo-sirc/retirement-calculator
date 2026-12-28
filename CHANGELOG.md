@@ -1,6 +1,6 @@
 # Change log
 
-## 20.12.0 &mdash; not released
+## 20.12.0 &mdash; 2026-12-27
 
 Suggested changes can be tried on a phone. No plan&rsquo;s score changes, nothing new is asked, and the laptop works as before, apart from one line of explanation (the last item).
 

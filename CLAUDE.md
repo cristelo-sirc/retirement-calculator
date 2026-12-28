@@ -5,11 +5,12 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.11 &mdash; released 2026-12-27 (Cris: "Ship it")
-**Resume point (2026-12-27):** V20.11 is live: couples say what share of a pension goes on to the one left, and the optional details are ranked by both scores (see the V20.11 contract). Rollback: V20.10, main `deff006`.
-Suggestions to try and undo on a phone ("Look 2, its own page", Cris's pick) are being built as V20.12 on top of this; that release needs its own "ship it".
-Not checked: Cris's own iPhone, Safari's engine, his own plan on V20.11. The "Known limits" lines in CHANGELOG 20.11.0 and before are not approved work. Never merge
-`v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Current Version:** 20.12 &mdash; released 2026-12-27 (Cris: "Ship it")
+**Resume point (2026-12-27):** V20.12 is live: a phone can try a suggested change on a page of its own, then keep or undo it (see the V20.12 contract). Rollback: V20.11, main `6b19aa9`.
+Nothing else is approved. Next on the calendar: early January, recheck the 2027 tax and Medicare figures for late law changes.
+Not checked: Cris's own iPhone, Safari's engine, a screen reader, his own plan on V20.12. The "Known limits" lines in CHANGELOG 20.12.0 and before are not approved work. Never merge
+`v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-27):** V20.11, what share of a pension goes on, and details ranked by both scores. No first score changed. Rollback = V20.10 (main `deff006`).
 **Released before that (2026-12-27):** V20.10, a couple's second score and changes ranked by both. No first score changed. Rollback = V20.9 (main `2a8b899`).
 **Released before that (2026-12-27):** V20.9, nine small fixes. No score changed. Rollback = V20.8 (main `e2e9314`).
 **Released before that (2026-12-27):** V20.8, a question for four typing mistakes that could skew a score with nothing said. No score changed. Rollback = V20.7 (main `4c887a2`).
@@ -782,7 +783,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 598 checks (V20.11). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 608 checks (V20.12). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.
