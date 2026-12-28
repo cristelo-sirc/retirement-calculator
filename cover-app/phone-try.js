@@ -64,23 +64,29 @@
   function named(p, dials, had) { return ids(dials).map(function (id) { return words(id, p, dials, again(id, p, had)).title; }); }
   // had = the dials of the last Keep. The suggestion is the next step of the same kind while the plan still holds that value.
   function again(id, p, had) { return !!had && GROUP[id].some(function (x) { return had[x] !== undefined && had[x] === p[x]; }); }
+  // What Keep did that a list could offer once more: 10% less spending, or a later date. A dial moved some other way isn't a step of that kind.
+  function steps(p, dials) {
+    var out = {}; if (dials.spending !== undefined && dials.spending === Math.round((p.spending || 0) * 0.9 / 1000) * 1000) out.spending = dials.spending; if (dials.retireAge > p.retireAge) out.retireAge = dials.retireAge; return out;
+  }
   // A change that went because the plan it was measured from is different now. same = still about the same people.
   function gone(titles, same) {
     var it = titles.length > 1;
-    return (same ? 'You changed a number that ' + quote(titles) + (it ? ' start' : ' starts') + ' from' : 'Your plan changed') + ', so ' + (same ? (it ? 'they are' : 'it is') : quote(titles) + (it ? ' are' : ' is')) + ' no longer being tried.';
+    return (same ? 'You changed ' + (it ? 'numbers' : 'a number') + ' that ' + quote(titles) + (it ? ' start' : ' starts') + ' from' : 'Your plan changed') + ', so ' + (same ? (it ? 'they are' : 'it is') : quote(titles) + (it ? ' are' : ' is')) + ' no longer being tried.';
   }
 
   // ---- the scores ---------------------------------------------------------------------------
   // What the page shows. first = the saved plan's score on Results; two = both scores of a couple (TwoScores.read), or null; a = the tried
   // plan's own score from ScorePool, left = its scores for one of them alone ([] = no such death is tested in it). null = still being worked out.
+  // Without two, left can still hold scores: a later date can stretch a plan that was too short to test one of them alone.
   // rows: { name, was, is }: was and is are { score, word } or null, and is is false when that death isn't tested any more.
   function result(first, two, a, left) {
     var pair = !!(two && two.on && two.second !== false), out = { wait: false, failed: false, rows: [], note: '', first: a };
     var names = function (c) { return T().label(c).replace('Your partner', 'Partner'); };
-    out.failed = !!((a && a.failed) || (pair && left && left.failed)); out.wait = !out.failed && (!a || (pair && (!two.second || !left)));
+    var fresh = !two && (left === null || (left && left.length > 0)), both = pair || fresh;
+    out.failed = !!((a && a.failed) || (both && left && left.failed)); out.wait = !out.failed && (!a || (pair && !two.second) || (both && !left));
     var known = !out.wait && !out.failed;
-    out.rows.push({ name: two ? 'Together' : '', was: { score: first.score, word: first.word }, is: known ? { score: a.score, word: a.word } : null });
-    if (!pair) return out;
+    out.rows.push({ name: two || fresh ? 'Together' : '', was: { score: first.score, word: first.word }, is: known ? { score: a.score, word: a.word } : null });
+    if (!pair) { if (fresh) { var n = known && T().harder(left); out.rows.push({ name: n ? names(n) : 'One of you alone', was: null, is: n || null }); } return out; }
     if (!known) { out.rows.push({ name: names(two.second), was: two.second, is: null }); return out; }
     T().sides(two, left).forEach(function (x) { out.rows.push({ name: names(x), who: x.who, was: x.was, is: x.is || false }); });
     var h = T().harder(left); if (!h) return out;
@@ -103,6 +109,6 @@
     return s.rows.map(function (r) { return (r.name || 'Your score') + ': ' + (r.is ? r.is.score : 'not tested any more') + (r.was ? ', now ' + r.was.score : '') + '.'; }).join(' ') + ' Not in your plan yet.';
   }
 
-  var api = { engine: null, scores: null, GROUP: GROUP, ids: ids, patchOf: patchOf, without: without, add: add, isOn: isOn, toStore: toStore, planOf: planOf, words: words, named: named, again: again, gone: gone, many: many, quote: quote, result: result, extra: extra, said: said };
+  var api = { engine: null, scores: null, GROUP: GROUP, ids: ids, patchOf: patchOf, without: without, add: add, isOn: isOn, toStore: toStore, planOf: planOf, words: words, named: named, again: again, steps: steps, gone: gone, many: many, quote: quote, result: result, extra: extra, said: said };
   return api;
 });

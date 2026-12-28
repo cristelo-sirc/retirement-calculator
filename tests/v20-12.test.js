@@ -59,6 +59,8 @@ test('V20.12: the words of a card', () => {
   // Kept once already: the list offers the same kind of step again, and it can't look as if nothing was kept.
   assert.equal(say(ONE, { id: 'spend' }, true).title, 'Cut spending another 10%'); assert.equal(say(ONE, { id: 'delay' }, true).title, 'Delay retirement 2 more years');
   assert.equal(X.again('spend', ONE, { spending: 42000 }), true); assert.equal(X.again('spend', ONE, { spending: 41000 }), false); assert.equal(X.again('delay', ONE, { spending: 42000 }), false); assert.equal(X.again('delay', ONE, null), false);
+  // Only a step the list would offer again counts: not a dial a laptop moved another way.
+  assert.deepEqual(X.steps(ONE, { spending: 38000, retireAge: 68, ssClaimAge: 70 }), { spending: 38000, retireAge: 68 }); assert.deepEqual(X.steps(ONE, { spending: 60000, retireAge: 64 }), {});
   assert.equal(X.gone(['Cut spending 10%'], true), 'You changed a number that \u201cCut spending 10%\u201d starts from, so it is no longer being tried.');
   assert.equal(X.gone(['A', 'B'], false), 'Your plan changed, so \u201cA\u201d and \u201cB\u201d are no longer being tried.');
 });
@@ -79,6 +81,8 @@ test('V20.12: a trade is said, and so is who would then have the lower score', (
   assert.match(X.result(was, two(90, 60, 74), own(88), [kase('user', 88), kase('spouse', 89)]).note, /^A trade: 2 points less together, 28 more for your partner alone\./);
   assert.match(X.result(was, two(90, 60, 74), own(95), [kase('user', 52), kase('spouse', 89)]).note, /Your lowest score would go from 60 to 52\.$/);
   // A plan-to age can end a test: said, never shown as a zero.
+  // And a later date can start one: the second score appears, with nothing to compare it with.
+  const fresh = X.result(own(13), null, own(100), [kase('user', 97)]); assert.deepEqual(fresh.rows.map(x => [x.name, x.was && x.was.score, x.is.score]), [['Together', 13, 100], ['Partner alone', null, 97]]); assert.equal(X.result(own(13), null, own(100), null).wait, true); assert.equal(X.result(own(13), null, own(100), []).rows.length, 1);
   const gone = X.result(was, two(90, 60, 74), own(95), []); assert.equal(gone.wait, false); assert.equal(gone.rows[1].is, false); assert.match(X.said(gone), /not tested any more/);
 });
 test('V20.12: a change that adds nothing on top of the others is called out', () => {
@@ -100,7 +104,7 @@ test('V20.12: the screens', () => {
   for (const m of phone.matchAll(/<window\.(Try\w+)/g)) assert.match(phone.slice(Math.max(0, m.index - 1400), m.index), /trying/, m[1]);
   assert.match(try_, /if \(!plan \|\| plan\.isSample\) return null;/, 'the sample is nobody\u2019s plan to keep');
   // The laptop has none of it.
-  assert.doesNotMatch(laptop, /usePhoneTry|TryPage|trying=\{/); assert.match(lists, /two\.moves\.map\(m => trying \? /); assert.match(short, /const show = \(id\) => \{ if \(onHold\) \{ onHold\(\); return; \}/);
+  assert.doesNotMatch(laptop, /usePhoneTry|TryPage|trying=\{/); assert.match(lists, /two\.moves\.map\(m => trying \? /); assert.match(short, /show = \(id\) => \{ if \(onHold\) onHold\(\(\) => go\(id\)\); else go\(id\); \}/);
   // Nothing being tried is ever stored, and only Keep writes the plan.
   assert.doesNotMatch(try_ + read('cover-app', 'phone-try.js'), /localStorage|sessionStorage/); assert.equal(try_.match(/setParams\(/g).length, 1);
 });

@@ -289,7 +289,7 @@
           <window.CoverExamplesNote compact onFill={goQuiz} />
           <window.CoverHealthOpenNote params={params} compact onFill={goQuiz} />
           {window.CoverHelpNote && <window.CoverHelpNote results={results} compact onFill={goQuiz} />}
-          <window.CoverChangedNote params={params} setParams={setParams} compact />
+          {!(trying && trying.ids.length) && <window.CoverChangedNote params={params} setParams={setParams} compact />}
           {window.CoverScoreAlert && <window.CoverScoreAlert results={results} compact />}
           {window.CoverRetireNote && <window.CoverRetireNote warnings={retireWarnings} compact />}
           {window.CoverConflictNote && <window.CoverConflictNote params={params} compact onFill={goQuiz} />}
@@ -317,7 +317,7 @@
               {trying && <div style={{ margin: '-10px 0 -8px' }}><window.TryHint t={trying} /></div>}
               {moveCards.map(l => trying ? (
                 <window.TryCard key={l.id} t={trying} m={l}>
-                  <span style={{ display: 'block', marginTop: 6 }}><span style={{ fontFamily: cm.display, fontSize: 26, color: cm.sage, lineHeight: 1.1 }}>+{l.delta}</span> <span style={{ fontSize: 14, color: cm.ink70 }}>{l.delta === 1 ? 'point' : 'points'}</span></span>
+                  <span style={{ display: 'block', marginTop: 6 }}><span style={{ fontFamily: cm.display, fontSize: 32, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{l.rate}</span><span style={{ fontSize: 15, fontWeight: 600, marginLeft: 8, color: window.cvSecondInk.green }}>+{l.delta}</span></span>
                 </window.TryCard>
               ) : (
                 <div key={l.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -341,7 +341,7 @@
         </section>}
         {listed && <section data-moves="" style={{ paddingBottom: 26, marginBottom: 24, borderBottom: `1px solid ${cm.rule}` }}><window.TwoMoves two={two} compact trying={trying} /></section>}
         {/* V20.7: details worth adding, by points, and what Compass filled in */}
-        {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} two={pair ? two : null} onHold={trying && trying.ids.length ? () => trying.block(true) : null} />}
+        {window.ShortResults && <window.ShortResults params={params} setParams={setParams} results={results} compact goQuiz={goQuiz} two={pair ? two : null} onHold={trying && trying.ids.length ? trying.block : null} />}
 
         <MGlance params={params} results={results} />
 

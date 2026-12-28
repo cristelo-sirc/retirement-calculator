@@ -366,7 +366,7 @@
       const did = document.querySelector('[data-did]') || document.querySelector('[data-score]'); if (did) { (document.querySelector('[data-score]') || did).scrollIntoView({ block: 'start' }); window.cvFocus(did); }
     });
     if (sample) return null;
-    const show = (id) => { if (onHold) { onHold(); return; } back.current = id; setOpen(id); };
+    const go = (id) => { back.current = id; setOpen(id); }, show = (id) => { if (onHold) onHold(() => go(id)); else go(id); };
     const move = (q) => { if (!q) return 0; const s = score(q); return s == null || s === false ? s : s - base; };
     const more = list.more.map(x => ({ id: x.id, say: S.ITEMS[x.id].say(x.plan, p), m: one ? move(x.plan) : null })), ready = one ? more.filter(x => x.m !== null).length : both.done;
     const pairRow = (x) => { const q = more.find(m => m.id === x.id); return <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${q.say}: ${x.failed ? spoken(false) : T.moved(x)}`} style={{ ...rowBtn, display: 'block' }}>
@@ -393,7 +393,7 @@
     const asm = list.asm.map(x => { const fx = x.fx.map(y => ({ words: y.words, m: move(y.plan) })); return { id: x.id, fx, wait: fx.some(y => y.m === null), top: fx.length ? Math.max(...fx.map(y => Math.abs(y.m || 0))) : 0 }; }), wait = asm.some(x => x.wait);
     const sorted = wait ? asm : asm.slice().sort((a, b) => b.top - a.top), big = wait ? sorted.slice(0, 4) : sorted.filter(x => x.top >= 3).slice(0, 4), rest = sorted.filter(x => !big.includes(x));
     const asmRow = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 15.5, lineHeight: 1.3 }}>{S.title(x.id, p)}</span>
-      {x.fx.length > 0 && <span style={{ ...soft, fontSize: 13.5, display: 'block' }}>{wait ? '\u2026' : x.top === 0 ? (two ? 'Under 1 point together' : 'Barely matters') : x.fx.map((y, n) => <span key={n} style={{ display: 'block' }}>{y.words}: {signed(y.m)}</span>)}</span>}</span>
+      {x.fx.length > 0 && <span style={{ ...soft, fontSize: 13.5, display: 'block' }}>{wait ? '\u2026' : x.top === 0 ? (two ? 'Under 1 point together' : 'Barely matters') : x.fx.map((y, n) => <span key={n} style={{ display: 'block' }}>{y.words}: {signed(y.m)}</span>)}{!wait && x.id === 'infl' && x.fx[0].m > 0 && <span style={{ display: 'block' }}>Social Security rises with prices, and health costs have a rate of their own.</span>}</span>}</span>
       <span style={{ flex: '0 1 auto', textAlign: 'right', fontSize: 15, fontWeight: 600, maxWidth: '48%' }}>{S.ITEMS[x.id].val(p)}{plan.short && S.isOwn(x.id, p) && <span style={{ ...soft, fontSize: 12.5, fontWeight: 400, display: 'block' }}>Changed by you</span>}</span></button>;
     const box = { marginBottom: compact ? 30 : 0, minWidth: 0 };
     const every = () => { try { sessionStorage.setItem('compassChapter', '7'); } catch (e) {} plan.setView('all'); if (goQuiz) goQuiz(); else if (window._coverNav) window._coverNav('quiz'); };
