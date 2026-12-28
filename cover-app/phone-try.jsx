@@ -88,7 +88,7 @@
   function TryTop({ t, children }) {
     const on = !!t && t.ids.length > 0;
     return <div data-top="" style={{ position: 'relative' }}><div style={{ visibility: on ? 'hidden' : 'visible' }}>{children}</div>
-      {on && <div style={{ position: 'absolute', inset: 0, boxSizing: 'border-box', display: 'grid', alignContent: 'center', textAlign: 'center', padding: '4px 10px', border: `1px solid ${cs.ink}`, fontFamily: cs.body, fontSize: 14, lineHeight: 1.35 }}><span><strong style={{ fontWeight: 600 }}>This is your saved plan.</strong> What you&rsquo;re trying isn&rsquo;t in it.</span></div>}</div>;
+      {on && <div style={{ position: 'absolute', inset: 0, boxSizing: 'border-box', display: 'grid', alignContent: 'center', textAlign: 'center', padding: '4px 10px', border: `1px solid ${cs.ink}`, fontFamily: cs.body, fontSize: 14, lineHeight: 1.35 }}><span><strong style={{ fontWeight: 600 }}>Your saved plan,</strong> without what you&rsquo;re trying</span></div>}</div>;
   }
   function TryGone({ t }) {
     if (!t || !t.gone) return null;

@@ -5,7 +5,7 @@
 Suggested changes can be tried on a phone. No plan&rsquo;s score changes, nothing new is asked, and the laptop works as before.
 
 - **Tap a suggestion on Results** and it opens on a page of its own: your saved plan on one side, the change on the other, with the score, or both scores for a couple. **Keep** puts it in the plan, **Undo** leaves the plan as it was. Before, the suggestions on a phone looked like buttons and did nothing.
-- **One rule for the colors:** cream is the saved plan, dark is something being tried. While something is being tried, a dark line under the tabs says so on both pages, and Save and Load on Results give way to &ldquo;This is your saved plan&rdquo;.
+- **One rule for the colors:** cream is the saved plan, dark is something being tried. While something is being tried, a dark line under the tabs says so on both pages, and Save and Load on Results give way to &ldquo;Your saved plan, without what you&rsquo;re trying&rdquo;.
 - **More than one at a time.** The page has a switch for each suggestion. It says when a change helps one score and costs the other, when it would make your lowest score lower, and when a second change adds nothing on top of the first.
 - **Looking away keeps it.** Going to My numbers or back to Results loses nothing. If you change the very number a suggestion starts from, that suggestion goes and Results says so. It is held in memory only, so closing the page drops it and leaves the plan as it was.
 - **After Keep,** the note above the score says what it did, with its own Undo. If the same kind of change would still help, the list offers &ldquo;another 10%&rdquo; or &ldquo;2 more years&rdquo;.
