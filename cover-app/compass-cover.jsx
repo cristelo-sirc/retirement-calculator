@@ -1567,7 +1567,7 @@ function CoverDesktop(props) {
               </div>
             )}
             <CoverShortfallLink results={results} />
-            {!pair && did}
+            {!(pair && window.cvNoteInside) && did}
             <CoverExamplesNote />
             <CoverHealthOpenNote params={params} />
             <CoverHelpNote results={results} />

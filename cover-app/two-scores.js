@@ -207,7 +207,7 @@
     var moved = [was].concat((before || []).filter(function (x) { return x.who !== was.who; })).map(function (a) { return { a: a, b: now({ cases: after }, a) }; }).filter(function (x) { return x.b && x.a.score !== x.b.score; });
     // The one in the box first, moved or not: a note about the other person alone reads as if the number above were wrong.
     var same = was.who === is.who, list = same && !moved.some(function (x) { return x.a.who === was.who; }) ? [{ a: was, b: is }].concat(moved) : moved, said = list.some(function (x) { return x.a.who === is.who; });
-    return list.map(function (x) { return label(x.a) + ': ' + (x.a.score === x.b.score ? 'still ' + x.b.score : x.a.score + ' to ' + x.b.score) + '.'; }).concat(ended(before, after) || [], same ? [] : [(after || []).length > 1 ? 'The lower of the two is now ' + who(is) + ' alone, at ' + is.score + '.' : said ? '' : 'That leaves ' + who(is) + ' alone, at ' + is.score + '.']).filter(Boolean).join(' ');
+    return list.map(function (x) { return label(x.a) + ': ' + (x.a.score === x.b.score ? 'still ' + x.b.score : x.a.score + ' to ' + x.b.score) + '.'; }).concat(ended(before, after) || [], same ? [] : [(after || []).length > 1 ? after[0].score === after[1].score ? 'Either of you alone would score ' + is.score + '.' : 'The lower of the two is now ' + who(is) + ' alone, at ' + is.score + '.' : said ? '' : 'That leaves ' + who(is) + ' alone, at ' + is.score + '.']).filter(Boolean).join(' ');
   }
   // A death tested before and not any more, because a plan-to age or an age changed. Without a word its score just vanished.
   function ended(before, after) {

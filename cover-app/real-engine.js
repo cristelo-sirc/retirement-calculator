@@ -1196,16 +1196,17 @@
   // dropped, so "None" said of a pension never counts for rent. For the setParams boundary in index.html, on edits only, and for the preview of one.
   // 'p' = a pension, 'o' = annuity or rent that is still paid at the age the check has that person die. Rent that stops before then was never
   // part of the question. A plan-to age or "Just me" can take the question away for a while: that alone drops nothing.
-  function leftKind(m, mate) {
+  // near = by its ages alone. Rent that ends with the plan counts as paid for life, so a shorter plan would otherwise turn a pension's answer into one about both.
+  function leftKind(m, mate, near) {
     var at = SURVIVOR.age, last = mate ? m.spouseAge : m.currentAge, from = mate ? m.spousePartTimeStartAge : m.partTimeStartAge, to = mate ? m.spousePartTimeEndAge : m.partTimeEndAge; while (at <= last + 1) at += 5;
     var other = mate ? m.spouseEnablePartTime && m.spousePartTimeIncome > 0 && m.spousePartTimeType === 'other' : m.enablePartTime && m.partTimeIncome > 0 && m.partTimeType === 'other';
-    return ((mate ? m.spousePension : m.pension) > 0 ? 'p' : '') + (other && from <= to && (to >= at || lifelongIncome(m, mate)) ? 'o' : '');
+    return ((mate ? m.spousePension : m.pension) > 0 ? 'p' : '') + (other && from <= to && (to >= at || (!near && lifelongIncome(m, mate))) ? 'o' : '');
   }
   function leftAfter(prev, next) {
     var o = null; ['pensionLeft', 'spousePensionLeft'].forEach(function (k, i) {
       if (typeof next[k] !== 'number' || next[k] !== prev[k]) return;
       var who = i ? 'spouse' : 'user', a = goesOn(prev, who), b = goesOn(next, who);
-      if (leftKind(prev, i) !== leftKind(next, i) || (a && b && a.what !== b.what)) (o = o || {})[k] = null;
+      if (a && b ? a.what !== b.what : leftKind(prev, i, true) !== leftKind(next, i, true)) (o = o || {})[k] = null;
     });
     return o ? Object.assign({}, next, o) : next;
   }

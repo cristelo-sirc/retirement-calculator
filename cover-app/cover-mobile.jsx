@@ -284,7 +284,7 @@
             <p style={{ fontSize: 13, lineHeight: 1.5, color: cm.ink70, margin: '0 auto 12px', maxWidth: 300 }}>
               {window.cvGuardrailLine(results)}</p>
           )}
-          {!pair && did}
+          {!(pair && window.cvNoteInside) && did}
           <window.CoverExamplesNote compact onFill={goQuiz} />
           <window.CoverHealthOpenNote params={params} compact onFill={goQuiz} />
           {window.CoverHelpNote && <window.CoverHelpNote results={results} compact onFill={goQuiz} />}

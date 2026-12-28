@@ -117,7 +117,7 @@
         const back = v === 'yes' && !(amount > 0) ? was[k] : null;
         plan.mark([k].concat(v === 'unsure' ? [u] : [], back ? back.marks : []), v === 'yes' ? (back || amount > 0 ? [u] : [u].concat(own)) : v === 'no' ? [u].concat(own) : own);
         io._filled = v === 'yes' && !back && !(amount > 0) ? own[0] : null;
-        setParams(p => S.write(p, k, v, back)); return;
+        setParams(p => S.write(p, k, v, back && { ...back.set, set: back.set, kind: back.kind })); return;
       }
       // A partner with no pay follows your date (see settle). When the pay comes back, so does the date they had.
       if (k === 'spouseSalary') {
@@ -471,7 +471,7 @@
               {now == null ? <div style={{ ...text, fontSize: 15, minHeight: 48, display: 'flex', alignItems: 'center' }}>{got === false ? 'We couldn\u2019t work this one out here.' : <span>Working it out&hellip;</span>}</div> : <div style={{ fontFamily: cs.display, fontSize: 44, lineHeight: 1.1 }}>{now}</div>}
               {diff ? <div style={{ ...text, fontSize: 14, fontWeight: 600, color: col(diff) }}>{diff > 0 ? 'Up' : 'Down'} {many(Math.abs(diff), 'point')}</div> : !same && diff === 0 ? <div style={{ ...soft }}>No real change</div> : null}</div>
           </div>}
-          {pair && ['pensionLeft', 'spousePensionLeft'].some(k => typeof p[k] === 'number' && t[k] === null) && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>You told us how much goes on to the one left. This changes the income that answer was about, so we&rsquo;d count half until you answer again.</p>}
+          {pair && ['pensionLeft', 'spousePensionLeft'].some(k => typeof p[k] === 'number' && t[k] === null && window.MockEngine.goesOn(t, k === 'pensionLeft' ? 'user' : 'spouse')) && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>You told us how much goes on to the one left. This changes the income that answer was about, so we&rsquo;d count half until you answer again.</p>}
           {fx.length > 0 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12, margin: '-6px 0 24px' }}>{fx.map((x, n) => <span key={n} style={{ display: 'block' }}>{x.words}, your score{two ? ' together' : ''} would be {x.r.score}.</span>)}</p>}
           {it.fields(d, p).filter(Boolean).map(f => f.t === 'pick' ? <PickBox key={f.k} f={f} value={f.now !== undefined ? f.now : d[f.k]} onChange={v => set(f.k, v)} />
             : <NumBox key={f.k} f={f} value={d[f.k]} onChange={v => set(f.k, v)} mark={!has && !asm && !mine.includes(f.k) && !(f.f === 'usd' && d[f.k] === 0)} onSame={!has && !asm && !mine.includes(f.k) ? () => set(f.k, d[f.k]) : undefined} />)}

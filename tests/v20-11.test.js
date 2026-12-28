@@ -69,6 +69,7 @@ test('V20.11: an answer is dropped when the kind of income it was about changes,
   assert.equal(after({ ...rent, pensionLeft: 100 }).pensionLeft, 100, 'one given at the same time stays');
   // Rent that stops before the check was never part of the question. Rent that starts reaching it is.
   const early = norm({ ...q, ...rent, partTimeEndAge: 75 }); assert.equal(ME.goesOn(early, 'user').what, 'pension'); assert.equal(ME.leftAfter(early, { ...early, partTimeEndAge: 92 }).pensionLeft, null); assert.equal(ME.leftAfter(early, { ...early, enablePartTime: false }).pensionLeft, 0);
+  const trip = norm({ ...q, ...rent, partTimeEndAge: 75, endAge: 95 }), short = norm(ME.leftAfter(trip, { ...trip, endAge: 76 })); assert.equal(short.pensionLeft, 0, 'a shorter plan asks nothing, so it drops nothing'); assert.equal(ME.leftAfter(short, { ...short, endAge: 95 }).pensionLeft, 0);
   assert.equal(ME.goesOn(norm({ ...RENT(), partTimeStartAge: 90, partTimeEndAge: 85 }), 'user'), null, 'income that can never pay is never asked about');
   assert.match(read('index.html'), /if \(same && !back && window\.MockEngine\.leftAfter\)/, 'edits only: never a file, a new plan or Undo');
 });
@@ -171,6 +172,7 @@ test('V20.11: the note after a change follows the person, not the box', () => {
   assert.equal(T.since(m(92), m(92), [u(95), m(92)], [u(97), m(92)]), 'You alone: still 92. Your partner alone: 95 to 97.', 'their pension answer moved the score that isn\u2019t in the box');
   assert.equal(T.since(m(92), u(95), [u(94), m(92)], [u(95)]), 'Your partner alone: 94 to 95. The score for you alone isn’t shown any more, because this plan ends too soon to test it.', 'only one is left, so there is no "lower of the two"');
   assert.equal(T.since(m(92), u(95), [u(95), m(92)], [u(95)]), 'The score for you alone isn’t shown any more, because this plan ends too soon to test it. That leaves your partner alone, at 95.');
+  assert.equal(T.since(m(99), u(100), [u(99), m(99)], [u(100), m(100)]), 'You alone: 99 to 100. Your partner alone: 99 to 100. Either of you alone would score 100.');
   assert.equal(T.ended([m(92)], []), 'The score for you alone isn’t shown any more, because this plan ends too soon to test it.');
   const said = (o) => T.said(BOTH, { ...BOTH, ...o }); assert.equal(said({ spousePensionLeft: 100 }), 'You said all of your partner’s pension goes on.'); assert.equal(said({ pensionLeft: 0 }), 'You said none of your pension goes on.'); assert.equal(T.said({ ...BOTH, pensionLeft: 0 }, BOTH), 'We count half of your pension until you say.'); assert.match(T.ended([u(95), m(92)], []), /^The score for one of you alone isn/); assert.equal(said({ pensionLeft: 75, spending: 1 }), ''); assert.equal(said({}), '');
 });

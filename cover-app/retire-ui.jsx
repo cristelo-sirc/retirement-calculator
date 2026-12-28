@@ -675,7 +675,7 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
   };
 
   const commit = () => {
-    if (value === '' && !draft.trim()) { setEditing(false); setError(''); return; }      // V20.11: a box with no number yet, left empty
+    if (value === '' && !draft.trim()) { setEditing(false); setDraft(''); setError(''); typedRef.current = false; window.NumericEntry.clearRejection(); return; }      // V20.11: a box with no number yet, left empty
     const parsed = window.NumericEntry.validateDraft(draft, { min, max, precision });
     setEditing(false);
     if (!parsed.ok) {
@@ -694,11 +694,11 @@ function NumericStepper({ label, value, onChange, onSame, min = 0, max = 9999999
   };
 
   const adjust = (direction) => {
-    if (value === '' && direction < 0 && !draft.trim()) return;
     const parsed = editing
       ? window.NumericEntry.validateDraft(draft, { min, max, precision })
       : { ok: true, value };
-    const base = parsed.ok && parsed.value !== '' ? parsed.value : value === '' ? min : value;
+    const none = value === '' && !(editing && parsed.ok); if (none && direction < 0) { setEditing(false); setDraft(''); return; }      // V20.11: no number yet, so nothing to take from
+    const base = none ? min : parsed.ok ? parsed.value : value;
     // V20.2: a stored value can sit outside this box's range (typed in "Update my numbers", or loaded from a
     // file). The range never pulls it the wrong way: + on a $6.5M balance used to drop it to the $5M limit.
     const next = window.NumericEntry.adjustedValue(base, direction * step,

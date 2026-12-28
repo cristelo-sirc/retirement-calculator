@@ -122,5 +122,5 @@
       <div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: at + '%', background: cs.sage }} /></div></div>;
   }
 
-  Object.assign(window, { useTwoScores, cvFirstOf: firstOf, SecondScore, SecondBlock, TwoMoves, cvSecondInk: INK });
+  Object.assign(window, { cvNoteInside: true, useTwoScores, cvFirstOf: firstOf, SecondScore, SecondBlock, TwoMoves, cvSecondInk: INK });
 })();
