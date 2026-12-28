@@ -117,7 +117,7 @@ test('V20.11: once they say what goes on, the guess goes and the sentences use t
   const d = ME.survivorCases(BOTH).map((x, i) => ({ ...x, score: 48 + i * 37, exact: 48 + i * 37 })), half = norm({ ...BOTH, pensionLeft: 25 });
   assert.equal(T.guess(half, d[0], d), 'For you alone, we count half of your partner’s pension until you say. It could be all or none.'); assert.match(T.guess(BOTH, d[0], d), /^We assume half of your pension/);
   assert.deepEqual(plain(T.askAbout(BOTH, d[0], d)), { key: 'pensionLeft', text: 'Say how much of your pension goes on' }); assert.deepEqual(plain(T.askAbout(half, d[0], d)), { key: 'spousePensionLeft', text: 'Say how much of your partner’s pension goes on' });
-  assert.deepEqual(plain(T.askAbout(norm({ ...half, spousePensionLeft: 100 }), d[0], d)), { key: 'pensionLeft', text: 'Change how much goes on' }); assert.equal(T.askAbout(norm({}), d[0], d), null);
+  assert.deepEqual(plain(T.askAbout(norm({ ...half, spousePensionLeft: 100 }), d[0], d)), { key: 'pensionLeft', text: 'Change how much goes on for each of you' }); assert.equal(T.askAbout(norm({}), d[0], d), null);
   assert.equal(T.read(half, { score: 90, exact: 90 }, () => d, { list: false }).half, 'pension');
   const about = (p) => T.about(p, { second: c[0], cases: c }).facts.find(f => /ension|rent/.test(f[0]))[1];
   assert.match(about(PENSION), /^Half of what the one who died was getting goes on\. That’s our guess until you say\./);
@@ -168,8 +168,9 @@ test('V20.11: the note after a change follows the person, not the box', () => {
   const u = (n) => kase('user', n), m = (n) => kase('spouse', n);
   assert.equal(T.since(u(55), u(99), [u(55)], [u(99)]), 'Your partner alone: 55 to 99.'); assert.equal(T.since(u(55), u(55), [u(55), m(70)], [u(55), m(70)]), 'Your partner alone: still 55.'); assert.equal(T.since(null, u(1), [], []), '');
   assert.equal(T.since(m(92), u(95), [u(95), m(92)], [u(95), m(97)]), 'You alone: 92 to 97. The lower of the two is now your partner alone, at 95.');
-  assert.equal(T.since(m(92), m(92), [u(95), m(92)], [u(97), m(92)]), 'Your partner alone: 95 to 97.', 'their pension answer moved the score that isn\u2019t in the box');
-  assert.equal(T.since(m(92), u(95), [u(94), m(92)], [u(95)]), 'Your partner alone: 94 to 95. The score for you alone isn’t shown any more, because this plan ends too soon to test it. The one we test now is your partner alone, at 95.', 'only one is left, so there is no "lower of the two"');
+  assert.equal(T.since(m(92), m(92), [u(95), m(92)], [u(97), m(92)]), 'You alone: still 92. Your partner alone: 95 to 97.', 'their pension answer moved the score that isn\u2019t in the box');
+  assert.equal(T.since(m(92), u(95), [u(94), m(92)], [u(95)]), 'Your partner alone: 94 to 95. The score for you alone isn’t shown any more, because this plan ends too soon to test it.', 'only one is left, so there is no "lower of the two"');
+  assert.equal(T.since(m(92), u(95), [u(95), m(92)], [u(95)]), 'The score for you alone isn’t shown any more, because this plan ends too soon to test it. That leaves your partner alone, at 95.');
   assert.equal(T.ended([m(92)], []), 'The score for you alone isn’t shown any more, because this plan ends too soon to test it.');
   const said = (o) => T.said(BOTH, { ...BOTH, ...o }); assert.equal(said({ spousePensionLeft: 100 }), 'You said all of your partner’s pension goes on.'); assert.equal(said({ pensionLeft: 0 }), 'You said none of your pension goes on.'); assert.equal(said({ pensionLeft: 75, spending: 1 }), ''); assert.equal(said({}), '');
 });

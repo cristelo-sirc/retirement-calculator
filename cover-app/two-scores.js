@@ -199,14 +199,15 @@
   // The way from Results to the question: the first share still open, or the one just answered, to change it. null = nothing to ask.
   function askAbout(p, c, cases) {
     var all = [c].concat((cases || []).filter(function (x) { return x.who !== c.who; })), open = all.filter(function (x) { return halved(p, x); })[0], any = open || all.filter(function (x) { return goes(p, x); })[0];
-    return !any ? null : { key: youLeft(any) ? 'spousePensionLeft' : 'pensionLeft', text: !open ? 'Change how much goes on' : 'Say how much of ' + whose(open) + named(goes(p, open).what) + (/ and /.test(goes(p, open).what) ? ' go' : ' goes') + ' on' };
+    return !any ? null : { key: youLeft(any) ? 'spousePensionLeft' : 'pensionLeft', text: !open ? all.filter(function (x) { return goes(p, x); }).length > 1 ? 'Change how much goes on for each of you' : 'Change how much of ' + whose(any) + named(goes(p, any).what) + (/ and /.test(goes(p, any).what) ? ' go' : ' goes') + ' on' : 'Say how much of ' + whose(open) + named(goes(p, open).what) + (/ and /.test(goes(p, open).what) ? ' go' : ' goes') + ' on' };
   }
   // What a change did to the second score, for the note above the first one. The person shown can be the other one now, so nobody is compared with someone else.
   function since(was, is, before, after) {
     if (!was || !is) return '';
     var moved = [was].concat((before || []).filter(function (x) { return x.who !== was.who; })).map(function (a) { return { a: a, b: now({ cases: after }, a) }; }).filter(function (x) { return x.b && x.a.score !== x.b.score; });
-    var same = was.who === is.who, list = moved.length || !same ? moved : [{ a: was, b: is }];
-    return list.map(function (x) { return label(x.a) + ': ' + (x.a.score === x.b.score ? 'still ' + x.b.score : x.a.score + ' to ' + x.b.score) + '.'; }).concat(ended(before, after) || [], same ? [] : [(after || []).length > 1 ? 'The lower of the two is now ' + who(is) + ' alone, at ' + is.score + '.' : 'The one we test now is ' + who(is) + ' alone, at ' + is.score + '.']).join(' ');
+    // The one in the box first, moved or not: a note about the other person alone reads as if the number above were wrong.
+    var same = was.who === is.who, list = same && !moved.some(function (x) { return x.a.who === was.who; }) ? [{ a: was, b: is }].concat(moved) : moved, said = list.some(function (x) { return x.a.who === is.who; });
+    return list.map(function (x) { return label(x.a) + ': ' + (x.a.score === x.b.score ? 'still ' + x.b.score : x.a.score + ' to ' + x.b.score) + '.'; }).concat(ended(before, after) || [], same ? [] : [(after || []).length > 1 ? 'The lower of the two is now ' + who(is) + ' alone, at ' + is.score + '.' : said ? '' : 'That leaves ' + who(is) + ' alone, at ' + is.score + '.']).filter(Boolean).join(' ');
   }
   // A death tested before and not any more, because a plan-to age or an age changed. Without a word its score just vanished.
   function ended(before, after) {
@@ -267,7 +268,7 @@
   // Why the death of one of them isn't tested: the other has reached the last age of the plan by the age we'd test.
   function untested(p, dead) {
     var mine = dead === 'user', a = mine ? p.currentAge : p.spouseAge, b = mine ? p.spouseAge : p.currentAge, at = ME().SURVIVOR.age; while (at <= a + 1) at += 5;
-    return (mine ? 'Your partner' : 'You') + ' would be ' + (b + at - a) + ' by the time ' + (mine ? 'you' : 'your partner') + ' reached ' + at + ', and this plan runs to age ' + p.endAge + '.';
+    return (mine ? 'Your partner' : 'You') + ' would be ' + (b + at - a) + ' when ' + (mine ? 'you' : 'your partner') + ' reached ' + at + ', and we test the one left only to age ' + p.endAge + '.';
   }
   // What the second score counts, for its own page.
   function about(p, r) {
@@ -280,7 +281,7 @@
           : 'Half of what the one who died was getting goes on. That\u2019s our guess until you say. ' + (/pension/.test(names) ? 'The real share could be all or nothing, depending on what was chosen when the pension started.' : 'Rent usually all goes on. For an annuity, the contract says.')]] : [])
         .concat([['Spending', 'Everyday spending drops ' + (100 - S.spending) + '%. House costs stay the same.' + (p.enableGuardrails ? ' Your automatic cuts after bad years still come on top.' : '')], ['Health and taxes', 'Counted for one person instead of two.'],
           ['How long', 'The money has to last until ' + (you ? 'you’re ' : 'your partner is ') + p.endAge + '.']]).concat(c.goal ? [['Money to leave', 'Ending with less than ' + ME().formatCurrency(c.goal, { compact: true }) + ' counts as falling short, as it does in the first score.']] : []),
-      out: (/pension/.test(names) ? 'Some pensions go up if the partner dies first. We don\u2019t count that. ' : '') + 'Life insurance, selling the house, and a nursing home. Life insurance would make the real picture better than this score.' };
+      out: (/pension/.test(names) ? 'Life insurance, selling the house, or a pension that goes up when the partner dies first.' : 'Life insurance or selling the house.') + ' Those could make things better than this score. It leaves out a nursing home too, which could make them worse.' };
   }
 
   // The same plan gives the same changes, and the screens ask again every time a score lands.

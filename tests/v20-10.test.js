@@ -165,7 +165,7 @@ test('V20.10: why the second score differs, and when the two can\u2019t be compa
 });
 test('V20.10: what the second score counts, one case or two', () => {
   const one = T.about(GAP, { second: { ...ME.survivorCases(GAP)[0], score: 60 }, cases: ME.survivorCases(GAP).map(x => ({ ...x, score: 60 })) });
-  assert.match(one.pick, /^We test only this one\. We don\u2019t test your partner dying first\. You would be 93 by the time your partner reached 80, and this plan runs to age 92\.$/); assert.ok(!one.facts.some(f => f[0] === 'Pension'));
+  assert.match(one.pick, /^We test only this one\. We don\u2019t test your partner dying first\. You would be 93 when your partner reached 80, and we test the one left only to age 92\.$/); assert.ok(!one.facts.some(f => f[0] === 'Pension'));
   const two = T.about(PENSION, { second: { ...ME.survivorCases(PENSION)[0], score: 55 }, cases: ME.survivorCases(PENSION).map(x => ({ ...x, score: 55 })) });
   assert.equal(two.cases.length, 2); assert.equal(two.pick, 'Results shows the lower of the two.'); assert.ok(two.facts.some(f => f[0] === 'Pension')); assert.match(two.out, /Life insurance/);
 });
