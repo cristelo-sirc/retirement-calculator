@@ -271,3 +271,4 @@ tr.unpaid td, tr.unpaid th { background: linear-gradient(#f3e9da, #f3e9da); }
   .is-levers .answer { display: block; } .result { display: block; max-width: none; }
   .track i, .key, .strip i, .dots { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+.bar .link{white-space:nowrap;flex:none}
