@@ -180,10 +180,10 @@ test('V20.11: the list says whose half it counts on, and only while a score in i
   const p = norm({ ...BOTH, spousePensionLeft: 0 }), one = [{ who: 'spouse' }, { who: 'spouse' }]; assert.equal(T.guessed(p, one), ''); assert.equal(T.guessed(p, one.concat({ who: 'user' })), 'your pension'); assert.equal(T.guessed(BOTH, one.concat({ who: 'user' })), 'your partner’s pension and your pension');
 });
 test('V20.11: a file from the last release beside these ones shows less, and breaks nothing', () => {
-  const src = read('cover-app', 'short-start.jsx'), two = read('cover-app', 'two-scores.jsx'); assert.match(src, /if \(S\.LEFT\) window\.PensionLeft = PensionLeft/); assert.match(src, /\|\| !T\.details;/); assert.match(two, /!T\.askAbout/); assert.match(two, /!window\.MockEngine\.goesOn\) return;/);
+  const src = read('cover-app', 'short-start.jsx'), two = read('cover-app', 'two-scores.jsx'); assert.match(src, /if \(S\.LEFT\) window\.PensionLeft = PensionLeft/); assert.match(two, /!T\.askAbout/); assert.match(two, /!window\.MockEngine\.goesOn\) return;/);
   const { goesOn, ...older } = ME, was = T.engine; T.engine = older; try { const c = ME.survivorCases(PENSION).map(x => ({ ...x, score: 5, exact: 5 })); assert.doesNotMatch(T.why(PENSION, c[0], { score: 9 }, c), /pension/); assert.equal(T.guess(PENSION, c[0], c), ''); } finally { T.engine = was; }
 });
-test('V20.11: one person\u2019s list still ranks and reads as before', () => {
+test('V20.11: the list of details ranks by one score (V20.15: a couple\u2019s too)', () => {
   assert.deepEqual(S.rank([{ id: 'a', m: 2 }, { id: 'b', m: -9 }, { id: 'c', m: 4 }]).map(x => x.id), ['b', 'c', 'a']);
-  const src = read('cover-app', 'short-start.jsx'); assert.match(src, /one = !two \|\| two\.second === false/); assert.match(src, /with the biggest first\./);
+  const src = read('cover-app', 'short-start.jsx'); assert.doesNotMatch(src, /T\.details|pairRow|both scores, or take off/); assert.match(src, /with the biggest first\./);
 });
