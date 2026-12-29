@@ -107,7 +107,7 @@ test('V20.14: a very low plan also hears the other partner\u2019s version of a c
   const P = pool(), H = await settle(P, () => X.help(p, P.peek, P.ask, true, null)); assert.ok(H.low);
   assert.equal(H.share, 90, 'the same measure as the picture and Try changes'); assert.deepEqual(H.top.map(x => x.l.id), ['stop', 'stop2']); assert.ok(H.together.lasts.at90 >= H.top[0].r.lasts.at90);
 });
-test('V20.14: a couple is ranked by its lower score, and a failed score is never a zero', () => {
+test('V20.14: a couple has no answer until both scores are in, and a failed score is never a zero', () => {
   const V = (s) => A.verdictForRate(s), own = (s) => ({ score: s, exact: s, verdict: V(s).verdict, word: V(s).verdictWord }), kase = (who, s) => ({ who, age: 80, otherAge: 78, endAge: 92, score: s, exact: s, verdict: V(s).verdict, word: V(s).verdictWord });
   const P = pool(); P.set(PENSION, 'both', own(90)); assert.equal(X.judge(PENSION, P.peek, () => {}, true), null, 'one score alone would look like the answer');
   P.set(PENSION, 'left', [kase('user', 60), kase('spouse', 74)]); const j = X.judge(PENSION, P.peek, () => {}, true); assert.equal(j.low, 60); assert.equal(j.alone.who, 'user');
@@ -124,7 +124,7 @@ test('V20.14: the rows of Try changes come in one order, once every score is in'
 test('V20.14: the headline agrees with the exact score, never the rounded one', () => {
   const V = (s) => A.verdictForRate(s), at = (x, more) => X.headline({ score: Math.floor(x), exact: x, verdict: V(x).verdict }, null, { n: 5000, funded: Math.round(x * 50), success: Math.round(x * 50), startedAtZero: 0 }, ONE, more);
   assert.match(at(90), /^Your money lasts, even/); assert.doesNotMatch(at(89.98), /even in rough/); assert.match(at(65), /not safely/); assert.match(at(50), /at least half/); assert.match(at(49.9), /runs out in most/); assert.match(at(2), /almost every simulation\. Your Social Security doesn/); assert.match(at(0), /every simulation/);
-  assert.match(X.goal('Tight'), /The goal is 90%/); assert.match(X.headline({ score: 92, exact: 92, verdict: 'green' }, kaseOf(60), { n: 1, funded: 1, success: 1 }, PENSION), /The weaker case is you on your own\.$/);
+  assert.match(X.goal('Tight'), /The goal is 90%/); assert.match(X.headline({ score: 92, exact: 92, verdict: 'green' }, kaseOf(60), { n: 1, funded: 1, success: 1 }, PENSION), /even in rough markets\. But it might not if your partner died at 80\.$/);
 });
 const kaseOf = (s) => ({ who: 'spouse', age: 80, otherAge: 78, endAge: 92, score: s, exact: s, verdict: A.verdictForRate(s).verdict });
 test('V20.14: what spending alone would take is the confirmed amount, on the safe side', () => {

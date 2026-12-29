@@ -6,10 +6,11 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 &mdash; only its DOM init is bypassed.
 
 **Current Version:** 20.14 &mdash; released 2026-12-28 (Cris: "I like it. Ship it")
+**Test copy, NOT live:** V20.15 on branch `v20.15` (preview `v20.15-preview`): a couple's second score stands once. It needs Cris's own "ship it".
 **Resume point (2026-12-28):** V20.14 is live: one Results page and one Try changes page for both layouts (see the V20.14 contract). Rollback: V20.13, main `68e7470`.
 The "Rearranged" redesign Cris picked is finished with this. Nothing further is approved. Next on the calendar: early January, recheck the 2027 tax and Medicare figures for late law changes.
 Not checked: Cris's own iPhone, Safari's engine, a screen reader, his own plan on V20.14. The "Known limits" lines in CHANGELOG 20.14.0 and before are not approved work. Never merge
-`ux-mockups-preview`, `v20.14-preview`, `v20.13-preview`, `v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+`ux-mockups-preview`, `v20.15-preview`, `v20.14-preview`, `v20.13-preview`, `v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
 **Released before that (2026-12-28):** V20.13, the result in plain words and help with the numbers people guessed at. No score changed. Rollback = V20.12 (main `e9d27da`).
 **Released before that (2026-12-27):** V20.12, a phone can try a suggested change on a page of its own. No score changed. Rollback = V20.11 (main `6b19aa9`).
 **Released before that (2026-12-27):** V20.11, what share of a pension goes on, and details ranked by both scores. No first score changed. Rollback = V20.10 (main `deff006`).
@@ -447,10 +448,18 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
+### V20.15 contract (2026-12-28)
+
+- **The second score stands once** (Cris, 2026-12-28: "we're focusing on it way too much"): `SecondBlock` on Results. No other row, column or list may print it. The exceptions are a detail's own page (`PairScores`), the note after an edit when it fell or is all that moved, and the lines below. This replaces "ranked by both" in the V20.10, V20.11 and V20.14 contracts.
+- **`PlanChanges.main(x, was)`** is the one score a list speaks of: the score together, or the one left alone's when `weak(was)` (the two of them at 90%, the one left not). Ranking, bars, "Even together" and `overlap` all read it.
+- **`hurts` / `hurtLine` / `leftLine`** are the only words about the one left alone beside a change. They name who died (`T.when`) and compare a person with their own case, never with the other one's.
+- **Results never suggests a change that `hurts`**, because it doesn't show that there. `help().held` says one was left out.
+- **`overlap`** is said only when the joint gain is smaller than the sum as shown AND in truth, and never for a list told in ages.
+
 ### V20.14 contract (2026-12-28)
 
 - **Two pages, both layouts:** `ResultsBody` and `TryChanges` in `cover-app/results-page.jsx`. `CoverDesktop` puts them side by side from 1000px (`cvUseWide`), one tab each below that; `CoverMobile` gives each a tab. A change to either page is a change to both layouts. If a file is missing or old, nothing is defined and both layouts show `cvOldFiles` ("Reload the page").
-- **Rules and words** are in `cover-app/plan-changes.js` (plain JS, tested in node: tests/v20-14.test.js). It scores nothing: `judge(plan, peek, ask, pair)` reads ScorePool and asks for what's missing. A couple is ranked by its lower score. Nothing shows until both scores are in.
+- **Rules and words** are in `cover-app/plan-changes.js` (plain JS, tested in node: tests/v20-14.test.js). It scores nothing: `judge(plan, peek, ask, pair)` reads ScorePool and asks for what's missing. (Ranked by the lower score until V20.15.) Nothing shows until both scores are in.
 - **What's being tried** is `tried` in index.html: `{ on, from, set }`, change ids and amounts, never a copy of the plan and never stored. A change goes when the plan's own number for it changes (`prune`), all of them when the plan is about someone else. `TryHost` (inside `CvPlan.Provider`) holds the note about it across screens. `planOf` must equal what the setParams boundary stores (tested). Only Keep writes the plan, and only onto the plan it was tried on.
 - **One number, one meaning.** The picture ends at the score. Under a score of 20 (`LOW`) the whole list speaks in ages, all for the same share of the simulations (`help().share`), never a mix.
 - **Cutting back after bad years** and **spending less later** are never among the suggested three. They ask people to live on less, so they stand under "Other ways" with what they mean.
@@ -803,7 +812,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 627 checks (V20.14). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 633 checks (V20.15). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.
