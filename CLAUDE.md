@@ -5,12 +5,12 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.14 &mdash; released 2026-12-28 (Cris: "I like it. Ship it")
-**Test copy, NOT live:** V20.15 on branch `v20.15` (preview `v20.15-preview`): a couple's second score stands once. It needs Cris's own "ship it".
-**Resume point (2026-12-28):** V20.14 is live: one Results page and one Try changes page for both layouts (see the V20.14 contract). Rollback: V20.13, main `68e7470`.
+**Current Version:** 20.15 &mdash; released 2026-12-28 (Cris: "Ship it")
+**Resume point (2026-12-28):** V20.15 is live: a couple's second score stands once (see the V20.15 contract). No score changed. Rollback: V20.14, main `cd871d2`.
 The "Rearranged" redesign Cris picked is finished with this. Nothing further is approved. Next on the calendar: early January, recheck the 2027 tax and Medicare figures for late law changes.
-Not checked: Cris's own iPhone, Safari's engine, a screen reader, his own plan on V20.14. The "Known limits" lines in CHANGELOG 20.14.0 and before are not approved work. Never merge
+Not checked: Cris's own iPhone, Safari's engine, a screen reader, his own plan on V20.14 or V20.15. The "Known limits" lines in CHANGELOG 20.15.0 and before are not approved work. Never merge
 `ux-mockups-preview`, `v20.15-preview`, `v20.14-preview`, `v20.13-preview`, `v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-28):** V20.14, one Results page and one Try changes page for both layouts. No score changed. Rollback = V20.13 (main `68e7470`).
 **Released before that (2026-12-28):** V20.13, the result in plain words and help with the numbers people guessed at. No score changed. Rollback = V20.12 (main `e9d27da`).
 **Released before that (2026-12-27):** V20.12, a phone can try a suggested change on a page of its own. No score changed. Rollback = V20.11 (main `6b19aa9`).
 **Released before that (2026-12-27):** V20.11, what share of a pension goes on, and details ranked by both scores. No first score changed. Rollback = V20.10 (main `deff006`).

@@ -1,6 +1,6 @@
 # Change log
 
-## 20.15.0 &mdash; test copy, not live yet
+## 20.15.0 &mdash; 2026-12-28
 
 A couple&rsquo;s second score, for one of you left alone, stands in one place instead of beside every change. No plan&rsquo;s score changes.
 
