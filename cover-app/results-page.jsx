@@ -163,7 +163,7 @@
         </div>
         {!own && <button type="button" onClick={nums} style={{ ...btn(true), marginTop: 16 }}>Enter your numbers</button>}
         {solid && <Room p={p} results={results} ask={ask} pair={pair && second !== false} shell={t && t.shell} />}
-        {solid ? <Could p={p} t={t} ask={ask} pair={pair} first={first} onTry={onTry} /> : <Help H={H} wait={wait} p={p} t={t} first={first} results={results} low={low} onTry={onTry} />}
+        {solid ? <Could p={p} t={t} ask={ask} pair={pair} first={first} two={two} onTry={onTry} /> : <Help H={H} wait={wait} p={p} t={t} first={first} results={results} low={low} onTry={onTry} />}
         <div style={{ marginTop: 34, borderBottom: `1px solid ${cs.rule}` }}>
           {fold('years', 'Your money, year by year', () => <Years params={params} results={results} theme={theme} compact={compact} at={focus.current} />)}
           {fold('month', 'A month of bills in retirement', () => <><h3 style={h3}>{story().headline}</h3><p style={{ ...soft, marginBottom: 14 }}>{story().dollars} {window.cvPaycheckNote(params, results.paycheck.atAge)}</p><window.CoverPaycheck paycheck={window.cvInToday(results.paycheck)} uses={story().uses} />
@@ -219,11 +219,13 @@
       {line && <p style={text}>{line}</p>}
       {results.medianLegacy / f >= 10000 && <p style={{ ...text, marginTop: 8 }}>At {window.cvAgeBoth(results.planEndAge, p)}, about {left(results.medianLegacy)} would be left in the middle simulation, and {left(results.roughLegacy)} after rough markets.</p>}</Sec>;
   }
-  function Could({ p, t, ask, pair, first, onTry }) {
+  function Could({ p, t, ask, pair, first, two, onTry }) {
     const d = {}; ['stop', 'stop2'].forEach(id => { const v = C.idea(C.get(id), p, true); if (v !== null) d[id] = v; });
     const ids = C.ids(d), r = ids.length ? C.judge(C.planOf(p, d, t && t.shell), Pool.peek, ask, pair) : null;
+    // Stopping sooner is offered because both scores are at 90%. If only theirs would drop under it, that's said here too.
+    const cost = r && !r.failed && pair && two.second && C.weak(r) ? C.hurtLine(r, { ...first, alone: two.second, cases: two.cases }) : '';
     if (!ids.length) return <Sec title="Want to try something?" data-moves=""><button type="button" onClick={onTry} style={btn(false)}>See all changes</button></Sec>;
-    return <Sec title="Could you stop sooner?" data-moves=""><p style={text}>{ids.length === 2 ? `You stop work at ${d.stop}, and your partner at ${d.stop2}` : C.get(ids[0]).add(p, d[ids[0]])}: {!r ? 'working it out\u2026' : r.failed ? 'we couldn\u2019t work this out here.' : <><strong>{r.score}%</strong>, now {first.score}%.</>}</p>
+    return <Sec title="Could you stop sooner?" data-moves=""><p style={text}>{ids.length === 2 ? `You stop work at ${d.stop}, and your partner at ${d.stop2}` : C.get(ids[0]).add(p, d[ids[0]])}: {!r ? 'working it out\u2026' : r.failed ? 'we couldn\u2019t work this out here.' : <><strong>{r.score}%</strong>, now {first.score}%.{cost ? ' ' + cost : ''}</>}</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 16 }}><button type="button" onClick={() => { t.add(d); onTry(); }} style={btn(true)}>Try it</button><button type="button" onClick={onTry} style={btn(false)}>See all changes</button></div></Sec>;
   }
   function Years({ params, results, theme, compact, at }) {
@@ -295,7 +297,7 @@
     const left = full && !full.failed && was && !was.failed ? C.leftLine(full, any ? was : null) : '';
     const on = ids.map(id => {
       const l = C.get(id), v = d[id], q0 = C.planOf(p, C.without(d, id), shell), x0 = ids.length > 1 ? C.judge(q0, Pool.peek, ask, pair) : was, name = l.on(p, next), was0 = l.get(p), dn = C.turn(l, p, v, -1) === null, up = C.turn(l, p, v, 1) === null;
-      const lines = C.notes(l, v, p, next, full, x0, shell).filter(s => !(left && ids.length === 1 && s === C.hurtLine(full, x0))), health = id === 'stop' && window.cvHealthTryText && window.cvHealthTryText({ ...p, ...C.toStore(p, d) }, shell && shell.kept);
+      const lines = C.notes(l, v, p, next, full, x0, shell).filter(s => !(left && ids.length === 1 && (s === C.hurtLine(full, x0) || s === C.helpLine(full, x0)))), health = id === 'stop' && window.cvHealthTryText && window.cvHealthTryText({ ...p, ...C.toStore(p, d) }, shell && shell.kept);
       return <li key={id} data-on={id} style={{ border: `1px solid ${cs.ink}`, background: cs.paperWarm, padding: '10px 12px 4px', marginBottom: 10 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 10px' }}><span data-name="" style={{ ...text, fontWeight: 600, flex: '1 1 130px', scrollMarginTop: 220 }}>{name}{l.sub && <span style={{ ...soft, fontSize: 14, fontWeight: 400, display: 'block' }}>{l.sub}</span>}</span>
           <span style={{ display: 'flex', alignItems: 'center' }}><button type="button" aria-label={name + ': less'} aria-disabled={dn} {...press(l, -1)} style={round(dn)}>&minus;</button><output style={{ ...num, minWidth: 76, textAlign: 'center', fontSize: 22 }}>{l.show(v)}</output><button type="button" aria-label={name + ': more'} aria-disabled={up} {...press(l, 1)} style={round(up)}>+</button></span></div>

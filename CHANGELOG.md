@@ -7,7 +7,8 @@ A couple&rsquo;s second score, for one of you left alone, stands in one place in
 - **On Results the second score appears once,** in its box under the first score and its picture. The suggested changes give one number each, and so do the optional details further down.
 - **On Try changes there is one score.** A line about the one left alone comes only when a change would hurt them, or when the two of you are at 90% and they aren&rsquo;t. It says who died and compares that person with their own score today, because &ldquo;you alone&rdquo; and &ldquo;your partner alone&rdquo; could switch from one row to the next.
 - **Changes are ordered by the score for the two of you.** The lower of the two scores decided before. A change that would lower the second score isn&rsquo;t suggested on Results. It is still on Try changes, with the line that says so.
-- **When the two of you are at 90% and the one left isn&rsquo;t,** the suggestions are about them, and say so.
+- **When the two of you are at 90% and the one left isn&rsquo;t,** the suggestions are about them, and say so. So does Try changes, for as long as that&rsquo;s so.
+- **&ldquo;Could you stop sooner?&rdquo;** says so when it would take the one left under 90%.
 - **&ldquo;All three together&rdquo; says why it is less than the three added up:** the changes overlap. It says it only when it&rsquo;s so.
 
 **Known limits:** a change that helps only the one left alone reads &ldquo;No change&rdquo; on Try changes while the two of you are under 90%. A detail&rsquo;s own page still shows both scores, because an answer about a pension moves only the second.

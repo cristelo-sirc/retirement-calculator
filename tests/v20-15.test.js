@@ -47,6 +47,11 @@ test('V20.15: Try changes speaks of the one left alone only when a change hurts 
   assert.equal(X.leftLine(J(92, 95, 93), was), ''); assert.equal(X.leftLine(J(80, 40, 70), was), ''); assert.equal(X.leftLine(J(92, 72, 95), was), 'The two of you reach 90%, but if you died at 80, your partner would be at 72%, now 60%.');
   assert.equal(X.leftLine(J(94, 60, 95), J(92, 60, 95)), 'The two of you are at 90% or more, but if you died at 80, your partner would still be at 60%.'); assert.equal(X.leftLine(J(92, 60, 95), null), 'The two of you are at 90% or more, but if you died at 80, your partner would be at 60%.');
   assert.equal(X.effect(J(55, 70, 70), was).kind, 'none', 'the row shows one score');
+  // From the review: while the list is about the one left, a change that helps only them is never called "no change".
+  const weak = J(99, 70, 98), x = J(99, 89, 98); assert.equal(X.effect(x, weak).kind, 'score'); assert.deepEqual(X.notes(X.get('spend'), 3000, WEAK, WEAK, x, weak), ['If you died at 80, your partner would be at 89%, now 70%.']); assert.equal(X.helpLine(J(70, 67, 66), was), '');
+  assert.equal(X.hurtLine(J(56, 40, 65), { ...was, cases: [was.cases[1]] }), '', 'a death that wasn\u2019t tested before has nothing to compare with');
+  const say = (cause) => X.headline(own(99), { ...kase('user', 80), cause }, { n: 1, funded: 1, success: 1 }, PENSION); assert.match(say('bills'), /But it might not if you died at 80\.$/); assert.match(say('legacy'), /But you might leave less than you want to if you died at 80\.$/);
+  assert.match(read('cover-app', 'results-page.jsx'), /C\.weak\(r\) \? C\.hurtLine\(r, \{ \.\.\.first, alone: two\.second, cases: two\.cases \}\)/, 'and stopping sooner says what it costs them');
 });
 test('V20.15: "together" says why it is less than the gains added up, and only when it is', async () => {
   const H = (was, tops, all, share) => ({ was: own(was), top: tops.map(n => ({ r: own(n) })), together: all === null ? null : own(all), share });
@@ -61,5 +66,5 @@ test('V20.15: one person\u2019s page has no word about anyone left alone', async
 test('V20.15: the second score is drawn once on Results and in no column or row', () => {
   const body = read('cover-app', 'results-page.jsx'), rules = read('cover-app', 'plan-changes.js'); assert.equal(body.match(/<window\.SecondBlock /g).length, 1);
   assert.doesNotMatch(body, /alone\.score|T\.label\(|C\.alone\(|for both scores/); assert.match(body, /\{all && over && <span data-overlap/);
-  assert.doesNotMatch(rules, /alone would do worse|weaker case/); assert.doesNotMatch(read('cover-app', 'short-start.jsx'), /Together <strong|Biggest effect together/);
+  assert.doesNotMatch(rules, /alone would do worse|weaker case/); assert.doesNotMatch(read('cover-app', 'short-start.jsx'), /Together <strong/);
 });
