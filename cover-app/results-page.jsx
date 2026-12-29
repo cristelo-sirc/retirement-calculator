@@ -126,7 +126,7 @@
     // "See it year by year" opens the fold with that row in view.
     useEffect(() => { window.cvShowYears = () => { focus.current++; show('years', true); setTimeout(() => { const el = document.querySelector('[data-fold="years"]'); if (el) el.scrollIntoView({ block: 'start' }); }, 60); }; return () => { window.cvShowYears = null; }; }, []);
     const nums = goQuiz || (() => window._coverNav('quiz')), did = window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} compact={compact} two={pair ? two : null} />;
-    // The second score first, then the changes: a couple's are ranked by both.
+    // The second score first, then the changes: which ones are suggested can hang on it.
     const wait = pair && second === null, H = solid || wait ? null : C.help(p, Pool.peek, ask, pair && second !== false, t && t.shell);
     const line = C.headline(first, pair ? second : null, results.outcomeCounts, p, { goal: results.goal });
     const danger = window.cvDangerLine(results), cuts = window.cvGuardrailLine(results), theme = window.cvTheme(window.cvVerdictColor(results.verdict));
@@ -163,7 +163,7 @@
         </div>
         {!own && <button type="button" onClick={nums} style={{ ...btn(true), marginTop: 16 }}>Enter your numbers</button>}
         {solid && <Room p={p} results={results} ask={ask} pair={pair && second !== false} shell={t && t.shell} />}
-        {solid ? <Could p={p} t={t} ask={ask} pair={pair} first={first} second={second} onTry={onTry} /> : <Help H={H} wait={wait} p={p} t={t} first={first} results={results} low={low} onTry={onTry} />}
+        {solid ? <Could p={p} t={t} ask={ask} pair={pair} first={first} two={two} onTry={onTry} /> : <Help H={H} wait={wait} p={p} t={t} first={first} results={results} low={low} onTry={onTry} />}
         <div style={{ marginTop: 34, borderBottom: `1px solid ${cs.rule}` }}>
           {fold('years', 'Your money, year by year', () => <Years params={params} results={results} theme={theme} compact={compact} at={focus.current} />)}
           {fold('month', 'A month of bills in retirement', () => <><h3 style={h3}>{story().headline}</h3><p style={{ ...soft, marginBottom: 14 }}>{story().dollars} {window.cvPaycheckNote(params, results.paycheck.atAge)}</p><window.CoverPaycheck paycheck={window.cvInToday(results.paycheck)} uses={story().uses} />
@@ -175,33 +175,35 @@
           {fold('glance', 'Your plan at a glance', () => <><window.CoverGlance params={params} results={results} /><div style={{ marginTop: 20 }}><window.CoverHealthCosts params={params} compact onFill={nums} /></div></>)}
           <window.CoverScoreDetails results={results} />
         </div>
-        <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.14</p>
+        <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.15</p>
       </div>
     );
   }
   // What gets it there: the best three changes of different kinds, and all of them together.
   function Help({ H, wait, p, t, first, results, low, onTry }) {
-    const title = wait ? 'What would help' : low ? 'What would help most' : 'What gets you closer to 90%', far = C.far(p, results, first), ready = H && H.ready;
+    const weak = !!(H && H.weak), title = wait ? 'What would help' : weak ? 'What would help the one left alone' : low ? 'What would help most' : 'What gets you closer to 90%', far = C.far(p, results, first), ready = H && H.ready;
     const status = <span role="status" style={srOnly}>{ready ? 'The changes that would help are ready.' : 'Working out which changes would help.'}</span>;
     if (!ready) return <Sec title={title} data-moves="">{status}<div aria-hidden="true" style={{ minHeight: 300 }}><p style={soft}>{H && H.was && H.was.failed ? 'We couldn\u2019t work this out here. Reload the page to try again.' : wait || !H || !H.done ? 'Working out your scores first\u2026' : `Trying changes: ${H.done} of ${H.of}`}</p>{H && H.of > 0 && <div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: H.done / H.of * 100 + '%', background: cs.sage }} /></div>}</div></Sec>;
     const farLine = first.exact >= 90 ? null : !results.sustainableChecked && !results.extrasError ? 'Working out what spending alone would take\u2026' : far, lost = H.lost && <p style={{ ...soft, marginTop: 10 }}>One change couldn&rsquo;t be worked out here, so it isn&rsquo;t listed.</p>;
-    if (!H.top.length) return <Sec title={title} data-moves="">{status}<p style={text}>No single change we test helps by a full point. Start with the biggest numbers: when you stop work, what you spend, and what you&rsquo;ve saved.</p>{lost}{farLine && <p style={{ ...text, marginTop: 10 }}>{farLine}</p>}<button type="button" onClick={onTry} style={{ ...btn(false), marginTop: 16 }}>See all changes</button></Sec>;
+    if (!H.top.length) return <Sec title={title} data-moves="">{status}<p style={text}>{H.held ? 'The changes that would help the two of you would lower the score for one of you alone. Each one says so on Try changes.' : <>No single change we test helps by a full point. Start with the biggest numbers: when you stop work, what you spend, and what you&rsquo;ve saved.</>}</p>{lost}{farLine && <p style={{ ...text, marginTop: 10 }}>{farLine}</p>}<button type="button" onClick={onTry} style={{ ...btn(false), marginTop: 16 }}>See all changes</button></Sec>;
+    // One score on every row. V20.15: the second one stands once, under the first.
+    const m = (r) => C.main(r, H.was) || r, now = m(H.was), over = C.overlap(H);
     const row = (key, name, r, all) => { const e = C.effect(r, H.was, H.share), age = e.kind === 'age'; return (
       <li key={key} data-help={key} style={{ borderTop: `1px solid ${cs.rule}`, padding: all ? '13px 12px 15px' : '13px 0 15px', ...(all ? { background: cs.paperWarm, margin: '0 -12px' } : {}) }}>
         <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 14 }}><span style={{ ...text, fontWeight: all ? 600 : 400 }}>{name}</span>
-          {age ? <span style={{ ...soft, flex: '0 0 auto', textAlign: 'right' }}>until <strong style={{ ...num, fontWeight: 400, fontSize: 26, color: cs.ink }}>{e.is}</strong>{!C.isLow(r) && <><br />score {r.score}%</>}</span> : <span style={{ ...num, fontSize: 28, lineHeight: 1.1, flex: '0 0 auto' }}>{r.score}%</span>}</span>
-        {!age && <span style={{ display: 'block', marginTop: 9 }}><Gauge was={H.was.score} now={r.score} /></span>}
-        {r.alone && !age && <span style={{ ...soft, display: 'block', marginTop: 7 }}>{C.cap(C.alone(r.alone))}: {r.alone.score}%{H.was.alone && H.was.alone.who === r.alone.who ? `, now ${H.was.alone.score}%` : ''}</span>}
+          {age ? <span style={{ ...soft, flex: '0 0 auto', textAlign: 'right' }}>until <strong style={{ ...num, fontWeight: 400, fontSize: 26, color: cs.ink }}>{e.is}</strong>{!C.isLow(r) && <><br />score {r.score}%</>}</span> : <span style={{ ...num, fontSize: 28, lineHeight: 1.1, flex: '0 0 auto' }}>{m(r).score}%</span>}</span>
+        {!age && <span style={{ display: 'block', marginTop: 9 }}><Gauge was={now.score} now={m(r).score} /></span>}
+        {all && over && <span data-overlap="" style={{ ...soft, display: 'block', marginTop: 9 }}>{over}</span>}
       </li>); };
     const n = H.top.length, ss = H.top.map(x => C.notes(x.l, x.v, p, x.plan, x.r, H.was).filter(s => /^Waiting/.test(s))[0]).filter(Boolean)[0];
     return (
       <Sec title={title} data-moves="">{status}
         {H.share ? <p style={text}>With a score this low, look at how long your money lasts. In {H.share === 50 ? 'half' : '90%'} of the simulations, it now lasts {C.age(H.was, H.share) === 'not at any age' ? 'less than a year' : 'until you\u2019re ' + C.age(H.was, H.share)}. Here is the age with each change.</p>
-          : <p style={{ ...soft, fontSize: 14, display: 'flex', flexWrap: 'wrap', gap: '2px 16px' }}>{[['Now, ' + H.was.score + '%', '#5b564c', 14], ['With the change', GOLD, 14], ['The goal, 90%', cs.sage, 3]].map(k => <span key={k[0]} style={{ whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ display: 'inline-block', width: k[2], height: 12, marginRight: 6, verticalAlign: -1, background: k[1] }} />{k[0]}</span>)}</p>}
+          : <>{weak && <p style={{ ...text, marginBottom: 8 }}>The two of you are already at 90% or more. These are scores for one of you alone, whichever is lower.</p>}<p style={{ ...soft, fontSize: 14, display: 'flex', flexWrap: 'wrap', gap: '2px 16px' }}>{[['Now, ' + now.score + '%', '#5b564c', 14], ['With the change', GOLD, 14], ['The goal, 90%', cs.sage, 3]].map(k => <span key={k[0]} style={{ whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ display: 'inline-block', width: k[2], height: 12, marginRight: 6, verticalAlign: -1, background: k[1] }} />{k[0]}</span>)}</p></>}
         <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0 }}>
           {H.top.map(x => row(x.l.id, x.l.add(p, x.v), x.r))}
           {H.together && row('all', (n === 2 ? 'Both' : 'All three') + ' together', H.together, true)}</ul>
-        {H.together && H.together.low < 90 && !low && <p style={{ ...text, marginTop: 12 }}>Even together they don&rsquo;t reach 90%{H.together.alone && H.together.exact >= 90 ? ' for ' + C.alone(H.together.alone) : ''}, so you&rsquo;d need bigger steps too.</p>}
+        {H.together && m(H.together).exact < 90 && !low && <p style={{ ...text, marginTop: 12 }}>Even together they don&rsquo;t reach 90%, so you&rsquo;d need bigger steps too.</p>}
         {farLine && <p style={{ ...text, marginTop: 12 }}>{farLine}</p>}
         {ss && <p style={{ ...soft, marginTop: 10 }}>{ss}</p>}{lost}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 18 }}><button type="button" data-try-these="" onClick={() => { t.add(H.mix); onTry(); }} style={btn(true)}>{n === 1 ? 'Try this' : n === 2 ? 'Try both' : 'Try these three'}</button><button type="button" onClick={onTry} style={btn(false)}>See all changes</button></div>
@@ -217,11 +219,13 @@
       {line && <p style={text}>{line}</p>}
       {results.medianLegacy / f >= 10000 && <p style={{ ...text, marginTop: 8 }}>At {window.cvAgeBoth(results.planEndAge, p)}, about {left(results.medianLegacy)} would be left in the middle simulation, and {left(results.roughLegacy)} after rough markets.</p>}</Sec>;
   }
-  function Could({ p, t, ask, pair, first, second, onTry }) {
+  function Could({ p, t, ask, pair, first, two, onTry }) {
     const d = {}; ['stop', 'stop2'].forEach(id => { const v = C.idea(C.get(id), p, true); if (v !== null) d[id] = v; });
     const ids = C.ids(d), r = ids.length ? C.judge(C.planOf(p, d, t && t.shell), Pool.peek, ask, pair) : null;
+    // Stopping sooner is offered because both scores are at 90%. If only theirs would drop under it, that's said here too.
+    const cost = r && !r.failed && pair && two.second && C.weak(r) ? C.hurtLine(r, { ...first, alone: two.second, cases: two.cases }) : '';
     if (!ids.length) return <Sec title="Want to try something?" data-moves=""><button type="button" onClick={onTry} style={btn(false)}>See all changes</button></Sec>;
-    return <Sec title="Could you stop sooner?" data-moves=""><p style={text}>{ids.length === 2 ? `You stop work at ${d.stop}, and your partner at ${d.stop2}` : C.get(ids[0]).add(p, d[ids[0]])}: {!r ? 'working it out\u2026' : r.failed ? 'we couldn\u2019t work this out here.' : <><strong>{r.score}%</strong>, now {first.score}%.{r.alone && second ? ` ${C.cap(C.alone(r.alone))}: ${r.alone.score}%.` : ''}</>}</p>
+    return <Sec title="Could you stop sooner?" data-moves=""><p style={text}>{ids.length === 2 ? `You stop work at ${d.stop}, and your partner at ${d.stop2}` : C.get(ids[0]).add(p, d[ids[0]])}: {!r ? 'working it out\u2026' : r.failed ? 'we couldn\u2019t work this out here.' : <><strong>{r.score}%</strong>, now {first.score}%.{cost ? ' ' + cost : ''}</>}</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 16 }}><button type="button" onClick={() => { t.add(d); onTry(); }} style={btn(true)}>Try it</button><button type="button" onClick={onTry} style={btn(false)}>See all changes</button></div></Sec>;
   }
   function Years({ params, results, theme, compact, at }) {
@@ -268,11 +272,10 @@
         <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3 }}>{title}</div>
         {!x ? <div style={{ fontSize: 15, minHeight: 58, display: 'flex', alignItems: 'center' }}>{dark && !any ? 'Nothing on yet' : 'Working it out\u2026'}</div> : x.failed ? <div style={{ fontSize: 15, minHeight: 58, display: 'flex', alignItems: 'center' }}>We couldn&rsquo;t work this out here.</div> : <>
           <div style={{ ...num, fontSize: sure ? 38 : 25, lineHeight: 1.1, minHeight: 42, display: 'flex', alignItems: 'center' }}>{sure ? '' : 'about '}{x.score}%</div><div style={{ fontSize: 14, lineHeight: 1.3 }}>{sure ? x.word : 'still counting'}{x.alone ? ', together' : ''}</div>
-          {x.alone && <div style={{ fontSize: 14, lineHeight: 1.35, marginTop: 6 }}><span style={{ ...num, fontSize: 21 }}>{sure ? '' : 'about '}{x.alone.score}%</span><br />{T.label(x.alone)}</div>}
           {low && x.lasts && <div style={{ fontSize: 14, lineHeight: 1.35, marginTop: 6 }}>{C.until(x) === null ? 'Under 90% from the start' : 'In 90% of simulations, lasts to ' + (C.until(x) >= x.lasts.end ? 'the end' : C.until(x))}</div>}</>}
       </div>);
     const fx = (e, x) => !e ? <span style={soft}>&hellip;</span> : e.kind === 'failed' ? <span style={{ ...soft, fontSize: 14 }}>Couldn&rsquo;t<br />work it out</span> : e.kind === 'none' ? <span style={soft}>No change</span> : e.kind === 'age' ? <span style={soft}>{e.same ? 'still ' : 'lasts until '}<strong style={{ ...num, fontWeight: 400, fontSize: 22, color: cs.ink }}>{e.is}</strong>{!C.isLow(x) && <><br />score {x.score}%</>}</span>
-      : <span><strong style={{ ...num, fontWeight: 400, fontSize: 25, lineHeight: 1.1 }}>{x.score}%</strong>{x.alone && <span style={{ ...soft, fontSize: 14, display: 'block', whiteSpace: 'nowrap' }}>{T.label(x.alone).replace('Your partner', 'Partner')} {x.alone.score}%</span>}</span>;
+      : <strong style={{ ...num, fontWeight: 400, fontSize: 25, lineHeight: 1.1 }}>{x.score}%</strong>;
     const say = (lines) => lines.length > 0 && <div style={{ ...soft, fontSize: 14, padding: '0 46px 12px 0' }}>{lines.map((s, i) => <p key={i} style={{ margin: i ? '4px 0 0' : 0 }}>{s}</p>)}</div>;
     const add = (l) => {
       const v = C.offer(l, any ? { ...p, ...C.toStore(p, d) } : p, easy); if (v === null) return null;
@@ -290,9 +293,11 @@
     const press = (l, by) => ({ onPointerDown: (e) => { if (e.button) return; let_go(); hold.current = setTimeout(() => { held.current = true; hold.current = setInterval(() => turn(l, by), 130); }, 450); }, onPointerUp: let_go, onPointerCancel: let_go, onPointerLeave: let_go, onContextMenu: (e) => e.preventDefault(),
       onClick: () => { let_go(); if (held.current) { held.current = false; return; } turn(l, by); } });
     const round = (off) => ({ width: 46, height: 46, borderRadius: '50%', border: `1px solid ${cs.ink}`, background: cs.paper, color: cs.ink, fontSize: 24, lineHeight: 1, cursor: off ? 'default' : 'pointer', opacity: off ? 0.35 : 1, padding: 0, touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' });
+    // The one place here that speaks of the one left alone, besides the warning on a change that hurts them.
+    const left = full && !full.failed && was && !was.failed ? C.leftLine(full, any ? was : null) : '';
     const on = ids.map(id => {
       const l = C.get(id), v = d[id], q0 = C.planOf(p, C.without(d, id), shell), x0 = ids.length > 1 ? C.judge(q0, Pool.peek, ask, pair) : was, name = l.on(p, next), was0 = l.get(p), dn = C.turn(l, p, v, -1) === null, up = C.turn(l, p, v, 1) === null;
-      const lines = C.notes(l, v, p, next, full, x0, shell), health = id === 'stop' && window.cvHealthTryText && window.cvHealthTryText({ ...p, ...C.toStore(p, d) }, shell && shell.kept);
+      const lines = C.notes(l, v, p, next, full, x0, shell).filter(s => !(left && ids.length === 1 && (s === C.hurtLine(full, x0) || s === C.helpLine(full, x0)))), health = id === 'stop' && window.cvHealthTryText && window.cvHealthTryText({ ...p, ...C.toStore(p, d) }, shell && shell.kept);
       return <li key={id} data-on={id} style={{ border: `1px solid ${cs.ink}`, background: cs.paperWarm, padding: '10px 12px 4px', marginBottom: 10 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 10px' }}><span data-name="" style={{ ...text, fontWeight: 600, flex: '1 1 130px', scrollMarginTop: 220 }}>{name}{l.sub && <span style={{ ...soft, fontSize: 14, fontWeight: 400, display: 'block' }}>{l.sub}</span>}</span>
           <span style={{ display: 'flex', alignItems: 'center' }}><button type="button" aria-label={name + ': less'} aria-disabled={dn} {...press(l, -1)} style={round(dn)}>&minus;</button><output style={{ ...num, minWidth: 76, textAlign: 'center', fontSize: 22 }}>{l.show(v)}</output><button type="button" aria-label={name + ': more'} aria-disabled={up} {...press(l, 1)} style={round(up)}>+</button></span></div>
@@ -302,22 +307,22 @@
     const H = wide ? 'h2' : 'h1', ready = !!full && !full.failed, bold = { fontSize: 14, lineHeight: 1.45, fontWeight: 600, color: GREEN, margin: '8px 0 0' };
     return (
       <div ref={root} data-try-page="" style={{ position: 'relative', fontFamily: cs.body, color: cs.ink, textAlign: 'left' }}>
-        <span role="status" style={srOnly}>{!any ? '' : !ready ? 'Working out the score.' : `With these changes: ${full.score}%${full.alone ? `, and ${C.alone(full.alone)} ${full.alone.score}%` : ''}. Not in your plan yet.`}</span>
+        <span role="status" style={srOnly}>{!any ? '' : !ready ? 'Working out the score.' : `With these changes: ${full.score}%. ${left ? left + ' ' : ''}Not in your plan yet.`}</span>
         {!wide && <Gone t={t} />}
         <H data-try-title="" style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1.15, margin: '0 0 4px' }}>Try changes</H>
         <p style={{ ...soft, marginBottom: 12 }}>Nothing changes in your plan until you tap Keep.</p>
         <div data-scores="" style={{ position: 'sticky', top: 0, zIndex: 4, background: cs.paper, paddingBottom: 8, borderBottom: `1px solid ${cs.rule}` }}><div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', border: `1px solid ${cs.ink}` }}><Col title={own ? 'Your plan' : 'The sample plan'} x={was} sure /><Col title={ids.length > 1 ? 'With these ' + ids.length : 'With this change'} x={any ? now : null} sure={!!full} dark /></div>
-          <p style={bold}>The goal is 90%{was && was.alone ? ' for both scores' : ''}.</p></div>
+          <p style={bold}>The goal is 90%.</p></div>
+        {!any && left && <p data-left="" style={{ ...text, margin: '12px 0 0' }}>{left}</p>}
         {any && <>
           <h2 style={h3}>On now</h2><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{on}</ul>
-          {ready && full.alone && two && two.half && <p style={{ ...soft, fontSize: 14, margin: '0 0 10px' }}>These count on half of {T.guessed(p, [two.second])} going on.</p>}
-          {ready && full.low < 90 && was && !was.failed && was.low < 90 && <p style={{ ...text, margin: '0 0 12px' }}>{full.exact >= 90 && full.alone ? `That gets you to 90% together, but not ${C.alone(full.alone)}.` : full.low < was.low ? 'That takes you further from 90%.' : 'That\u2019s still under 90%. Try a bigger step, or add another change.'}</p>}
-          {ready && full.low < 90 && easy && <p style={{ ...text, margin: '0 0 12px' }}>That takes {full.exact >= 90 && full.alone ? C.alone(full.alone) : 'you'} under the 90% goal.</p>}
+          {ready && left && <p data-left="" style={{ ...text, margin: '0 0 12px' }}>{left}{T.guessed(p, [full.alone]) ? ` That counts on half of ${T.guessed(p, [full.alone])} going on.` : ''}</p>}
+          {ready && full.exact < 90 && was && !was.failed && <p style={{ ...text, margin: '0 0 12px' }}>{was.exact >= 90 ? 'That takes you under the 90% goal.' : full.exact < was.exact ? 'That takes you further from 90%.' : 'That\u2019s still under 90%. Try a bigger step, or add another change.'}</p>}
           {own ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><button type="button" data-keep="" aria-disabled={!ready || t.busy} onClick={() => { if (ready) t.keep(first, two, onDone); }} style={{ ...btn(true), opacity: ready ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : ids.length === 1 ? 'Keep in my plan' : ids.length === 2 ? 'Keep both' : `Keep all ${ids.length}`}</button><button type="button" data-off="" onClick={() => { then.current = 'list'; t.clear(); }} style={btn(false)}>{ids.length === 1 ? 'Turn it off' : 'Turn all off'}</button></div>
             : <p style={text}>This is the sample plan. Enter your numbers to try changes on a plan of your own.</p>}
           <details open={pic} onToggle={e => setPic(e.currentTarget.open)} style={{ borderTop: `1px solid ${cs.rule}`, borderBottom: `1px solid ${cs.rule}`, marginTop: 16 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 8, minHeight: 50, cursor: 'pointer', fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Picture with {ids.length === 1 ? 'this change' : 'these changes'}</span></summary>{pic && <div style={{ paddingBottom: 16 }}>{ready && full.lasts ? <LastsCurve lasts={results.lasts} next={full.lasts} params={next} /> : <p style={soft}>Working it out&hellip;</p>}</div>}</details></>}
         <h2 data-list="" style={h3}>{any ? 'Add another' : 'Tap one to try it'}</h2>
-        <p style={{ ...soft, fontSize: 14, margin: '0 0 6px' }}>{low ? 'Each age is how long your money lasts in 90% of the simulations' + (any ? ', with that change on top of what\u2019s on now.' : ', with that one change.') : any ? 'Each score is with that change on top of what\u2019s on now.' : 'Each score is with that one change.'}</p>
+        <p style={{ ...soft, fontSize: 14, margin: '0 0 6px' }}>{low ? 'Each age is how long your money lasts in 90% of the simulations' + (any ? ', with that change on top of what\u2019s on now.' : ', with that one change.') : (any ? 'Each score is with that change on top of what\u2019s on now.' : 'Each score is with that one change.') + (C.weak(was) ? ' The ones that help the one left alone most come first.' : '')}</p>
         {!mains ? <p role="status" style={{ ...soft, minHeight: 300 }}>Working out what each change would do&hellip;</p> : mains.length ? <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{mains}</ul> : <p style={soft}>Nothing more to add here.</p>}
         {others && others.length > 0 && <><h2 style={h3}>Other ways</h2><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{others}</ul></>}
       </div>

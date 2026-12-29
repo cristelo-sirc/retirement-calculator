@@ -1,4 +1,4 @@
-// plan-changes.js — V20.14: the one place to try changes. Which changes there are, what each does to a plan, which ones help most, and the words.
+// plan-changes.js — V20.14, V20.15: the one place to try changes. Which changes there are, what each does to a plan, which ones help most, and the words.
 // Rules and words only, no screen (results-page.jsx draws them) and no math: every score is MockEngine.scoreAsync or survivorAsync, worked out
 // through ScorePool. What's being tried is index.html's `tried` record: { change: amount }, never a copy of the plan.
 (function (root, make) {
@@ -112,7 +112,7 @@
 
   // ---- the scores ---------------------------------------------------------------------------
   // Both scores of a plan, from what is known. peek(plan, kind) answers null for one still to come, and `ask` hears about it. alone = the
-  // harder case of a couple, null for one person. low = the lower of the two, which is what a change is ranked by.
+  // harder case of a couple, null for one person. low = the lower of the two.
   function judge(plan, peek, ask, pair) {
     var wants = pair && T().applies(plan), b = peek(plan, 'both'), l = wants ? peek(plan, 'left') : [];
     if (!b) ask(plan, 'both'); if (!l) ask(plan, 'left');
@@ -121,8 +121,13 @@
     if (b.failed || (wants && !h)) return { failed: true };
     return { score: b.score, exact: b.exact, verdict: b.verdict, word: b.word, lasts: b.lasts || null, alone: h, cases: h ? l : [], low: h ? Math.min(b.exact, h.exact) : b.exact };
   }
-  // The same two tests in both plans, or the comparison isn't one: a later stop can add a death to test, or an age can end it.
-  function gain(x, was) { return x.alone && was.alone ? x.low - was.low : x.exact - was.exact; }
+  // V20.15: a change is ranked and shown by the score together. The one left alone counts only once the two of you are at 90% and they aren't: `weak`.
+  // main = the one score a list speaks of ({ score, exact }), null when this version of the plan has no such test.
+  function weak(x) { return !!(x && x.alone && x.exact >= 90 && x.alone.exact < 90); }
+  function main(x, was) { return !weak(was) ? x : x.exact >= 90 ? x.alone : null; }
+  function gain(x, was) { var a = main(x, was), b = main(was, was); return a ? a.exact - b.exact : -1e9; }
+  // Would the one left alone do worse? By the lower of the two cases, the one Results shows. Staying at 90% or more isn't hurt.
+  function hurts(x, was) { return !!(x.alone && was.alone && x.alone.exact < 90 && x.alone.score < was.alone.score && was.alone.exact - x.alone.exact >= 1); }
   // Under this score a point says little, so the page counts the age the money lasts to.
   var LOW = 20;
   // Low = the money itself runs out in nearly all of them. A score held down by an amount to leave behind isn't told in ages: they couldn't move.
@@ -136,7 +141,7 @@
   function help(p, peek, ask, pair, shell) {
     var was = judge(p, peek, ask, pair), list = LIST.filter(function (l) { return l.id !== 'cuts' && l.id !== 'slow'; }).map(function (l) { return { l: l, v: idea(l, p, false) }; }).filter(function (x) { return x.v !== null; });
     list.forEach(function (x) { var d = {}; d[x.l.id] = x.v; x.d = d; x.plan = planOf(p, d, shell); x.r = judge(x.plan, peek, ask, pair); });
-    var out = { ready: false, done: list.filter(function (x) { return x.r; }).length, of: list.length, was: was, top: [], joint: [], together: null, mix: null, low: false };
+    var out = { ready: false, done: list.filter(function (x) { return x.r; }).length, of: list.length, was: was, top: [], joint: [], together: null, mix: null, low: false, weak: weak(was) };
     if (!was || was.failed || list.some(function (x) { return !x.r; })) return out;
     var low = out.low = isLow(was);
     out.lost = list.some(function (x) { return x.r.failed; });
@@ -155,13 +160,17 @@
     if (low) {
       var by90 = pick(longer(90), 90);
       out.share = by90.length ? 90 : 50; noPart = by90.length ? by90 : pick(longer(50), 50);
-    } else noPart = pick(ok.filter(function (x) { return gain(x.r, was) >= 1; }));
+    } else {
+      // Results doesn't give the second score beside a change, so it never suggests one that lowers it. Try changes has it, with a warning.
+      var good = ok.filter(function (x) { return gain(x.r, was) >= 1; }), safe = good.filter(function (x) { return !hurts(x.r, was); });
+      out.held = good.length > safe.length; noPart = pick(safe);
+    }
     out.top = noPart.slice(0, 3); out.joint = out.top;
     if (out.top.length > 1) {
       out.mix = {}; out.top.forEach(function (x) { out.mix[x.l.id] = x.v; });
       out.together = judge(planOf(p, out.mix, shell), peek, ask, pair);
       if (!out.together) return out;
-      if (out.together.failed) out.together = false;
+      if (out.together.failed || !main(out.together, was)) out.together = false;
     } else if (out.top.length) out.mix = out.top[0].d;
     out.ready = true;
     return out;
@@ -173,7 +182,7 @@
       var v = offer(l, p, easy), d = {}, r; if (v === null) return { id: l.id, k: -1e9, i: i };
       if (easy) return { id: l.id, k: 0, i: i };
       d[l.id] = v; r = judge(planOf(p, d, shell), peek, ask, pair); if (!r) { wait = true; return null; }
-      return { id: l.id, k: r.failed || was && was.failed ? -1e8 : low ? years(r) : r.low, i: i };
+      return { id: l.id, k: r.failed || was && was.failed ? -1e8 : low ? years(r) : weak(was) ? r.low : r.exact, i: i };
     });
     return wait ? null : rows.sort(function (a, b) { return b.k - a.k || a.i - b.i; }).map(function (x) { return x.id; });
   }
@@ -189,7 +198,30 @@
     var it = list.length > 1;
     return (same ? 'You changed ' + (it ? 'numbers' : 'a number') + ' that ' + quote(list) + (it ? ' start' : ' starts') + ' from' : 'Your plan changed') + ', so ' + (same ? (it ? 'they are' : 'it is') : quote(list) + (it ? ' are' : ' is')) + ' no longer being tried.';
   }
-  function alone(c) { return T().who(c) + ' alone'; }                                                                      // "your partner alone"
+  // The one left alone, in words that say who died: "if you died at 80, your partner would". Never a bare "you alone" beside a change.
+  function ifDied(c) { return T().when(c) + ', ' + T().who(c) + ' would '; }
+  function sameCase(x, c) { return (x && x.cases || []).filter(function (y) { return y.who === c.who; })[0]; }
+  function nowFor(was, c) { var b = sameCase(was, c); return b ? ', now ' + b.score + '%' : ''; }
+  // The warning on a change. Said when it hurts them and the score together doesn't show it: that one holds or rises, stays at 90% while theirs
+  // drops under, or falls by far less.
+  function hurtLine(x, from) {
+    if (!hurts(x, from) || !sameCase(from, x.alone) || !(x.score >= from.score || x.exact >= 90 || from.alone.exact - x.alone.exact >= from.exact - x.exact + 10)) return '';
+    return cap(ifDied(x.alone)) + 'do worse: ' + x.alone.score + '%' + nowFor(from, x.alone) + '.';
+  }
+  // The same for a change that helps them, while they're the ones it's about: the score together may hardly move, and "no change" would be wrong.
+  function helpLine(x, from) { return weak(from) && x.alone && x.alone.score > from.alone.score && sameCase(from, x.alone) ? cap(ifDied(x.alone)) + 'be at ' + x.alone.score + '%' + nowFor(from, x.alone) + '.' : ''; }
+  // The two of you are at 90% and the one left isn't. was = the plan without the changes, null when nothing is on.
+  function leftLine(x, was) {
+    if (!weak(x)) return ''; var b = was && sameCase(was, x.alone), still = b && b.score === x.alone.score;
+    return 'The two of you ' + (was && was.exact < 90 ? 'reach 90%' : 'are at 90% or more') + ', but ' + ifDied(x.alone) + (still ? 'still ' : '') + 'be at ' + x.alone.score + '%' + (still ? '' : was ? nowFor(was, x.alone) : '') + '.';
+  }
+  // Why the changes together give less than their gains added up. '' when they don't, as shown and in truth. Not for a list told in ages.
+  function overlap(H) {
+    if (!H.together || H.share || H.top.length < 2) return '';
+    var b = main(H.was, H.was), t = main(H.together, H.was), n = H.top.length, sum = function (k) { return H.top.reduce(function (s, x) { return s + main(x.r, H.was)[k] - b[k]; }, 0); };
+    if (!t || !(t.score - b.score < sum('score') && t.exact - b.exact < sum('exact'))) return '';
+    return 'This is less than the ' + (n === 2 ? 'two' : 'three') + ' gains added up, because they overlap. Once one change makes the money last in a simulation, the other' + (n === 2 ? '' : 's') + ' can\u2019t add to that.';
+  }
   // An age the money lasts to in 90% of the simulations.
   function age(x, share) { var L = x.lasts, a = L ? (share === 50 ? L.at50 : L.at90) : null; return !L ? '\u2026' : a === null ? 'not at any age' : a >= L.end ? 'the end' : String(a); }
   // What a change does, for a row. from = the scores without it. kind: 'score', 'age' (same = it doesn't move that age) or 'none'. share = tell it in
@@ -198,7 +230,7 @@
     if (!x || !from) return null;
     if (x.failed || from.failed) return { kind: 'failed' };
     if (x.lasts && from.lasts && (share || isLow(from) && isLow(x))) return { kind: 'age', was: age(from, share), is: age(x, share), same: age(from, share) === age(x, share), share: share || 90 };
-    if (x.score === from.score && (x.alone ? x.alone.score : null) === (from.alone ? from.alone.score : null)) return { kind: 'none' };
+    if (x.score === from.score && !helpLine(x, from)) return { kind: 'none' };
     return { kind: 'score' };
   }
   // What someone should know before counting on a change. l, v = the change; p = the plan, now = the plan with everything on; x, from = with and without it.
@@ -211,8 +243,8 @@
     if (l.id === 'stop' && p.pension > 0 && v > p.pensionStartAge) out.push('Your pension still starts at ' + p.pensionStartAge + '.');
     if (l.id === 'stop2' && p.spousePension > 0 && v > p.spousePensionStartAge) out.push('Their pension still starts at ' + p.spousePensionStartAge + '.');
     if (l.kind === 'ss' && v > l.get(p) && ok && until(x) !== null && until(from) !== null && until(x) < until(from)) out.push('Waiting has a catch. Savings drop faster at first, so a bad run of markets can hurt sooner.');
-    if (ok && x.alone && from.alone && x.alone.exact < from.alone.exact && x.alone.score < from.alone.score && x.score >= from.score) out.push(cap(alone(x.alone)) + ' would do worse: ' + x.alone.score + '%' + (x.alone.who === from.alone.who ? ', not ' + from.alone.score + '%.' : '.'));
-    if (ok && effect(x, from).kind === 'none' && !isLow(x)) out.push(from.score >= 100 ? 'Your money already lasts in every simulation.' : 'It moves your score by less than 1 point.');
+    if (ok) out = out.concat(hurtLine(x, from) || helpLine(x, from) || []);
+    if (ok && effect(x, from).kind === 'none' && !isLow(x) && !hurtLine(x, from)) out.push(from.score >= 100 ? 'Your money already lasts in every simulation.' : 'It moves your score by less than 1 point.');
     return out;
   }
   // The one sentence at the top of Results. first, second = the two scores ({ score, exact, verdict }); second null = still to come, false = can't be had.
@@ -230,8 +262,8 @@
     else if (x >= 50) s = 'Your money lasts in at least half the simulations, but that\u2019s far from safe.';
     else s = 'Your money runs out in ' + (pays <= 0 ? 'every simulation.' : pays < 5 ? 'almost every simulation.' : 'most simulations.');
     if (pays < LOW && !goalOnly && !noSavings && (ss || pen)) s += ' ' + (ss ? 'Your Social Security doesn\u2019t.' : 'Your pension doesn\u2019t.');
-    var step = { green: 3, yellow: 2, orange: 1, red: 0 };
-    if (second && step[second.verdict] < step[first.verdict]) s += ' The weaker case is ' + (T().who(second) === 'you' ? 'you on your own.' : 'your partner on their own.');
+    // Never "it lasts" and nothing more while the one left isn't at 90%.
+    if (second && x >= 90 && second.exact < 90) s += second.cause === 'legacy' ? ' But you might leave less than you want to ' + T().when(second) + '.' : ' But it might not ' + T().when(second) + '.';
     return s;
   }
   // After the big number. The end ages are the ones the simulations ran to.
@@ -250,10 +282,10 @@
       var r = judge(planOf(p, { spend: month(p) + m }, shell), peek, ask, pair); if (!r) return null; if (r.failed) return { failed: true };
       if (r.low >= 90) return { more: m, both: !!r.alone, capped: i === 0 && !!results.sustainableCapped };
     }
-    return { more: 0 };
+    return { more: 0, both: true };
   }
   function roomLine(r) {
-    return r.failed ? '' : r.more ? 'You could spend ' + (r.capped ? 'at least ' : 'about ') + usd(r.more) + ' a month more and ' + (r.both ? 'both scores would still be 90% or more.' : 'still be at 90%.') : 'There\u2019s no room to spend more and stay at 90%.';
+    return r.failed ? '' : r.more ? 'You could spend ' + (r.capped ? 'at least ' : 'about ') + usd(r.more) + ' a month more and ' + (r.both ? 'both scores would still be 90% or more.' : 'still be at 90%.') : 'There\u2019s no room to spend more and ' + (r.both ? 'keep both scores' : 'stay') + ' at 90%.';
   }
   // What spending alone would take, from the confirmed safe-to-spend figure. null = nothing to say yet, or it couldn't be checked.
   function far(p, results, first) {
@@ -266,6 +298,6 @@
   }
 
   var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
-    judge: judge, gain: gain, until: until, years: years, help: help, order: order, many: many, lines: lines, cap: cap, names: names, quote: quote, gone: gone, alone: alone, age: age, effect: effect, notes: notes, headline: headline, scoreLine: scoreLine, goal: goal, far: far, usd: usd, usd10: usd10 };
+    judge: judge, gain: gain, weak: weak, main: main, hurts: hurts, hurtLine: hurtLine, helpLine: helpLine, leftLine: leftLine, overlap: overlap, until: until, years: years, help: help, order: order, many: many, lines: lines, cap: cap, names: names, quote: quote, gone: gone, age: age, effect: effect, notes: notes, headline: headline, scoreLine: scoreLine, goal: goal, far: far, usd: usd, usd10: usd10 };
   return api;
 });

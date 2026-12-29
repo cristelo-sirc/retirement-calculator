@@ -315,7 +315,7 @@
             })}
             {onEvery && <div style={{ marginTop: 'auto', padding: '22px 25px 0' }}><button type="button" onClick={() => { if (!refused()) onEvery(step); }} style={linkBtn}>See every setting</button>
               <div style={{ ...soft, fontSize: 13 }}>All of it, in eight chapters. Your answers stay as they are.</div></div>}
-            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.14</div>
+            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.15</div>
           </nav>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>{body}{footer}</div>
         </div>
@@ -397,10 +397,9 @@
       const more = part === 'asm' ? [] : S.left(p).map(id => ({ id, plan: S.withExample(id, p) })), asm = part === 'more' ? [] : S.filled(p).map(id => ({ id, fx: S.examples(id, p) }));
       return { more, asm, plans: more.map(x => x.plan).concat(...asm.map(x => x.fx.map(y => y.plan).filter(Boolean))) };
     }, [p, sample, part]);
-    // V20.11: a couple's details are worked out, shown and ordered by both scores. `one` = the page for one person, and for a couple whose
-    // second score can't be worked out: the first score only, as before.
-    const T = window.TwoScores, one = !two || two.second === false || !T.details;
-    const score = useScores(list.plans, false, one ? 0 : list.more.length), both = one ? null : T.details(two, list.more, Pool.peek);
+    // V20.15: the list speaks of one score for everyone, a couple's score together. (V20.11 to V20.14 gave a couple both on every row.) A detail's
+    // own page still shows both, because an answer about a pension moves only the second.
+    const score = useScores(list.plans, false, 0);
     // Closing a detail puts the reader back where they were, or on what changed.
     const close = (saved) => { setOpen(null); then.current = saved ? 'did' : 'row'; }, then = useRef(null);
     useEffect(() => {
@@ -411,21 +410,12 @@
     if (sample) return null;
     const go = (id) => { back.current = id; setOpen(id); }, show = go;
     const move = (q) => { if (!q) return 0; const s = score(q); return s == null || s === false ? s : s - base; };
-    const more = list.more.map(x => ({ id: x.id, say: S.ITEMS[x.id].say(x.plan, p), m: one ? move(x.plan) : null })), ready = one ? more.filter(x => x.m !== null).length : both.done;
-    const pairRow = (x) => { const q = more.find(m => m.id === x.id); return <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${q.say}: ${x.failed ? spoken(false) : T.moved(x)}`} style={{ ...rowBtn, display: 'block' }}>
-      <span style={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(x.id, p)}</span><span style={{ ...soft, display: 'block' }}>{q.say}</span>
-      {x.failed ? <span style={{ ...soft, display: 'block' }}>We couldn&rsquo;t work this one out here.</span> : <span style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 18px', marginTop: 5 }}>{[{ who: '', d: x.d1 }].concat(x.alone).map(a => <span key={a.who} style={{ ...soft, whiteSpace: 'nowrap' }}>{a.who ? T.label(a).replace('Your partner', 'Partner') : 'Together'} <strong style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 22, marginLeft: 3, color: a.d > 0 ? cs.sageInk : a.d < 0 ? cs.clay : cs.ink70 }}>{a.d > 0 ? '+' + a.d : a.d < 0 ? '\u2212' + -a.d : 'same'}</strong></span>)}</span>}</button>; };
+    const more = list.more.map(x => ({ id: x.id, say: S.ITEMS[x.id].say(x.plan, p), m: move(x.plan) })), ready = more.filter(x => x.m !== null).length;
     const row = (x) => <button key={x.id} type="button" data-item={x.id} onClick={() => show(x.id)} aria-label={`${S.title(x.id, p)}. ${x.say}: ${spoken(x.m)}`} style={rowBtn}><span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(x.id, p)}</span><span style={{ ...soft, display: 'block' }}>{x.say}</span></span><Points m={x.m} /></button>;
     let details;
     if (!more.length) details = <p style={soft}>You&rsquo;ve added every detail Compass has.</p>;
-    else if (ready < more.length) details = <div role="status" style={{ ...soft, padding: '14px 0' }}>Working out what each detail would do to {one ? 'your score' + (two ? ' together' : '') : 'both scores'}: {ready} of {more.length}<div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: ready / more.length * 100 + '%', background: cs.sage }} /></div></div>;
-    else if (!one) {
-      const big = both.rows.filter(x => x.most >= 3 || x.failed), tiny = both.rows.filter(x => x.most < 3 && !x.failed);
-      details = <React.Fragment>
-        {base >= 97 && two.second.score >= 97 && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>Both scores are near the top already, so most details can only lower them or leave them alone.</p>}
-        {big.length ? <div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 14 }}>{big.map(pairRow)}</div> : <p style={{ ...soft, color: cs.ink }}><strong>None of these would move either score by 3 points or more.</strong> You can skip them all.</p>}
-        {tiny.length > 0 && <Fold title={many(tiny.length, big.length ? 'more detail' : 'detail') + ' you can skip'}><div style={soft}>Each one moves both scores by 2 points or less as your plan stands now.</div>{tiny.map(pairRow)}</Fold>}</React.Fragment>;
-    } else {
+    else if (ready < more.length) details = <div role="status" style={{ ...soft, padding: '14px 0' }}>Working out what each detail would do to your score{two ? ' together' : ''}: {ready} of {more.length}<div style={{ height: 4, background: 'rgba(26,24,21,0.12)', marginTop: 10 }}><div style={{ height: 4, width: ready / more.length * 100 + '%', background: cs.sage }} /></div></div>;
+    else {
       const all = S.rank(more), big = all.filter(x => Math.abs(x.m) >= 3), tiny = all.filter(x => Math.abs(x.m) < 3);
       details = <React.Fragment>
         {base >= 97 && (!two || (two.second && two.second.score >= 97)) && <p style={{ ...soft, borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>Your score is near the top already, so most details can only lower it or leave it alone.</p>}
@@ -444,17 +434,17 @@
       <div ref={root} data-short="">
         {part !== 'asm' && <div>
           <section style={box}>
-            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, start with the main answers: when you stop, what you spend and when Social Security starts.' : two && !(two.second && two.second.verdict === 'green') ? 'These details are optional. The changes above come first.' : 'You can stop here. These details are optional' + (one ? ', with the biggest first.' : '.')} {one ? <>Each line shows what its example would do to {two ? 'your score together' : <em>your</em>}{two ? '' : ' score'}, up or down.</> : 'Each line shows how many points its example would add to both scores, or take off. The one that moves your lower score the most comes first.' + (both.rows && both.rows.some(x => x.alone.length > 1) ? ' A third number means the lower score would switch to that person.' : '')}</p>
+            <p style={{ ...soft, fontSize: 15, margin: 0 }}>{results.verdict === 'red' ? 'These are extras, and all optional. With a score this low, start with the main answers: when you stop, what you spend and when Social Security starts.' : two && !(two.second && two.second.verdict === 'green') ? 'These details are optional. The changes above come first.' : 'You can stop here. These details are optional' + ', with the biggest first.'} Each line shows what its example would do to {two ? 'your score together' : <em>your</em>}{two ? '' : ' score'}, up or down.</p>
             {results.verdict === 'red' && document.querySelector && <button type="button" onClick={() => { const m = document.querySelector('[data-moves]'); if (m) { m.scrollIntoView({ block: 'start' }); window.cvFocus(m); } }} style={linkBtn}>See which main answers move it most</button>}
             {details}</section>
           {on.length > 0 && <section style={{ ...box, marginTop: 30 }}><Head>Details you&rsquo;ve added</Head><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 12 }}>{on.map(id => <button key={id} type="button" data-item={id} onClick={() => show(id)} style={rowBtn}><span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{S.title(id, p)}</span><span style={{ fontSize: 15, textAlign: 'right', maxWidth: '50%' }}>{S.ITEMS[id].val(p)}</span></button>)}</div></section>}
         </div>}
         {part !== 'more' && <section style={box}>
-          <p style={{ ...soft, fontSize: 15, margin: 0 }}>{plan.short ? 'We didn\u2019t ask about these, so Compass used its usual numbers.' : 'These are Compass\u2019s usual numbers unless you changed them.'} Tap any of them to change it.{one ? '' : ' The points here are for your score together, and some can move the score for one of you alone much more. Tap one and change it to see both.'}</p>
+          <p style={{ ...soft, fontSize: 15, margin: 0 }}>{plan.short ? 'We didn\u2019t ask about these, so Compass used its usual numbers.' : 'These are Compass\u2019s usual numbers unless you changed them.'} Tap any of them to change it.</p>
           {['ssBenefit', 'spouseSS'].filter(k => isEst(plan, p, k) && (k === 'ssBenefit' || p.hasPartner)).map(k => <p key={k} data-est={k} style={{ ...soft, margin: '8px 0 0', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{k === 'ssBenefit' ? 'Your' : 'Your partner\u2019s'} Social Security, {money(p[k])} a year, is our rough estimate. <button type="button" onClick={() => { window.cvAimAtExample([{ chapter: 4, key: k }]); if (goQuiz) goQuiz(); else if (window._coverNav) window._coverNav('quiz'); }} style={{ ...linkBtn, display: 'block' }}>Type the real one</button></p>)}
           <p style={{ ...soft, margin: '8px 0 0' }}>One thing isn&rsquo;t counted at all: a nursing home or other long-term care. It can cost a lot, so keep it in mind when you read your score.</p>
-          {big.length ? <React.Fragment><h3 style={{ ...text, fontSize: 14, fontWeight: 600, margin: '18px 0 0' }}>{one ? 'The ones that matter most' : 'Biggest effect together'}</h3><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 8 }}>{big.map(asmRow)}</div></React.Fragment> : <p style={{ ...soft, color: cs.ink }}><strong>None of them changes your score{one ? '' : ' together'} by 3 points or more.</strong></p>}
-          <Fold title={big.length ? rest.length + ' more, with less effect' + (one ? '' : ' together') : 'See them all'}>{rest.map(asmRow)}
+          {big.length ? <React.Fragment><h3 style={{ ...text, fontSize: 14, fontWeight: 600, margin: '18px 0 0' }}>{two ? 'Biggest effect together' : 'The ones that matter most'}</h3><div style={{ borderTop: `1px solid ${cs.ink}`, marginTop: 8 }}>{big.map(asmRow)}</div></React.Fragment> : <p style={{ ...soft, color: cs.ink }}><strong>None of them changes your score{two ? ' together' : ''} by 3 points or more.</strong></p>}
+          <Fold title={big.length ? rest.length + ' more, with less effect' : 'See them all'}>{rest.map(asmRow)}
 </Fold>
           <p style={{ ...soft, margin: '10px 0 0' }}>Part-time work, a one-time sum and the other extras count only once you add them.</p>
           <button type="button" onClick={every} style={linkBtn}>See every setting</button></section>}
@@ -544,7 +534,8 @@
     return (
       <div data-did="" role="status" style={{ ...text, fontSize: compact ? 14.5 : 15, lineHeight: 1.5, background: cs.paperWarm, border: `1px solid ${cs.rule}`, padding: '10px 14px 4px', margin: '0 0 16px' }}>
         {said} {a === b ? yours + ' is still ' + b + '%.' : <React.Fragment>{yours} went from {a}% to <strong>{b}%</strong>.</React.Fragment>}
-        {was && is ? window.TwoScores.since ? ' ' + window.TwoScores.since(was, is, did.cases, two.cases) : '' : was && !two && T && T.ended && T.applies(did.before) && params.hasPartner && !T.applies(params) ? ' ' + T.ended(did.cases, []) : ''}
+        {/* V20.15: the second score is right below, so this names it only when it fell, when it's all that moved, or when it can't be shown any more. */}
+        {was && is && did.back === undefined && a !== b && is.score >= was.score && !(T.ended && T.ended(did.cases, two.cases)) ? '' : was && is ? window.TwoScores.since ? ' ' + window.TwoScores.since(was, is, did.cases, two.cases) : '' : was && !two && T && T.ended && T.applies(did.before) && params.hasPartner && !T.applies(params) ? ' ' + T.ended(did.cases, []) : ''}
         <div><button type="button" onClick={() => {
           io._did = { before: params, marks: plan.marks, after: JSON.stringify(did.before), say: did.back ? 'It\u2019s back in.' : 'That\u2019s undone.', score: b, second: is, cases: two && two.cases, back: !did.back }; io._seen = null;
           // Whatever was answered since stays answered.
