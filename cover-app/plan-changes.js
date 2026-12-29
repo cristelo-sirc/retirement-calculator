@@ -126,8 +126,8 @@
   function weak(x) { return !!(x && x.alone && x.exact >= 90 && x.alone.exact < 90); }
   function main(x, was) { return !weak(was) ? x : x.exact >= 90 ? x.alone : null; }
   function gain(x, was) { var a = main(x, was), b = main(was, was); return a ? a.exact - b.exact : -1e9; }
-  // Would the one left alone do worse? By the lower of the two cases, the one Results shows.
-  function hurts(x, was) { return !!(x.alone && was.alone && x.alone.score < was.alone.score && was.alone.exact - x.alone.exact >= 1); }
+  // Would the one left alone do worse? By the lower of the two cases, the one Results shows. Staying at 90% or more isn't hurt.
+  function hurts(x, was) { return !!(x.alone && was.alone && x.alone.exact < 90 && x.alone.score < was.alone.score && was.alone.exact - x.alone.exact >= 1); }
   // Under this score a point says little, so the page counts the age the money lasts to.
   var LOW = 20;
   // Low = the money itself runs out in nearly all of them. A score held down by an amount to leave behind isn't told in ages: they couldn't move.
@@ -205,7 +205,7 @@
   // The warning on a change. Said when it hurts them and the score together doesn't show it: that one holds or rises, stays at 90% while theirs
   // drops under, or falls by far less.
   function hurtLine(x, from) {
-    if (!hurts(x, from) || !sameCase(from, x.alone) || !(x.score >= from.score || (x.exact >= 90 && x.alone.exact < 90) || from.alone.exact - x.alone.exact >= from.exact - x.exact + 10)) return '';
+    if (!hurts(x, from) || !sameCase(from, x.alone) || !(x.score >= from.score || x.exact >= 90 || from.alone.exact - x.alone.exact >= from.exact - x.exact + 10)) return '';
     return cap(ifDied(x.alone)) + 'do worse: ' + x.alone.score + '%' + nowFor(from, x.alone) + '.';
   }
   // The same for a change that helps them, while they're the ones it's about: the score together may hardly move, and "no change" would be wrong.
@@ -244,7 +244,7 @@
     if (l.id === 'stop2' && p.spousePension > 0 && v > p.spousePensionStartAge) out.push('Their pension still starts at ' + p.spousePensionStartAge + '.');
     if (l.kind === 'ss' && v > l.get(p) && ok && until(x) !== null && until(from) !== null && until(x) < until(from)) out.push('Waiting has a catch. Savings drop faster at first, so a bad run of markets can hurt sooner.');
     if (ok) out = out.concat(hurtLine(x, from) || helpLine(x, from) || []);
-    if (ok && effect(x, from).kind === 'none' && !isLow(x)) out.push(from.score >= 100 ? 'Your money already lasts in every simulation.' : 'It moves your score by less than 1 point.');
+    if (ok && effect(x, from).kind === 'none' && !isLow(x) && !hurtLine(x, from)) out.push(from.score >= 100 ? 'Your money already lasts in every simulation.' : 'It moves your score by less than 1 point.');
     return out;
   }
   // The one sentence at the top of Results. first, second = the two scores ({ score, exact, verdict }); second null = still to come, false = can't be had.
