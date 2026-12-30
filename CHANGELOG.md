@@ -1,5 +1,20 @@
 # Change log
 
+## 20.16.0 &mdash; not released yet
+
+Compass no longer suggests spending more, or stopping work sooner, on the strength of automatic spending cuts. No plan&rsquo;s score changes. A plan that never cuts back sees nothing new.
+
+- **Room to spare is tested without cutting back,** for both of a couple. Before, the amount counted on the plan spending less in some years and didn&rsquo;t say so: one couple was told $2,500 a month more, and would have been at 53% without cutting back. Now they are told about $330.
+- **A plan that needs cutting back to be at 90%** is told there is no room to spend more, because it already counts on cutting back. The sum left at the end isn&rsquo;t repeated there; it stands in the year-by-year part.
+- **&ldquo;Could you stop sooner?&rdquo;** comes only when the plan stays at 90% without cutting back.
+- **Safe to spend,** in your plan at a glance, leads with the amount that holds without automatic cuts. The higher one stands beside it, with its reason.
+- **Try changes** says what a score of 90% or more would be without cutting back, when it would be under 90%: &ldquo;Without cutting back, this would be 53%.&rdquo;
+- **A warning about Roth money** called the amount with cuts the recommended budget. It doesn&rsquo;t any more.
+
+**Under the hood:** `engine.js` and the scoring are unchanged. The amount without cuts was already worked out; `PlanChanges.bare` and `holds` read it and ScorePool.
+
+**Known limits:** a plan under 90% still gets its suggestions, and what spending alone would take, with cutting back counted. The headline and &ldquo;On Track&rdquo; don&rsquo;t say yet that a plan depends on cuts: that wording is the next release.
+
 ## 20.15.0 &mdash; 2026-12-28
 
 A couple&rsquo;s second score, for one of you left alone, stands in one place instead of beside every change. No plan&rsquo;s score changes.

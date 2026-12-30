@@ -135,20 +135,21 @@ window.cvGuardrailLine = cvGuardrailLine;
 // early-Roth uncertainty comes first (it sits beside the headline, per Cris), then a material Rule of
 // 55 "not sure". Everything else lives in the collapsed details. sensitivity is null until the
 // background checks finish (extrasAsync); then the alert appears.
-function cvSensText(x) {
+// V20.16: cuts = the plan cuts back automatically. Its safe-to-spend here is with that, which Compass no longer recommends, so it isn't called so.
+function cvSensText(x, cuts) {
   var fmt = window.MockEngine.formatCurrency;
   var scorePart = x.alt !== x.base ? 'the score would be ' + x.alt + (x.verdictChanges ? ' (' + x.altVerdictWord + ')' : '') : 'the score would stay ' + x.alt;
   var safePart = '';
   if (x.reasons && x.reasons.indexOf('safe') >= 0) {
     safePart = x.safeAlt == null ? ' and no spending level would pass the 90% test'
-      : ' and safe to spend would be ' + cvSafeAmt(x.safeAlt, x.safeAltCapped) + ' a year instead of ' + (x.safeBase == null ? 'none' : cvSafeAmt(x.safeBase, x.safeBaseCapped));
+      : ' and safe to spend' + (cuts ? ', with cutting back,' : '') + ' would be ' + cvSafeAmt(x.safeAlt, x.safeAltCapped) + ' a year instead of ' + (x.safeBase == null ? 'none' : cvSafeAmt(x.safeBase, x.safeBaseCapped));
   }
   // RC2 (RC1-01): the entered budget uses no Roth money early, but the RECOMMENDED one does. Two
   // budgets, named apart, so the warning lands before anyone moves to the higher figure.
   if (x.kind === 'rothAtSafe') {
     var pct2 = function (k) { return (Math.round(k * 10000 / x.n) / 100) + '%'; };
-    return { kicker: 'The recommended budget depends on Roth money before 59\u00bd',
-      body: 'Your entered budget of ' + fmt(x.entered) + ' doesn\u2019t use Roth savings early. At the recommended ' + cvSafeAmt(x.safeBase, x.safeBaseCapped) +
+    return { kicker: cuts ? 'Spending more would depend on Roth money before 59\u00bd' : 'The recommended budget depends on Roth money before 59\u00bd',
+      body: 'Your entered budget of ' + fmt(x.entered) + ' doesn\u2019t use Roth savings early. At ' + (cuts ? '' : 'the recommended ') + cvSafeAmt(x.safeBase, x.safeBaseCapped) + (cuts ? ', the most that passes the 90% test with cutting back' : '') +
         ', ' + x.pathShare + ' of simulations would. The figure assumes that money is what you put in, which comes out tax- and penalty-free. If it\u2019s growth or a recent conversion, taxes and a 10% penalty could apply: at ' +
         fmt(x.safeBase) + ' your money would last in ' + pct2(x.fundedAtSafeStressed) + ' of simulations instead of ' + pct2(x.fundedAtSafe) + ', and ' +
         (x.safeAlt == null ? 'no spending level would pass the 90% test.' : 'the highest spending passing the 90% test would be ' + cvSafeAmt(x.safeAlt, x.safeAltCapped) + '.') };
@@ -164,7 +165,7 @@ function cvSensText(x) {
 function cvMaterialSens(results) { return ((results && results.sensitivity) || []).filter(function (x) { return x.material; }); }
 function cvScoreAlert(results) {
   var top = cvMaterialSens(results)[0];
-  return top ? cvSensText(top) : null;
+  return top ? cvSensText(top, !!((results.params || {}).enableGuardrails)) : null;
 }
 window.cvMaterialSens = cvMaterialSens;
 window.cvScoreAlert = cvScoreAlert;
@@ -248,13 +249,13 @@ function cvScoreDetails(results) {
   var material = (sens || []).filter(function (x) { return x.material; });
   (sens || []).forEach(function (x) {
     if (x === material[0]) return;                       // already the alert above
-    var t = cvSensText(x);
+    var t = cvSensText(x, !!p.enableGuardrails);
     if (x.material) change.rows.push({ label: t.kicker, value: t.body, warn: true });
     else {
       var amts = cvSafeAmt(x.safeBase, x.safeBaseCapped) + ' vs ' + (x.safeAlt == null ? 'none' : cvSafeAmt(x.safeAlt, x.safeAltCapped));
-      if (x.kind === 'rothAtSafe') change.rows.push({ label: 'Roth money before 59\u00bd at the recommended budget',
-        value: x.safeIndeterminate ? 'Unknown effect on the recommended amount (' + amts + '): ' + cvCapNote() + '.'
-          : 'Barely changes the recommended amount (' + amts + ').' });
+      if (x.kind === 'rothAtSafe') change.rows.push({ label: 'Roth money before 59\u00bd at the ' + (p.enableGuardrails ? 'highest budget with automatic cuts' : 'recommended budget'),
+        value: x.safeIndeterminate ? 'Unknown effect on ' + (p.enableGuardrails ? 'that' : 'the recommended') + ' amount (' + amts + '): ' + cvCapNote() + '.'
+          : 'Barely changes ' + (p.enableGuardrails ? 'that' : 'the recommended') + ' amount (' + amts + ').' });
       else change.rows.push({ label: x.kind === 'roth' ? 'Roth money before 59\u00bd' : 'Rule of 55',
         value: x.safeIndeterminate ? 'Score barely changes (' + x.base + ' vs ' + x.alt + '). Unknown effect on safe to spend (' + amts + '): ' + cvCapNote() + '.'
           : 'Barely changes your result (score ' + x.base + ' vs ' + x.alt + (x.safeChangePct != null && x.safeAlt != null ? '; safe to spend ' + (x.safeChangePct >= 0 ? '+' : '') + x.safeChangePct + '%' : '') + ').' });
@@ -603,13 +604,15 @@ function cvSafeOf(p, r) {
     return { label: 'Safe to spend', value: 'Confirming\u2026', sub: plain };
   }
   // RC2 (RC1-04): exact confirmed amounts; a capped figure reads "at least".
-  var v = r.sustainableSpending != null ? cvSafeAmt(r.sustainableSpending, r.sustainableCapped) + '/yr' : 'None';
-  var alt = p.enableGuardrails ? (r.sustainableSpendingNoCuts != null ? cvSafeAmt(r.sustainableSpendingNoCuts, r.sustainableNoCutsCapped) + '/yr' : 'none') + ' without automatic adjustments \u00b7 ' : '';
+  // V20.16: with automatic cuts on, the amount that holds without them leads. The higher one counts on spending less in some years.
+  var on = !!p.enableGuardrails, lead = on ? r.sustainableSpendingNoCuts : r.sustainableSpending;
+  var v = lead != null ? cvSafeAmt(lead, on ? r.sustainableNoCutsCapped : r.sustainableCapped) + '/yr' : 'None';
+  var alt = on ? 'without cutting back \u00b7 ' + (r.sustainableSpending != null ? cvSafeAmt(r.sustainableSpending, r.sustainableCapped) + '/yr' : 'none') + ' with automatic cuts \u00b7 ' : '';
   var none = g > 0 ? 'no spending level lasts and leaves ' + fmt(g, { compact: true }) + ' in 90% of simulations' : 'no spending level passes the 90% test';
   // RC3 (RC1-04): a figure at the cap is a lower bound, not "the most you can spend".
   var anyCap = r.sustainableCapped || (p.enableGuardrails && r.sustainableNoCutsCapped);
   if (anyCap) plain = leaves + 'the money still lasts' + goalPart + ' in at least 90% of simulations; ' + cvCapNote() + ', so an \u201cat least\u201d figure may go higher';
-  return { label: 'Safe to spend', value: v, sub: alt + (r.sustainableSpending == null ? none : plain) };
+  return { label: 'Safe to spend', value: v, sub: alt + (lead == null ? none : plain) };
 }
 window.cvSafeFact = cvSafeFact;
 
@@ -1083,7 +1086,7 @@ window.CompassIO = {
     try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.15',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.16',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
@@ -1689,7 +1692,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.15</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.16</div>
       </div>
     );
   }
@@ -1717,7 +1720,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.15</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.16</div>
       </div>
     );
   }
@@ -1824,7 +1827,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.15</span>
+        <span style={{ ...cvKicker }}>V20.16</span>
       </div>
     </div>
   );

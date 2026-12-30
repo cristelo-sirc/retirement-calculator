@@ -175,7 +175,7 @@
           {fold('glance', 'Your plan at a glance', () => <><window.CoverGlance params={params} results={results} /><div style={{ marginTop: 20 }}><window.CoverHealthCosts params={params} compact onFill={nums} /></div></>)}
           <window.CoverScoreDetails results={results} />
         </div>
-        <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.15</p>
+        <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.16</p>
       </div>
     );
   }
@@ -215,16 +215,19 @@
   function Room({ p, results, ask, pair, shell }) {
     const r = C.room(p, results, Pool.peek, ask, pair, shell), f = Math.pow(1 + p.inflation / 100, results.planEndAge - p.currentAge), left = (v) => ME.formatCurrency(Math.round((v || 0) / f / 1000) * 1000);
     const line = r ? C.roomLine(r) : results.extrasError ? '' : 'Working out how much more you could spend\u2026';
-    return <Sec title="Room to spare">
+    // V20.16: "room to spare" and a sum left at the end would say the opposite of "no room". What could be left stays in the year-by-year part.
+    const none = !!(r && r.cuts);
+    return <Sec title={none ? 'Spending more' : 'Room to spare'}>
       {line && <p style={text}>{line}</p>}
-      {results.medianLegacy / f >= 10000 && <p style={{ ...text, marginTop: 8 }}>At {window.cvAgeBoth(results.planEndAge, p)}, about {left(results.medianLegacy)} would be left in the middle simulation, and {left(results.roughLegacy)} after rough markets.</p>}</Sec>;
+      {!none && results.medianLegacy / f >= 10000 && <p style={{ ...text, marginTop: 8 }}>At {window.cvAgeBoth(results.planEndAge, p)}, about {left(results.medianLegacy)} would be left in the middle simulation, and {left(results.roughLegacy)} after rough markets.</p>}</Sec>;
   }
   function Could({ p, t, ask, pair, first, two, onTry }) {
     const d = {}; ['stop', 'stop2'].forEach(id => { const v = C.idea(C.get(id), p, true); if (v !== null) d[id] = v; });
-    const ids = C.ids(d), r = ids.length ? C.judge(C.planOf(p, d, t && t.shell), Pool.peek, ask, pair) : null;
+    // V20.16: only when it holds at 90% without cutting back. Until that's known, nothing is offered.
+    const all = C.ids(d), safe = all.length ? C.holds(C.planOf(p, d, t && t.shell), Pool.peek, ask, pair) : false, ids = safe ? all : [], r = ids.length ? C.judge(C.planOf(p, d, t && t.shell), Pool.peek, ask, pair) : null;
     // Stopping sooner is offered because both scores are at 90%. If only theirs would drop under it, that's said here too.
     const cost = r && !r.failed && pair && two.second && C.weak(r) ? C.hurtLine(r, { ...first, alone: two.second, cases: two.cases }) : '';
-    if (!ids.length) return <Sec title="Want to try something?" data-moves=""><button type="button" onClick={onTry} style={btn(false)}>See all changes</button></Sec>;
+    if (!ids.length) return <Sec title={safe === null ? 'Could you stop sooner?' : 'Want to try something?'} data-moves="">{safe === null && <p style={{ ...text, marginBottom: 16 }}>Working it out&hellip;</p>}<button type="button" onClick={onTry} style={btn(false)}>See all changes</button></Sec>;
     return <Sec title="Could you stop sooner?" data-moves=""><p style={text}>{ids.length === 2 ? `You stop work at ${d.stop}, and your partner at ${d.stop2}` : C.get(ids[0]).add(p, d[ids[0]])}: {!r ? 'working it out\u2026' : r.failed ? 'we couldn\u2019t work this out here.' : <><strong>{r.score}%</strong>, now {first.score}%.{cost ? ' ' + cost : ''}</>}</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 16 }}><button type="button" onClick={() => { t.add(d); onTry(); }} style={btn(true)}>Try it</button><button type="button" onClick={onTry} style={btn(false)}>See all changes</button></div></Sec>;
   }
@@ -253,6 +256,9 @@
     const peek = (q, kind) => (kind === 'both' && q === p ? base : Pool.peek(q, kind)), d = t.d, ids = t.ids, any = ids.length > 0, [pic, setPic] = useState(false);
     const was = C.judge(p, peek, ask, pair), next = useMemo(() => (any ? C.planOf(p, d, shell) : p), [p, JSON.stringify(d)]);
     const quick = useMemo(() => (any ? T.quickOf(next) : null), [next]), full = any ? C.judge(next, Pool.peek, () => {}, pair) : was, about = any && !full ? C.judge(quick, Pool.peek, ask, pair) : null; if (any && !full) C.judge(next, Pool.peek, ask, pair);
+    // V20.16: a score that needs cutting back says what it would be without. Not while cutting back is itself what's new: that change says it already.
+    // Asked for before the list's scores, so that it's there before anyone taps Keep.
+    const bareSay = any && full && !full.failed && full.exact >= 90 && next.enableGuardrails && p.enableGuardrails ? C.bareLine(full, C.bareScores(next, Pool.peek, ask, pair)) : '';
     const now = full || (about && !about.failed ? about : null), easy = !!was && !was.failed && was.low >= 90, low = !!was && !was.failed && C.isLow(was);
     // Best first, set once for a plan, so a row never moves under a finger.
     const kept = useRef({ key: null, list: null }), key = JSON.stringify(p); if (kept.current.key !== key) kept.current = { key, list: null };
@@ -307,7 +313,7 @@
     const H = wide ? 'h2' : 'h1', ready = !!full && !full.failed, bold = { fontSize: 14, lineHeight: 1.45, fontWeight: 600, color: GREEN, margin: '8px 0 0' };
     return (
       <div ref={root} data-try-page="" style={{ position: 'relative', fontFamily: cs.body, color: cs.ink, textAlign: 'left' }}>
-        <span role="status" style={srOnly}>{!any ? '' : !ready ? 'Working out the score.' : `With these changes: ${full.score}%. ${left ? left + ' ' : ''}Not in your plan yet.`}</span>
+        <span role="status" style={srOnly}>{!any ? '' : !ready ? 'Working out the score.' : `With these changes: ${full.score}%. ${bareSay ? bareSay + ' ' : ''}${left ? left + ' ' : ''}Not in your plan yet.`}</span>
         {!wide && <Gone t={t} />}
         <H data-try-title="" style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1.15, margin: '0 0 4px' }}>Try changes</H>
         <p style={{ ...soft, marginBottom: 12 }}>Nothing changes in your plan until you tap Keep.</p>
@@ -317,6 +323,7 @@
         {any && <>
           <h2 style={h3}>On now</h2><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{on}</ul>
           {ready && left && <p data-left="" style={{ ...text, margin: '0 0 12px' }}>{left}{T.guessed(p, [full.alone]) ? ` That counts on half of ${T.guessed(p, [full.alone])} going on.` : ''}</p>}
+          {ready && bareSay && <p data-bare="" style={{ ...text, fontWeight: 600, margin: '0 0 12px' }}>{bareSay}</p>}
           {ready && full.exact < 90 && was && !was.failed && <p style={{ ...text, margin: '0 0 12px' }}>{was.exact >= 90 ? 'That takes you under the 90% goal.' : full.exact < was.exact ? 'That takes you further from 90%.' : 'That\u2019s still under 90%. Try a bigger step, or add another change.'}</p>}
           {own ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><button type="button" data-keep="" aria-disabled={!ready || t.busy} onClick={() => { if (ready) t.keep(first, two, onDone); }} style={{ ...btn(true), opacity: ready ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : ids.length === 1 ? 'Keep in my plan' : ids.length === 2 ? 'Keep both' : `Keep all ${ids.length}`}</button><button type="button" data-off="" onClick={() => { then.current = 'list'; t.clear(); }} style={btn(false)}>{ids.length === 1 ? 'Turn it off' : 'Turn all off'}</button></div>
             : <p style={text}>This is the sample plan. Enter your numbers to try changes on a plan of your own.</p>}

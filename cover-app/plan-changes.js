@@ -1,4 +1,4 @@
-// plan-changes.js — V20.14, V20.15: the one place to try changes. Which changes there are, what each does to a plan, which ones help most, and the words.
+// plan-changes.js — V20.14 to V20.16: the one place to try changes. Which changes there are, what each does to a plan, which ones help most, and the words.
 // Rules and words only, no screen (results-page.jsx draws them) and no math: every score is MockEngine.scoreAsync or survivorAsync, worked out
 // through ScorePool. What's being tried is index.html's `tried` record: { change: amount }, never a copy of the plan.
 (function (root, make) {
@@ -109,6 +109,9 @@
     if (shell && shell.isNew && ME().healthForNew) next = ME().healthForNew(p, next, (shell.kept || {}).healthcare);
     return ME().normalizeParams(next).params;
   }
+
+  // V20.16: the same plan with cutting back turned off, every other choice as it is. A plan that never cuts back is its own answer.
+  function bare(p) { return p.enableGuardrails ? ME().normalizeParams(Object.assign({}, p, { enableGuardrails: false })).params : p; }
 
   // ---- the scores ---------------------------------------------------------------------------
   // Both scores of a plan, from what is known. peek(plan, kind) answers null for one still to come, and `ask` hears about it. alone = the
@@ -271,21 +274,43 @@
     var p = results.params, end = results.planEndAge, g = results.goal || 0, c = results.outcomeCounts || {}, them = two(p) ? p.spouseAge + end - p.currentAge : null;
     return 'of the simulations had enough ' + (c.n && c.startedAtZero === c.n ? 'income' : 'money') + ' until ' + (!two(p) ? 'you\u2019re ' + end : them === end ? 'you\u2019re both ' + end : 'you\u2019re ' + end + ' and your partner is ' + them) + (g > 0 ? ', with ' + ME().formatCurrency(g, { compact: true }) + ' left' : '') + '.';
   }
+  // V20.16: Compass never suggests spending more or stopping sooner on the strength of cutting back. Does a plan stay at 90% without it, for both
+  // of a couple? null = still to come. One that couldn't be worked out doesn't hold. A plan that never cuts back is judged as it always was.
+  function holds(plan, peek, ask, pair) {
+    if (!plan.enableGuardrails) return true;
+    var b = bareScores(plan, peek, ask, pair); return b ? !b.failed && b.low >= 90 : null;
+  }
+  // The plan's scores without cutting back. The one together comes first, and under 90% it is the whole answer: the one left alone isn't worked out.
+  function bareScores(plan, peek, ask, pair) {
+    var q = bare(plan), b = peek(q, 'both'); if (!b) { ask(q, 'both'); return null; }
+    return !b.failed && b.exact < 90 ? { score: b.score, exact: b.exact, alone: null, cases: [], low: b.exact } : judge(q, peek, ask, pair);
+  }
+  // On Try changes, for a plan at 90% that needs cutting back to be there. b = the same plan without it. '' when there is nothing to say.
+  function bareLine(x, b) {
+    if (!x || x.failed || x.exact < 90) return ''; if (!b) return 'Checking this without cutting back\u2026'; if (b.failed) return 'We couldn\u2019t check this without cutting back.';
+    if (b.exact < 90) return 'Without cutting back, this would be ' + b.score + '%.';
+    return b.alone && b.alone.exact < 90 && x.alone && x.alone.exact >= 90 ? 'Without cutting back, ' + ifDied(b.alone) + 'be at ' + b.alone.score + '%.' : '';
+  }
   function goal(word) { return word === 'On Track' ? '90% or more is On Track.' : 'The goal is 90%, which is On Track.'; }
   // How much more a plan at 90% could spend. For a couple the confirmed amount is about both of them alive, so it's tried on the one left too, then
-  // half of it, then a quarter. null = still working it out.
+  // half of it, then a quarter. null = still working it out. V20.16: all of it with cutting back turned off, when the plan has it on. cuts = the plan
+  // itself needs cutting back to be at 90%, so there is nothing to add.
   function room(p, results, peek, ask, pair, shell) {
     if (!results.sustainableChecked) return null;
-    var S = results.sustainableSpending, more = S == null ? 0 : Math.floor((S - p.spending) / 120) * 10; if (more < 10) return { more: 0 };
-    if (!pair) return { more: more, capped: !!results.sustainableCapped };
+    var on = !!p.enableGuardrails, S = on ? results.sustainableSpendingNoCuts : results.sustainableSpending, cap = !!(on ? results.sustainableNoCutsCapped : results.sustainableCapped), more = S == null ? 0 : Math.floor((S - p.spending) / 120) * 10, own = on ? { on: true } : {};
+    if (on) { var b = bareScores(p, peek, ask, pair); if (!b) return null; if (b.failed) return { failed: true }; if (b.low < 90) return { more: 0, cuts: true }; }
+    if (more < 10) return Object.assign({ more: 0 }, own);
+    if (!pair) return Object.assign({ more: more, capped: cap }, own);
     for (var i = 0, m = more; i < 4 && m >= 10; i++, m = Math.floor(m / 20) * 10) {
-      var r = judge(planOf(p, { spend: month(p) + m }, shell), peek, ask, pair); if (!r) return null; if (r.failed) return { failed: true };
-      if (r.low >= 90) return { more: m, both: !!r.alone, capped: i === 0 && !!results.sustainableCapped };
+      var r = judge(bare(planOf(p, { spend: month(p) + m }, shell)), peek, ask, pair); if (!r) return null; if (r.failed) return { failed: true };
+      if (r.low >= 90) return Object.assign({ more: m, both: !!r.alone, capped: i === 0 && cap }, own);
     }
-    return { more: 0, both: true };
+    return Object.assign({ more: 0, both: true }, own);
   }
   function roomLine(r) {
-    return r.failed ? '' : r.more ? 'You could spend ' + (r.capped ? 'at least ' : 'about ') + usd(r.more) + ' a month more and ' + (r.both ? 'both scores would still be 90% or more.' : 'still be at 90%.') : 'There\u2019s no room to spend more and ' + (r.both ? 'keep both scores' : 'stay') + ' at 90%.';
+    if (r.failed) return ''; if (r.cuts) return 'There\u2019s no room to spend more. This plan already counts on cutting back.';
+    return r.more ? 'You could spend ' + (r.capped ? 'at least ' : 'about ') + usd(r.more) + ' a month more and ' + (r.both ? 'both scores would still be 90% or more' : 'still be at 90%') + (r.on ? ', even without cutting back.' : '.')
+      : 'There\u2019s no room to spend more and ' + (r.both ? 'keep both scores' : 'stay') + ' at 90%' + (r.on ? ' without cutting back.' : '.');
   }
   // What spending alone would take, from the confirmed safe-to-spend figure. null = nothing to say yet, or it couldn't be checked.
   function far(p, results, first) {
@@ -297,7 +322,7 @@
     return 'On spending alone, it would take about ' + usd10(Math.ceil(cut / 120) * 10) + ' a month less to get ' + you + ' to 90%.' + (cut > E * 0.4 ? ' That\u2019s a lot to cut, so look at several changes together.' : '');
   }
 
-  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
+  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, bareLine: bareLine, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
     judge: judge, gain: gain, weak: weak, main: main, hurts: hurts, hurtLine: hurtLine, helpLine: helpLine, leftLine: leftLine, overlap: overlap, until: until, years: years, help: help, order: order, many: many, lines: lines, cap: cap, names: names, quote: quote, gone: gone, age: age, effect: effect, notes: notes, headline: headline, scoreLine: scoreLine, goal: goal, far: far, usd: usd, usd10: usd10 };
   return api;
 });

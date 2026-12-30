@@ -1,0 +1,83 @@
+// tests/v20-16.test.js -- V20.16: Compass never suggests spending more or stopping sooner on the strength of automatic cuts. Every amount it offers is
+// tried again with cutting back turned off, for both of a couple. No score may move, and a plan that never cuts back sees what it saw before.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { loadAdapter } = require('./audit-helpers.js');
+const { loadBuilders } = require('./ui-builders-helper.js');
+const T = require('../cover-app/two-scores.js'), X = require('../cover-app/plan-changes.js');
+const A = loadAdapter(), ME = A.engine, D = A.DEFAULTS;
+T.engine = ME; X.engine = ME; X.scores = T;
+const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
+const N = 1000, norm = (p) => A.normalizeParams({ ...D, numPaths: N, ...p }).params;
+const score = (p) => new Promise(r => ME.scoreAsync(p, x => r({ score: x.successRate, exact: x.successExact, verdict: x.verdict, word: x.verdictWord, lasts: x.lasts }))), left = (p) => new Promise(r => ME.survivorAsync(p, r));
+const known = new Map(), key = (p, k) => k + JSON.stringify(p);
+const settle = async (f) => { for (let i = 0; i < 9; i++) { const want = new Map(), r = f((p, k) => known.get(key(p, k)) || null, (p, k) => { if (!known.has(key(p, k))) want.set(key(p, k), [p, k]); }); if (!want.size) return r; for (const [k, [p, kind]] of want) known.set(k, kind === 'left' ? await left(p) : await score(p)); } throw Error('never settled'); };
+const judge = (p) => settle((peek, ask) => X.judge(p, peek, ask, T.applies(p))), room = (p, res) => settle((peek, ask) => X.room(p, res, peek, ask, T.applies(p), null)), holds = (p) => settle((peek, ask) => X.holds(p, peek, ask, T.applies(p)));
+// The confirmed amounts, as Results gets them. The later checks aren't needed.
+const extras = (p) => new Promise(ok => { const base = ME.compute(p); let done = false; const stop = ME.extrasAsync(p, base, ex => { if (done) return; done = true; setTimeout(() => { stop(); ok({ ...base, ...ex }); }, 0); }, { progressive: true, noSurvivor: true }); });
+
+const two = { retireAge: 67, savingsRate: 15, enableGuardrails: true }, one = { hasPartner: false, currentAge: 58, retireAge: 66, userRoth: 40000, taxable: 40000, salary: 85000, ssBenefit: 30000, spousePreTax: 0, spouseRoth: 0, propertyTax: 4000, spouseSS: 0, spouseSalary: 0, spending: 42000, enableGuardrails: true };
+const PLANS = {
+  'a couple': { ...two, spending: 80000 }, 'a couple who depend on cuts': { ...two, spending: 95000 }, 'an amount to leave behind': { ...two, spending: 72000, legacyGoal: 300000 },
+  'a pension that half goes on': { hasPartner: true, currentAge: 62, retireAge: 64, spouseAge: 60, spouseRetireAge: 62, userPreTax: 620000, spousePreTax: 0, userRoth: 0, spouseRoth: 0, taxable: 60000, salary: 90000, spouseSalary: 0, spending: 54000, ssBenefit: 26000, spouseSS: 0, pension: 60000, pensionStartAge: 64, pensionLeft: 50, propertyTax: 7500, enableGuardrails: true },
+  'one person': { ...one, userPreTax: 620000 }, 'one person who depends on cuts': { ...one, userPreTax: 420000 } };
+const DEPENDS = /depends? on cuts$/;
+
+for (const [name, raw] of Object.entries(PLANS)) test('V20.16: advice to ' + name + ' holds without cutting back', async () => {
+  const p = norm(raw), res = await extras(p), now = await judge(p), bare = await judge(X.bare(p)), r = await room(p, res);
+  assert.ok(now.low >= 90, 'Results shows Room to spare: ' + now.low);
+  // What V20.15 said rested on the amount found with cuts on. It is what this release is for, so the plan has to show the flaw.
+  const old = Math.floor((res.sustainableSpending - p.spending) / 120) * 10, bad = await judge(X.bare(X.planOf(p, { spend: p.spending / 12 + old }))); assert.ok(old > 0 && bad.low < 90, JSON.stringify([old, bad.low]));
+  if (DEPENDS.test(name)) { assert.ok(bare.low < 90); assert.deepEqual(r, { more: 0, cuts: true }); assert.equal(X.roomLine(r), 'There\u2019s no room to spend more. This plan already counts on cutting back.'); }
+  else {
+    assert.ok(bare.low >= 90 && r.more > 0 && r.more < old, JSON.stringify([bare.low, r, old])); assert.equal(r.on, true); assert.match(X.roomLine(r), /, even without cutting back\.$/);
+    const after = await judge(X.bare(X.planOf(p, { spend: p.spending / 12 + r.more }))); assert.ok(after.low >= 90, 'both scores: ' + after.low);
+  }
+  const d = {}; ['stop', 'stop2'].forEach(id => { const v = X.idea(X.get(id), p, true); if (v !== null) d[id] = v; }); assert.ok(Object.keys(d).length);
+  const q = X.planOf(p, d), sooner = await judge(X.bare(q)); assert.equal(await holds(q), sooner.low >= 90); if (DEPENDS.test(name)) assert.equal(await holds(q), false);
+});
+test('V20.16: the line is drawn at 90% without cutting back, to the thousand', async () => {
+  const p = norm({ ...one, userPreTax: 620000 }), S = (await extras(p)).sustainableSpendingNoCuts, at = async (spending) => { const q = norm({ ...one, userPreTax: 620000, spending }); return [(await judge(X.bare(q))).exact, await room(q, { sustainableChecked: true, sustainableSpending: S + 20000, sustainableSpendingNoCuts: S })]; };
+  const [ok, r1] = await at(S), [no, r2] = await at(S + 1000); assert.ok(ok >= 90 && no < 90, JSON.stringify([ok, no]));
+  assert.deepEqual(r1, { more: 0, on: true }); assert.equal(X.roomLine(r1), 'There\u2019s no room to spend more and stay at 90% without cutting back.'); assert.deepEqual(r2, { more: 0, cuts: true });
+});
+test('V20.16: a plan that never cuts back sees what it saw before', async () => {
+  const p = norm({ ...one, userPreTax: 620000, enableGuardrails: false }), none = () => null, no = () => assert.fail('nothing new is worked out');
+  assert.equal(X.bare(p), p); assert.equal(X.holds(p, none, no, false), true);
+  assert.deepEqual(X.room(p, { sustainableChecked: true, sustainableSpending: 47000, sustainableSpendingNoCuts: null }, none, no, false, null), { more: 410, capped: false });
+  assert.equal(X.roomLine({ more: 410 }), 'You could spend about $410 a month more and still be at 90%.'); assert.equal(X.roomLine({ more: 0 }), 'There\u2019s no room to spend more and stay at 90%.');
+});
+test('V20.16: turning cutting back off changes nothing else', () => {
+  const p = norm(PLANS['a couple']), b = X.bare(p); assert.equal(b.enableGuardrails, false); assert.equal(p.enableGuardrails, true, 'the plan itself is left alone');
+  assert.deepEqual(Object.keys(p).filter(k => JSON.stringify(p[k]) !== JSON.stringify(b[k])), ['enableGuardrails']);
+});
+test('V20.16: until it is known nothing is offered, and a check that fails offers nothing', () => {
+  const p = norm(PLANS['one person']), res = { sustainableChecked: true, sustainableSpending: 61000, sustainableSpendingNoCuts: 47000 }, bad = () => ({ failed: true }), none = () => null;
+  assert.equal(X.room(p, { sustainableChecked: false }, none, none, false, null), null); assert.equal(X.room(p, res, none, none, false, null), null); assert.equal(X.holds(p, none, none, false), null);
+  assert.equal(X.roomLine(X.room(p, res, bad, none, false, null)), ''); assert.equal(X.holds(p, bad, none, false), false);
+  // The old amount never stands in for one that couldn't be found.
+  const fine = () => ({ score: 95, exact: 95 }); assert.deepEqual(X.room(p, { ...res, sustainableSpendingNoCuts: null }, fine, none, false, null), { more: 0, on: true });
+});
+test('V20.16: under 90% together, the one left alone is not worked out', () => {
+  const p = norm(PLANS['a couple who depend on cuts']), asked = [], ask = (q, k) => asked.push(k), at = (n) => (q, k) => k === 'both' ? { score: Math.floor(n), exact: n } : null;
+  assert.equal(X.bareScores(p, () => null, ask, true), null); assert.deepEqual(asked, ['both']); asked.length = 0; assert.equal(X.bareScores(p, at(83), ask, true).low, 83); assert.equal(X.holds(p, at(83), ask, true), false); assert.deepEqual(asked, []);
+  assert.equal(X.bareScores(p, at(93), ask, true), null); assert.deepEqual(asked, ['left'], 'at 90% both have to be known');
+});
+test('V20.16: Try changes says what a score would be without cutting back', () => {
+  const x = (n, alone) => ({ score: Math.floor(n), exact: n, alone: alone === undefined ? null : { who: 'user', age: 80, score: Math.floor(alone), exact: alone } });
+  assert.equal(X.bareLine(x(90.2), x(53.2)), 'Without cutting back, this would be 53%.'); assert.equal(X.bareLine(x(99), x(90)), ''); assert.equal(X.bareLine(x(99), x(89.98)), 'Without cutting back, this would be 89%.');
+  assert.equal(X.bareLine(x(85), x(50)), '', 'under 90% the page says so already'); assert.match(X.bareLine(x(95), null), /^Checking/); assert.match(X.bareLine(x(95), { failed: true }), /couldn\u2019t check/);
+  assert.equal(X.bareLine(x(97, 94), x(93, 71)), 'Without cutting back, if you died at 80, your partner would be at 71%.'); assert.equal(X.bareLine(x(97, 80), x(93, 71)), '', 'the line about the one left alone says it');
+});
+test('V20.16: the amount that holds without cuts leads, and the other is never called recommended', () => {
+  const W = loadBuilders(ME).window, r = { sustainableChecked: true, sustainableSpending: 115000, sustainableSpendingNoCuts: 89000 }, g = { enableGuardrails: true }, f = W.cvSafeFact(g, r);
+  assert.equal(f.value, '$89,000/yr'); assert.match(f.sub, /^without cutting back · \$115,000\/yr with automatic cuts · /); assert.equal(W.cvSafeFact({}, r).value, '$115,000/yr'); assert.doesNotMatch(W.cvSafeFact({}, r).sub, /cut/);
+  const none = W.cvSafeFact(g, { ...r, sustainableSpendingNoCuts: null }); assert.equal(none.value, 'None'); assert.match(none.sub, /\$115,000\/yr with automatic cuts · no spending level passes/);
+  const roth = { kind: 'rothAtSafe', material: true, base: 95, alt: 95, safeBase: 115000, safeAlt: 100000, entered: 80000, pathShare: '40%', n: 5000, fundedAtSafe: 4500, fundedAtSafeStressed: 4000 }, say = (on) => W.cvScoreAlert({ params: { enableGuardrails: on }, sensitivity: [roth] });
+  assert.doesNotMatch(JSON.stringify(say(true)), /recommended/i); assert.match(say(true).body, /At \$115,000, the most that passes the 90% test with cutting back, 40% of simulations would/); assert.match(say(false).body, /At the recommended \$115,000, 40%/);
+});
+test('V20.16: both pages use the rule', () => {
+  const body = read('cover-app', 'results-page.jsx'); assert.match(body, /C\.holds\(C\.planOf\(p, d, t && t\.shell\)/); assert.match(body, /ids = safe \? all : \[\]/); assert.match(body, /data-bare=""/); assert.match(body, /none \? 'Spending more' : 'Room to spare'/); assert.match(body, /!none && results\.medianLegacy/); assert.match(body, /C\.bareLine\(full, C\.bareScores\(next, Pool\.peek, ask, pair\)\)/); assert.ok(body.indexOf('C.bareScores(next') < body.indexOf('const mains = list'), 'ahead of the list, so that it is there before Keep');
+});
