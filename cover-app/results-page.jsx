@@ -5,7 +5,7 @@
   const C = window.PlanChanges, T = window.TwoScores, Pool = window.ScorePool, cs = window.cvStyles, ME = window.MockEngine;
   // A browser can hold one old file for a moment during a release, and a download can fail. Then nothing here is defined, and compass-cover.jsx
   // asks for a reload instead of showing half a page.
-  if (!C || !C.holds || !C.counts || !T || !Pool || !Pool.kinds || !window.useTwoScores || !window.cvUsePoolTick || !window.ShortResults) return;
+  if (!C || !C.holds || !C.canKeep || !T || !Pool || !Pool.kinds || !window.useTwoScores || !window.cvUsePoolTick || !window.ShortResults) return;
   const WIDE = 1000, GOLD = cs.amber, GREEN = cs.sageInk;
   const text = { fontFamily: cs.body, fontSize: 16, lineHeight: 1.5, color: cs.ink, margin: 0 }, soft = { ...text, fontSize: 15, color: cs.ink70 };
   const srOnly = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
@@ -188,14 +188,16 @@
     if (!H.top.length) return <Sec title={title} data-moves="">{status}<p style={text}>{H.held ? 'The changes that would help the two of you would lower the score for one of you alone. Each one says so on Try changes.' : <>No single change we test helps by a full point. Start with the biggest numbers: when you stop work, what you spend, and what you&rsquo;ve saved.</>}</p>{lost}{farLine && <p style={{ ...text, marginTop: 10 }}>{farLine}</p>}<button type="button" onClick={onTry} style={{ ...btn(false), marginTop: 16 }}>See all changes</button></Sec>;
     // One score on every row. V20.15: the second one stands once, under the first.
     const m = (r) => C.main(r, H.was) || r, now = m(H.was), over = C.overlap(H);
+    const n = H.top.length;
     const row = (key, name, r, all) => { const e = C.effect(r, H.was, H.share), age = e.kind === 'age'; return (
       <li key={key} data-help={key} style={{ borderTop: `1px solid ${cs.rule}`, padding: all ? '13px 12px 15px' : '13px 0 15px', ...(all ? { background: cs.paperWarm, margin: '0 -12px' } : {}) }}>
         <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 14 }}><span style={{ ...text, fontWeight: all ? 600 : 400 }}>{name}</span>
           {age ? <span style={{ ...soft, flex: '0 0 auto', textAlign: 'right' }}>until <strong style={{ ...num, fontWeight: 400, fontSize: 26, color: cs.ink }}>{e.is}</strong>{!C.isLow(r) && <><br />score {r.score}%</>}</span> : <span style={{ ...num, fontSize: 28, lineHeight: 1.1, flex: '0 0 auto' }}>{m(r).score}%</span>}</span>
         {!age && <span style={{ display: 'block', marginTop: 9 }}><Gauge was={now.score} now={m(r).score} /></span>}
-        {all && over && <span data-overlap="" style={{ ...soft, display: 'block', marginTop: 9 }}>{over}</span>}
+        {/* V20.16: one sentence here at most. Needing to cut back matters more than why the gains don't add up. */}
+        {(all || n === 1) && H.bare ? <span data-bare-help="" style={{ ...text, fontWeight: 600, display: 'block', marginTop: 9 }}>{H.bare}</span> : all && over && <span data-overlap="" style={{ ...soft, display: 'block', marginTop: 9 }}>{over}</span>}
       </li>); };
-    const n = H.top.length, ss = H.top.map(x => C.notes(x.l, x.v, p, x.plan, x.r, H.was).filter(s => /^Waiting/.test(s))[0]).filter(Boolean)[0];
+    const ss = H.top.map(x => C.notes(x.l, x.v, p, x.plan, x.r, H.was).filter(s => /^Waiting/.test(s))[0]).filter(Boolean)[0];
     return (
       <Sec title={title} data-moves="">{status}
         {H.share ? <p style={text}>With a score this low, look at how long your money lasts. In {H.share === 50 ? 'half' : '90%'} of the simulations, it now lasts {C.age(H.was, H.share) === 'not at any age' ? 'less than a year' : 'until you\u2019re ' + C.age(H.was, H.share)}. Here is the age with each change.</p>
@@ -259,7 +261,7 @@
     const quick = useMemo(() => (any ? T.quickOf(next) : null), [next]), full = any ? C.judge(next, Pool.peek, () => {}, pair) : was, about = any && !full ? C.judge(quick, Pool.peek, ask, pair) : null; if (any && !full) C.judge(next, Pool.peek, ask, pair);
     // V20.16: a score that needs cutting back says what it would be without. Not while cutting back is itself what's new: that change says it already.
     // Asked for before the list's scores, so that it's there before anyone taps Keep.
-    const bareNow = any && C.counts(p, next, full) ? C.bareScores(next, Pool.peek, ask, pair) : null, bareSay = any && C.counts(p, next, full) ? C.bareLine(full, bareNow) : '', sure = !!full && !full.failed && !(any && C.counts(p, next, full) && !bareNow);
+    const bareNow = any && C.counts(p, next, full) ? C.bareScores(next, Pool.peek, ask, pair) : null, bareSay = any && C.counts(p, next, full) ? C.bareLine(full, bareNow) : '', sure = C.canKeep(p, next, full, bareNow);
     const now = full || (about && !about.failed ? about : null), stands = C.holds(p, Pool.peek, ask, pair), easy = !!was && !was.failed && was.low >= 90 && stands === true, low = !!was && !was.failed && C.isLow(was);
     // Best first, set once for a plan, so a row never moves under a finger.
     const kept = useRef({ key: null, list: null }), key = JSON.stringify(p); if (kept.current.key !== key) kept.current = { key, list: null };

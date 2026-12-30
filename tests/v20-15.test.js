@@ -65,6 +65,6 @@ test('V20.15: one person\u2019s page has no word about anyone left alone', async
 });
 test('V20.15: the second score is drawn once on Results and in no column or row', () => {
   const body = read('cover-app', 'results-page.jsx'), rules = read('cover-app', 'plan-changes.js'); assert.equal(body.match(/<window\.SecondBlock /g).length, 1);
-  assert.doesNotMatch(body, /alone\.score|T\.label\(|C\.alone\(|for both scores/); assert.match(body, /\{all && over && <span data-overlap/);
+  assert.doesNotMatch(body, /alone\.score|T\.label\(|C\.alone\(|for both scores/); assert.match(body, / : all && over && <span data-overlap/);
   assert.doesNotMatch(rules, /alone would do worse|weaker case/); assert.doesNotMatch(read('cover-app', 'short-start.jsx'), /Together <strong/);
 });

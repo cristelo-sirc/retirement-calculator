@@ -102,9 +102,35 @@ test('V20.16 review: no part of the details calls the amount with cuts recommend
   const W = loadBuilders(ME).window, r = { ...ME.compute(norm({ ...PLANS['one person'], numPaths: 500 })), sustainableChecked: true, sustainableSpending: 61000, sustainableSpendingNoCuts: 47000, sensitivity: [{ kind: 'rothAtSafe', material: false, base: 99, alt: 99, safeBase: 61000, safeAlt: 60000 }] };
   assert.match(JSON.stringify(W.cvScoreDetails(r)), /at the highest budget with automatic cuts/); assert.doesNotMatch(JSON.stringify(W.cvScoreDetails(r)), /recommended/i); assert.match(JSON.stringify(W.cvScoreDetails({ ...r, params: { ...r.params, enableGuardrails: false } })), /at the recommended budget/);
 });
+// ---- Cris and Codex, 2026-12-30: the same standard under 90%, and Keep when the check fails ----------------------
+const help = (p) => settle((peek, ask) => X.help(p, peek, ask, T.applies(p), null));
+test('V20.16: under 90%, advice that gets there only by cutting back says so', async () => {
+  const p = norm({ spending: 114000, propertyTax: 8700, enableGuardrails: true }), H = await help(p), q = X.planOf(p, H.mix), b = await judge(X.bare(q));
+  assert.ok(H.was.exact < 90 && H.together.exact >= 90 && b.exact < 90, JSON.stringify([H.was.exact, H.together.exact, b.exact])); assert.equal(H.bare, 'Without cutting back, this would be ' + b.score + '%.');
+  // The amount for spending alone holds without cuts, and the one found with cuts on doesn't.
+  const res = await extras(p), first = { exact: H.was.exact }, line = X.far(p, res, first), cut = +line.match(/about \$([\d,]+) a month less/)[1].replace(/,/g, ''); assert.match(line, / to get the two of you to 90% without cutting back\./);
+  const after = await judge(X.bare(X.planOf(p, { spend: p.spending / 12 - cut }))), old = await judge(X.bare(X.planOf(p, { spend: res.sustainableSpending / 12 }))); assert.ok(after.exact >= 90 && old.exact < 90, JSON.stringify([after.exact, old.exact]));
+});
+test('V20.16: under 90%, a set that holds without cutting back gets no sentence, and a plan without cuts reads as it did', async () => {
+  const cuts = { ...one, userPreTax: 330000, guardrailMinSpending: 90, spending: 43000 }, p = norm(cuts), H = await help(p); assert.ok(H.was.exact < 90, String(H.was.exact)); assert.ok((await judge(X.bare(X.planOf(p, H.mix)))).low >= 90); assert.equal(H.bare, '');
+  const asked = [], off = norm({ ...cuts, enableGuardrails: false }), O = await settle((peek, ask) => X.help(off, peek, (q, k) => { asked.push(q); ask(q, k); }, false, null)); assert.equal(O.bare, ''); assert.ok(asked.every(q => !q.enableGuardrails));
+  assert.equal(X.far(off, { sustainableChecked: true, sustainableSpending: 35000, sustainableSpendingNoCuts: null }, { exact: 50 }), 'On spending alone, it would take about $670 a month less to get you to 90%.');
+  assert.equal(X.far(p, { sustainableChecked: true, sustainableSpending: 41000, sustainableSpendingNoCuts: null }, { exact: 50 }), 'Spending less can\u2019t get you to 90% by itself.', 'never the amount with cuts in its place');
+});
+test('V20.16: the sentence under the set waits in words, says when it failed, and names the couple beside scores for one', () => {
+  const x = { score: 94, exact: 94, alone: null }; assert.match(X.bareLine(x, null, false), /^Checking/); assert.match(X.bareLine(x, { failed: true }, true), /couldn\u2019t check/); assert.equal(X.bareLine(x, { score: 57, exact: 57 }, true), 'Without cutting back, the two of you would be at 57%.');
+  const body = read('cover-app', 'results-page.jsx'); assert.match(body, /\(all \|\| n === 1\) && H\.bare \? <span data-bare-help=""/, 'in the place of the note on why the gains don\u2019t add up');
+});
+test('V20.16: Keep waits for the check, and a check that fails doesn\u2019t block it', () => {
+  const on = { enableGuardrails: true }, off = { enableGuardrails: false }, x = { exact: 94 };
+  assert.equal(X.canKeep(on, on, x, null), false, 'still checking'); assert.equal(X.canKeep(on, on, x, { failed: true }), true, 'the check failed'); assert.equal(X.canKeep(on, on, x, { exact: 57 }), true);
+  assert.equal(X.canKeep(on, on, { failed: true }, null), false, 'the score itself failed'); assert.equal(X.canKeep(on, on, null, null), false); assert.equal(X.canKeep(on, on, { exact: 82 }, null), true, 'under 90% there is nothing to check'); assert.equal(X.canKeep(off, off, x, null), true); assert.equal(X.canKeep(on, off, x, null), true);
+  // Either score without cuts failing counts as failed, never as passed.
+  const p = norm(PLANS['a couple']), good = { score: 95, exact: 95 }, no = () => {}; assert.equal(X.bareScores(p, (q, k) => k === 'left' ? { failed: true } : good, no, true).failed, true); assert.equal(X.bareScores(p, () => ({ failed: true }), no, true).failed, true);
+});
 test('V20.16: both pages use the rule', () => {
-  const body = read('cover-app', 'results-page.jsx'); assert.match(body, /if \(!C \|\| !C\.holds \|\| !C\.counts/, 'an old copy of the rules asks for a reload');
+  const body = read('cover-app', 'results-page.jsx'); assert.match(body, /if \(!C \|\| !C\.holds \|\| !C\.canKeep/, 'an old copy of the rules asks for a reload');
   assert.match(body, /C\.holds\(C\.planOf\(p, d, t && t\.shell\)/); assert.match(body, /ids = safe \? all : \[\]/); assert.match(body, /none \? 'Spending more' : 'Room to spare'/); assert.match(body, /!none && results\.medianLegacy/); assert.match(body, /none = p\.enableGuardrails && \(!r \|\| r\.failed \|\| r\.cuts\)/);
-  assert.match(body, /\{ready && bareSay && <p data-bare=""/); assert.ok(body.indexOf('C.bareScores(next') < body.indexOf('const mains = list'), 'ahead of the list, so that it is there before Keep'); assert.match(body, /if \(sure\) t\.keep/);
+  assert.match(body, /\{ready && bareSay && <p data-bare=""/); assert.ok(body.indexOf('C.bareScores(next') < body.indexOf('const mains = list'), 'ahead of the list, so that it is there before Keep'); assert.match(body, /if \(sure\) t\.keep/); assert.match(body, /sure = C\.canKeep\(p, next, full, bareNow\)/);
   assert.match(body, /was\.low >= 90 && stands === true/, 'a plan that needs cutting back isn\u2019t offered more'); assert.match(body, /more = easy && l\.id !== 'cuts' && C\.counts\(p, q, x\)/); assert.match(body, /bareRow \? \[bareRow\] : \[\]/);
 });

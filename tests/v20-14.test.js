@@ -167,7 +167,7 @@ test('V20.14: one Results page and one Try changes page, for both layouts', () =
   for (const s of [lap, ph]) { assert.match(s, /<window\.ResultsBody /); assert.match(s, /<window\.TryChanges /); assert.match(s, /<window\.TryStrip /); }
   assert.ok(page.indexOf('two-scores.js?') < page.indexOf('plan-changes.js?') && page.indexOf('two-scores.jsx?') < page.indexOf('results-page.jsx?') && page.indexOf('results-page.jsx?') < page.indexOf('cover-mobile.jsx?')); assert.ok(!/phone-try/.test(page));
   // An old or missing neighbor: nothing here is defined, and both layouts ask for a reload.
-  assert.match(body, /if \(!C \|\| !C\.holds \|\| !C\.counts \|\| !T \|\| !Pool .*\) return;/);   // V20.16: an older plan-changes.js counts as missing too
+  assert.match(body, /if \(!C \|\| !C\.holds \|\| !C\.canKeep \|\| !T \|\| !Pool .*\) return;/);   // V20.16: an older plan-changes.js counts as missing too
   assert.match(lap, /if \(!ok\) return cvOldFiles\(\);/); assert.match(ph, /!window\.ResultsBody \? window\.cvOldFiles\(\)/); assert.match(page, /started && Host \? <Host/);
   // The order: the score and its picture, then what helps, then the closed parts.
   const at = ['data-headline', 'data-score', '<LastsCurve lasts={results.lasts} params', 'data-danger', '<window.SecondBlock', '<Help H=', "fold('years'"].map(k => body.indexOf(k)); assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), String(at));

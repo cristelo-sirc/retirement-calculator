@@ -176,6 +176,9 @@
       if (out.together.failed || !main(out.together, was)) out.together = false;
     } else if (out.top.length) out.mix = out.top[0].d;
     out.ready = true;
+    // V20.16: what the button turns on, when it gets to 90%, is tried without cutting back too. The rows don't wait for it. '' = nothing to say.
+    var set = out.together ? { x: out.together, d: out.mix } : out.top.length === 1 ? { x: out.top[0].r, d: out.mix } : null, q = set && planOf(p, set.d, shell);
+    out.bare = set && counts(p, q, set.x) ? bareLine(set.x, bareScores(q, peek, ask, pair), out.weak) : '';
     return out;
   }
   // The rows of Try changes, best first, set once on opening so they never jump. null while scores are on their way.
@@ -288,9 +291,13 @@
   // On Try changes, for a plan at 90% that needs cutting back to be there. b = the same plan without it. '' when there is nothing to say.
   // Is there anything to check? p = the saved plan, q = with changes, x = q's scores. Not when cutting back is itself what's new: its own note says it.
   function counts(p, q, x) { return !!(p.enableGuardrails && q.enableGuardrails && x && !x.failed && x.exact >= 90); }
-  function bareLine(x, b) {
+  // Can what's being tried be kept? Once its own score is in, and it's known what it would be without cutting back, or that this can't be worked out:
+  // the page says so then, the score is still real, and a failed check is only tried again on a reload, so waiting for it would be for good.
+  function canKeep(p, q, x, b) { return !!x && !x.failed && !(counts(p, q, x) && !b); }
+  // named = where the scores around it are for one left alone, the line says whose score this is.
+  function bareLine(x, b, named) {
     if (!x || x.failed || x.exact < 90) return ''; if (!b) return 'Checking this without cutting back\u2026'; if (b.failed) return 'We couldn\u2019t check this without cutting back.';
-    if (b.exact < 90) return 'Without cutting back, this would be ' + b.score + '%.';
+    if (b.exact < 90) return 'Without cutting back, ' + (named ? 'the two of you would be at ' : 'this would be ') + b.score + '%.';
     return b.alone && b.alone.exact < 90 && x.alone && x.alone.exact >= 90 ? 'Without cutting back, ' + ifDied(b.alone) + 'be at ' + b.alone.score + '%.' : '';
   }
   function goal(word) { return word === 'On Track' ? '90% or more is On Track.' : 'The goal is 90%, which is On Track.'; }
@@ -321,14 +328,15 @@
   // What spending alone would take, from the confirmed safe-to-spend figure. null = nothing to say yet, or it couldn't be checked.
   function far(p, results, first) {
     if (!results.sustainableChecked) return null;
-    var S = results.sustainableSpending, E = p.spending, you = two(p) ? 'the two of you' : 'you';
+    // V20.16: for a plan with automatic cuts, the amount that gets there without them, the same standard as room.
+    var on = !!p.enableGuardrails, S = on ? results.sustainableSpendingNoCuts : results.sustainableSpending, E = p.spending, you = two(p) ? 'the two of you' : 'you';
     if (first.exact >= 90) return null;                                           // see room
     if (S == null || S <= 0) return 'Spending less can\u2019t get ' + you + ' to 90% by itself.';
     var cut = E - S; if (cut <= 0) return null;
-    return 'On spending alone, it would take about ' + usd10(Math.ceil(cut / 120) * 10) + ' a month less to get ' + you + ' to 90%.' + (cut > E * 0.4 ? ' That\u2019s a lot to cut, so look at several changes together.' : '');
+    return 'On spending alone, it would take about ' + usd10(Math.ceil(cut / 120) * 10) + ' a month less to get ' + you + ' to 90%' + (on ? ' without cutting back.' : '.') + (cut > E * 0.4 ? ' That\u2019s a lot to cut, so look at several changes together.' : '');
   }
 
-  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, counts: counts, bareLine: bareLine, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
+  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, counts: counts, canKeep: canKeep, bareLine: bareLine, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
     judge: judge, gain: gain, weak: weak, main: main, hurts: hurts, hurtLine: hurtLine, helpLine: helpLine, leftLine: leftLine, overlap: overlap, until: until, years: years, help: help, order: order, many: many, lines: lines, cap: cap, names: names, quote: quote, gone: gone, age: age, effect: effect, notes: notes, headline: headline, scoreLine: scoreLine, goal: goal, far: far, usd: usd, usd10: usd10 };
   return api;
 });
