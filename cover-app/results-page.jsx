@@ -154,7 +154,7 @@
         {danger && <p data-danger="" style={{ ...text, marginTop: 12 }}>{pair && <strong>Together: </strong>}{danger}</p>}
         {cuts && <p style={{ ...text, marginTop: 10 }}>{cuts}</p>}
         <window.CoverShortfallLink results={results} />
-        {pair && <window.SecondBlock two={two} params={params} compact goQuiz={goQuiz} says={aloneSays && { ...aloneSays, line: C.aloneLine(second, alone), cases: alone && alone.on ? alone.cases : [] }} />}
+        {pair && <window.SecondBlock two={two} params={params} compact goQuiz={goQuiz} says={aloneSays && { ...aloneSays, line: C.aloneLine(second, alone) }} words={second ? C.deathWords(p, two.cases, Pool.peek, ask) : null} />}
         <div data-notes="" style={{ display: 'grid', gap: 0 }}>
           <window.CoverExamplesNote compact onFill={nums} />
           <window.CoverHealthOpenNote params={params} compact onFill={nums} />
@@ -275,7 +275,8 @@
     const quick = useMemo(() => (any ? T.quickOf(next) : null), [next]), full = plain === null ? null : any ? C.judge(next, know, () => {}, pair) : was, about = plain !== null && any && !full ? C.judge(quick, know, want, pair) : null; if (plain !== null && any && !full) C.judge(next, know, want, pair);
     // V20.16: a score that needs cutting back says what it would be without. Not while cutting back is itself what's new: that change says it already.
     // Asked for before the list's scores, so that it's there before anyone taps Keep.
-    const bareNow = !plain && any && C.counts(p, next, full) ? C.bareScores(next, Pool.peek, ask, pair) : null, bareSay = !plain && any && C.counts(p, next, full) ? C.bareLine(full, bareNow, C.speaksOfOne(full, was)) : '', sure = plain ? !!full && !full.failed : C.canKeep(p, next, full, bareNow);
+    const bareNow = !plain && any && C.counts(p, next, full) ? C.bareScores(next, Pool.peek, ask, pair) : null, bareSay = !plain && any && C.counts(p, next, full) ? C.bareLine(full, bareNow, C.speaksOfOne(full, was)) : '', blind = !!(plain && any && full && full.failed), withCuts = blind ? C.judge(next, Pool.peek, ask, pair) : null,
+      sure = plain ? !!full && (!blind || !!withCuts && !withCuts.failed) : C.canKeep(p, next, full, bareNow);      // a check that fails never blocks Keep: the score with cuts is real (V20.16)
     const now = full || (about && !about.failed ? about : null), stands = plain === null ? null : plain ? false : C.holds(p, Pool.peek, ask, pair), low = !!was && !was.failed && C.isLow(was);
     // Best first, set once for a plan, so a row never moves under a finger.
     const kept = useRef({ key: null, list: null }), key = plain + JSON.stringify(p); if (kept.current.key !== key) kept.current = { key, list: null };
@@ -292,11 +293,12 @@
       if (what !== 'list') el.scrollIntoView({ block: 'nearest' }); window.cvFocus(el);
     }, [d]);
     const h3 = { fontFamily: cs.body, fontSize: 16, fontWeight: 600, margin: '24px 0 6px' };
-    const Col = ({ title, x, sure, dark }) => (
+    const word = (q, x) => { const w = plain || x.failed ? x.word : C.wordFor(q, x, Pool.peek, ask); return w === x.word && x.alone ? w + ', together' : w; };
+    const Col = ({ title, x, q, sure, dark }) => (
       <div data-col={dark ? 'with' : 'plan'} style={{ minWidth: 0, padding: '9px 12px 10px', ...(dark ? { background: cs.ink, color: cs.paper } : {}) }}>
         <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3 }}>{title}</div>
         {!x ? <div style={{ fontSize: 15, minHeight: 58, display: 'flex', alignItems: 'center' }}>{dark && !any ? 'Nothing on yet' : 'Working it out\u2026'}</div> : x.failed ? <div style={{ fontSize: 15, minHeight: 58, display: 'flex', alignItems: 'center' }}>We couldn&rsquo;t work this out here.</div> : <>
-          <div style={{ ...num, fontSize: sure ? 38 : 25, lineHeight: 1.1, minHeight: 42, display: 'flex', alignItems: 'center' }}>{sure ? '' : 'about '}{x.score}%</div><div style={{ fontSize: 14, lineHeight: 1.3 }}>{sure ? x.word : 'still counting'}{x.alone ? ', together' : ''}</div>
+          <div style={{ ...num, fontSize: sure ? 38 : 25, lineHeight: 1.1, minHeight: 42, display: 'flex', alignItems: 'center' }}>{sure ? '' : 'about '}{x.score}%</div><div style={{ fontSize: 14, lineHeight: 1.3 }}>{sure ? word(q, x) : 'still counting' + (x.alone ? ', together' : '')}</div>
           {low && x.lasts && <div style={{ fontSize: 14, lineHeight: 1.35, marginTop: 6 }}>{C.until(x) === null ? 'Under 90% from the start' : 'In 90% of simulations, lasts to ' + (C.until(x) >= x.lasts.end ? 'the end' : C.until(x))}</div>}</>}
       </div>);
     const fx = (e, x) => !e ? <span style={soft}>&hellip;</span> : e.kind === 'failed' ? <span style={{ ...soft, fontSize: 14 }}>Couldn&rsquo;t<br />work it out</span> : e.kind === 'none' ? <span style={soft}>No change</span> : e.kind === 'age' ? <span style={soft}>{e.same ? 'still ' : 'lasts until '}<strong style={{ ...num, fontWeight: 400, fontSize: 22, color: cs.ink }}>{e.is}</strong>{!C.isLow(x) && <><br />score {x.score}%</>}</span>
@@ -325,7 +327,7 @@
     const left = full && !full.failed && was && !was.failed ? C.leftLine(full, any ? was : null) : '';
     const on = ids.map(id => {
       const l = C.get(id), v = d[id], q0 = C.planOf(p, C.without(d, id), shell), x0 = ids.length > 1 ? C.judge(q0, know, want, pair) : was, name = l.on(p, next), was0 = l.get(p), dn = C.turn(l, p, v, -1) === null, up = C.turn(l, p, v, 1) === null;
-      const lines = C.notes(l, v, p, next, full, x0, shell).filter(s => !(left && ids.length === 1 && (s === C.hurtLine(full, x0) || s === C.helpLine(full, x0)))), health = id === 'stop' && window.cvHealthTryText && window.cvHealthTryText({ ...p, ...C.toStore(p, d) }, shell && shell.kept);
+      const lines = plain && id === 'cuts' ? ['These scores are without automatic cuts, so this doesn\u2019t move them.' + (v > 0 ? '' : ' If you keep it, Results will show this score.')] : C.notes(l, v, p, next, full, x0, shell).filter(s => !(left && ids.length === 1 && (s === C.hurtLine(full, x0) || s === C.helpLine(full, x0)))), health = id === 'stop' && window.cvHealthTryText && window.cvHealthTryText({ ...p, ...C.toStore(p, d) }, shell && shell.kept);
       return <li key={id} data-on={id} style={{ border: `1px solid ${cs.ink}`, background: cs.paperWarm, padding: '10px 12px 4px', marginBottom: 10 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 10px' }}><span data-name="" style={{ ...text, fontWeight: 600, flex: '1 1 130px', scrollMarginTop: 220 }}>{name}{l.sub && <span style={{ ...soft, fontSize: 14, fontWeight: 400, display: 'block' }}>{l.sub}</span>}</span>
           <span style={{ display: 'flex', alignItems: 'center' }}><button type="button" aria-label={name + ': less'} aria-disabled={dn} {...press(l, -1)} style={round(dn)}>&minus;</button><output style={{ ...num, minWidth: 76, textAlign: 'center', fontSize: 22 }}>{l.show(v)}</output><button type="button" aria-label={name + ': more'} aria-disabled={up} {...press(l, 1)} style={round(up)}>+</button></span></div>
@@ -335,22 +337,23 @@
     const H = wide ? 'h2' : 'h1', ready = !!full && !full.failed, bold = { fontSize: 14, lineHeight: 1.45, fontWeight: 600, color: GREEN, margin: '8px 0 0' };
     return (
       <div ref={root} data-try-page="" style={{ position: 'relative', fontFamily: cs.body, color: cs.ink, textAlign: 'left' }}>
-        <span role="status" style={srOnly}>{!any ? '' : !ready ? 'Working out the score.' : `With these changes: ${full.score}%${plain ? ' without automatic cuts' : ''}. ${bareSay ? bareSay + ' ' : ''}${left ? left + ' ' : ''}Not in your plan yet.`}</span>
+        <span role="status" style={srOnly}>{!any ? '' : blind && sure ? 'We couldn\u2019t check this without automatic cuts. You can still keep it.' : !ready ? 'Working out the score.' : `With these changes: ${full.score}%${plain ? ' without automatic cuts' : ''}. ${bareSay ? bareSay + ' ' : ''}${left ? left + ' ' : ''}Not in your plan yet.`}</span>
         {!wide && <Gone t={t} />}
         <H data-try-title="" style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1.15, margin: '0 0 4px' }}>Try changes</H>
         <p style={{ ...soft, marginBottom: 12 }}>Nothing changes in your plan until you tap Keep.</p>
         {plain && <p data-plain="" style={{ ...text, marginBottom: 12 }}>These scores are without automatic cuts, so you can see what would make your plan last without them.</p>}
-        <div data-scores="" style={{ position: 'sticky', top: 0, zIndex: 4, background: cs.paper, paddingBottom: 8, borderBottom: `1px solid ${cs.rule}` }}><div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', border: `1px solid ${cs.ink}` }}><Col title={own ? 'Your plan' : 'The sample plan'} x={was} sure /><Col title={ids.length > 1 ? 'With these ' + ids.length : 'With this change'} x={any ? now : null} sure={!!full} dark /></div>
+        <div data-scores="" style={{ position: 'sticky', top: 0, zIndex: 4, background: cs.paper, paddingBottom: 8, borderBottom: `1px solid ${cs.rule}` }}><div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', border: `1px solid ${cs.ink}` }}><Col title={own ? 'Your plan' : 'The sample plan'} x={was} q={p} sure /><Col title={ids.length > 1 ? 'With these ' + ids.length : 'With this change'} x={any ? now : null} q={next} sure={!!full} dark /></div>
           <p style={bold}>{plain ? 'Without automatic cuts. ' : ''}The goal is 90%.</p></div>
         {!any && left && <p data-left="" style={{ ...text, margin: '12px 0 0' }}>{left}</p>}
         {any && <>
           <h2 style={h3}>On now</h2><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{on}</ul>
           {ready && left && <p data-left="" style={{ ...text, margin: '0 0 12px' }}>{left}{T.guessed(p, [full.alone]) ? ` That counts on half of ${T.guessed(p, [full.alone])} going on.` : ''}</p>}
+          {blind && sure && <p data-blind="" style={{ ...text, fontWeight: 600, margin: '0 0 12px' }}>We couldn&rsquo;t check this without automatic cuts. You can still keep it.</p>}
           {ready && bareSay && <p data-bare="" style={{ ...text, fontWeight: 600, margin: '0 0 12px' }}>{bareSay}</p>}
           {ready && full.exact < 90 && was && !was.failed && <p style={{ ...text, margin: '0 0 12px' }}>{was.exact >= 90 ? 'That takes you under the 90% goal.' : full.exact < was.exact ? 'That takes you further from 90%.' : 'That\u2019s still under 90%. Try a bigger step, or add another change.'}</p>}
           {own ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><button type="button" data-keep="" aria-disabled={!sure || t.busy} onClick={() => { if (sure) t.keep(first, two, onDone); }} style={{ ...btn(true), opacity: sure ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : ids.length === 1 ? 'Keep in my plan' : ids.length === 2 ? 'Keep both' : `Keep all ${ids.length}`}</button><button type="button" data-off="" onClick={() => { then.current = 'list'; t.clear(); }} style={btn(false)}>{ids.length === 1 ? 'Turn it off' : 'Turn all off'}</button></div>
             : <p style={text}>This is the sample plan. Enter your numbers to try changes on a plan of your own.</p>}
-          <details open={pic} onToggle={e => setPic(e.currentTarget.open)} style={{ borderTop: `1px solid ${cs.rule}`, borderBottom: `1px solid ${cs.rule}`, marginTop: 16 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 8, minHeight: 50, cursor: 'pointer', fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Picture with {ids.length === 1 ? 'this change' : 'these changes'}</span></summary>{pic && <div style={{ paddingBottom: 16 }}>{ready && full.lasts ? <LastsCurve lasts={plain ? was.lasts : results.lasts} next={full.lasts} params={next} /> : <p style={soft}>Working it out&hellip;</p>}</div>}</details></>}
+          <details open={pic} onToggle={e => setPic(e.currentTarget.open)} style={{ borderTop: `1px solid ${cs.rule}`, borderBottom: `1px solid ${cs.rule}`, marginTop: 16 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 8, minHeight: 50, cursor: 'pointer', fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Picture with {ids.length === 1 ? 'this change' : 'these changes'}</span></summary>{pic && <div style={{ paddingBottom: 16 }}>{ready && full.lasts && (!plain || was && was.lasts) ? <LastsCurve lasts={plain ? was.lasts : results.lasts} next={full.lasts} params={next} /> : <p style={soft}>Working it out&hellip;</p>}</div>}</details></>}
         <h2 data-list="" style={h3}>{any ? 'Add another' : 'Tap one to try it'}</h2>
         <p style={{ ...soft, fontSize: 14, margin: '0 0 6px' }}>{low ? 'Each age is how long your money lasts in 90% of the simulations' + (any ? ', with that change on top of what\u2019s on now.' : ', with that one change.') : (any ? 'Each score is with that change on top of what\u2019s on now.' : 'Each score is with that one change.') + (C.weak(was) ? ' The ones that help the one left alone most come first.' : '')}</p>
         {!mains ? <p role="status" style={{ ...soft, minHeight: 300 }}>Working out what each change would do&hellip;</p> : mains.length ? <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{mains}</ul> : <p style={soft}>Nothing more to add here.</p>}

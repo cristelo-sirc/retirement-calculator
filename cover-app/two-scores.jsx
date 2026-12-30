@@ -48,7 +48,7 @@
     );
   }
   // The second score, why it differs, and the way to what it counts.
-  function SecondBlock({ two, params, compact, goQuiz, did, says }) {
+  function SecondBlock({ two, params, compact, goQuiz, did, says, words }) {
     const [on, setOpen] = useState(null), open = on === params, c = two.second, back = useRef(null), years = c ? T.years(params, c) : '', asks = c ? T.askAbout(params, c, two.cases) : null;
     return (
       <div style={{ margin: compact ? '0 0 14px' : '0 auto', maxWidth: compact ? 'none' : 440 }}>
@@ -60,13 +60,13 @@
         {asks && window.PensionLeft && <div style={{ textAlign: 'left' }}><button type="button" onClick={() => { window.cvAimAtExample([{ chapter: 4, key: asks.key }]); if (goQuiz) goQuiz(); else window._coverNav('quiz'); }} style={linkBtn}>{asks.text}</button></div>}
         {years && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{years}</p>}
         {c && <div style={{ textAlign: 'left' }}><button ref={back} type="button" onClick={() => setOpen(params)} style={linkBtn}>What the second score counts</button></div>}
-        {open && c && <About two={two} params={params} compact={compact} says={says} onClose={() => { setOpen(null); setTimeout(() => { if (back.current) back.current.focus({ preventScroll: true }); }, 0); }} />}
+        {open && c && <About two={two} params={params} compact={compact} words={words} onClose={() => { setOpen(null); setTimeout(() => { if (back.current) back.current.focus({ preventScroll: true }); }, 0); }} />}
       </div>
     );
   }
-  function About({ two, params, compact, onClose, says }) {
+  function About({ two, params, compact, onClose, words }) {
     // Each death has a word of its own here, and one can rest on automatic cuts while the other doesn't.
-    const root = useRef(null), a = T.about(params, two), wordOf = (x, n) => { const b = x.verdict === 'green' && says ? (says.cases || []).filter(y => y.who === two.cases[n].who)[0] : null; return x.verdict !== 'green' || !says ? [x.word, INK[x.verdict]] : !b ? ['', INK.yellow] : b.exact < 90 ? [says.word, INK.yellow] : [x.word, INK.green]; }, shut = useRef(onClose); shut.current = onClose;
+    const root = useRef(null), a = T.about(params, two), wordOf = (x, n) => { const w = words && words[n]; return w === null || w === undefined ? [x.word, INK[x.verdict]] : [w, INK.yellow]; }, shut = useRef(onClose); shut.current = onClose;
     useEffect(() => { window.cvFocus(root.current && root.current.querySelector('h1')); const esc = (e) => { if (e.key === 'Escape') shut.current(); }; document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc); }, []);
     const keys = (e) => {
       if (e.key !== 'Tab') return; const all = [...root.current.querySelectorAll('button')], f = all[0], z = all[all.length - 1], at = document.activeElement;

@@ -299,6 +299,16 @@
   function aloneLine(second, L) {
     if (!L || !L.on) return ''; return L.c.who === second.who ? 'Without automatic cuts, this would be ' + L.c.score + '%.' : 'Without automatic cuts, ' + ifDied(L.c) + 'be at ' + L.c.score + '%.';
   }
+  // Each death on the page about the second score has a word of its own, also when the harder one is under 90%. list = the cases with cuts.
+  // One word for each, in order; null = its own is right, '' = not known yet, or it couldn't be checked.
+  function deathWords(p, list, peek, ask) {
+    var need = p.enableGuardrails && (list || []).some(function (x) { return x.exact >= 90; }), q = need && bare(p), l = need ? peek(q, 'left') : null; if (need && !l) ask(q, 'left');
+    return (list || []).map(function (x) { if (!need || x.exact < 90) return null; var b = Array.isArray(l) ? l.filter(function (y) { return y.who === x.who; })[0] : null; return !b ? '' : b.exact < 90 ? DEPENDS : null; });
+  }
+  // The word under a score on Try changes, where the scores count cuts. q = the plan the score x is for.
+  function wordFor(q, x, peek, ask) {
+    var L = leans(q, x, peek, ask, false), s = status(L); return !s ? x.word : s.word || (L ? 'Not checked without cuts' : 'Checking\u2026');
+  }
   // The plan's own cuts, in a sentence. How many simulations had one, then the typical one among those: its size, and its years in all.
   function cutsLine(p, results) {
     var g = results.guardrailSummary; if (!g || !g.cutCount || !(g.medianCutDollars > 0)) return '';
@@ -386,7 +396,7 @@
     return 'On spending alone, it would take about ' + usd10(Math.ceil(cut / 120) * 10) + ' a month less to get ' + you + ' to 90%' + (on ? ' without automatic cuts.' : '.') + (cut > E * 0.4 ? ' That\u2019s a lot to cut, so look at several changes together.' : '');
   }
 
-  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, leans: leans, leansAlone: leansAlone, status: status, aloneLine: aloneLine, cutsLine: cutsLine, plain: plain, counts: counts, canKeep: canKeep, bareLine: bareLine, speaksOfOne: speaksOfOne, asksMore: asksMore, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
+  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, leans: leans, leansAlone: leansAlone, status: status, deathWords: deathWords, wordFor: wordFor, aloneLine: aloneLine, cutsLine: cutsLine, plain: plain, counts: counts, canKeep: canKeep, bareLine: bareLine, speaksOfOne: speaksOfOne, asksMore: asksMore, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
     judge: judge, gain: gain, weak: weak, main: main, hurts: hurts, hurtLine: hurtLine, helpLine: helpLine, leftLine: leftLine, overlap: overlap, until: until, years: years, help: help, order: order, many: many, lines: lines, cap: cap, names: names, quote: quote, gone: gone, age: age, effect: effect, notes: notes, headline: headline, scoreLine: scoreLine, goal: goal, far: far, usd: usd, usd10: usd10 };
   return api;
 });

@@ -87,3 +87,19 @@ test('V20.17: the name says what sets a cut off', () => {
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'cover-app'))) { const code = read('cover-app', f).split('\n').filter(x => !/^\s*(\/\/|\{\/\*)/.test(x)).join('\n').replace(/\/\/ .*$/gm, ''); assert.doesNotMatch(code, /after bad (years|markets)|without cutting back|with cutting back|when markets swing/i, f); }
 });
 test('V20.17: an old plan-changes.js beside the page asks for a reload', () => { assert.match(read('cover-app', 'results-page.jsx'), /!C\.asksMore \|\| !C\.leans/); });
+// ---- Found by the independent review before release --------------------------------------------------------------
+test('V20.17 review: on Try changes, On Track is never said of a score that needs its cuts', () => {
+  const p = norm(two), x = (n, w) => ({ score: Math.floor(n), exact: n, word: w || 'On Track' }), at = (n) => () => x(n);
+  assert.equal(X.wordFor(p, x(98), at(77), no), 'Depends on cutting back'); assert.equal(X.wordFor(p, x(98), at(93), no), 'On Track'); assert.equal(X.wordFor(p, x(98), () => null, () => {}), 'Checking\u2026'); assert.equal(X.wordFor(p, x(98), () => ({ failed: true }), no), 'Not checked without cuts');
+  assert.equal(X.wordFor(p, x(85, 'Tight'), no, no), 'Tight'); assert.equal(X.wordFor({ ...p, enableGuardrails: false }, x(98), no, no), 'On Track');
+});
+test('V20.17 review: each death has its own word, also when the harder one is under 90%', () => {
+  const p = norm(two), c = (who, n) => ({ who, age: 80, score: Math.floor(n), exact: n }), list = [c('user', 87), c('spouse', 99)], at = (a, b) => () => [c('user', a), c('spouse', b)];
+  assert.deepEqual(X.deathWords(p, list, at(30, 58), no), [null, 'Depends on cutting back']); assert.deepEqual(X.deathWords(p, list, at(30, 95), no), [null, null]); assert.deepEqual(X.deathWords(p, list, () => null, () => {}), [null, '']); assert.deepEqual(X.deathWords(p, list, () => ({ failed: true }), no), [null, '']);
+  assert.deepEqual(X.deathWords(p, [c('user', 80)], no, no), [null]); assert.deepEqual(X.deathWords({ ...p, enableGuardrails: false }, list, no, no), [null, null]);
+});
+test('V20.17 review: the picture waits for both plans, a failed check never blocks Keep, and a cut being tried says why nothing moves', () => {
+  const page = read('cover-app', 'results-page.jsx');
+  assert.match(page, /full\.lasts && \(!plain \|\| was && was\.lasts\) \? <LastsCurve/, 'the tried plan can be scored before the plan itself'); assert.match(page, /sure = plain \? !!full && \(!blind \|\| !!withCuts && !withCuts\.failed\)/);
+  assert.match(page, /plain && id === 'cuts' \? \['These scores are without automatic cuts, so this doesn\\u2019t move them\.'/);
+});

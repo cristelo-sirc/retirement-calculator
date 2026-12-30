@@ -455,7 +455,8 @@ Deriving values instead of using actual simulation data causes mismatches.
 
 - **`leans(p, x, peek, ask, never)`** is the one answer to "is this plan at 90% only because of automatic cuts" (together, unrounded). null = still to come, `failed`, `on`. `never` = no simulation had a cut, so there is nothing to check. `leansAlone` asks the same for the one left alone.
 - **`status(L)`** is what stands in place of On Track. Any new place that prints a plan's verdict word goes through it, or `cvUseLean` away from Results. Until it's known, or when it failed, nothing says On Track or "even in rough markets".
-- **`plain(...)` true = every score on Try changes is without cuts** (the plan, each row, what's on now, the picture), and the page says so. One basis for the whole page, never a mix, and no second score beside a row. The `cuts` change is hidden there, because it can't move those scores. The line `bareLine` isn't needed there.
+- **`plain(...)` true = every score on Try changes is without cuts** (the plan, each row, what's on now, the picture), and the page says so. One basis for the whole page, never a mix, and no second score beside a row. The `cuts` change is hidden there, because it can't move those scores. The line `bareLine` isn't needed there. The plan's own scores can land after the tried plan's, so nothing may read `was` before it's there. A check without cuts that fails never blocks Keep.
+- Elsewhere on Try changes the word under a score is `wordFor`; on the page about the second score, `deathWords`.
 - **`cutsLine`** uses the TYPICAL cut (`medianCutDollars`), not the deepest (`typicalLow`), and says "most simulations" or "most of retirement" only when it's over half.
 - **Names (Cris, 2026-12-30):** "when savings are stretched", never "after bad years": with steady markets a plan can still cut in every simulation (tested). "Without automatic cuts", never "without cutting back". "Depends on cutting back" and "What if we don't cut back?" stay.
 
@@ -831,7 +832,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 670 checks (V20.17). It takes 10 to 18 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 673 checks (V20.17). It takes 10 to 18 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.
