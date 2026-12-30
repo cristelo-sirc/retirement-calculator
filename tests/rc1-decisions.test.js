@@ -136,7 +136,7 @@ test('F3d: "without changes" never appears when automatic cuts happened (RC2: oc
   assert.match(c05.verdictBlurb, /Automatic adjustments reduced spending in 84% of simulations/);
   assert.doesNotMatch(c05.verdictBlurb, /relies on|assumes automatic/);
   assert.match(c05.verdictBlurb, /planned 35% reduction at 75 is separate/);
-  assert.equal(W.cvGuardrailLine(c05), 'Automatic adjustments reduced spending in about 84% of simulations.');
+  assert.equal(W.cvGuardrailLine(c05), 'Automatic cuts lowered spending in about 84% of the simulations.');
   assert.equal(W.cvDangerLine(c05), 'The money runs out in under 1% of the simulations, at 67 at the earliest.');
 });
 

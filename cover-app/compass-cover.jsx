@@ -126,7 +126,7 @@ function cvCutsMeaningful(results) {
 }
 function cvGuardrailLine(results) {
   if (!cvCutsMeaningful(results)) return null;
-  return 'Automatic adjustments reduced spending in about ' + Math.round(results.guardrailSummary.cutRate) + '% of simulations.';
+  return 'Automatic cuts lowered spending in about ' + Math.round(results.guardrailSummary.cutRate) + '% of the simulations.';
 }
 window.cvCutsMeaningful = cvCutsMeaningful;
 window.cvGuardrailLine = cvGuardrailLine;
@@ -142,14 +142,14 @@ function cvSensText(x, cuts) {
   var safePart = '';
   if (x.reasons && x.reasons.indexOf('safe') >= 0) {
     safePart = x.safeAlt == null ? ' and no spending level would pass the 90% test'
-      : ' and safe to spend' + (cuts ? ', with cutting back,' : '') + ' would be ' + cvSafeAmt(x.safeAlt, x.safeAltCapped) + ' a year instead of ' + (x.safeBase == null ? 'none' : cvSafeAmt(x.safeBase, x.safeBaseCapped));
+      : ' and safe to spend' + (cuts ? ', with automatic cuts,' : '') + ' would be ' + cvSafeAmt(x.safeAlt, x.safeAltCapped) + ' a year instead of ' + (x.safeBase == null ? 'none' : cvSafeAmt(x.safeBase, x.safeBaseCapped));
   }
   // RC2 (RC1-01): the entered budget uses no Roth money early, but the RECOMMENDED one does. Two
   // budgets, named apart, so the warning lands before anyone moves to the higher figure.
   if (x.kind === 'rothAtSafe') {
     var pct2 = function (k) { return (Math.round(k * 10000 / x.n) / 100) + '%'; };
     return { kicker: cuts ? 'Spending more would depend on Roth money before 59\u00bd' : 'The recommended budget depends on Roth money before 59\u00bd',
-      body: 'Your entered budget of ' + fmt(x.entered) + ' doesn\u2019t use Roth savings early. At ' + (cuts ? '' : 'the recommended ') + cvSafeAmt(x.safeBase, x.safeBaseCapped) + (cuts ? ', the most that passes the 90% test with cutting back' : '') +
+      body: 'Your entered budget of ' + fmt(x.entered) + ' doesn\u2019t use Roth savings early. At ' + (cuts ? '' : 'the recommended ') + cvSafeAmt(x.safeBase, x.safeBaseCapped) + (cuts ? ', the most that passes the 90% test with automatic cuts' : '') +
         ', ' + x.pathShare + ' of simulations would. The figure assumes that money is what you put in, which comes out tax- and penalty-free. If it\u2019s growth or a recent conversion, taxes and a 10% penalty could apply: at ' +
         fmt(x.safeBase) + ' your money would last in ' + pct2(x.fundedAtSafeStressed) + ' of simulations instead of ' + pct2(x.fundedAtSafe) + ', and ' +
         (x.safeAlt == null ? 'no spending level would pass the 90% test.' : 'the highest spending passing the 90% test would be ' + cvSafeAmt(x.safeAlt, x.safeAltCapped) + '.') };
@@ -231,9 +231,9 @@ function cvScoreDetails(results) {
     }
     // RC2 (RC1-02): the same market paths with and without adjustments, side by side.
     flex.rows.push({ label: 'Your ' + fmt(p.spending) + ' budget, same markets', value: na
-      ? 'Lasts in ' + of(c.funded) + ' (' + pct2(c.funded) + ') with adjustments \u00b7 ' + na.funded.toLocaleString() + ' (' + pct2(na.funded) + ') without'
+      ? 'Lasts in ' + of(c.funded) + ' (' + pct2(c.funded) + ') with automatic cuts \u00b7 ' + na.funded.toLocaleString() + ' (' + pct2(na.funded) + ') without'
       : ((results.sustainableChecked || failed) ? 'Not available' : 'Calculating\u2026') });
-    flex.rows.push({ label: highest, value: confirming ? pendingWord : limit(results.sustainableSpending, results.sustainableCapped) + ' with adjustments \u00b7 ' + limit(results.sustainableSpendingNoCuts, results.sustainableNoCutsCapped) + ' without' });
+    flex.rows.push({ label: highest, value: confirming ? pendingWord : limit(results.sustainableSpending, results.sustainableCapped) + ' with automatic cuts \u00b7 ' + limit(results.sustainableSpendingNoCuts, results.sustainableNoCutsCapped) + ' without' });
     if (p.enableSpendingReduction && p.spendingReductionPercent > 0) flex.note = 'Your planned ' + Math.round(p.spendingReductionPercent) + '% reduction at ' + p.spendingReductionAge + ' happens in every simulation and is not counted as a cut. ';
     flex.note = (flex.note || '') + 'The gap between the two limits is not the size of a typical cut.';
     groups.push(flex);
@@ -511,7 +511,7 @@ function cvGlanceFacts(params, results) {
     cvStateTaxFact(p),   // V20.6
     { label: 'Guardrail adjustment',
       value: p.enableGuardrails ? (Number(p.guardrailAdjustment || 0)).toFixed(0) + '%' : 'Off',
-      sub: p.enableGuardrails ? 'spending change when markets swing; never below ' + Number(p.guardrailMinSpending != null ? p.guardrailMinSpending : 75).toFixed(0) + '% of plan' : 'spending guardrails off' }
+      sub: p.enableGuardrails ? 'spending change when savings are stretched; never below ' + Number(p.guardrailMinSpending != null ? p.guardrailMinSpending : 75).toFixed(0) + '% of plan' : 'spending guardrails off' }
   ];
   return facts;
 }
@@ -607,7 +607,7 @@ function cvSafeOf(p, r) {
   // V20.16: with automatic cuts on, the amount that holds without them leads. The higher one counts on spending less in some years.
   var on = !!p.enableGuardrails, lead = on ? r.sustainableSpendingNoCuts : r.sustainableSpending;
   var v = lead != null ? cvSafeAmt(lead, on ? r.sustainableNoCutsCapped : r.sustainableCapped) + '/yr' : 'None';
-  var alt = on ? 'without cutting back \u00b7 ' + (r.sustainableSpending != null ? cvSafeAmt(r.sustainableSpending, r.sustainableCapped) + '/yr' : 'none') + ' with automatic cuts \u00b7 ' : '';
+  var alt = on ? 'without automatic cuts \u00b7 ' + (r.sustainableSpending != null ? cvSafeAmt(r.sustainableSpending, r.sustainableCapped) + '/yr' : 'none') + ' with them \u00b7 ' : '';
   var none = g > 0 ? 'no spending level lasts and leaves ' + fmt(g, { compact: true }) + ' in 90% of simulations' : 'no spending level passes the 90% test';
   // RC3 (RC1-04): a figure at the cap is a lower bound, not "the most you can spend".
   var anyCap = r.sustainableCapped || (p.enableGuardrails && r.sustainableNoCutsCapped);
@@ -722,7 +722,7 @@ function cvOutcomes(results) {
       (d.firstDepletionMedianAge && everShare >= 10 ? ', typically around age ' + cvAgeBoth(d.firstDepletionMedianAge, r.params) : '') + '.';
   }
   var g = r.guardrailSummary;
-  if (g && g.cutCount) riskLine += ' Automatic adjustments cut everyday spending in ' + window.MockEngine.shareText(g.cutCount, oc.n || r.numPaths || 1) + ' of simulations' + (g.typicalCutYears ? ', for a median ' + g.typicalCutYears + (g.typicalCutYears === 1 ? ' year' : ' years') + ' among those' : '') + '.';
+  if (g && g.cutCount) riskLine += ' Automatic cuts lowered everyday spending in ' + window.MockEngine.shareText(g.cutCount, oc.n || r.numPaths || 1) + ' of simulations' + (g.typicalCutYears ? ', for a median ' + g.typicalCutYears + (g.typicalCutYears === 1 ? ' year' : ' years') + ' among those' : '') + '.';
   return {
     cards: [
       { key: 'rough', label: 'Rough markets', tag: 'Bottom 10%',
@@ -1086,7 +1086,7 @@ window.CompassIO = {
     try { stored = editedNow ? new Date().toISOString() : localStorage.getItem('compassParamsSavedAt'); } catch (e) {}
     var st = window.PlanRefresh.fileStamps(stored, new Date().toISOString());
     return JSON.stringify({
-      schema: this.SCHEMA, version: '20.16',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
+      schema: this.SCHEMA, version: '20.17',   // V20.0: keep in step with <title> (tests/v20-data-safety.test.js)
       savedAt: st.savedAt, exportedAt: st.exportedAt,
       // V20.3: boxes that still hold Compass's example, so a plan begun on a phone isn't taken as finished on a computer.
       examples: this._examples && this._examples.length ? this._examples : undefined,
@@ -1566,6 +1566,15 @@ window.CoverChrome = CoverChrome;
 // of them still working can be modeled, so this is for people with no paycheck left in the plan.)
 var CV_RETIRED_NOTE = 'Already retired? Compass can\u2019t model that yet. It needs a retirement that\u2019s still ahead, for you or your partner.';
 window.CV_RETIRED_NOTE = CV_RETIRED_NOTE;
+// V20.17: the word beside a score away from Results. null = the score's own word is right; '' = not known yet, or it can't be checked, so no
+// word at all; otherwise the plan is at 90% only because of automatic cuts. Worked out in the background, where Results finds it again.
+function cvUseLean(params, score) {
+  const C = window.PlanChanges, Pool = window.ScorePool, who = React.useRef({}).current, [, draw] = React.useState(0);
+  const plan = React.useMemo(() => window.MockEngine.normalizeParams(params).params, [params]), can = !!(C && C.leans && Pool && score && score.successExact >= 90 && plan.enableGuardrails);
+  React.useEffect(() => { if (!can) return undefined; const stop = Pool.on(() => draw(n => n + 1)); Pool.want(C.bare(plan), who, true, 'both'); return () => { stop(); Pool.drop(who); }; }, [can, plan]);
+  const says = can ? C.status(C.leans(plan, { exact: score.successExact }, Pool.peek, () => {})) : null; return says ? says.word : null;
+}
+window.cvUseLean = cvUseLean;
 function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone, onYearlyDone,
                         onContinue, onUpdate, onStartNew, onLoaded, onResume, resultsReady }) {
   const PR = window.PlanRefresh;
@@ -1594,6 +1603,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
     const cancel = ME.scoreAsync(params, (r) => { if (r) onScore(r); });
     return cancel;
   }, [hasSession, params]);   // V20.2: params too, for a plan picked up from another tab while this screen is open
+  const lean = cvUseLean(params, unfinished ? null : score);
 
   const doLoad = () => {
     setErr('');
@@ -1692,7 +1702,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.16</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.17</div>
       </div>
     );
   }
@@ -1720,7 +1730,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
         </div>
         {err && <div style={{ color: cvStyles.clay, fontSize: 13, marginTop: 16, maxWidth: 430 }}>{err}</div>}
         <div style={{ marginTop: 32 }}>{privacy}</div>
-        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.16</div>
+        <div style={{ ...cvKicker, marginTop: 'clamp(28px,6vw,48px)' }}>V20.17</div>
       </div>
     );
   }
@@ -1755,8 +1765,8 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
           {score ? score.successRate : '—'}
         </span>
         <span style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 23 : 34, color: cvStyles.ink50 }}>%</span>
-        {score && <span style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 24 : 34,
-          color: cvVerdictColor(score.verdict), marginLeft: 4 }}>{score.verdictWord}</span>}
+        {score && lean !== '' && <span data-word="" style={{ fontFamily: cvStyles.display, fontSize: lean ? (isMobile ? 20 : 28) : isMobile ? 24 : 34, lineHeight: 1.1,
+          color: lean ? '#85591a' : cvVerdictColor(score.verdict), marginLeft: 4 }}>{lean || score.verdictWord}</span>}
       </div>
       {score && cvPair(params) && <div style={{ fontSize: isMobile ? 14 : 15, lineHeight: 1.5, color: cvStyles.ink70, marginTop: 10, maxWidth: 440 }}>That&rsquo;s the two of you together. Results also has a score for one of you alone.</div>}
       <h1 style={{ fontFamily: cvStyles.display, fontSize: isMobile ? 32 : 44, lineHeight: 1.05,
@@ -1827,7 +1837,7 @@ function CoverWelcome({ params, savedAt, hasSession, score, onScore, yearlyDone,
       <hr style={{ border: 0, borderTop: `1px solid ${cvStyles.rule}`, margin: isMobile ? '28px 0 16px' : '40px 0 18px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, flexWrap: 'wrap' }}>
         {privacy}
-        <span style={{ ...cvKicker }}>V20.16</span>
+        <span style={{ ...cvKicker }}>V20.17</span>
       </div>
     </div>
   );

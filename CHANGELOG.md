@@ -1,5 +1,22 @@
 # Change log
 
+## 20.17.0 &mdash; 2026-12-30
+
+A plan that is at 90% only because it cuts back now says so. No plan&rsquo;s main score changes. A plan that never cuts back sees what it saw before.
+
+- **The headline** for such a plan is &ldquo;Your money lasts if you can live on less than you planned.&rdquo; It said &ldquo;even in rough markets&rdquo;. Beside the score, &ldquo;Depends on cutting back&rdquo; in amber stands where &ldquo;On Track&rdquo; stood. The opening screen and the end of &ldquo;Update my numbers&rdquo; say it too.
+- **What it asks of you,** in one sentence from the plan&rsquo;s own simulations: &ldquo;In most simulations, everyday spending fell from $7,920 to about $6,420 a month, typically for most of retirement.&rdquo;
+- **&ldquo;What if we don&rsquo;t cut back?&rdquo;** opens to the score without automatic cuts, and the way to what would help.
+- **Until that is checked, or if it can&rsquo;t be,** the headline claims only the score, and nothing says On Track.
+- **Try changes shows scores without automatic cuts for these plans,** and says so at the top. With the cuts counted, most changes read &ldquo;No change&rdquo;: spending $800 a month less took one couple from 99% to 99%. Without them it is 82% to 94%. After Keep, Results says what the change did to that score.
+- **For one of you left alone,** the second score has the same word when it depends on cuts, with the score without them.
+- **&ldquo;After bad years&rdquo; is now &ldquo;when savings are stretched&rdquo;.** Cuts come when a year&rsquo;s bills would take more than 6% of savings (the ceiling in your settings), and that can happen without one bad year.
+- **&ldquo;Without cutting back&rdquo; is now &ldquo;without automatic cuts&rdquo;,** so it can&rsquo;t be misread beside a suggestion to spend less. &ldquo;Automatic adjustments&rdquo; are called automatic cuts too.
+
+**Under the hood:** `engine.js` and the scoring are unchanged. `PlanChanges.leans`, `leansAlone`, `status`, `cutsLine` and `plain` read ScorePool.
+
+**Known limits:** for a plan under 90%, the suggested changes and their scores still count the cuts, as in V20.16. The same is true on Results when only the one left alone is under 90%. The warning about Roth money is still worked out at the amount with cuts.
+
 ## 20.16.0 &mdash; 2026-12-30
 
 Compass no longer suggests spending more, or stopping work sooner, on the strength of automatic spending cuts. No plan&rsquo;s score changes. A plan that never cuts back sees nothing new.

@@ -187,6 +187,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
   const [idx, setIdx] = React.useState(0);          // 0..steps.length-1, then life, then done
   const [phase, setPhase] = React.useState('steps'); // 'steps' | 'life' | 'done'
   const [afterScore, setAfterScore] = React.useState(null);
+  const lean = window.cvUseLean ? window.cvUseLean(params, afterScore) : null;   // V20.17: null = its own word is right
   const [applied, setApplied] = React.useState(null);
   const cancelRun = React.useRef(null);
   React.useEffect(() => () => { if (cancelRun.current) cancelRun.current(); }, []);
@@ -417,7 +418,7 @@ function CoverUpdate({ params, setParams, beforeScore, onFinish, onOpenInputs, o
         {after == null
           ? 'Your numbers are saved. Re-scoring the plan against them now.'
           : afterScore && afterScore.verdictWord
-            ? 'Your plan now reads ' + afterScore.verdictWord + '. ' +
+            ? (lean === null ? 'Your plan now reads ' + afterScore.verdictWord + '. ' : lean ? 'Your plan now depends on cutting back. ' : '') +
               (changedList.length
                 ? 'You changed ' + changedList.length + (changedList.length === 1 ? ' figure' : ' figures') + '; the rest you confirmed unchanged.'
                 : 'You confirmed every figure unchanged.') +

@@ -315,7 +315,7 @@
             })}
             {onEvery && <div style={{ marginTop: 'auto', padding: '22px 25px 0' }}><button type="button" onClick={() => { if (!refused()) onEvery(step); }} style={linkBtn}>See every setting</button>
               <div style={{ ...soft, fontSize: 13 }}>All of it, in eight chapters. Your answers stay as they are.</div></div>}
-            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.16</div>
+            <div style={{ padding: '16px 25px 0', fontFamily: cs.body, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: cs.ink50, marginTop: onEvery ? 0 : 'auto' }}>V20.17</div>
           </nav>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>{body}{footer}</div>
         </div>
@@ -528,14 +528,21 @@
     if (!sample && io._seen && io._seen.json !== json && !(io._did && io._did.after === json)) io._did = { before: io._seen.params, marks: io._seen.marks, after: json, say: 'You changed your numbers.', score: io._seen.score, second: io._seen.second, cases: io._seen.cases };
     if (!sample) io._seen = { json, params, marks: plan.marks, score: results.successRate, second: two && two.second, cases: two && two.cases };
     if (io._did && io._did.after === json && !io._did.landed) io._did.landed = plan.marks || [];      // what was answered by the time this was in the plan
-    const did = !sample && io._did && io._did.after === json ? io._did : null; if (!did) return null;
+    const did = !sample && io._did && io._did.after === json ? io._did : null;
+    // V20.17: a plan at 90% only because of automatic cuts can get much stronger while its score hardly moves, so the score without them is said too.
+    const C = window.PlanChanges, Pool = window.ScorePool, who = useRef({}).current, both = did && C && C.leans && did.score >= 90 && results.successRate >= 90 && did.before.enableGuardrails && params.enableGuardrails ? [did.before, params].map(q => C.bare(window.MockEngine.normalizeParams(q).params)) : [], [b0, b1] = both.map(q => Pool.peek(q));
+    // The same for the one left alone, when only their score needs the cuts.
+    const solo = b0 && b1 && b0.exact >= 90 && b1.exact >= 90 && did.second && did.second.exact >= 90 && two && two.second ? both.map(q => Pool.peek(q, 'left')) : null, h0 = solo && Array.isArray(solo[0]) && window.TwoScores.harder(solo[0]), h1 = h0 && Array.isArray(solo[1]) && solo[1].filter(x => x.who === h0.who)[0];
+    useEffect(() => { both.forEach(q => { Pool.want(q, who); if (solo) Pool.want(q, who, false, 'left'); }); }); useEffect(() => () => { if (Pool) Pool.drop(who); }, [json]);
+    const bare = b0 && b1 && !b0.failed && !b1.failed && b0.score !== b1.score && Math.min(b0.exact, b1.exact) < 90 ? ` Without automatic cuts, it went from ${b0.score}% to ${b1.score}%.` : '', soloSay = !bare && h1 && h0.exact < 90 && h0.score !== h1.score ? ` Without automatic cuts, ${window.TwoScores.who(h0)} alone went from ${h0.score}% to ${h1.score}%.` : '';
+    if (!did) return null;
     const a = did.score, b = results.successRate, yours = window.cvPair && window.cvPair(params) && window.cvPair(io._did.before) ? 'Your score together' : 'Your score', was = did.second, is = two && two.second;      // V20.10: and the second score, once it's known
     const T = window.TwoScores, said = did.say === 'You changed your numbers.' && T && T.said && T.said(did.before, params) || did.say;      // V20.11: an answer about what goes on is said in its own words
     return (
       <div data-did="" role="status" style={{ ...text, fontSize: compact ? 14.5 : 15, lineHeight: 1.5, background: cs.paperWarm, border: `1px solid ${cs.rule}`, padding: '10px 14px 4px', margin: '0 0 16px' }}>
-        {said} {a === b ? yours + ' is still ' + b + '%.' : <React.Fragment>{yours} went from {a}% to <strong>{b}%</strong>.</React.Fragment>}
+        {said} {a === b ? yours + ' is still ' + b + '%.' : <React.Fragment>{yours} went from {a}% to <strong>{b}%</strong>.</React.Fragment>}{bare}
         {/* V20.15: the second score is right below, so this names it only when it fell, when it's all that moved, or when it can't be shown any more. */}
-        {was && is && did.back === undefined && a !== b && is.score >= was.score && !(T.ended && T.ended(did.cases, two.cases)) ? '' : was && is ? window.TwoScores.since ? ' ' + window.TwoScores.since(was, is, did.cases, two.cases) : '' : was && !two && T && T.ended && T.applies(did.before) && params.hasPartner && !T.applies(params) ? ' ' + T.ended(did.cases, []) : ''}
+        {was && is && did.back === undefined && a !== b && is.score >= was.score && !(T.ended && T.ended(did.cases, two.cases)) ? '' : was && is ? window.TwoScores.since ? ' ' + window.TwoScores.since(was, is, did.cases, two.cases) : '' : was && !two && T && T.ended && T.applies(did.before) && params.hasPartner && !T.applies(params) ? ' ' + T.ended(did.cases, []) : ''}{soloSay}
         <div><button type="button" onClick={() => {
           io._did = { before: params, marks: plan.marks, after: JSON.stringify(did.before), say: did.back ? 'It\u2019s back in.' : 'That\u2019s undone.', score: b, second: is, cases: two && two.cases, back: !did.back }; io._seen = null;
           // Whatever was answered since stays answered.
