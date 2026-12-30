@@ -178,7 +178,7 @@
     out.ready = true;
     // V20.16: what the button turns on, when it gets to 90%, is tried without cutting back too. The rows don't wait for it. '' = nothing to say.
     var set = out.together ? { x: out.together, d: out.mix } : out.top.length === 1 ? { x: out.top[0].r, d: out.mix } : null, q = set && planOf(p, set.d, shell);
-    out.bare = set && counts(p, q, set.x) ? bareLine(set.x, bareScores(q, peek, ask, pair), out.weak) : '';
+    out.bare = set && counts(p, q, set.x) ? (out.weak ? bareAlone(set.x, judge(bare(q), peek, ask, pair)) : bareLine(set.x, bareScores(q, peek, ask, pair))) : '';
     return out;
   }
   // The rows of Try changes, best first, set once on opening so they never jump. null while scores are on their way.
@@ -294,12 +294,20 @@
   // Can what's being tried be kept? Once its own score is in, and it's known what it would be without cutting back, or that this can't be worked out:
   // the page says so then, the score is still real, and a failed check is only tried again on a reload, so waiting for it would be for good.
   function canKeep(p, q, x, b) { return !!x && !x.failed && !(counts(p, q, x) && !b); }
-  // named = where the scores around it are for one left alone, the line says whose score this is.
+  // named = a sentence about the one left alone stands beside it, so the line says whose score this is.
   function bareLine(x, b, named) {
     if (!x || x.failed || x.exact < 90) return ''; if (!b) return 'Checking this without cutting back\u2026'; if (b.failed) return 'We couldn\u2019t check this without cutting back.';
     if (b.exact < 90) return 'Without cutting back, ' + (named ? 'the two of you would be at ' : 'this would be ') + b.score + '%.';
     return b.alone && b.alone.exact < 90 && x.alone && x.alone.exact >= 90 ? 'Without cutting back, ' + ifDied(b.alone) + 'be at ' + b.alone.score + '%.' : '';
   }
+  // Where the scores around it are for the one left alone, "this" is that person's score too. b = both scores without cutting back.
+  function bareAlone(x, b) {
+    return b && !b.failed && b.alone && b.alone.exact < 90 ? 'Without cutting back, this would be ' + b.alone.score + '%.' : bareLine(x, b, true);
+  }
+  // Does the page speak of the one left alone beside x?
+  function speaksOfOne(x, from) { return weak(x) || !!(x && from && !x.failed && !from.failed && (hurtLine(x, from) || helpLine(x, from))); }
+  // A change that asks more of the plan: more spending or rent, work or saving that stops or shrinks, Social Security sooner.
+  function asksMore(l, p, v) { var g = l.get(p); return l.kind === 'cuts' ? false : l.kind === 'spend' || l.kind === 'rent' ? v > g : v < g; }
   function goal(word) { return word === 'On Track' ? '90% or more is On Track.' : 'The goal is 90%, which is On Track.'; }
   // How much more a plan at 90% could spend. For a couple the confirmed amount is about both of them alive, so it's tried on the one left too, then
   // half of it, then a quarter. null = still working it out. V20.16: all of it with cutting back turned off, when the plan has it on. cuts = the plan
@@ -336,7 +344,7 @@
     return 'On spending alone, it would take about ' + usd10(Math.ceil(cut / 120) * 10) + ' a month less to get ' + you + ' to 90%' + (on ? ' without cutting back.' : '.') + (cut > E * 0.4 ? ' That\u2019s a lot to cut, so look at several changes together.' : '');
   }
 
-  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, counts: counts, canKeep: canKeep, bareLine: bareLine, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
+  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, counts: counts, canKeep: canKeep, bareLine: bareLine, speaksOfOne: speaksOfOne, asksMore: asksMore, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
     judge: judge, gain: gain, weak: weak, main: main, hurts: hurts, hurtLine: hurtLine, helpLine: helpLine, leftLine: leftLine, overlap: overlap, until: until, years: years, help: help, order: order, many: many, lines: lines, cap: cap, names: names, quote: quote, gone: gone, age: age, effect: effect, notes: notes, headline: headline, scoreLine: scoreLine, goal: goal, far: far, usd: usd, usd10: usd10 };
   return api;
 });

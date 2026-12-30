@@ -5,7 +5,7 @@
   const C = window.PlanChanges, T = window.TwoScores, Pool = window.ScorePool, cs = window.cvStyles, ME = window.MockEngine;
   // A browser can hold one old file for a moment during a release, and a download can fail. Then nothing here is defined, and compass-cover.jsx
   // asks for a reload instead of showing half a page.
-  if (!C || !C.holds || !C.canKeep || !T || !Pool || !Pool.kinds || !window.useTwoScores || !window.cvUsePoolTick || !window.ShortResults) return;
+  if (!C || !C.holds || !C.asksMore || !T || !Pool || !Pool.kinds || !window.useTwoScores || !window.cvUsePoolTick || !window.ShortResults) return;
   const WIDE = 1000, GOLD = cs.amber, GREEN = cs.sageInk;
   const text = { fontFamily: cs.body, fontSize: 16, lineHeight: 1.5, color: cs.ink, margin: 0 }, soft = { ...text, fontSize: 15, color: cs.ink70 };
   const srOnly = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
@@ -261,12 +261,13 @@
     const quick = useMemo(() => (any ? T.quickOf(next) : null), [next]), full = any ? C.judge(next, Pool.peek, () => {}, pair) : was, about = any && !full ? C.judge(quick, Pool.peek, ask, pair) : null; if (any && !full) C.judge(next, Pool.peek, ask, pair);
     // V20.16: a score that needs cutting back says what it would be without. Not while cutting back is itself what's new: that change says it already.
     // Asked for before the list's scores, so that it's there before anyone taps Keep.
-    const bareNow = any && C.counts(p, next, full) ? C.bareScores(next, Pool.peek, ask, pair) : null, bareSay = any && C.counts(p, next, full) ? C.bareLine(full, bareNow) : '', sure = C.canKeep(p, next, full, bareNow);
-    const now = full || (about && !about.failed ? about : null), stands = C.holds(p, Pool.peek, ask, pair), easy = !!was && !was.failed && was.low >= 90 && stands === true, low = !!was && !was.failed && C.isLow(was);
+    const bareNow = any && C.counts(p, next, full) ? C.bareScores(next, Pool.peek, ask, pair) : null, bareSay = any && C.counts(p, next, full) ? C.bareLine(full, bareNow, C.speaksOfOne(full, was)) : '', sure = C.canKeep(p, next, full, bareNow);
+    const now = full || (about && !about.failed ? about : null), stands = C.holds(p, Pool.peek, ask, pair), low = !!was && !was.failed && C.isLow(was);
     // Best first, set once for a plan, so a row never moves under a finger.
     const kept = useRef({ key: null, list: null }), key = JSON.stringify(p); if (kept.current.key !== key) kept.current = { key, list: null };
     // V20.16: which way the list goes, more room or more help, waits for the answer without cutting back.
-    if (!kept.current.list && stands !== null) kept.current.list = C.order(p, peek, ask, pair, shell, easy);
+    if (!kept.current.list && stands !== null) { kept.current.easy = !!was && !was.failed && was.low >= 90 && stands === true; kept.current.list = C.order(p, peek, ask, pair, shell, kept.current.easy); }
+    const easy = !!kept.current.easy;
     const list = kept.current.list, rest = (l) => !ids.includes(l.id) && l.has(p);
     // The button just tapped is gone from the page, so the reader is taken to what it did: the change now on, or the list it went back to. Two quick
     // taps can't turn on two changes, because the rows have moved by the second.
@@ -290,8 +291,9 @@
     const add = (l) => {
       const v = C.offer(l, any ? { ...p, ...C.toStore(p, d) } : p, easy); if (v === null) return null;
       const q = C.planOf(p, C.plus(d, l.id, v), shell), x = C.judge(q, Pool.peek, ask, pair);
-      // V20.16: a row that asks for more says so when it only holds by cutting back, and shows nothing until that's known.
-      const more = easy && l.id !== 'cuts' && C.counts(p, q, x), b = more ? C.bareScores(q, Pool.peek, ask, pair) : null, e = more && !b ? null : C.effect(x, full, low ? 90 : undefined), bareRow = b ? C.bareLine(x, b) : '';
+      // V20.16: a row that asks for more says so when it only holds by cutting back, and shows nothing until that's known. Said once: not again here
+      // when what's on now already needs cutting back.
+      const more = easy && !bareSay && C.asksMore(l, p, v) && C.counts(p, q, x), b = more ? C.bareScores(q, Pool.peek, ask, pair) : null, e = more && !b ? null : C.effect(x, full, low ? 90 : undefined), bareRow = b ? C.bareLine(x, b, C.speaksOfOne(x, full)) : '';
       return <li key={l.id} data-add={l.id} style={{ borderTop: `1px solid ${cs.rule}` }}>
         <button type="button" onClick={() => { if (Date.now() - tapped.current < 450) return; tapped.current = Date.now(); then.current = l.id; t.set(l.id, v); }} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 62, padding: '9px 0', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', color: cs.ink, fontFamily: cs.body }}>
           <span style={{ ...text, flex: '1 1 auto', minWidth: 0 }}>{l.add(p, v, { ...p, ...C.toStore(p, d) })}</span><span style={{ flex: '0 0 auto', textAlign: 'right' }}>{fx(e, x)}</span><span aria-hidden="true" style={{ flex: '0 0 auto', width: 34, height: 34, borderRadius: '50%', border: `1px solid ${cs.ink}`, display: 'grid', placeItems: 'center', fontSize: 21, lineHeight: 1 }}>+</span></button>

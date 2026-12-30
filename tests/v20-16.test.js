@@ -128,9 +128,27 @@ test('V20.16: Keep waits for the check, and a check that fails doesn\u2019t bloc
   // Either score without cuts failing counts as failed, never as passed.
   const p = norm(PLANS['a couple']), good = { score: 95, exact: 95 }, no = () => {}; assert.equal(X.bareScores(p, (q, k) => k === 'left' ? { failed: true } : good, no, true).failed, true); assert.equal(X.bareScores(p, () => ({ failed: true }), no, true).failed, true);
 });
+// ---- Found by the second review -------------------------------------------------------------------------------
+const PAIR = { hasPartner: true, currentAge: 62, retireAge: 64, spouseAge: 60, spouseRetireAge: 62, userPreTax: 620000, spousePreTax: 0, userRoth: 0, spouseRoth: 0, taxable: 60000, salary: 90000, spouseSalary: 0, ssBenefit: 26000, spouseSS: 0, pension: 60000, pensionStartAge: 64, pensionLeft: 0, propertyTax: 7500, enableGuardrails: true };
+test('V20.16 review 2: where the list is about the one left alone, so is the sentence', async () => {
+  for (const spending of [88000, 91000]) { const p = norm({ ...PAIR, spending }), H = await help(p), b = await judge(X.bare(X.planOf(p, H.mix))); assert.equal(H.weak, true); assert.ok(b.alone.exact < 90, String(b.alone.exact)); assert.equal(H.bare, 'Without cutting back, this would be ' + b.alone.score + '%.', String(spending)); }
+});
+test('V20.16 review 2: one suggestion gets the sentence too, and a line beside the one left alone names the couple', () => {
+  const p = norm({ ...PLANS['one person'], userPreTax: 230000 }), base = JSON.stringify(p);
+  // Only spending less helps here, and it gets to 90% only with cuts.
+  const peek = (q) => { const n = !q.enableGuardrails ? 40 : JSON.stringify(q) === base ? 80 : q.spending < p.spending ? 93 : 80; return { score: n, exact: n, lasts: { end: 92, at90: 80, at50: 92, curve: [] } }; }, H = X.help(p, peek, () => assert.fail(), false, null);
+  assert.deepEqual(H.top.map(x => x.l.id), ['spend']); assert.equal(H.bare, 'Without cutting back, this would be 40%.');
+  const k = (n) => ({ who: 'user', age: 80, score: n, exact: n }), x = (n, a) => ({ score: n, exact: n, alone: k(a), cases: [k(a)] });
+  assert.equal(X.speaksOfOne(x(95, 75), x(99, 95)), true); assert.equal(X.speaksOfOne(x(95, 94), x(95, 94)), false); assert.equal(X.speaksOfOne({ score: 95, exact: 95, alone: null }, null), false); assert.equal(X.speaksOfOne(x(95, 94), { failed: true }), false);
+});
+test('V20.16 review 2: only a row that asks for more is checked', () => {
+  const p = norm(PLANS['a couple']), at = (id, v) => X.asksMore(X.get(id), p, v);
+  assert.deepEqual([at('stop', 66), at('stop', 69), at('spend', 9000), at('spend', 3000), at('save', 12), at('save', 18), at('ss', 70), at('ss', 65), at('slow', 20), at('part', 20000), at('cuts', 35)], [true, false, true, false, true, false, false, true, false, false, false]);
+  assert.match(read('cover-app', 'results-page.jsx'), /const easy = !!kept\.current\.easy;/, 'which way the list goes is set once, with the list');
+});
 test('V20.16: both pages use the rule', () => {
-  const body = read('cover-app', 'results-page.jsx'); assert.match(body, /if \(!C \|\| !C\.holds \|\| !C\.canKeep/, 'an old copy of the rules asks for a reload');
-  assert.match(body, /C\.holds\(C\.planOf\(p, d, t && t\.shell\)/); assert.match(body, /ids = safe \? all : \[\]/); assert.match(body, /none \? 'Spending more' : 'Room to spare'/); assert.match(body, /!none && results\.medianLegacy/); assert.match(body, /none = p\.enableGuardrails && \(!r \|\| r\.failed \|\| r\.cuts\)/);
+  const body = read('cover-app', 'results-page.jsx'); assert.match(body, /if \(!C \|\| !C\.holds \|\| !C\.asksMore/, 'an old copy of the rules asks for a reload');
+  assert.match(body, /C\.holds\(C\.planOf\(p, d, t && t\.shell\)/); assert.match(body, /safe = all\.length \? C\.holds\([^;]*Pool\.peek, ask, pair\) : false, ids = safe \? all : \[\]/); assert.match(body, /bareNow = any && C\.counts\(p, next, full\) \? C\.bareScores\(next, Pool\.peek, ask, pair\) : null/, 'asked for, or Keep would wait for good'); assert.match(body, /lost = p\.enableGuardrails && \(r \? r\.failed : results\.extrasError\)/); assert.match(body, /C\.speaksOfOne\(full, was\)/); assert.match(body, /C\.speaksOfOne\(x, full\)/); assert.match(body, /none \? 'Spending more' : 'Room to spare'/); assert.match(body, /!none && results\.medianLegacy/); assert.match(body, /none = p\.enableGuardrails && \(!r \|\| r\.failed \|\| r\.cuts\)/);
   assert.match(body, /\{ready && bareSay && <p data-bare=""/); assert.ok(body.indexOf('C.bareScores(next') < body.indexOf('const mains = list'), 'ahead of the list, so that it is there before Keep'); assert.match(body, /if \(sure\) t\.keep/); assert.match(body, /sure = C\.canKeep\(p, next, full, bareNow\)/);
-  assert.match(body, /was\.low >= 90 && stands === true/, 'a plan that needs cutting back isn\u2019t offered more'); assert.match(body, /more = easy && l\.id !== 'cuts' && C\.counts\(p, q, x\)/); assert.match(body, /bareRow \? \[bareRow\] : \[\]/);
+  assert.match(body, /was\.low >= 90 && stands === true/, 'a plan that needs cutting back isn\u2019t offered more'); assert.match(body, /more = easy && !bareSay && C\.asksMore\(l, p, v\) && C\.counts\(p, q, x\), b = more \? C\.bareScores\(q, Pool\.peek, ask, pair\) : null, e = more && !b \? null : /); assert.match(body, /bareRow \? \[bareRow\] : \[\]/);
 });

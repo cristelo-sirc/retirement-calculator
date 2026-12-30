@@ -1,6 +1,6 @@
 # Change log
 
-## 20.16.0 &mdash; not released yet
+## 20.16.0 &mdash; 2026-12-30
 
 Compass no longer suggests spending more, or stopping work sooner, on the strength of automatic spending cuts. No plan&rsquo;s score changes. A plan that never cuts back sees nothing new.
 
