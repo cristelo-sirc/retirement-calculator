@@ -1,4 +1,4 @@
-// plan-changes.js — V20.14 to V20.16: the one place to try changes. Which changes there are, what each does to a plan, which ones help most, and the words.
+// plan-changes.js — V20.14 to V20.17: the one place to try changes. Which changes there are, what each does to a plan, which ones help most, and the words.
 // Rules and words only, no screen (results-page.jsx draws them) and no math: every score is MockEngine.scoreAsync or survivorAsync, worked out
 // through ScorePool. What's being tried is index.html's `tried` record: { change: amount }, never a copy of the plan.
 (function (root, make) {
@@ -58,8 +58,8 @@
       add: function (p, v, now) { now = now || p; return 'Part-time work from ' + now.retireAge + ' to ' + (now.retireAge + 4) + ', for ' + usd(v) + ' a year'; }, brief: function () { return 'part-time work'; } },
     { id: 'cuts', kind: 'cuts', other: true, has: function (p) { return p.spending >= 1200; }, get: function (p) { return p.enableGuardrails ? 100 - p.guardrailMinSpending : 0; }, step: function () { return 5; },
       put: function (p, v) { return { enableGuardrails: v > 0, guardrailMinSpending: v > 0 ? 100 - v : p.guardrailMinSpending }; },
-      min: function () { return 0; }, max: function () { return 50; }, idea: function (p) { return p.enableGuardrails && p.guardrailMinSpending < 100 ? 110 - p.guardrailMinSpending : 25; }, on: function () { return 'After bad years, cut back by up to'; }, show: pct,
-      add: function (p, v) { var had = p.enableGuardrails ? 100 - p.guardrailMinSpending : 0; return v > 0 ? 'Cut back by up to ' + pct(v) + ' after bad years' + (had > 0 ? ', not ' + pct(had) : '') : 'Never cut back after bad years'; }, brief: function () { return 'cutting back after bad years'; } }
+      min: function () { return 0; }, max: function () { return 50; }, idea: function (p) { return p.enableGuardrails && p.guardrailMinSpending < 100 ? 110 - p.guardrailMinSpending : 25; }, on: function () { return 'When savings are stretched, cut back by up to'; }, show: pct,
+      add: function (p, v) { var had = p.enableGuardrails ? 100 - p.guardrailMinSpending : 0; return v > 0 ? 'Cut back by up to ' + pct(v) + ' when savings are stretched' + (had > 0 ? ', not ' + pct(had) : '') : 'Never cut back, even when savings are stretched'; }, brief: function () { return 'cutting back when savings are stretched'; } }
   ];
   function pct(n) { return Math.round(n * 100) / 100 + '%'; }
   function get(id) { return LIST.filter(function (x) { return x.id === id; })[0]; }
@@ -243,6 +243,8 @@
   function notes(l, v, p, next, x, from, shell) {
     var out = [], ok = x && from && !x.failed && !from.failed;
     if (l.note && v > l.get(p)) out.push(l.note);
+    // V20.17: what sets a cut off is the share of savings a year's bills would take, not a bad year. Steady markets set it off too.
+    if (l.id === 'cuts' && v > 0) out.push('Savings are stretched when a year\u2019s bills would take more than ' + pct(next.guardrailCeiling) + ' of them.');
     if (l.id === 'cuts' && ok && x.score > from.score) out.push(from.score + '% to ' + x.score + '%, because you\u2019d be living on up to ' + v + '% less, sometimes for years. Count it only if you could.');
     if (l.id === 'stop' && next.spouseRetireAge !== p.spouseRetireAge && two(p) && !(p.spouseSalary > 0)) out.push('Your partner has no pay, so their date follows yours, to ' + next.spouseRetireAge + '.');
     if (l.kind === 'stop' && ME().planEndAge(next) !== ME().planEndAge(p)) out.push('The plan would then run to age ' + ME().planEndAge(next) + '.');
@@ -262,6 +264,9 @@
     if (goalOnly) s = x >= 80 ? 'Your money lasts, but in some simulations you leave less than you want to.' : 'Your money usually lasts, but you often leave less than you want to.';
     else if (noSavings && x < 90) s = 'Your income doesn\u2019t cover every bill.';
     else if (g && x < 90 && pays >= 50) s = 'Your money runs out in some simulations, and in others you leave less than you want to.';
+    // V20.17: at 90% only because of automatic cuts, the sentence says so. Until that's known, or when it can't be checked, it claims only the score.
+    else if (x >= 90 && opts.lean !== undefined && (!opts.lean || opts.lean.failed)) s = 'Your money lasts in at least 90% of the simulations.';
+    else if (x >= 90 && opts.lean && opts.lean.on) s = opts.goal > 0 && opts.lean.funded >= 90 ? 'Your money lasts, but leaving what you want to depends on living on less than you planned.' : 'Your money lasts if you can live on less than you planned.';
     else if (x >= 90) s = 'Your money lasts, even in rough markets.';
     else if (x >= 80) s = 'Your money lasts in most simulations, but a bad run of markets could still use it up.';
     else if (x >= 65) s = 'Your money lasts more often than not, but not safely.';
@@ -271,6 +276,53 @@
     // Never "it lasts" and nothing more while the one left isn't at 90%.
     if (second && x >= 90 && second.exact < 90) s += second.cause === 'legacy' ? ' But you might leave less than you want to ' + T().when(second) + '.' : ' But it might not ' + T().when(second) + '.';
     return s;
+  }
+  // ---- a plan at 90% only because of automatic cuts (V20.17) ---------------------------------
+  // x = the score together. null = still to come, failed = couldn't be checked, on = under 90% without them. never = no simulation had a cut, so
+  // there is nothing to check. funded = how often the money itself lasts without them (a score can also ask for money left at the end).
+  function leans(p, x, peek, ask, never) {
+    if (!p.enableGuardrails || never || !(x.exact >= 90)) return { on: false };
+    var q = bare(p), b = peek(q, 'both'); if (!b) { ask(q, 'both'); return null; } if (b.failed) return { failed: true };
+    var c = b.lasts && b.lasts.curve;
+    return b.exact < 90 ? { on: true, score: b.score, exact: b.exact, funded: c && c.length ? c[c.length - 1][1] : b.exact } : { on: false, score: b.score, exact: b.exact };
+  }
+  // The same for the one left alone. c = the case that's harder without cuts, cases = both of them.
+  function leansAlone(p, second, peek, ask) {
+    if (!p.enableGuardrails || !second || !(second.exact >= 90)) return { on: false };
+    var q = bare(p), l = peek(q, 'left'); if (!l) { ask(q, 'left'); return null; }
+    var h = Array.isArray(l) ? T().harder(l) : null; return !h ? { failed: true } : { on: h.exact < 90, c: h, cases: l };
+  }
+  var DEPENDS = 'Depends on cutting back';
+  // What stands for a score in place of On Track. '' in word = nothing can be claimed yet, and note says why. null = its own word is right.
+  function status(L) { return !L ? { word: '', note: 'Checking this without automatic cuts\u2026' } : L.failed ? { word: '', note: 'We couldn\u2019t check this without automatic cuts.' } : L.on ? { word: DEPENDS, note: '' } : null; }
+  // Under the second score. The case that's harder without cuts can be the other person, so the sentence says who.
+  function aloneLine(second, L) {
+    if (!L || !L.on) return ''; return L.c.who === second.who ? 'Without automatic cuts, this would be ' + L.c.score + '%.' : 'Without automatic cuts, ' + ifDied(L.c) + 'be at ' + L.c.score + '%.';
+  }
+  // Each death on the page about the second score has a word of its own, also when the harder one is under 90%. list = the cases with cuts.
+  // One word for each, in order; null = its own is right, '' = not known yet, or it couldn't be checked.
+  function deathWords(p, list, peek, ask) {
+    var need = p.enableGuardrails && (list || []).some(function (x) { return x.exact >= 90; }), q = need && bare(p), l = need ? peek(q, 'left') : null; if (need && !l) ask(q, 'left');
+    return (list || []).map(function (x) { if (!need || x.exact < 90) return null; var b = Array.isArray(l) ? l.filter(function (y) { return y.who === x.who; })[0] : null; return !b ? '' : b.exact < 90 ? DEPENDS : null; });
+  }
+  // The word under a score on Try changes, where the scores count cuts. q = the plan the score x is for.
+  function wordFor(q, x, peek, ask) {
+    var L = leans(q, x, peek, ask, false), s = status(L); return !s ? x.word : s.word || (L ? 'Not checked without cuts' : 'Checking\u2026');
+  }
+  // The plan's own cuts, in a sentence. How many simulations had one, then the typical one among those: its size, and its years in all.
+  function cutsLine(p, results) {
+    var g = results.guardrailSummary; if (!g || !g.cutCount || !(g.medianCutDollars > 0)) return '';
+    var end = results.planEndAge, start = Math.max(p.currentAge, two(p) ? Math.min(p.retireAge, p.currentAge + p.spouseRetireAge - p.spouseAge) : p.retireAge), n = g.typicalCutYears, less = g.medianCutDollars / 12;
+    return (g.cutRate > 50 ? 'In most simulations' : 'In about ' + Math.max(1, Math.round(g.cutRate)) + '% of the simulations') + ', everyday spending ' +
+      // A plan that already spends less later has two planned amounts, so one "from" would be wrong.
+      (p.enableSpendingReduction && p.spendingReductionPercent > 0 ? 'was about ' + usd10(less) + ' a month less than planned' : 'fell from ' + usd10(month(p)) + ' to about ' + usd10(month(p) - less) + ' a month') +
+      ', typically for ' + (n > (end - start + 1) / 2 ? 'most of retirement.' : 'about ' + n + (n === 1 ? ' year' : ' years') + ' in all.');
+  }
+  // Which scores Try changes speaks in. true = without automatic cuts: the plan is at 90%, together or for the one left alone, only because of
+  // them, so with them every change would read "No change". null = still to come. was = the plan's scores with cuts.
+  function plain(p, was, peek, ask, pair) {
+    if (!p.enableGuardrails) return false; if (!was) return null; if (was.failed || was.exact < 90) return false;
+    var b = bareScores(p, peek, ask, pair); return !b ? null : b.failed ? false : b.exact < 90 || (was.low >= 90 && b.low < 90);
   }
   // After the big number. The end ages are the ones the simulations ran to.
   function scoreLine(results) {
@@ -296,13 +348,13 @@
   function canKeep(p, q, x, b) { return !!x && !x.failed && !(counts(p, q, x) && !b); }
   // named = a sentence about the one left alone stands beside it, so the line says whose score this is.
   function bareLine(x, b, named) {
-    if (!x || x.failed || x.exact < 90) return ''; if (!b) return 'Checking this without cutting back\u2026'; if (b.failed) return 'We couldn\u2019t check this without cutting back.';
-    if (b.exact < 90) return 'Without cutting back, ' + (named ? 'the two of you would be at ' : 'this would be ') + b.score + '%.';
-    return b.alone && b.alone.exact < 90 && x.alone && x.alone.exact >= 90 ? 'Without cutting back, ' + ifDied(b.alone) + 'be at ' + b.alone.score + '%.' : '';
+    if (!x || x.failed || x.exact < 90) return ''; if (!b) return 'Checking this without automatic cuts\u2026'; if (b.failed) return 'We couldn\u2019t check this without automatic cuts.';
+    if (b.exact < 90) return 'Without automatic cuts, ' + (named ? 'the two of you would be at ' : 'this would be ') + b.score + '%.';
+    return b.alone && b.alone.exact < 90 && x.alone && x.alone.exact >= 90 ? 'Without automatic cuts, ' + ifDied(b.alone) + 'be at ' + b.alone.score + '%.' : '';
   }
   // Where the scores around it are for the one left alone, "this" is that person's score too. b = both scores without cutting back.
   function bareAlone(x, b) {
-    return b && !b.failed && b.alone && b.alone.exact < 90 ? 'Without cutting back, this would be ' + b.alone.score + '%.' : bareLine(x, b, true);
+    return b && !b.failed && b.alone && b.alone.exact < 90 ? 'Without automatic cuts, this would be ' + b.alone.score + '%.' : bareLine(x, b, true);
   }
   // Does the page speak of the one left alone beside x?
   function speaksOfOne(x, from) { return weak(x) || !!(x && from && !x.failed && !from.failed && (hurtLine(x, from) || helpLine(x, from))); }
@@ -329,9 +381,9 @@
     return Object.assign({ more: 0, both: true }, own);
   }
   function roomLine(r) {
-    if (r.failed) return ''; if (r.cuts) return 'There\u2019s no room to spend more. This plan already counts on cutting back.';
-    return r.more ? 'You could spend ' + (r.capped ? 'at least ' : 'about ') + usd(r.more) + ' a month more and ' + (r.both ? 'both scores would still be 90% or more' : 'still be at 90%') + (r.on ? ', even without cutting back.' : '.')
-      : 'There\u2019s no room to spend more and ' + (r.both ? 'keep both scores' : 'stay') + ' at 90%' + (r.on ? ' without cutting back.' : '.');
+    if (r.failed) return ''; if (r.cuts) return 'There\u2019s no room to spend more. This plan already counts on automatic cuts.';
+    return r.more ? 'You could spend ' + (r.capped ? 'at least ' : 'about ') + usd(r.more) + ' a month more and ' + (r.both ? 'both scores would still be 90% or more' : 'still be at 90%') + (r.on ? ', even without automatic cuts.' : '.')
+      : 'There\u2019s no room to spend more and ' + (r.both ? 'keep both scores' : 'stay') + ' at 90%' + (r.on ? ' without automatic cuts.' : '.');
   }
   // What spending alone would take, from the confirmed safe-to-spend figure. null = nothing to say yet, or it couldn't be checked.
   function far(p, results, first) {
@@ -341,10 +393,10 @@
     if (first.exact >= 90) return null;                                           // see room
     if (S == null || S <= 0) return 'Spending less can\u2019t get ' + you + ' to 90% by itself.';
     var cut = E - S; if (cut <= 0) return null;
-    return 'On spending alone, it would take about ' + usd10(Math.ceil(cut / 120) * 10) + ' a month less to get ' + you + ' to 90%' + (on ? ' without cutting back.' : '.') + (cut > E * 0.4 ? ' That\u2019s a lot to cut, so look at several changes together.' : '');
+    return 'On spending alone, it would take about ' + usd10(Math.ceil(cut / 120) * 10) + ' a month less to get ' + you + ' to 90%' + (on ? ' without automatic cuts.' : '.') + (cut > E * 0.4 ? ' That\u2019s a lot to cut, so look at several changes together.' : '');
   }
 
-  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, counts: counts, canKeep: canKeep, bareLine: bareLine, speaksOfOne: speaksOfOne, asksMore: asksMore, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
+  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, leans: leans, leansAlone: leansAlone, status: status, deathWords: deathWords, wordFor: wordFor, aloneLine: aloneLine, cutsLine: cutsLine, plain: plain, counts: counts, canKeep: canKeep, bareLine: bareLine, speaksOfOne: speaksOfOne, asksMore: asksMore, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
     judge: judge, gain: gain, weak: weak, main: main, hurts: hurts, hurtLine: hurtLine, helpLine: helpLine, leftLine: leftLine, overlap: overlap, until: until, years: years, help: help, order: order, many: many, lines: lines, cap: cap, names: names, quote: quote, gone: gone, age: age, effect: effect, notes: notes, headline: headline, scoreLine: scoreLine, goal: goal, far: far, usd: usd, usd10: usd10 };
   return api;
 });

@@ -5,8 +5,8 @@
   const C = window.PlanChanges, T = window.TwoScores, Pool = window.ScorePool, cs = window.cvStyles, ME = window.MockEngine;
   // A browser can hold one old file for a moment during a release, and a download can fail. Then nothing here is defined, and compass-cover.jsx
   // asks for a reload instead of showing half a page.
-  if (!C || !C.holds || !C.asksMore || !T || !Pool || !Pool.kinds || !window.useTwoScores || !window.cvUsePoolTick || !window.ShortResults) return;
-  const WIDE = 1000, GOLD = cs.amber, GREEN = cs.sageInk;
+  if (!C || !C.holds || !C.asksMore || !C.leans || !T || !Pool || !Pool.kinds || !window.useTwoScores || !window.cvUsePoolTick || !window.ShortResults) return;
+  const WIDE = 1000, GOLD = cs.amber, GREEN = cs.sageInk, AMBER = window.cvSecondInk.yellow;
   const text = { fontFamily: cs.body, fontSize: 16, lineHeight: 1.5, color: cs.ink, margin: 0 }, soft = { ...text, fontSize: 15, color: cs.ink70 };
   const srOnly = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
   const link = { background: 'none', border: 'none', padding: 0, minHeight: 44, cursor: 'pointer', fontFamily: cs.body, fontSize: 15, fontWeight: 600, color: cs.ink, textDecoration: 'underline', textUnderlineOffset: 3, textAlign: 'left' };
@@ -128,8 +128,10 @@
     const nums = goQuiz || (() => window._coverNav('quiz')), did = window.ShortDidNote && <window.ShortDidNote params={params} setParams={setParams} results={results} compact={compact} two={pair ? two : null} />;
     // The second score first, then the changes: which ones are suggested can hang on it.
     const wait = pair && second === null, H = solid || wait ? null : C.help(p, Pool.peek, ask, pair && second !== false, t && t.shell);
-    const line = C.headline(first, pair ? second : null, results.outcomeCounts, p, { goal: results.goal });
-    const danger = window.cvDangerLine(results), cuts = window.cvGuardrailLine(results), theme = window.cvTheme(window.cvVerdictColor(results.verdict));
+    // V20.17: is the plan at 90% only because of automatic cuts? The same question for the one left alone. null = still to come.
+    const lean = C.leans(p, first, Pool.peek, ask, !!results.guardrailSummary && results.guardrailSummary.cutCount === 0), says = C.status(lean), alone = second ? C.leansAlone(p, second, Pool.peek, ask) : null, aloneSays = second ? C.status(alone) : null;
+    const line = C.headline(first, pair ? second : null, results.outcomeCounts, p, { goal: results.goal, lean });
+    const danger = window.cvDangerLine(results), cuts = lean && lean.on ? null : window.cvGuardrailLine(results), theme = window.cvTheme(window.cvVerdictColor(results.verdict));
     const fold = (id, title, body) => <Fold key={id} id={id} title={title} open={!!open[id]} onOpen={on => show(id, on)}>{open[id] ? body() : null}</Fold>;
     const story = () => window.cvPaycheckStory(params, results.paycheck), h3 = { fontFamily: cs.display, fontWeight: 400, fontSize: 20, lineHeight: 1.25, margin: '0 0 6px' };
     return (
@@ -140,18 +142,19 @@
         {did}
         <p style={{ ...soft, marginBottom: 6 }}>{own ? 'Your saved plan' : 'A sample plan'}, in today&rsquo;s dollars</p>
         <h1 data-headline="" style={{ fontFamily: cs.display, fontWeight: 400, fontSize: compact ? 29 : 36, lineHeight: 1.16, letterSpacing: '-0.005em', margin: '0 0 10px', textWrap: 'balance' }}>{line}</h1>
-        <p style={text}>Compass ran {own ? 'your' : 'this'} plan through {Number(results.numPaths || 5000).toLocaleString()} simulations, with good markets and bad.</p>
+        {!(lean && lean.on) && <p style={text}>Compass ran {own ? 'your' : 'this'} plan through {Number(results.numPaths || 5000).toLocaleString()} simulations, with good markets and bad.</p>}
         <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: compact ? 14 : 22, alignItems: 'center', marginTop: 20 }}>
           <div data-score="" style={{ ...num, fontSize: compact ? 'min(66px, 18vw)' : 88, lineHeight: 1, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>{results.successRate}<span style={{ fontSize: '0.62em', color: cs.ink70 }}>%</span></div>
           <div><p style={text}>{C.scoreLine(results)}{window.InfoTip && <window.InfoTip text={window.cvChanceTooltip(params)} label="how the score counts" theme={cs} />}</p>
-            <p style={{ ...text, marginTop: 4 }}><strong style={{ color: tone(first) }}>{results.verdictWord}.</strong> <strong>{C.goal(results.verdictWord)}</strong></p></div>
+            <p data-status="" style={{ ...text, marginTop: 4 }}>{says ? says.word ? <strong style={{ color: AMBER }}>{says.word}.</strong> : <strong>{says.note}</strong> : <><strong style={{ color: tone(first) }}>{results.verdictWord}.</strong> <strong>{C.goal(results.verdictWord)}</strong></>}</p></div>
         </div>
+        {lean && lean.on && <Leans p={p} lean={lean} results={results} onTry={onTry} />}
         <LastsCurve lasts={results.lasts} params={params} big={!compact} />
         {results.goal > 0 && results.lasts && results.outcomeCounts && results.outcomeCounts.funded > results.outcomeCounts.success && <p data-goal-note="" style={{ ...text, marginTop: 12 }}>The picture shows only whether the money lasts. Your score also asks for {ME.formatCurrency(results.goal, { compact: true })} left at the end, and that brings it to {results.successRate}%.</p>}
         {danger && <p data-danger="" style={{ ...text, marginTop: 12 }}>{pair && <strong>Together: </strong>}{danger}</p>}
         {cuts && <p style={{ ...text, marginTop: 10 }}>{cuts}</p>}
         <window.CoverShortfallLink results={results} />
-        {pair && <window.SecondBlock two={two} params={params} compact goQuiz={goQuiz} />}
+        {pair && <window.SecondBlock two={two} params={params} compact goQuiz={goQuiz} says={aloneSays && { ...aloneSays, line: C.aloneLine(second, alone) }} words={second ? C.deathWords(p, two.cases, Pool.peek, ask) : null} />}
         <div data-notes="" style={{ display: 'grid', gap: 0 }}>
           <window.CoverExamplesNote compact onFill={nums} />
           <window.CoverHealthOpenNote params={params} compact onFill={nums} />
@@ -175,9 +178,16 @@
           {fold('glance', 'Your plan at a glance', () => <><window.CoverGlance params={params} results={results} /><div style={{ marginTop: 20 }}><window.CoverHealthCosts params={params} compact onFill={nums} /></div></>)}
           <window.CoverScoreDetails results={results} />
         </div>
-        <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.16</p>
+        <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.17</p>
       </div>
     );
+  }
+  // V20.17: a plan at 90% only because of automatic cuts: what it asks of them, and the score without.
+  function Leans({ p, lean, results, onTry }) {
+    const said = C.cutsLine(p, results);
+    return <div data-leans="">{said && <p style={{ ...text, marginTop: 18 }}>{said}</p>}
+      <details style={{ marginTop: 2 }}><summary style={{ ...link, display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}><span className="cv-chev" aria-hidden="true" /><span style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>What if {p.hasPartner ? 'we' : 'I'} don&rsquo;t cut back?</span></summary>
+        <div style={{ borderLeft: `3px solid ${AMBER}`, padding: '2px 0 2px 14px', margin: '4px 0 8px' }}><p style={text}>Without automatic cuts, your score would be <strong>{lean.score}%</strong>. The goal is 90%.</p><button type="button" data-lean-try="" onClick={onTry} style={link}>See what would help</button></div></details></div>;
   }
   // What gets it there: the best three changes of different kinds, and all of them together.
   function Help({ H, wait, p, t, first, results, low, onTry }) {
@@ -256,17 +266,22 @@
   function TryChanges({ params, results, two, wide, onDone }) {
     const t = useContext(CvTry), plan = useContext(window.CvPlan), ask = useAsk(), p = useMemo(() => ME.normalizeParams(params).params, [params]), shell = t.shell, own = !plan.isSample, pair = !!(two && two.on && two.second !== false);
     const first = window.cvFirstOf(results), base = useMemo(() => ({ score: first.score, exact: first.exact, verdict: first.verdict, word: first.word, lasts: results.lasts }), [results]);
-    const peek = (q, kind) => (kind === 'both' && q === p ? base : Pool.peek(q, kind)), d = t.d, ids = t.ids, any = ids.length > 0, [pic, setPic] = useState(false);
-    const was = C.judge(p, peek, ask, pair), next = useMemo(() => (any ? C.planOf(p, d, shell) : p), [p, JSON.stringify(d)]);
-    const quick = useMemo(() => (any ? T.quickOf(next) : null), [next]), full = any ? C.judge(next, Pool.peek, () => {}, pair) : was, about = any && !full ? C.judge(quick, Pool.peek, ask, pair) : null; if (any && !full) C.judge(next, Pool.peek, ask, pair);
+    const seen = (q, kind) => (kind === 'both' && q === p ? base : Pool.peek(q, kind)), d = t.d, ids = t.ids, any = ids.length > 0, [pic, setPic] = useState(false);
+    // V20.17: for a plan at 90% only because of automatic cuts, every score on this page is without them. With them, a change that takes 82% to 93%
+    // would read "No change". The plans asked about differ, nothing else: plain turns the cuts off in each. null = not known yet, and no score shows.
+    const real = C.judge(p, seen, ask, pair), plain = C.plain(p, real, Pool.peek, ask, pair), only = (f) => (q, kind) => f(C.bare(q), kind);
+    const peek = plain ? only(Pool.peek) : seen, know = plain ? peek : Pool.peek, want = plain ? only(ask) : ask;
+    const was = plain === null ? null : plain ? C.judge(p, peek, want, pair) : real, next = useMemo(() => (any ? C.planOf(p, d, shell) : p), [p, JSON.stringify(d)]);
+    const quick = useMemo(() => (any ? T.quickOf(next) : null), [next]), full = plain === null ? null : any ? C.judge(next, know, () => {}, pair) : was, about = plain !== null && any && !full ? C.judge(quick, know, want, pair) : null; if (plain !== null && any && !full) C.judge(next, know, want, pair);
     // V20.16: a score that needs cutting back says what it would be without. Not while cutting back is itself what's new: that change says it already.
     // Asked for before the list's scores, so that it's there before anyone taps Keep.
-    const bareNow = any && C.counts(p, next, full) ? C.bareScores(next, Pool.peek, ask, pair) : null, bareSay = any && C.counts(p, next, full) ? C.bareLine(full, bareNow, C.speaksOfOne(full, was)) : '', sure = C.canKeep(p, next, full, bareNow);
-    const now = full || (about && !about.failed ? about : null), stands = C.holds(p, Pool.peek, ask, pair), low = !!was && !was.failed && C.isLow(was);
+    const bareNow = !plain && any && C.counts(p, next, full) ? C.bareScores(next, Pool.peek, ask, pair) : null, bareSay = !plain && any && C.counts(p, next, full) ? C.bareLine(full, bareNow, C.speaksOfOne(full, was)) : '', blind = !!(plain && any && full && full.failed), withCuts = blind ? C.judge(next, Pool.peek, ask, pair) : null,
+      sure = plain ? !!full && (!blind || !!withCuts && !withCuts.failed) : C.canKeep(p, next, full, bareNow);      // a check that fails never blocks Keep: the score with cuts is real (V20.16)
+    const now = full || (about && !about.failed ? about : null), stands = plain === null ? null : plain ? false : C.holds(p, Pool.peek, ask, pair), low = !!was && !was.failed && C.isLow(was);
     // Best first, set once for a plan, so a row never moves under a finger.
-    const kept = useRef({ key: null, list: null }), key = JSON.stringify(p); if (kept.current.key !== key) kept.current = { key, list: null };
+    const kept = useRef({ key: null, list: null }), key = plain + JSON.stringify(p); if (kept.current.key !== key) kept.current = { key, list: null };
     // V20.16: which way the list goes, more room or more help, waits for the answer without cutting back.
-    if (!kept.current.list && stands !== null) { kept.current.easy = !!was && !was.failed && was.low >= 90 && stands === true; kept.current.list = C.order(p, peek, ask, pair, shell, kept.current.easy); }
+    if (!kept.current.list && stands !== null) { kept.current.easy = !!was && !was.failed && was.low >= 90 && stands === true; kept.current.list = C.order(p, peek, want, pair, shell, kept.current.easy); }
     const easy = !!kept.current.easy;
     const list = kept.current.list, rest = (l) => !ids.includes(l.id) && l.has(p);
     // The button just tapped is gone from the page, so the reader is taken to what it did: the change now on, or the list it went back to. Two quick
@@ -278,11 +293,12 @@
       if (what !== 'list') el.scrollIntoView({ block: 'nearest' }); window.cvFocus(el);
     }, [d]);
     const h3 = { fontFamily: cs.body, fontSize: 16, fontWeight: 600, margin: '24px 0 6px' };
-    const Col = ({ title, x, sure, dark }) => (
+    const word = (q, x) => { const w = plain || x.failed ? x.word : C.wordFor(q, x, Pool.peek, ask); return w === x.word && x.alone ? w + ', together' : w; };
+    const Col = ({ title, x, q, sure, dark }) => (
       <div data-col={dark ? 'with' : 'plan'} style={{ minWidth: 0, padding: '9px 12px 10px', ...(dark ? { background: cs.ink, color: cs.paper } : {}) }}>
         <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3 }}>{title}</div>
         {!x ? <div style={{ fontSize: 15, minHeight: 58, display: 'flex', alignItems: 'center' }}>{dark && !any ? 'Nothing on yet' : 'Working it out\u2026'}</div> : x.failed ? <div style={{ fontSize: 15, minHeight: 58, display: 'flex', alignItems: 'center' }}>We couldn&rsquo;t work this out here.</div> : <>
-          <div style={{ ...num, fontSize: sure ? 38 : 25, lineHeight: 1.1, minHeight: 42, display: 'flex', alignItems: 'center' }}>{sure ? '' : 'about '}{x.score}%</div><div style={{ fontSize: 14, lineHeight: 1.3 }}>{sure ? x.word : 'still counting'}{x.alone ? ', together' : ''}</div>
+          <div style={{ ...num, fontSize: sure ? 38 : 25, lineHeight: 1.1, minHeight: 42, display: 'flex', alignItems: 'center' }}>{sure ? '' : 'about '}{x.score}%</div><div style={{ fontSize: 14, lineHeight: 1.3 }}>{sure ? word(q, x) : 'still counting' + (x.alone ? ', together' : '')}</div>
           {low && x.lasts && <div style={{ fontSize: 14, lineHeight: 1.35, marginTop: 6 }}>{C.until(x) === null ? 'Under 90% from the start' : 'In 90% of simulations, lasts to ' + (C.until(x) >= x.lasts.end ? 'the end' : C.until(x))}</div>}</>}
       </div>);
     const fx = (e, x) => !e ? <span style={soft}>&hellip;</span> : e.kind === 'failed' ? <span style={{ ...soft, fontSize: 14 }}>Couldn&rsquo;t<br />work it out</span> : e.kind === 'none' ? <span style={soft}>No change</span> : e.kind === 'age' ? <span style={soft}>{e.same ? 'still ' : 'lasts until '}<strong style={{ ...num, fontWeight: 400, fontSize: 22, color: cs.ink }}>{e.is}</strong>{!C.isLow(x) && <><br />score {x.score}%</>}</span>
@@ -290,16 +306,16 @@
     const say = (lines) => lines.length > 0 && <div style={{ ...soft, fontSize: 14, padding: '0 46px 12px 0' }}>{lines.map((s, i) => <p key={i} style={{ margin: i ? '4px 0 0' : 0 }}>{s}</p>)}</div>;
     const add = (l) => {
       const v = C.offer(l, any ? { ...p, ...C.toStore(p, d) } : p, easy); if (v === null) return null;
-      const q = C.planOf(p, C.plus(d, l.id, v), shell), x = C.judge(q, Pool.peek, ask, pair);
+      const q = C.planOf(p, C.plus(d, l.id, v), shell), x = C.judge(q, know, want, pair);
       // V20.16: a row that asks for more says so when it only holds by cutting back, and shows nothing until that's known. Said once: not again here
       // when what's on now already needs cutting back.
-      const more = easy && !bareSay && C.asksMore(l, p, v) && C.counts(p, q, x), b = more ? C.bareScores(q, Pool.peek, ask, pair) : null, e = more && !b ? null : C.effect(x, full, low ? 90 : undefined), bareRow = b ? C.bareLine(x, b, C.speaksOfOne(x, full)) : '';
+      const more = !plain && easy && !bareSay && C.asksMore(l, p, v) && C.counts(p, q, x), b = more ? C.bareScores(q, Pool.peek, ask, pair) : null, e = more && !b ? null : C.effect(x, full, low ? 90 : undefined), bareRow = b ? C.bareLine(x, b, C.speaksOfOne(x, full)) : '';
       return <li key={l.id} data-add={l.id} style={{ borderTop: `1px solid ${cs.rule}` }}>
         <button type="button" onClick={() => { if (Date.now() - tapped.current < 450) return; tapped.current = Date.now(); then.current = l.id; t.set(l.id, v); }} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 62, padding: '9px 0', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', color: cs.ink, fontFamily: cs.body }}>
           <span style={{ ...text, flex: '1 1 auto', minWidth: 0 }}>{l.add(p, v, { ...p, ...C.toStore(p, d) })}</span><span style={{ flex: '0 0 auto', textAlign: 'right' }}>{fx(e, x)}</span><span aria-hidden="true" style={{ flex: '0 0 auto', width: 34, height: 34, borderRadius: '50%', border: `1px solid ${cs.ink}`, display: 'grid', placeItems: 'center', fontSize: 21, lineHeight: 1 }}>+</span></button>
         {say((e ? C.notes(l, v, p, q, x, full, shell) : []).concat(bareRow ? [bareRow] : []))}</li>;
     };
-    const mains = list ? list.map(C.get).filter(rest).map(add).filter(Boolean) : null, others = list ? C.LIST.filter(l => l.other && rest(l)).map(add).filter(Boolean) : null;
+    const mains = list ? list.map(C.get).filter(rest).map(add).filter(Boolean) : null, others = list ? C.LIST.filter(l => l.other && rest(l) && !(plain && l.id === 'cuts')).map(add).filter(Boolean) : null;
     // Held down, minus and plus keep going, so $1,500 isn't fifteen taps. A turn is always from the amount on screen.
     const at = useRef(d), hold = useRef(null); at.current = d;
     const turn = (l, by) => { const to = C.turn(l, p, at.current[l.id], by); if (to !== null) t.set(l.id, to); }, let_go = () => { clearInterval(hold.current); clearTimeout(hold.current); hold.current = null; };
@@ -310,8 +326,8 @@
     // The one place here that speaks of the one left alone, besides the warning on a change that hurts them.
     const left = full && !full.failed && was && !was.failed ? C.leftLine(full, any ? was : null) : '';
     const on = ids.map(id => {
-      const l = C.get(id), v = d[id], q0 = C.planOf(p, C.without(d, id), shell), x0 = ids.length > 1 ? C.judge(q0, Pool.peek, ask, pair) : was, name = l.on(p, next), was0 = l.get(p), dn = C.turn(l, p, v, -1) === null, up = C.turn(l, p, v, 1) === null;
-      const lines = C.notes(l, v, p, next, full, x0, shell).filter(s => !(left && ids.length === 1 && (s === C.hurtLine(full, x0) || s === C.helpLine(full, x0)))), health = id === 'stop' && window.cvHealthTryText && window.cvHealthTryText({ ...p, ...C.toStore(p, d) }, shell && shell.kept);
+      const l = C.get(id), v = d[id], q0 = C.planOf(p, C.without(d, id), shell), x0 = ids.length > 1 ? C.judge(q0, know, want, pair) : was, name = l.on(p, next), was0 = l.get(p), dn = C.turn(l, p, v, -1) === null, up = C.turn(l, p, v, 1) === null;
+      const lines = plain && id === 'cuts' ? ['These scores are without automatic cuts, so this doesn\u2019t move them.' + (v > 0 ? '' : ' If you keep it, Results will show this score.')] : C.notes(l, v, p, next, full, x0, shell).filter(s => !(left && ids.length === 1 && (s === C.hurtLine(full, x0) || s === C.helpLine(full, x0)))), health = id === 'stop' && window.cvHealthTryText && window.cvHealthTryText({ ...p, ...C.toStore(p, d) }, shell && shell.kept);
       return <li key={id} data-on={id} style={{ border: `1px solid ${cs.ink}`, background: cs.paperWarm, padding: '10px 12px 4px', marginBottom: 10 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 10px' }}><span data-name="" style={{ ...text, fontWeight: 600, flex: '1 1 130px', scrollMarginTop: 220 }}>{name}{l.sub && <span style={{ ...soft, fontSize: 14, fontWeight: 400, display: 'block' }}>{l.sub}</span>}</span>
           <span style={{ display: 'flex', alignItems: 'center' }}><button type="button" aria-label={name + ': less'} aria-disabled={dn} {...press(l, -1)} style={round(dn)}>&minus;</button><output style={{ ...num, minWidth: 76, textAlign: 'center', fontSize: 22 }}>{l.show(v)}</output><button type="button" aria-label={name + ': more'} aria-disabled={up} {...press(l, 1)} style={round(up)}>+</button></span></div>
@@ -321,21 +337,23 @@
     const H = wide ? 'h2' : 'h1', ready = !!full && !full.failed, bold = { fontSize: 14, lineHeight: 1.45, fontWeight: 600, color: GREEN, margin: '8px 0 0' };
     return (
       <div ref={root} data-try-page="" style={{ position: 'relative', fontFamily: cs.body, color: cs.ink, textAlign: 'left' }}>
-        <span role="status" style={srOnly}>{!any ? '' : !ready ? 'Working out the score.' : `With these changes: ${full.score}%. ${bareSay ? bareSay + ' ' : ''}${left ? left + ' ' : ''}Not in your plan yet.`}</span>
+        <span role="status" style={srOnly}>{!any ? '' : blind && sure ? 'We couldn\u2019t check this without automatic cuts. You can still keep it.' : !ready ? 'Working out the score.' : `With these changes: ${full.score}%${plain ? ' without automatic cuts' : ''}. ${bareSay ? bareSay + ' ' : ''}${left ? left + ' ' : ''}Not in your plan yet.`}</span>
         {!wide && <Gone t={t} />}
         <H data-try-title="" style={{ fontFamily: cs.display, fontWeight: 400, fontSize: 27, lineHeight: 1.15, margin: '0 0 4px' }}>Try changes</H>
         <p style={{ ...soft, marginBottom: 12 }}>Nothing changes in your plan until you tap Keep.</p>
-        <div data-scores="" style={{ position: 'sticky', top: 0, zIndex: 4, background: cs.paper, paddingBottom: 8, borderBottom: `1px solid ${cs.rule}` }}><div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', border: `1px solid ${cs.ink}` }}><Col title={own ? 'Your plan' : 'The sample plan'} x={was} sure /><Col title={ids.length > 1 ? 'With these ' + ids.length : 'With this change'} x={any ? now : null} sure={!!full} dark /></div>
-          <p style={bold}>The goal is 90%.</p></div>
+        {plain && <p data-plain="" style={{ ...text, marginBottom: 12 }}>These scores are without automatic cuts, so you can see what would make your plan last without them.</p>}
+        <div data-scores="" style={{ position: 'sticky', top: 0, zIndex: 4, background: cs.paper, paddingBottom: 8, borderBottom: `1px solid ${cs.rule}` }}><div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', border: `1px solid ${cs.ink}` }}><Col title={own ? 'Your plan' : 'The sample plan'} x={was} q={p} sure /><Col title={ids.length > 1 ? 'With these ' + ids.length : 'With this change'} x={any ? now : null} q={next} sure={!!full} dark /></div>
+          <p style={bold}>{plain ? 'Without automatic cuts. ' : ''}The goal is 90%.</p></div>
         {!any && left && <p data-left="" style={{ ...text, margin: '12px 0 0' }}>{left}</p>}
         {any && <>
           <h2 style={h3}>On now</h2><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{on}</ul>
           {ready && left && <p data-left="" style={{ ...text, margin: '0 0 12px' }}>{left}{T.guessed(p, [full.alone]) ? ` That counts on half of ${T.guessed(p, [full.alone])} going on.` : ''}</p>}
+          {blind && sure && <p data-blind="" style={{ ...text, fontWeight: 600, margin: '0 0 12px' }}>We couldn&rsquo;t check this without automatic cuts. You can still keep it.</p>}
           {ready && bareSay && <p data-bare="" style={{ ...text, fontWeight: 600, margin: '0 0 12px' }}>{bareSay}</p>}
           {ready && full.exact < 90 && was && !was.failed && <p style={{ ...text, margin: '0 0 12px' }}>{was.exact >= 90 ? 'That takes you under the 90% goal.' : full.exact < was.exact ? 'That takes you further from 90%.' : 'That\u2019s still under 90%. Try a bigger step, or add another change.'}</p>}
           {own ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><button type="button" data-keep="" aria-disabled={!sure || t.busy} onClick={() => { if (sure) t.keep(first, two, onDone); }} style={{ ...btn(true), opacity: sure ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : ids.length === 1 ? 'Keep in my plan' : ids.length === 2 ? 'Keep both' : `Keep all ${ids.length}`}</button><button type="button" data-off="" onClick={() => { then.current = 'list'; t.clear(); }} style={btn(false)}>{ids.length === 1 ? 'Turn it off' : 'Turn all off'}</button></div>
             : <p style={text}>This is the sample plan. Enter your numbers to try changes on a plan of your own.</p>}
-          <details open={pic} onToggle={e => setPic(e.currentTarget.open)} style={{ borderTop: `1px solid ${cs.rule}`, borderBottom: `1px solid ${cs.rule}`, marginTop: 16 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 8, minHeight: 50, cursor: 'pointer', fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Picture with {ids.length === 1 ? 'this change' : 'these changes'}</span></summary>{pic && <div style={{ paddingBottom: 16 }}>{ready && full.lasts ? <LastsCurve lasts={results.lasts} next={full.lasts} params={next} /> : <p style={soft}>Working it out&hellip;</p>}</div>}</details></>}
+          <details open={pic} onToggle={e => setPic(e.currentTarget.open)} style={{ borderTop: `1px solid ${cs.rule}`, borderBottom: `1px solid ${cs.rule}`, marginTop: 16 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 8, minHeight: 50, cursor: 'pointer', fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Picture with {ids.length === 1 ? 'this change' : 'these changes'}</span></summary>{pic && <div style={{ paddingBottom: 16 }}>{ready && full.lasts && (!plain || was && was.lasts) ? <LastsCurve lasts={plain ? was.lasts : results.lasts} next={full.lasts} params={next} /> : <p style={soft}>Working it out&hellip;</p>}</div>}</details></>}
         <h2 data-list="" style={h3}>{any ? 'Add another' : 'Tap one to try it'}</h2>
         <p style={{ ...soft, fontSize: 14, margin: '0 0 6px' }}>{low ? 'Each age is how long your money lasts in 90% of the simulations' + (any ? ', with that change on top of what\u2019s on now.' : ', with that one change.') : (any ? 'Each score is with that change on top of what\u2019s on now.' : 'Each score is with that one change.') + (C.weak(was) ? ' The ones that help the one left alone most come first.' : '')}</p>
         {!mains ? <p role="status" style={{ ...soft, minHeight: 300 }}>Working out what each change would do&hellip;</p> : mains.length ? <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{mains}</ul> : <p style={soft}>Nothing more to add here.</p>}

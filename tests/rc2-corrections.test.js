@@ -59,7 +59,7 @@ test('RC1-10: pending, failure after partial delivery, and stale retries end in 
   const s1 = W.cvExtrasNext(null, r, partial), s2 = W.cvExtrasNext(s1, r, null);
   const pf = W.cvMergeExtras(r, s2);
   // V20.16: with automatic cuts on, the amount that holds without them leads ($103,000), and the higher one is named beside it.
-  assert.equal(W.cvSafeFact(audit('05'), pf).value, '$103,000/yr'); assert.match(W.cvSafeFact(audit('05'), pf).sub, /^without cutting back · \$132,000\/yr with automatic cuts · /);
+  assert.equal(W.cvSafeFact(audit('05'), pf).value, '$103,000/yr'); assert.match(W.cvSafeFact(audit('05'), pf).sub, /^without automatic cuts · \$132,000\/yr with them · /);
   assert.match(detailText(pf), /Not available — the check didn’t finish/);
   assert.doesNotMatch(detailText(pf), /Calculating|Confirming/);
   // Stale: a failure for a NEW plan never inherits the old plan's figures.
@@ -79,7 +79,7 @@ test('RC1-02: case 05 says cuts happened, with the same-markets comparison besid
   assert.doesNotMatch(base.verdictBlurb, /relies on/);
   const r = merged(base, { sustainableChecked: true, sustainableSpending: 132000, sustainableSpendingNoCuts: 103000,
     noAdjust: { n: 5000, funded: 4737, success: 4737 }, sensitivity: [] });
-  assert.match(detailText(r), /Lasts in 4,994 of 5,000 \(99\.88%\) with adjustments · 4,737 \(94\.74%\) without/);
+  assert.match(detailText(r), /Lasts in 4,994 of 5,000 \(99\.88%\) with automatic cuts · 4,737 \(94\.74%\) without/);
   assert.match(detailText(r), /planned 35% reduction at 75 happens in every simulation/);
 });
 

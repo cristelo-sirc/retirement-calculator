@@ -29,15 +29,17 @@
   const firstOf = (results) => ({ score: results.successRate, exact: results.successExact, verdict: results.verdict, word: results.verdictWord });
 
   // Right under the big score: whose score it is, when, its own verdict in its own color. c = null while it's being worked out, false if it can't be.
-  function SecondScore({ c, compact, note }) {
+  // says (V20.17) = what stands in place of its word when it's at 90% only because of automatic cuts, or that isn't known: PlanChanges.status, and a line.
+  function SecondScore({ c, compact, note, says }) {
+    const ink = c && (!says ? INK[c.verdict] : says.word ? INK.yellow : cs.ink70), spoken = c && T.spoken(says ? { ...c, word: (says.word || says.note) + (says.line ? '. ' + says.line : '') } : c);
     return (
-      <div data-second="" role="group" aria-label={c ? T.spoken(c) : undefined} style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', alignItems: 'center', gap: 14, textAlign: 'left',
-        border: `1px solid ${cs.ink}`, borderLeft: `6px solid ${c ? INK[c.verdict] : cs.ink20}`, background: cs.paperWarm, padding: compact ? '9px 14px 10px 12px' : '14px 20px 15px 18px', margin: compact ? '12px 0 10px' : '18px auto 12px', maxWidth: compact ? 'none' : 440, boxSizing: 'border-box' }}>
-        <span role="status" style={srOnly}>{c ? T.spoken(c) : c === false ? 'The second score couldn\u2019t be worked out.' : 'Working out the second score.'}</span>
+      <div data-second="" role="group" aria-label={c ? spoken : undefined} style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', alignItems: 'center', gap: 14, textAlign: 'left',
+        border: `1px solid ${cs.ink}`, borderLeft: `6px solid ${c ? ink : cs.ink20}`, background: cs.paperWarm, padding: compact ? '9px 14px 10px 12px' : '14px 20px 15px 18px', margin: compact ? '12px 0 10px' : '18px auto 12px', maxWidth: compact ? 'none' : 440, boxSizing: 'border-box' }}>
+        <span role="status" style={srOnly}>{c ? spoken : c === false ? 'The second score couldn\u2019t be worked out.' : 'Working out the second score.'}</span>
         <div>
           <div style={{ fontFamily: cs.body, fontSize: compact ? 15.5 : 17, fontWeight: 600, lineHeight: 1.25 }}>{T.label(c)}</div>
           <div style={{ ...soft, fontSize: compact ? 13.5 : 14.5, lineHeight: 1.35 }}>{T.when(c)}</div>
-          {c && <div style={{ fontFamily: cs.display, fontSize: compact ? 22 : 27, lineHeight: 1.1, marginTop: 3, color: INK[c.verdict] }}>{c.word}.</div>}
+          {c && (says && !says.word ? <div style={{ ...soft, marginTop: 3 }}>{says.note}</div> : <div style={{ fontFamily: cs.display, fontSize: compact ? 22 : 27, lineHeight: 1.1, marginTop: 3, color: ink }}>{says ? says.word : c.word}.</div>)}
           {note}
         </div>
         {c ? <div data-second-score="" style={{ fontFamily: cs.display, fontSize: compact ? 58 : 78, lineHeight: 1, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums', color: cs.ink }}>{c.score}<span style={{ fontSize: '0.5em', color: cs.ink70 }}>%</span></div>
@@ -46,23 +48,25 @@
     );
   }
   // The second score, why it differs, and the way to what it counts.
-  function SecondBlock({ two, params, compact, goQuiz, did }) {
+  function SecondBlock({ two, params, compact, goQuiz, did, says, words }) {
     const [on, setOpen] = useState(null), open = on === params, c = two.second, back = useRef(null), years = c ? T.years(params, c) : '', asks = c ? T.askAbout(params, c, two.cases) : null;
     return (
       <div style={{ margin: compact ? '0 0 14px' : '0 auto', maxWidth: compact ? 'none' : 440 }}>
-        <SecondScore c={c} compact={compact} />
+        <SecondScore c={c} compact={compact} says={says} />
         {did}
+        {c && says && says.line && <p data-alone-bare="" style={{ ...soft, color: cs.ink, fontWeight: 600, margin: '0 0 6px', textAlign: 'left' }}>{says.line}</p>}
         {c && <p style={{ ...soft, margin: 0, textAlign: 'left' }}>{T.why(params, c, two.first, two.cases)}</p>}
         {c && two.half && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{T.guess(params, c, two.cases)}</p>}
         {asks && window.PensionLeft && <div style={{ textAlign: 'left' }}><button type="button" onClick={() => { window.cvAimAtExample([{ chapter: 4, key: asks.key }]); if (goQuiz) goQuiz(); else window._coverNav('quiz'); }} style={linkBtn}>{asks.text}</button></div>}
         {years && <p style={{ ...soft, margin: '8px 0 0', textAlign: 'left', borderLeft: `3px solid ${cs.clay}`, paddingLeft: 12 }}>{years}</p>}
         {c && <div style={{ textAlign: 'left' }}><button ref={back} type="button" onClick={() => setOpen(params)} style={linkBtn}>What the second score counts</button></div>}
-        {open && c && <About two={two} params={params} compact={compact} onClose={() => { setOpen(null); setTimeout(() => { if (back.current) back.current.focus({ preventScroll: true }); }, 0); }} />}
+        {open && c && <About two={two} params={params} compact={compact} words={words} onClose={() => { setOpen(null); setTimeout(() => { if (back.current) back.current.focus({ preventScroll: true }); }, 0); }} />}
       </div>
     );
   }
-  function About({ two, params, compact, onClose }) {
-    const root = useRef(null), a = T.about(params, two), shut = useRef(onClose); shut.current = onClose;
+  function About({ two, params, compact, onClose, words }) {
+    // Each death has a word of its own here, and one can rest on automatic cuts while the other doesn't.
+    const root = useRef(null), a = T.about(params, two), wordOf = (x, n) => { const w = words && words[n]; return w === null || w === undefined ? [x.word, INK[x.verdict]] : [w, INK.yellow]; }, shut = useRef(onClose); shut.current = onClose;
     useEffect(() => { window.cvFocus(root.current && root.current.querySelector('h1')); const esc = (e) => { if (e.key === 'Escape') shut.current(); }; document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc); }, []);
     const keys = (e) => {
       if (e.key !== 'Tab') return; const all = [...root.current.querySelectorAll('button')], f = all[0], z = all[all.length - 1], at = document.activeElement;
@@ -77,7 +81,7 @@
           <p style={{ ...soft, fontSize: 15.5, margin: '0 0 16px' }}>It&rsquo;s the same plan with one difference: one of you dies, and the other has to make the money last. The age is only one we test. It isn&rsquo;t a prediction.</p>
           {a.cases.map((x, n) => <div key={n} style={{ ...line, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, borderBottom: n === a.cases.length - 1 ? `1px solid ${cs.rule}` : 'none' }}>
             <span><span style={{ display: 'block', fontFamily: cs.body, fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{x.title}</span><span style={{ ...soft, display: 'block' }}>{x.body}</span></span>
-            <span style={{ textAlign: 'right', flex: '0 0 auto' }}><span style={{ display: 'block', fontFamily: cs.display, fontSize: 38, lineHeight: 1 }}>{x.score}%</span><span style={{ fontFamily: cs.body, fontSize: 13, fontWeight: 600, color: INK[x.verdict] }}>{x.word}</span></span></div>)}
+            <span style={{ textAlign: 'right', flex: '0 0 auto' }}><span style={{ display: 'block', fontFamily: cs.display, fontSize: 38, lineHeight: 1 }}>{x.score}%</span><span style={{ fontFamily: cs.body, fontSize: 13, fontWeight: 600, color: wordOf(x, n)[1] }}>{wordOf(x, n)[0]}</span></span></div>)}
           <p style={{ ...soft, margin: '12px 0 0' }}>{a.pick}</p>
           <h2 style={h2}>What it assumes</h2>
           {a.facts.map(f => <div key={f[0]} style={{ ...line, fontFamily: cs.body, fontSize: 15.5, lineHeight: 1.45 }}><strong style={{ display: 'block', fontWeight: 600 }}>{f[0]}</strong>{f[1]}</div>)}
