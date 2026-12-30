@@ -154,7 +154,7 @@ test('V20.14 review: both sides of the plan\u2019s own number can be tried, and 
   for (const q of PLANS) for (const easy of [false, true]) for (const l of X.LIST.filter(l => l.has(q))) { const v = X.offer(l, q, easy); assert.ok(v !== null && !X.same(v, l.get(q)), l.id); assert.doesNotMatch(l.add(q, v), /undefined|NaN/); }
   assert.match(X.get('rent').add(RENT, X.offer(X.get('rent'), RENT, true)), /more in rent$/);
   // Someone who already plans to spend less is asked about more of it, never offered less under the same words.
-  const less = norm({ ...ONE, enableSpendingReduction: true, spendingReductionPercent: 35, spendingReductionAge: 75, enableGuardrails: true, guardrailMinSpending: 60 }); assert.equal(X.get('slow').add(less, X.offer(X.get('slow'), less, false)), 'Spend 45% less from 75, not 35%'); assert.equal(X.get('cuts').add(less, X.offer(X.get('cuts'), less, false)), 'Cut back by up to 50% after bad years, not 40%');
+  const less = norm({ ...ONE, enableSpendingReduction: true, spendingReductionPercent: 35, spendingReductionAge: 75, enableGuardrails: true, guardrailMinSpending: 60 }); assert.equal(X.get('slow').add(less, X.offer(X.get('slow'), less, false)), 'Spend 45% less from 75, not 35%'); assert.equal(X.get('cuts').add(less, X.offer(X.get('cuts'), less, false)), 'Cut back by up to 50% when savings are stretched, not 40%');
 });
 test('V20.14 review: Save keeps what\u2019s being tried on both layouts, and a tap keeps the reader\u2019s place', () => {
   const body = read('cover-app', 'results-page.jsx'); for (const f of ['compass-cover.jsx', 'cover-mobile.jsx']) assert.match(read('cover-app', f), /CoverSaveCompact params=\{params\} setParams=\{setParams\}[^>]* draft=\{draft\}/, f);
@@ -167,7 +167,7 @@ test('V20.14: one Results page and one Try changes page, for both layouts', () =
   for (const s of [lap, ph]) { assert.match(s, /<window\.ResultsBody /); assert.match(s, /<window\.TryChanges /); assert.match(s, /<window\.TryStrip /); }
   assert.ok(page.indexOf('two-scores.js?') < page.indexOf('plan-changes.js?') && page.indexOf('two-scores.jsx?') < page.indexOf('results-page.jsx?') && page.indexOf('results-page.jsx?') < page.indexOf('cover-mobile.jsx?')); assert.ok(!/phone-try/.test(page));
   // An old or missing neighbor: nothing here is defined, and both layouts ask for a reload.
-  assert.match(body, /if \(!C \|\| !C\.holds \|\| !C\.asksMore \|\| !T \|\| !Pool .*\) return;/);   // V20.16: an older plan-changes.js counts as missing too
+  assert.match(body, /if \(!C \|\| !C\.holds \|\| !C\.asksMore \|\| !C\.leans \|\| !T \|\| !Pool .*\) return;/);   // V20.16: an older plan-changes.js counts as missing too
   assert.match(lap, /if \(!ok\) return cvOldFiles\(\);/); assert.match(ph, /!window\.ResultsBody \? window\.cvOldFiles\(\)/); assert.match(page, /started && Host \? <Host/);
   // The order: the score and its picture, then what helps, then the closed parts.
   const at = ['data-headline', 'data-score', '<LastsCurve lasts={results.lasts} params', 'data-danger', '<window.SecondBlock', '<Help H=', "fold('years'"].map(k => body.indexOf(k)); assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), String(at));
