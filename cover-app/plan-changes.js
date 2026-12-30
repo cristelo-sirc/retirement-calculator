@@ -286,6 +286,8 @@
     return !b.failed && b.exact < 90 ? { score: b.score, exact: b.exact, alone: null, cases: [], low: b.exact } : judge(q, peek, ask, pair);
   }
   // On Try changes, for a plan at 90% that needs cutting back to be there. b = the same plan without it. '' when there is nothing to say.
+  // Is there anything to check? p = the saved plan, q = with changes, x = q's scores. Not when cutting back is itself what's new: its own note says it.
+  function counts(p, q, x) { return !!(p.enableGuardrails && q.enableGuardrails && x && !x.failed && x.exact >= 90); }
   function bareLine(x, b) {
     if (!x || x.failed || x.exact < 90) return ''; if (!b) return 'Checking this without cutting back\u2026'; if (b.failed) return 'We couldn\u2019t check this without cutting back.';
     if (b.exact < 90) return 'Without cutting back, this would be ' + b.score + '%.';
@@ -295,14 +297,18 @@
   // How much more a plan at 90% could spend. For a couple the confirmed amount is about both of them alive, so it's tried on the one left too, then
   // half of it, then a quarter. null = still working it out. V20.16: all of it with cutting back turned off, when the plan has it on. cuts = the plan
   // itself needs cutting back to be at 90%, so there is nothing to add.
+  // Under $1,200 a year, spending isn't among the changes, and planOf would hand back the plan as it was, untested.
+  function spendOf(p, v, shell) { return get('spend').has(p) ? planOf(p, { spend: v }, shell) : ME().normalizeParams(Object.assign({}, p, { spending: Math.round(v * 12) })).params; }
   function room(p, results, peek, ask, pair, shell) {
+    var on = !!p.enableGuardrails;
+    // Asked before the slow search for the amount: a plan that needs cutting back has its answer already.
+    if (on) { var b = bareScores(p, peek, ask, pair); if (b && b.failed) return { failed: true }; if (b && b.low < 90) return { more: 0, cuts: true }; if (!b) return null; }
     if (!results.sustainableChecked) return null;
-    var on = !!p.enableGuardrails, S = on ? results.sustainableSpendingNoCuts : results.sustainableSpending, cap = !!(on ? results.sustainableNoCutsCapped : results.sustainableCapped), more = S == null ? 0 : Math.floor((S - p.spending) / 120) * 10, own = on ? { on: true } : {};
-    if (on) { var b = bareScores(p, peek, ask, pair); if (!b) return null; if (b.failed) return { failed: true }; if (b.low < 90) return { more: 0, cuts: true }; }
+    var S = on ? results.sustainableSpendingNoCuts : results.sustainableSpending, cap = !!(on ? results.sustainableNoCutsCapped : results.sustainableCapped), more = S == null ? 0 : Math.floor((S - p.spending) / 120) * 10, own = on ? { on: true } : {};
     if (more < 10) return Object.assign({ more: 0 }, own);
     if (!pair) return Object.assign({ more: more, capped: cap }, own);
     for (var i = 0, m = more; i < 4 && m >= 10; i++, m = Math.floor(m / 20) * 10) {
-      var r = judge(bare(planOf(p, { spend: month(p) + m }, shell)), peek, ask, pair); if (!r) return null; if (r.failed) return { failed: true };
+      var r = judge(bare(spendOf(p, month(p) + m, shell)), peek, ask, pair); if (!r) return null; if (r.failed) return { failed: true };
       if (r.low >= 90) return Object.assign({ more: m, both: !!r.alone, capped: i === 0 && cap }, own);
     }
     return Object.assign({ more: 0, both: true }, own);
@@ -322,7 +328,7 @@
     return 'On spending alone, it would take about ' + usd10(Math.ceil(cut / 120) * 10) + ' a month less to get ' + you + ' to 90%.' + (cut > E * 0.4 ? ' That\u2019s a lot to cut, so look at several changes together.' : '');
   }
 
-  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, bareLine: bareLine, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
+  var api = { engine: null, scores: null, LIST: LIST, LOW: LOW, isLow: isLow, offer: offer, turn: turn, room: room, roomLine: roomLine, bare: bare, bareScores: bareScores, holds: holds, counts: counts, bareLine: bareLine, get: get, idea: idea, fits: fits, same: same, whose: whose, keep: keep, now: now, prune: prune, ids: ids, without: without, plus: plus, toStore: toStore, planOf: planOf,
     judge: judge, gain: gain, weak: weak, main: main, hurts: hurts, hurtLine: hurtLine, helpLine: helpLine, leftLine: leftLine, overlap: overlap, until: until, years: years, help: help, order: order, many: many, lines: lines, cap: cap, names: names, quote: quote, gone: gone, age: age, effect: effect, notes: notes, headline: headline, scoreLine: scoreLine, goal: goal, far: far, usd: usd, usd10: usd10 };
   return api;
 });

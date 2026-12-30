@@ -450,9 +450,9 @@ Deriving values instead of using actual simulation data causes mismatches.
 
 ### V20.16 contract (2026-12-29)
 
-- **No advice on the strength of automatic cuts** (Cris, 2026-12-29). Anything Compass suggests that spends more or stops work sooner must stay at 90% or more with cutting back turned off, for both of a couple. `PlanChanges.bare(p)` is that plan, `holds(plan, ...)` the test (null = still to come, and nothing is offered until then; failed = not offered). `room` uses `sustainableSpendingNoCuts` and never falls back to the other amount.
+- **No advice on the strength of automatic cuts** (Cris, 2026-12-29). For a plan that uses automatic cuts, anything Compass suggests on Results that spends more or stops work sooner must stay at 90% or more with cutting back turned off, for both of a couple. On Try changes, the list asks for more (`easy`) only when the plan itself `holds`, and a row that wouldn't hold says so. `PlanChanges.bare(p)` is that plan, `holds(plan, ...)` the test (null = still to come, and nothing is offered until then; failed = not offered). `room` uses `sustainableSpendingNoCuts` and never falls back to the other amount.
 - **`cuts: true` from `room`** = the plan is at 90% only because it cuts back. Its own sentence, no amount.
-- **`bareLine`** on Try changes is said only at 90% or more, and only when the plan already cuts back; a change that turns cutting back on has its own note.
+- **`bareLine`** on Try changes is said only at 90% or more, and only when the plan already cuts back (`counts`); a change that turns cutting back on has its own note. Keep waits for it.
 - **"Recommended" and the leading "Safe to spend"** are the amount without cuts. The with-cuts amount may stand beside it, named.
 - **A plan with cuts off takes none of these paths** (tested): same words, nothing extra worked out.
 

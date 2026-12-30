@@ -5,7 +5,7 @@
   const C = window.PlanChanges, T = window.TwoScores, Pool = window.ScorePool, cs = window.cvStyles, ME = window.MockEngine;
   // A browser can hold one old file for a moment during a release, and a download can fail. Then nothing here is defined, and compass-cover.jsx
   // asks for a reload instead of showing half a page.
-  if (!C || !T || !Pool || !Pool.kinds || !window.useTwoScores || !window.cvUsePoolTick || !window.ShortResults) return;
+  if (!C || !C.holds || !C.counts || !T || !Pool || !Pool.kinds || !window.useTwoScores || !window.cvUsePoolTick || !window.ShortResults) return;
   const WIDE = 1000, GOLD = cs.amber, GREEN = cs.sageInk;
   const text = { fontFamily: cs.body, fontSize: 16, lineHeight: 1.5, color: cs.ink, margin: 0 }, soft = { ...text, fontSize: 15, color: cs.ink70 };
   const srOnly = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
@@ -216,9 +216,10 @@
     const r = C.room(p, results, Pool.peek, ask, pair, shell), f = Math.pow(1 + p.inflation / 100, results.planEndAge - p.currentAge), left = (v) => ME.formatCurrency(Math.round((v || 0) / f / 1000) * 1000);
     const line = r ? C.roomLine(r) : results.extrasError ? '' : 'Working out how much more you could spend\u2026';
     // V20.16: "room to spare" and a sum left at the end would say the opposite of "no room". What could be left stays in the year-by-year part.
-    const none = !!(r && r.cuts);
+    // Nor while that isn't known yet, or couldn't be worked out. A plan that never cuts back reads as it always did.
+    const none = p.enableGuardrails && (!r || r.failed || r.cuts), lost = p.enableGuardrails && (r ? r.failed : results.extrasError);
     return <Sec title={none ? 'Spending more' : 'Room to spare'}>
-      {line && <p style={text}>{line}</p>}
+      {(lost || line) && <p style={text}>{lost ? 'We couldn\u2019t work out here whether you could spend more.' : line}</p>}
       {!none && results.medianLegacy / f >= 10000 && <p style={{ ...text, marginTop: 8 }}>At {window.cvAgeBoth(results.planEndAge, p)}, about {left(results.medianLegacy)} would be left in the middle simulation, and {left(results.roughLegacy)} after rough markets.</p>}</Sec>;
   }
   function Could({ p, t, ask, pair, first, two, onTry }) {
@@ -258,11 +259,12 @@
     const quick = useMemo(() => (any ? T.quickOf(next) : null), [next]), full = any ? C.judge(next, Pool.peek, () => {}, pair) : was, about = any && !full ? C.judge(quick, Pool.peek, ask, pair) : null; if (any && !full) C.judge(next, Pool.peek, ask, pair);
     // V20.16: a score that needs cutting back says what it would be without. Not while cutting back is itself what's new: that change says it already.
     // Asked for before the list's scores, so that it's there before anyone taps Keep.
-    const bareSay = any && full && !full.failed && full.exact >= 90 && next.enableGuardrails && p.enableGuardrails ? C.bareLine(full, C.bareScores(next, Pool.peek, ask, pair)) : '';
-    const now = full || (about && !about.failed ? about : null), easy = !!was && !was.failed && was.low >= 90, low = !!was && !was.failed && C.isLow(was);
+    const bareNow = any && C.counts(p, next, full) ? C.bareScores(next, Pool.peek, ask, pair) : null, bareSay = any && C.counts(p, next, full) ? C.bareLine(full, bareNow) : '', sure = !!full && !full.failed && !(any && C.counts(p, next, full) && !bareNow);
+    const now = full || (about && !about.failed ? about : null), stands = C.holds(p, Pool.peek, ask, pair), easy = !!was && !was.failed && was.low >= 90 && stands === true, low = !!was && !was.failed && C.isLow(was);
     // Best first, set once for a plan, so a row never moves under a finger.
     const kept = useRef({ key: null, list: null }), key = JSON.stringify(p); if (kept.current.key !== key) kept.current = { key, list: null };
-    if (!kept.current.list) kept.current.list = C.order(p, peek, ask, pair, shell, easy);
+    // V20.16: which way the list goes, more room or more help, waits for the answer without cutting back.
+    if (!kept.current.list && stands !== null) kept.current.list = C.order(p, peek, ask, pair, shell, easy);
     const list = kept.current.list, rest = (l) => !ids.includes(l.id) && l.has(p);
     // The button just tapped is gone from the page, so the reader is taken to what it did: the change now on, or the list it went back to. Two quick
     // taps can't turn on two changes, because the rows have moved by the second.
@@ -285,11 +287,13 @@
     const say = (lines) => lines.length > 0 && <div style={{ ...soft, fontSize: 14, padding: '0 46px 12px 0' }}>{lines.map((s, i) => <p key={i} style={{ margin: i ? '4px 0 0' : 0 }}>{s}</p>)}</div>;
     const add = (l) => {
       const v = C.offer(l, any ? { ...p, ...C.toStore(p, d) } : p, easy); if (v === null) return null;
-      const q = C.planOf(p, C.plus(d, l.id, v), shell), x = C.judge(q, Pool.peek, ask, pair), e = C.effect(x, full, low ? 90 : undefined);
+      const q = C.planOf(p, C.plus(d, l.id, v), shell), x = C.judge(q, Pool.peek, ask, pair);
+      // V20.16: a row that asks for more says so when it only holds by cutting back, and shows nothing until that's known.
+      const more = easy && l.id !== 'cuts' && C.counts(p, q, x), b = more ? C.bareScores(q, Pool.peek, ask, pair) : null, e = more && !b ? null : C.effect(x, full, low ? 90 : undefined), bareRow = b ? C.bareLine(x, b) : '';
       return <li key={l.id} data-add={l.id} style={{ borderTop: `1px solid ${cs.rule}` }}>
         <button type="button" onClick={() => { if (Date.now() - tapped.current < 450) return; tapped.current = Date.now(); then.current = l.id; t.set(l.id, v); }} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 62, padding: '9px 0', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', color: cs.ink, fontFamily: cs.body }}>
           <span style={{ ...text, flex: '1 1 auto', minWidth: 0 }}>{l.add(p, v, { ...p, ...C.toStore(p, d) })}</span><span style={{ flex: '0 0 auto', textAlign: 'right' }}>{fx(e, x)}</span><span aria-hidden="true" style={{ flex: '0 0 auto', width: 34, height: 34, borderRadius: '50%', border: `1px solid ${cs.ink}`, display: 'grid', placeItems: 'center', fontSize: 21, lineHeight: 1 }}>+</span></button>
-        {say(C.notes(l, v, p, q, x, full, shell))}</li>;
+        {say((e ? C.notes(l, v, p, q, x, full, shell) : []).concat(bareRow ? [bareRow] : []))}</li>;
     };
     const mains = list ? list.map(C.get).filter(rest).map(add).filter(Boolean) : null, others = list ? C.LIST.filter(l => l.other && rest(l)).map(add).filter(Boolean) : null;
     // Held down, minus and plus keep going, so $1,500 isn't fifteen taps. A turn is always from the amount on screen.
@@ -325,7 +329,7 @@
           {ready && left && <p data-left="" style={{ ...text, margin: '0 0 12px' }}>{left}{T.guessed(p, [full.alone]) ? ` That counts on half of ${T.guessed(p, [full.alone])} going on.` : ''}</p>}
           {ready && bareSay && <p data-bare="" style={{ ...text, fontWeight: 600, margin: '0 0 12px' }}>{bareSay}</p>}
           {ready && full.exact < 90 && was && !was.failed && <p style={{ ...text, margin: '0 0 12px' }}>{was.exact >= 90 ? 'That takes you under the 90% goal.' : full.exact < was.exact ? 'That takes you further from 90%.' : 'That\u2019s still under 90%. Try a bigger step, or add another change.'}</p>}
-          {own ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><button type="button" data-keep="" aria-disabled={!ready || t.busy} onClick={() => { if (ready) t.keep(first, two, onDone); }} style={{ ...btn(true), opacity: ready ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : ids.length === 1 ? 'Keep in my plan' : ids.length === 2 ? 'Keep both' : `Keep all ${ids.length}`}</button><button type="button" data-off="" onClick={() => { then.current = 'list'; t.clear(); }} style={btn(false)}>{ids.length === 1 ? 'Turn it off' : 'Turn all off'}</button></div>
+          {own ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><button type="button" data-keep="" aria-disabled={!sure || t.busy} onClick={() => { if (sure) t.keep(first, two, onDone); }} style={{ ...btn(true), opacity: sure ? 1 : 0.5 }}>{t.busy ? 'Updating\u2026' : ids.length === 1 ? 'Keep in my plan' : ids.length === 2 ? 'Keep both' : `Keep all ${ids.length}`}</button><button type="button" data-off="" onClick={() => { then.current = 'list'; t.clear(); }} style={btn(false)}>{ids.length === 1 ? 'Turn it off' : 'Turn all off'}</button></div>
             : <p style={text}>This is the sample plan. Enter your numbers to try changes on a plan of your own.</p>}
           <details open={pic} onToggle={e => setPic(e.currentTarget.open)} style={{ borderTop: `1px solid ${cs.rule}`, borderBottom: `1px solid ${cs.rule}`, marginTop: 16 }}><summary style={{ ...text, display: 'flex', alignItems: 'center', gap: 8, minHeight: 50, cursor: 'pointer', fontWeight: 600 }}><span className="cv-chev" aria-hidden="true" /><span>Picture with {ids.length === 1 ? 'this change' : 'these changes'}</span></summary>{pic && <div style={{ paddingBottom: 16 }}>{ready && full.lasts ? <LastsCurve lasts={results.lasts} next={full.lasts} params={next} /> : <p style={soft}>Working it out&hellip;</p>}</div>}</details></>}
         <h2 data-list="" style={h3}>{any ? 'Add another' : 'Tap one to try it'}</h2>
