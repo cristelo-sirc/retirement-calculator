@@ -117,7 +117,7 @@ test('V20.14: a couple has no answer until both scores are in, and a failed scor
 });
 test('V20.14: the rows of Try changes come in one order, once every score is in', async () => {
   const P = pool(); assert.equal(X.order(ONE, P.peek, P.ask, false, null, false), null); const a = await settle(P, () => X.order(ONE, P.peek, P.ask, false, null, false)); assert.ok(a.length >= 4); assert.deepEqual(X.order(ONE, P.peek, P.ask, false, null, false), a);
-  assert.match(read('cover-app', 'results-page.jsx'), /if \(!kept\.current\.list\) kept\.current\.list = C\.order\(/);
+  assert.match(read('cover-app', 'results-page.jsx'), /if \(!kept\.current\.list && stands !== null\) \{ [^\n]*kept\.current\.list = C\.order\(/);   // V20.16: and once it's known which way the list goes
 });
 
 // ---- Words -----------------------------------------------------------------------------------------------------
@@ -167,7 +167,8 @@ test('V20.14: one Results page and one Try changes page, for both layouts', () =
   for (const s of [lap, ph]) { assert.match(s, /<window\.ResultsBody /); assert.match(s, /<window\.TryChanges /); assert.match(s, /<window\.TryStrip /); }
   assert.ok(page.indexOf('two-scores.js?') < page.indexOf('plan-changes.js?') && page.indexOf('two-scores.jsx?') < page.indexOf('results-page.jsx?') && page.indexOf('results-page.jsx?') < page.indexOf('cover-mobile.jsx?')); assert.ok(!/phone-try/.test(page));
   // An old or missing neighbor: nothing here is defined, and both layouts ask for a reload.
-  assert.match(body, /if \(!C \|\| !T \|\| !Pool .*\) return;/); assert.match(lap, /if \(!ok\) return cvOldFiles\(\);/); assert.match(ph, /!window\.ResultsBody \? window\.cvOldFiles\(\)/); assert.match(page, /started && Host \? <Host/);
+  assert.match(body, /if \(!C \|\| !C\.holds \|\| !C\.asksMore \|\| !T \|\| !Pool .*\) return;/);   // V20.16: an older plan-changes.js counts as missing too
+  assert.match(lap, /if \(!ok\) return cvOldFiles\(\);/); assert.match(ph, /!window\.ResultsBody \? window\.cvOldFiles\(\)/); assert.match(page, /started && Host \? <Host/);
   // The order: the score and its picture, then what helps, then the closed parts.
   const at = ['data-headline', 'data-score', '<LastsCurve lasts={results.lasts} params', 'data-danger', '<window.SecondBlock', '<Help H=', "fold('years'"].map(k => body.indexOf(k)); assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), String(at));
   // Words only a screen reader gets are position: absolute. Without this they hang below the screen, and a scroll slides the header and tabs away.

@@ -58,7 +58,8 @@ test('RC1-10: pending, failure after partial delivery, and stale retries end in 
     sustainableCapped: false, sustainableNoCutsCapped: false, noAdjust: { n: 500, funded: 470, success: 470 }, sensitivity: null, partial: true };
   const s1 = W.cvExtrasNext(null, r, partial), s2 = W.cvExtrasNext(s1, r, null);
   const pf = W.cvMergeExtras(r, s2);
-  assert.equal(W.cvSafeFact(audit('05'), pf).value, '$132,000/yr');
+  // V20.16: with automatic cuts on, the amount that holds without them leads ($103,000), and the higher one is named beside it.
+  assert.equal(W.cvSafeFact(audit('05'), pf).value, '$103,000/yr'); assert.match(W.cvSafeFact(audit('05'), pf).sub, /^without cutting back · \$132,000\/yr with automatic cuts · /);
   assert.match(detailText(pf), /Not available — the check didn’t finish/);
   assert.doesNotMatch(detailText(pf), /Calculating|Confirming/);
   // Stale: a failure for a NEW plan never inherits the old plan's figures.

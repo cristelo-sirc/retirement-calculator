@@ -5,11 +5,13 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.15 &mdash; released 2026-12-28 (Cris: "Ship it")
-**Resume point (2026-12-28):** V20.15 is live: a couple's second score stands once (see the V20.15 contract). No score changed. Rollback: V20.14, main `cd871d2`.
-The "Rearranged" redesign Cris picked is finished with this. Nothing further is approved. Next on the calendar: early January, recheck the 2027 tax and Medicare figures for late law changes.
-Not checked: Cris's own iPhone, Safari's engine, a screen reader, his own plan on V20.14 or V20.15. The "Known limits" lines in CHANGELOG 20.15.0 and before are not approved work. Never merge
+**Current Version:** 20.16 &mdash; released 2026-12-30 (Cris approved the release in advance, if it worked as planned)
+**Resume point (2026-12-30):** V20.16 is live: no advice on the strength of automatic cuts (see the V20.16 contract). No score changed. Rollback: V20.15, main `1b222ce`.
+**Next release, wording Cris has chosen:** for a plan at 90% only because it cuts back, the headline "Your money lasts if you can live on less than you planned.", the status "Depends on cutting back" in amber, one sentence with the plan's own drop in monthly spending, and "What if we don't cut back?". Mockups: Claude Design "Compass Results phone mockups". When the check without cuts fails, the headline must not say "even in rough markets". Still to settle with Cris: a name for "after bad years" (cuts follow withdrawals over the ceiling, 6% of savings by default, not a bad year), whether "without automatic cuts" reads better than "without cutting back" beside a suggestion to spend less, and "No change" on Try changes for these plans.
+Early January: recheck the 2027 tax and Medicare figures for late law changes.
+Not checked: Cris's own iPhone, a screen reader, his own plan on V20.14 to V20.16. V20.16 was checked in Safari's engine (Playwright WebKit) at phone sizes. The "Known limits" lines in the CHANGELOG are not approved work. Never merge
 `ux-mockups-preview`, `v20.15-preview`, `v20.14-preview`, `v20.13-preview`, `v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-28):** V20.15, a couple's second score stands once. No score changed. Rollback = V20.14 (main `cd871d2`).
 **Released before that (2026-12-28):** V20.14, one Results page and one Try changes page for both layouts. No score changed. Rollback = V20.13 (main `68e7470`).
 **Released before that (2026-12-28):** V20.13, the result in plain words and help with the numbers people guessed at. No score changed. Rollback = V20.12 (main `e9d27da`).
 **Released before that (2026-12-27):** V20.12, a phone can try a suggested change on a page of its own. No score changed. Rollback = V20.11 (main `6b19aa9`).
@@ -448,6 +450,14 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
+### V20.16 contract (2026-12-29)
+
+- **No advice on the strength of automatic cuts** (Cris, 2026-12-29). For a plan that uses automatic cuts, anything Compass suggests on Results that spends more or stops work sooner must stay at 90% or more with cutting back turned off, for both of a couple. On Try changes, the list asks for more (`easy`) only when the plan itself `holds`, and a row that `asksMore` and wouldn't hold says so, once: not when what's on now says it already. Under 90% too (Cris, 2026-12-30): `far` is the amount without cuts, and `help(...).bare` is the one sentence under the suggested set when it reaches 90% only by cutting back. No second score beside each row: that was considered and turned down as too much to read. The sentence is always about the score above it: the couple's, or the one left alone's where the list is about them (`bareAlone`); where the page has just spoken of the one left alone, it names the couple (`speaksOfOne`). `PlanChanges.bare(p)` is that plan, `holds(plan, ...)` the test (null = still to come, and nothing is offered until then; failed = not offered). `room` uses `sustainableSpendingNoCuts` and never falls back to the other amount.
+- **`cuts: true` from `room`** = the plan is at 90% only because it cuts back. Its own sentence, no amount.
+- **`bareLine`** on Try changes is said only at 90% or more, and only when the plan already cuts back (`counts`); a change that turns cutting back on has its own note. Keep waits for it (`canKeep`), but a check that fails doesn't block Keep: the score is real, the page says what it couldn't check, and there is Undo. Cris agreed, 2026-12-30.
+- **"Recommended" and the leading "Safe to spend"** are the amount without cuts. The with-cuts amount may stand beside it, named.
+- **A plan with cuts off takes none of these paths** (tested): same words, nothing extra worked out.
+
 ### V20.15 contract (2026-12-28)
 
 - **The second score stands once** (Cris, 2026-12-28: "we're focusing on it way too much"): `SecondBlock` on Results. No other row, column or list may print it. The exceptions are a detail's own page (`PairScores`), the note after an edit when it fell or is all that moved, and the lines below. This replaces "ranked by both" in the V20.10, V20.11 and V20.14 contracts.
@@ -812,7 +822,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 633 checks (V20.15). It takes about 10 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 659 checks (V20.16). It takes 10 to 18 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.
