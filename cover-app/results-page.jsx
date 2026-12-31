@@ -181,7 +181,7 @@
           {fold('glance', 'Your plan at a glance', () => <><window.CoverGlance params={params} results={results} /><div style={{ marginTop: 20 }}><window.CoverHealthCosts params={params} compact onFill={nums} /></div></>)}
           <window.CoverScoreDetails results={results} />
         </div>
-        <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.18</p>
+        <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.19</p>
       </div>
     );
   }

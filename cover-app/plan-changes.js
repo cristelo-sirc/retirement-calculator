@@ -327,12 +327,14 @@
     var c = results.outcomeCounts, g = results.goal || 0, n = s && s.n; if (!n || !c || n !== c.n || s.plan.count + s.cuts.count !== c.success || s.out.count !== n - c.funded) return null;
     var down = function (k) { return Math.floor(k * 100 / n); }, A = down(s.plan.count), S = down(c.success), F = down(c.funded), ticks = { plan: A, cuts: S - A, goal: F - S, out: 100 - F };
     var pay = c.startedAtZero === n, later = p.enableSpendingReduction && p.spendingReductionPercent > 0, m = month(p), per = function (x) { return { b: usd10(x) + ' a month' }; }, had = !!(p.enableGuardrails && results.guardrailSummary && results.guardrailSummary.cutCount), left = g > 0 ? ME().formatCurrency(g, { compact: true }) : '';
-    var less = Math.max(10, (s.cuts.less || 0) / 12), end = results.planEndAge, start = Math.max(p.currentAge, two(p) ? Math.min(p.retireAge, p.currentAge + p.spouseRetireAge - p.spouseAge) : p.retireAge), y = s.cuts.years;
+    // V20.19 (Cris): the size of the cut as a share of the plan. Each year's cut is measured against that year's own planned amount, so it holds where
+    // spending drops later too. There the share leads and the dollars are "around": they are of two amounts, so they needn't divide into the first one.
+    var part = Math.round((s.cuts.part || 0) * 100), less = Math.max(10, (s.cuts.less || 0) / 12), end = results.planEndAge, start = Math.max(p.currentAge, two(p) ? Math.min(p.retireAge, p.currentAge + p.spouseRetireAge - p.spouseAge) : p.retireAge), y = s.cuts.years;
     var last = (had ? 'would ' : '') + (pay ? 'cover' : 'last on'), only = pay ? 'cover every bill only if you ' : left ? 'get there only if you ' : 'last only if you ', where = at || String;
     var words = {
       plan: (later || !(m >= 5) ? [last + ' the spending you planned'] : [last + ' the everyday spending you planned, ', per(m)]).concat(left ? [', and leave ' + left] : [], had ? [', without automatic cuts'] : []),
       // A plan that already spends less later has two planned amounts, so one "to about" would be wrong.
-      cuts: (later ? [only + 'spend about ', per(less), ' less than planned'] : [only + 'cut ' + (s.plan.count ? 'back' : 'everyday spending') + ' to about ', per(Math.max(0, m - less))]).concat([', typically for ' + (y > (end - start + 1) / 2 ? 'most of retirement' : 'about ' + y + (y === 1 ? ' year' : ' years') + ' in all')]),
+      cuts: (later ? part ? [only + 'spend ', { b: 'about ' + part + '% less' }, ' than planned, around ' + usd10(less) + ' a month'] : [only + 'spend about ', per(less), ' less than planned'] : [only + 'cut ' + (s.plan.count ? 'back' : 'everyday spending') + ' to about ', per(Math.max(0, m - less))].concat(part ? [', ' + part + '% less than planned'] : [])).concat([', typically for ' + (y > (end - start + 1) / 2 ? 'most of retirement' : 'about ' + y + (y === 1 ? ' year' : ' years') + ' in all')]),
       goal: [(pay ? 'cover every bill' : 'last') + ', but leave less than ' + left],
       out: [(pay ? 'don\u2019t cover every bill' : 'run out of money') + (s.cuts.count && !s.goal.count ? ' even so' : had ? ' even with automatic cuts' : '')].concat(s.out.age != null && s.out.count * 100 >= n ? [', typically ', { b: 'around age ' + where(s.out.age) }] : [])
     };

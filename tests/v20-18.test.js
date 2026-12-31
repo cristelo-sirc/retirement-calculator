@@ -57,11 +57,11 @@ test('V20.18: the leanest year, worked out by hand', async () => {
   const d = norm(plans.deep), q = await split(d); assert.ok(q.cuts.less >= ME.compute(d).guardrailSummary.medianCutDollars);
 });
 const res = (n, extra) => ({ successRate: Math.floor((n.plan + n.cuts) / 50), planEndAge: 94, goal: 0, guardrailSummary: { cutCount: 3000, cutRate: 69 }, outcomeCounts: { n: 5000, success: n.plan + n.cuts, funded: 5000 - n.out, startedAtZero: 0 }, ...extra });
-const made = (n) => ({ n: 5000, plan: { count: n.plan, lean: 1 }, cuts: { count: n.cuts, lean: 0.87, years: 27, less: 14300 }, goal: { count: n.goal || 0, lean: 1 }, out: { count: n.out, lean: 0.5, age: 90 } });
+const made = (n) => ({ n: 5000, plan: { count: n.plan, lean: 1 }, cuts: { count: n.cuts, lean: 0.87, years: 27, less: 14300, part: 0.15 }, goal: { count: n.goal || 0, lean: 1 }, out: { count: n.out, lean: 0.5, age: 90 } });
 const words = (raw, n, extra) => X.bar(norm(raw), res(n, extra), made(n));
 test('V20.18: the words', () => {
   const b = words({ spending: 95000, enableGuardrails: true }, { plan: 3624, cuts: 954, out: 422 });
-  assert.deepEqual(b.rows.map(r => [r.share, r.ticks, say(r)]), [['72%', 72, 'would last on the everyday spending you planned, $7,920 a month, without automatic cuts'], ['19%', 19, 'last only if you cut back to about $6,730 a month, typically for most of retirement'], ['9%', 9, 'run out of money even so, typically around age 90']]);
+  assert.deepEqual(b.rows.map(r => [r.share, r.ticks, say(r)]), [['72%', 72, 'would last on the everyday spending you planned, $7,920 a month, without automatic cuts'], ['19%', 19, 'last only if you cut back to about $6,730 a month, 15% less than planned, typically for most of retirement'], ['9%', 9, 'run out of money even so, typically around age 90']]);
   assert.equal(b.note, 'Each line is 1% of the simulations. Shorter lines had less to live on.'); assert.match(b.tip, /^Green stands at full height, because it lasts without a single cut\./);
   const off = words({ spending: 95000 }, { plan: 3624, cuts: 0, out: 1376 }, { guardrailSummary: null }); assert.deepEqual(off.rows.map(r => [r.share, say(r)]), [['72%', 'last on the everyday spending you planned, $7,920 a month'], ['28%', 'run out of money, typically around age 90']]); assert.doesNotMatch(off.tip + off.often + off.note, /\bcuts?\b/); assert.equal(off.often, '');
 });
@@ -83,7 +83,7 @@ test('V20.18: money to leave behind, no savings, and spending less later', () =>
   let b = words({ enableGuardrails: true, spending: 95000 }, { plan: 2500, cuts: 500, goal: 1000, out: 1000 }, { goal: 300000 });
   assert.deepEqual(b.rows.map(r => [r.id, r.ticks]), [['plan', 50], ['cuts', 10], ['goal', 20], ['out', 20]]); assert.match(say(b.rows[0]), /\$7,920 a month, and leave \$300k, without automatic cuts$/); assert.match(say(b.rows[1]), /^get there only if you cut back to about/); assert.equal(say(b.rows[2]), 'last, but leave less than $300k'); assert.match(say(b.rows[3]), /^run out of money even with automatic cuts,/, '"even so" would point at the row about leaving less');
   b = words({}, { plan: 2500, cuts: 0, out: 2500 }, { outcomeCounts: { n: 5000, success: 2500, funded: 2500, startedAtZero: 5000 } }); assert.match(say(b.rows[0]), /^cover the everyday spending you planned/); assert.match(say(b.rows[1]), /^don\u2019t cover every bill, typically around age 90$/);
-  b = words({ enableGuardrails: true, spending: 95000, enableSpendingReduction: true, spendingReductionPercent: 20 }, { plan: 3000, cuts: 1000, out: 1000 }); assert.equal(say(b.rows[0]), 'would last on the spending you planned, without automatic cuts'); assert.match(say(b.rows[1]), /^last only if you spend about \$1,190 a month less than planned, typically/);
+  b = words({ enableGuardrails: true, spending: 95000, enableSpendingReduction: true, spendingReductionPercent: 20 }, { plan: 3000, cuts: 1000, out: 1000 }); assert.equal(say(b.rows[0]), 'would last on the spending you planned, without automatic cuts'); assert.match(say(b.rows[1]), /^last only if you spend about 15% less than planned, around \$1,190 a month, typically/);
 });
 test('V20.18: counts that aren\u2019t the ones behind the score are never shown', () => { const n = { plan: 3000, cuts: 1000, out: 1000 }, r = res(n); assert.equal(X.bar(norm({}), r, made({ ...n, plan: 2999 })), null); assert.equal(X.bar(norm({}), r, null), null); assert.equal(X.bar(norm({}), r, { ...made(n), n: 4000 }), null); });
 test('V20.18: the scores never read the bar, and an old file beside the page is noticed', () => {
