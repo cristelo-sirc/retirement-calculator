@@ -5,12 +5,13 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.17 &mdash; released 2026-12-30 (Cris approved the wording and the release in advance, if testing went well)
-**Resume point (2026-12-30):** V20.17 is live: a plan at 90% only because of automatic cuts says so (see the V20.17 contract). No main score changed. Rollback: V20.16, main `4b0cdf7`.
+**Current Version:** 20.18 &mdash; released 2026-12-31 (Cris picked the drawing and approved the release in advance, if testing went well)
+**Resume point (2026-12-31):** V20.18 is live: a bar under the score shows what it is made of (see the V20.18 contract; drawings: https://claude.ai/artifact/AFDoyV6nFHM6wrzxJ653No). No score changed. Rollback: V20.17, main `7cc0d0e`.
 Nothing is approved to build next: ask Cris to pick from the to-do list.
 Early January: recheck the 2027 tax and Medicare figures for late law changes.
-Not checked: Cris's own iPhone, a screen reader, his own plan on V20.14 to V20.17. V20.17 was checked in Safari's engine (Playwright WebKit) at phone sizes. The "Known limits" lines in the CHANGELOG are not approved work. Never merge
+Not checked: Cris's own iPhone, a screen reader, his own plan on V20.14 to V20.18. V20.18 was checked in Safari's engine (Playwright WebKit) at phone sizes. The "Known limits" lines in the CHANGELOG are not approved work. Never merge
 `ux-mockups-preview`, `v20.15-preview`, `v20.14-preview`, `v20.13-preview`, `v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-30):** V20.17, a plan at 90% only because of automatic cuts says so. No main score changed. Rollback = V20.16 (main `4b0cdf7`).
 **Released before that (2026-12-30):** V20.16, no advice on the strength of automatic cuts. No score changed. Rollback = V20.15 (main `1b222ce`).
 **Released before that (2026-12-28):** V20.15, a couple's second score stands once. No score changed. Rollback = V20.14 (main `cd871d2`).
 **Released before that (2026-12-28):** V20.14, one Results page and one Try changes page for both layouts. No score changed. Rollback = V20.13 (main `68e7470`).
@@ -451,6 +452,14 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **Undo** restores the plan exactly and its marks as they were, plus any added since the change landed (`CompassIO._restore`), past `healthForNew` and `syncPriorWages`. `CompassIO._seen`, `_did`, `_was` are in memory only and end with the plan.
 - Results never says points for a sum of details. Details under 3 points are "you can skip".
 
+### V20.18 contract (2026-12-31)
+
+- **`results.outcomes` / `MockEngine.outcomesAsync`** count how simulations end: `plan`, `cuts`, `goal`, `out`. They read the score's own test and never feed a score. `outcomes` is null when the plan had an automatic cut: whether a cut made the difference takes a second run on the same seeds (ScorePool kind `split`).
+- **`plan` (green) means it would last WITHOUT cuts, not that there were none.** In the runs themselves most of green can have been cut (72% green, 31% never cut in one plan). So its words say "would &hellip; without automatic cuts", and `often`, the sentence with how often cuts came, stays on the page and never only behind the (i). `cvGuardrailLine` steps aside when it does.
+- **`PlanChanges.bar` returns null when its counts aren't the ones behind the score.** Then, or when the pool fails, `NoBar` shows V20.17's sentence. Green + amber = the score, all parts = 100, by rounding down like `successOf`.
+- **The amount in the amber row** is the typical cut among the simulations that needed it (`cuts.less`), not `medianCutDollars` over all that had one. Heights are each group's typical leanest year.
+- **The guard line at the top of `results-page.jsx`** is matched word for word by `tests/v20-14.test.js`: add new checks at its end.
+
 ### V20.17 contract (2026-12-30)
 
 - **`leans(p, x, peek, ask, never)`** is the one answer to "is this plan at 90% only because of automatic cuts" (together, unrounded). null = still to come, `failed`, `on`. `never` = no simulation had a cut, so there is nothing to check. `leansAlone` asks the same for the one left alone.
@@ -458,7 +467,7 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`plain(...)` true = every score on Try changes is without cuts** (the plan, each row, what's on now, the picture), and the page says so. One basis for the whole page, never a mix, and no second score beside a row. The `cuts` change is hidden there, because it can't move those scores. The line `bareLine` isn't needed there. The plan's own scores can land after the tried plan's, so nothing may read `was` before it's there. A check without cuts that fails never blocks Keep.
 - Elsewhere on Try changes the word under a score is `wordFor`; on the page about the second score, `deathWords`.
 - **`cutsLine`** uses the TYPICAL cut (`medianCutDollars`), not the deepest (`typicalLow`), and says "most simulations" or "most of retirement" only when it's over half.
-- **Names (Cris, 2026-12-30):** "when savings are stretched", never "after bad years": with steady markets a plan can still cut in every simulation (tested). "Without automatic cuts", never "without cutting back". "Depends on cutting back" and "What if we don't cut back?" stay.
+- **Names (Cris, 2026-12-30):** "when savings are stretched", never "after bad years": with steady markets a plan can still cut in every simulation (tested). "Without automatic cuts", never "without cutting back". "Depends on cutting back" stays. ("What if we don't cut back?" gave way to the bar in V20.18, Cris 2026-12-31.)
 
 ### V20.16 contract (2026-12-29)
 
@@ -832,7 +841,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 673 checks (V20.17). It takes 10 to 18 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 684 checks (V20.18). It takes 10 to 18 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.

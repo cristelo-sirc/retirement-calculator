@@ -326,23 +326,25 @@
   function bar(p, results, s, at) {
     var c = results.outcomeCounts, g = results.goal || 0, n = s && s.n; if (!n || !c || n !== c.n || s.plan.count + s.cuts.count !== c.success || s.out.count !== n - c.funded) return null;
     var down = function (k) { return Math.floor(k * 100 / n); }, A = down(s.plan.count), S = down(c.success), F = down(c.funded), ticks = { plan: A, cuts: S - A, goal: F - S, out: 100 - F };
-    var pay = c.startedAtZero === n, later = p.enableSpendingReduction && p.spendingReductionPercent > 0, m = month(p), per = function (x) { return { b: usd10(x) + ' a month' }; }, left = g > 0 ? ME().formatCurrency(g, { compact: true }) : '';
+    var pay = c.startedAtZero === n, later = p.enableSpendingReduction && p.spendingReductionPercent > 0, m = month(p), per = function (x) { return { b: usd10(x) + ' a month' }; }, had = !!(p.enableGuardrails && results.guardrailSummary && results.guardrailSummary.cutCount), left = g > 0 ? ME().formatCurrency(g, { compact: true }) : '';
     var less = Math.max(10, (s.cuts.less || 0) / 12), end = results.planEndAge, start = Math.max(p.currentAge, two(p) ? Math.min(p.retireAge, p.currentAge + p.spouseRetireAge - p.spouseAge) : p.retireAge), y = s.cuts.years;
-    var last = pay ? 'cover' : 'last on', only = pay ? 'cover every bill only if you ' : left ? 'get there only if you ' : 'last only if you ', where = at || String;
+    var last = (had ? 'would ' : '') + (pay ? 'cover' : 'last on'), only = pay ? 'cover every bill only if you ' : left ? 'get there only if you ' : 'last only if you ', where = at || String;
     var words = {
-      plan: (later || !(m >= 5) ? [last + ' the spending you planned'] : [last + ' the everyday spending you planned, ', per(m)]).concat(left ? [', and leave ' + left] : []),
+      plan: (later || !(m >= 5) ? [last + ' the spending you planned'] : [last + ' the everyday spending you planned, ', per(m)]).concat(left ? [', and leave ' + left] : [], had ? [', without automatic cuts'] : []),
       // A plan that already spends less later has two planned amounts, so one "to about" would be wrong.
-      cuts: (later ? [only + 'spend about ', per(less), ' less than planned'] : [only + 'cut ' + (s.plan.count ? 'that' : 'everyday spending') + ' to about ', per(Math.max(0, m - less))]).concat([', typically for ' + (y > (end - start + 1) / 2 ? 'most of retirement' : 'about ' + y + (y === 1 ? ' year' : ' years') + ' in all')]),
+      cuts: (later ? [only + 'spend about ', per(less), ' less than planned'] : [only + 'cut ' + (s.plan.count ? 'back' : 'everyday spending') + ' to about ', per(Math.max(0, m - less))]).concat([', typically for ' + (y > (end - start + 1) / 2 ? 'most of retirement' : 'about ' + y + (y === 1 ? ' year' : ' years') + ' in all')]),
       goal: [(pay ? 'cover every bill' : 'last') + ', but leave less than ' + left],
-      out: [(pay ? 'don\u2019t cover every bill' : 'run out of money') + (s.cuts.count ? ' even so' : p.enableGuardrails && results.guardrailSummary && results.guardrailSummary.cutCount ? ' even with automatic cuts' : '')].concat(s.out.age != null && s.out.count * 100 >= n ? [', typically ', { b: 'around age ' + where(s.out.age) }] : [])
+      out: [(pay ? 'don\u2019t cover every bill' : 'run out of money') + (s.cuts.count && !s.goal.count ? ' even so' : had ? ' even with automatic cuts' : '')].concat(s.out.age != null && s.out.count * 100 >= n ? [', typically ', { b: 'around age ' + where(s.out.age) }] : [])
     };
     var rows = ['plan', 'cuts', 'goal', 'out'].filter(function (k) { return s[k].count > 0; }).map(function (k) {
       return { id: k, ticks: ticks[k], share: s[k].count === n ? '100%' : s[k].count * 100 < n ? 'under 1%' : ticks[k] === 100 ? 'over 99%' : ticks[k] + '%', high: Math.max(0.12, s[k].lean), words: words[k] };
     });
     var G = results.guardrailSummary, rate = G ? Math.round(G.cutRate) : 0, lower = rows.some(function (r) { return r.ticks > 0 && r.high < 0.995; });
-    return { rows: rows, note: 'Each line is 1% of the simulations.' + (lower ? ' Shorter lines had less to live on.' : ''),
-      tip: (s.cuts.count && rate > ticks.cuts ? 'Automatic cuts lowered spending in ' + (G.cutCount === n ? 'every simulation' : rate > 99 ? 'almost every simulation' : 'about ' + rate + '% of the simulations') + '. They made the difference in ' + rows.filter(function (r) { return r.id === 'cuts'; })[0].share + '. Nobody can tell ahead of time which ones would have lasted without them. ' : '') +
-        (lower ? 'The height of a line is the share of planned bills that got paid in the leanest year, typical for its color. ' : '') + 'Everyday spending leaves out housing and health care, which Compass counts on top.' };
+    // Green means it would have lasted without cuts, not that there were none: with them on, most simulations can have one while few need it. So how
+    // often they came stands on the page, in words, whenever it's more than the amber part says.
+    var often = !had ? '' : G.cutCount === n ? 'every simulation' : rate > 99 ? 'almost every simulation' : 'about ' + rate + '% of the simulations';
+    return { rows: rows, often: had && rate > ticks.cuts ? 'Nobody can tell ahead of time which ones need cuts, so spending was lowered in ' + often + '.' : '', note: 'Each line is 1% of the simulations.' + (lower ? ' Shorter lines had less to live on.' : ''),
+      tip: (lower ? (s.plan.count ? 'Green stands at full height, because ' + (had ? 'it lasts without a single cut' : 'every planned bill gets paid') + '. The others stand' : 'A line stands') + ' at the share of planned bills that got paid in the leanest year, typical for the color. ' : '') + 'Everyday spending leaves out housing and health care, which Compass counts on top.' };
   }
   // Which scores Try changes speaks in. true = without automatic cuts: the plan is at 90%, together or for the one left alone, only because of
   // them, so with them every change would read "No change". null = still to come. was = the plan's scores with cuts.

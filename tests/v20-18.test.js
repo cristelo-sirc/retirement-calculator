@@ -61,10 +61,16 @@ const made = (n) => ({ n: 5000, plan: { count: n.plan, lean: 1 }, cuts: { count:
 const words = (raw, n, extra) => X.bar(norm(raw), res(n, extra), made(n));
 test('V20.18: the words', () => {
   const b = words({ spending: 95000, enableGuardrails: true }, { plan: 3624, cuts: 954, out: 422 });
-  assert.deepEqual(b.rows.map(r => [r.share, r.ticks, say(r)]), [['72%', 72, 'last on the everyday spending you planned, $7,920 a month'], ['19%', 19, 'last only if you cut that to about $6,730 a month, typically for most of retirement'], ['9%', 9, 'run out of money even so, typically around age 90']]);
-  assert.equal(b.note, 'Each line is 1% of the simulations. Shorter lines had less to live on.'); assert.match(b.tip, /^Automatic cuts lowered spending in about 69% of the simulations\. They made the difference in 19%\./);
-  assert.match(words({ enableGuardrails: true }, { plan: 100, cuts: 2400, out: 2500 }, { guardrailSummary: { cutCount: 5000, cutRate: 100 } }).tip, /lowered spending in every simulation\./); assert.match(words({ enableGuardrails: true }, { plan: 100, cuts: 2400, out: 2500 }, { guardrailSummary: { cutCount: 4990, cutRate: 99.8 } }).tip, /in almost every simulation\./);
-  const off = words({ spending: 95000 }, { plan: 3624, cuts: 0, out: 1376 }, { guardrailSummary: null }); assert.deepEqual(off.rows.map(r => [r.share, say(r)]), [['72%', 'last on the everyday spending you planned, $7,920 a month'], ['28%', 'run out of money, typically around age 90']]); assert.doesNotMatch(off.tip, /[Aa]utomatic cuts/);
+  assert.deepEqual(b.rows.map(r => [r.share, r.ticks, say(r)]), [['72%', 72, 'would last on the everyday spending you planned, $7,920 a month, without automatic cuts'], ['19%', 19, 'last only if you cut back to about $6,730 a month, typically for most of retirement'], ['9%', 9, 'run out of money even so, typically around age 90']]);
+  assert.equal(b.note, 'Each line is 1% of the simulations. Shorter lines had less to live on.'); assert.match(b.tip, /^Green stands at full height, because it lasts without a single cut\./);
+  const off = words({ spending: 95000 }, { plan: 3624, cuts: 0, out: 1376 }, { guardrailSummary: null }); assert.deepEqual(off.rows.map(r => [r.share, say(r)]), [['72%', 'last on the everyday spending you planned, $7,920 a month'], ['28%', 'run out of money, typically around age 90']]); assert.doesNotMatch(off.tip + off.often + off.note, /\bcuts?\b/); assert.equal(off.often, '');
+});
+test('V20.18 review: how often cuts came stands on the page, not only how often they decided it', async () => {
+  // Green is what would have lasted without them. In the runs themselves most of green can have been cut too, so nothing may let it read as "never cut".
+  const p = norm(plans.cuts), r = ME.compute(p), b = X.bar(p, r, await split(p)), never = A.runPaths(A.mapToReal(p, p.numPaths)).filter(x => !x.log.some(ME.isCutYear) && !x.everShortfall).length / 10;
+  assert.ok(row(b, 'plan').ticks - never > 20, 'the case the reviewer found'); assert.match(say(row(b, 'plan')), /^would last .* without automatic cuts$/); assert.equal(b.often, 'Nobody can tell ahead of time which ones need cuts, so spending was lowered in about ' + Math.round(r.guardrailSummary.cutRate) + '% of the simulations.');
+  const g = { enableGuardrails: true }, n = { plan: 100, cuts: 2400, out: 2500 }; assert.match(words(g, n, { guardrailSummary: { cutCount: 5000, cutRate: 100 } }).often, /lowered in every simulation\.$/); assert.match(words(g, n, { guardrailSummary: { cutCount: 4990, cutRate: 99.8 } }).often, /in almost every simulation\.$/);
+  const page = read('cover-app', 'results-page.jsx'); assert.match(page, /parts\.often && <p data-often/); assert.match(page, /parts\.often \|\| \(lean && lean\.on\) \? null : window\.cvGuardrailLine/, 'said once'); assert.match(page, /onTry=\{lean && lean\.on \? onTry : null\}/);
 });
 test('V20.18: shares that round, and plans at either end', () => {
   const g = { enableGuardrails: true };
@@ -75,13 +81,13 @@ test('V20.18: shares that round, and plans at either end', () => {
 });
 test('V20.18: money to leave behind, no savings, and spending less later', () => {
   let b = words({ enableGuardrails: true, spending: 95000 }, { plan: 2500, cuts: 500, goal: 1000, out: 1000 }, { goal: 300000 });
-  assert.deepEqual(b.rows.map(r => [r.id, r.ticks]), [['plan', 50], ['cuts', 10], ['goal', 20], ['out', 20]]); assert.match(say(b.rows[0]), /\$7,920 a month, and leave \$300k$/); assert.match(say(b.rows[1]), /^get there only if you cut that/); assert.equal(say(b.rows[2]), 'last, but leave less than $300k');
+  assert.deepEqual(b.rows.map(r => [r.id, r.ticks]), [['plan', 50], ['cuts', 10], ['goal', 20], ['out', 20]]); assert.match(say(b.rows[0]), /\$7,920 a month, and leave \$300k, without automatic cuts$/); assert.match(say(b.rows[1]), /^get there only if you cut back to about/); assert.equal(say(b.rows[2]), 'last, but leave less than $300k'); assert.match(say(b.rows[3]), /^run out of money even with automatic cuts,/, '"even so" would point at the row about leaving less');
   b = words({}, { plan: 2500, cuts: 0, out: 2500 }, { outcomeCounts: { n: 5000, success: 2500, funded: 2500, startedAtZero: 5000 } }); assert.match(say(b.rows[0]), /^cover the everyday spending you planned/); assert.match(say(b.rows[1]), /^don\u2019t cover every bill, typically around age 90$/);
-  b = words({ enableGuardrails: true, spending: 95000, enableSpendingReduction: true, spendingReductionPercent: 20 }, { plan: 3000, cuts: 1000, out: 1000 }); assert.equal(say(b.rows[0]), 'last on the spending you planned'); assert.match(say(b.rows[1]), /^last only if you spend about \$1,190 a month less than planned, typically/);
+  b = words({ enableGuardrails: true, spending: 95000, enableSpendingReduction: true, spendingReductionPercent: 20 }, { plan: 3000, cuts: 1000, out: 1000 }); assert.equal(say(b.rows[0]), 'would last on the spending you planned, without automatic cuts'); assert.match(say(b.rows[1]), /^last only if you spend about \$1,190 a month less than planned, typically/);
 });
 test('V20.18: counts that aren\u2019t the ones behind the score are never shown', () => { const n = { plan: 3000, cuts: 1000, out: 1000 }, r = res(n); assert.equal(X.bar(norm({}), r, made({ ...n, plan: 2999 })), null); assert.equal(X.bar(norm({}), r, null), null); assert.equal(X.bar(norm({}), r, { ...made(n), n: 4000 }), null); });
 test('V20.18: the scores never read the bar, and an old file beside the page is noticed', () => {
-  assert.match(read('cover-app', 'results-page.jsx'), /!C\.bar \|\|.*!Pool\.split \|\| !ME\.outcomesAsync/); assert.match(read('cover-app', 'short-start.js'), /'split:' && !\(r && r\.plan && r\.out\)\) r = null/); assert.match(read('cover-app', 'score-worker.js'), /kind === 'split'/);
+  assert.match(read('cover-app', 'results-page.jsx'), /!C\.bar \|\| !Pool\.split \|\| !ME\.outcomesAsync\) return/); assert.match(read('cover-app', 'short-start.js'), /'split:' && !\(r && r\.plan && r\.out\)\) r = null/); assert.match(read('cover-app', 'score-worker.js'), /kind === 'split'/);
   assert.equal((read('cover-app', 'real-engine.js').match(/outcomesOf\(/g) || []).length, 3);
 });
 test('V20.18: on the page itself the pool works it out too, when there are no workers', async () => {
