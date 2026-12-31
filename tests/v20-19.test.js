@@ -23,7 +23,7 @@ test('V20.19: with one planned amount the share and the dollars are the same cut
   }
 });
 test('V20.19: when spending drops later, the share leads and stands out, and no single "from" or "to" is claimed', async () => {
-  const { row } = await amber({ spending: 110000, enableSpendingReduction: true, spendingReductionPercent: 20 }); assert.match(say(row), /^last only if you spend about \d+% less than planned, around \$[\d,]+ a month, typically for /); assert.doesNotMatch(say(row), /cut back to|from \$/); assert.match(row.words.filter(w => w.b)[0].b, /^about \d+% less$/);
+  const { row } = await amber({ spending: 110000, enableSpendingReduction: true, spendingReductionPercent: 20 }); assert.match(say(row), /^last only if you spend about \d+% less than planned, a cut of around \$[\d,]+ a month, typically for /); assert.doesNotMatch(say(row), /cut back to|from \$/); assert.match(row.words.filter(w => w.b)[0].b, /^about \d+% less$/);
 });
 test('V20.19: a cut too small to be 1% is never called 0%', () => {
   const res = { successRate: 80, planEndAge: 94, goal: 0, guardrailSummary: { cutCount: 3000, cutRate: 60 }, outcomeCounts: { n: 5000, success: 4000, funded: 4000, startedAtZero: 0 } }, s = (part) => ({ n: 5000, plan: { count: 3000, lean: 1 }, cuts: { count: 1000, lean: 0.99, years: 2, less: 300, part }, goal: { count: 0 }, out: { count: 1000, lean: 0.5, age: 90 } });

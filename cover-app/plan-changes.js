@@ -334,7 +334,7 @@
     var words = {
       plan: (later || !(m >= 5) ? [last + ' the spending you planned'] : [last + ' the everyday spending you planned, ', per(m)]).concat(left ? [', and leave ' + left] : [], had ? [', without automatic cuts'] : []),
       // A plan that already spends less later has two planned amounts, so one "to about" would be wrong.
-      cuts: (later ? part ? [only + 'spend ', { b: 'about ' + part + '% less' }, ' than planned, around ' + usd10(less) + ' a month'] : [only + 'spend about ', per(less), ' less than planned'] : [only + 'cut ' + (s.plan.count ? 'back' : 'everyday spending') + ' to about ', per(Math.max(0, m - less))].concat(part ? [', ' + part + '% less than planned'] : [])).concat([', typically for ' + (y > (end - start + 1) / 2 ? 'most of retirement' : 'about ' + y + (y === 1 ? ' year' : ' years') + ' in all')]),
+      cuts: (later ? part ? [only + 'spend ', { b: 'about ' + part + '% less' }, ' than planned, a cut of around ' + usd10(less) + ' a month'] : [only + 'spend about ', per(less), ' less than planned'] : [only + 'cut ' + (s.plan.count ? 'back' : 'everyday spending') + ' to about ', per(Math.max(0, m - less))].concat(part ? [', ' + part + '% less than planned'] : [])).concat([', typically for ' + (y > (end - start + 1) / 2 ? 'most of retirement' : 'about ' + y + (y === 1 ? ' year' : ' years') + ' in all')]),
       goal: [(pay ? 'cover every bill' : 'last') + ', but leave less than ' + left],
       out: [(pay ? 'don\u2019t cover every bill' : 'run out of money') + (s.cuts.count && !s.goal.count ? ' even so' : had ? ' even with automatic cuts' : '')].concat(s.out.age != null && s.out.count * 100 >= n ? [', typically ', { b: 'around age ' + where(s.out.age) }] : [])
     };
