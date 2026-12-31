@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.17';
+      s.src = 'engine.js?v=20.18';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -715,6 +715,38 @@
     };
   }
 
+  // V20.18: the bar under the score on Results. One simulation, boiled down to what the bar needs. Counting only: nothing here scores
+  // anything, it reads failedOf and the goal the way successOf does.
+  // lean = the smallest share of a year's planned bills (housing, health and everyday spending before any automatic cut) that was paid.
+  function leanestOf(log) {
+    var low = 1;
+    for (var i = 0; i < (log || []).length; i++) {
+      var y = log[i]; if (!y.retired) continue;
+      var plan = y.spending + (isCutYear(y) ? y.lifestylePlanned * (1 - y.guardrailMult) * y.inflation : 0); if (!(plan > 1)) continue;
+      low = Math.min(low, Math.max(0, (y.spending - (y.unfundedNeed || 0)) / plan));
+    }
+    return low;
+  }
+  function pieceOf(r, goal) {
+    var cuts = (r.log || []).filter(isCutYear), failed = failedOf(r);
+    return { paid: !failed, ok: !failed && r.finalBalance >= goal, age: firstFailAgeOf(r), lean: leanestOf(r.log), years: cuts.length,
+      less: cuts.length ? medianLow(cuts.map(function (y) { return y.lifestylePlanned * (1 - y.guardrailMult); })) : null };
+  }
+  // The four ways a simulation can end, which add up to all of them. plan = it lasts on the spending in the plan. cuts = it lasts only because of
+  // automatic cuts: the same markets without them fall short. goal = every bill is paid, but less is left than the plan asks for. out = the money
+  // runs out. alone(i) = does simulation i last without automatic cuts? null when the plan had none. Figures are typical ones inside each group.
+  function outcomesOf(pieces, alone) {
+    var g = { plan: [], cuts: [], goal: [], out: [] };
+    pieces.forEach(function (x, i) { g[x.ok ? (!alone || alone(i) ? 'plan' : 'cuts') : x.paid ? 'goal' : 'out'].push(x); });
+    var mid = function (list, k) { return medianLow(list.map(function (x) { return x[k]; })); }, less = mid(g.cuts, 'less');
+    var ages = g.out.map(function (x) { return x.age; }).filter(function (a) { return a != null; }).sort(function (a, b) { return a - b; });
+    return { n: pieces.length,
+      plan: { count: g.plan.length, lean: 1 },
+      cuts: { count: g.cuts.length, lean: mid(g.cuts, 'lean'), years: mid(g.cuts, 'years'), less: less == null ? null : Math.round(less / 100) * 100 },     // to the $100 a year, as guardrailSummaryOf does
+      goal: { count: g.goal.length, lean: mid(g.goal, 'lean') },
+      out: { count: g.out.length, lean: mid(g.out, 'lean'), age: ages.length ? ages[Math.floor(ages.length / 2)] : null } };                              // the same middle as depletionSummaryOf
+  }
+
   // A path "succeeds" if it NEVER went broke AND finishes with at least the legacy goal
   // left over. The goal is a FLAT future-dollar amount (no inflation growth).
   //
@@ -1183,6 +1215,29 @@
     return function () { cancelled = true; };
   }
 
+  // V20.18: outcomesOf for a plan that uses automatic cuts. Every simulation runs twice, with the cuts and without, on the same markets (the same
+  // seed), so each one can say whether the cuts made the difference. In slices, like scoreAsync. onDone gets null if it can't be worked out.
+  function outcomesAsync(params, onDone) {
+    var m = normalizeParams(params).params, stop = false;
+    if (!window.simulatePath) { setTimeout(function () { onDone(null); }, 0); return function () {}; }
+    var goal = m.legacyGoal || 0, run = function (p) { return Object.assign(mapToReal(p, p.numPaths || 5000), { _solverDeterministic: true, _solverSeedBase: SEED_BASE }); };
+    var real = run(m), bare = run(normalizeParams(Object.assign({}, m, { enableGuardrails: false })).params), pieces = [], alone = [], i = 0;
+    function step() {
+      if (stop) return;
+      try {
+        for (var t0 = Date.now(); i < real.numPaths;) {
+          var b = window.simulatePath(bare, i); alone.push(!failedOf(b) && b.finalBalance >= goal);
+          pieces.push(pieceOf(window.simulatePath(real, i), goal)); i++;
+          if ((i & 7) === 0 && Date.now() - t0 >= 40) break;
+        }
+      } catch (e) { console.error('outcomesAsync', e); onDone(null); return; }
+      if (i < real.numPaths) { setTimeout(step, 0); return; }
+      onDone(outcomesOf(pieces, function (k) { return alone[k]; }));
+    }
+    setTimeout(step, 0);
+    return function () { stop = true; };
+  }
+
   // V20.3: how often, how much and when a plan takes pre-tax money before 59 1/2 from someone who still has a
   // paying job. The money is real, but a current employer's 401(k) usually can't pay it out, and Compass
   // can't tell which account it is in. Disclosure only. Ages are that person's own.
@@ -1490,6 +1545,8 @@
       savingsLeft: someLeftOf(results),
       lasts: lastsOf(results, m, real.endAge), stillPaid: stillPaidOf(av, m) || stillPaidOf(yearTables && yearTables.rough, m),      // V20.13
       guardrailSummary: guardrailSummary,
+      // V20.18: the bar under the score. null = the plan had automatic cuts, and whether they made the difference takes a second run (outcomesAsync).
+      outcomes: guardrailSummary && guardrailSummary.cutCount ? null : outcomesOf(results.map(function (r) { return pieceOf(r, goal); }), null),
       helpPlan: healthHelpPlan(m, medianLog)                                  // V20.5
     }, v);
   }
@@ -1777,6 +1834,7 @@
     planEndAge: planEndAge, lifelongIncome: lifelongIncome, spousalTopUp: spousalTopUp,               // V20.3
     SS_CUT: SS_CUT, SURVIVOR: SURVIVOR, survivorCases: survivorCases,  // V20.3
     survivorAsync: survivorAsync,   // V20.10
+    outcomesAsync: outcomesAsync,   // V20.18
     goesOn: goesOn, leftAfter: leftAfter, leftKind: leftKind, shareWords: shareWords,   // V20.11
     SS_EST: SS_EST, ssEstimate: ssEstimate,   // V20.13
     HEALTH: HEALTH, HEALTH_KEYS: HEALTH_KEYS, healthCosts: healthCosts, healthSplit: healthSplit, healthForNew: healthForNew, healthNewBase: healthNewBase, healthAsked: healthAsked, healthAnswer: healthAnswer, healthHelpLimit: healthHelpLimit   // V20.5

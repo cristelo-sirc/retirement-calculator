@@ -5,7 +5,7 @@
   const C = window.PlanChanges, T = window.TwoScores, Pool = window.ScorePool, cs = window.cvStyles, ME = window.MockEngine;
   // A browser can hold one old file for a moment during a release, and a download can fail. Then nothing here is defined, and compass-cover.jsx
   // asks for a reload instead of showing half a page.
-  if (!C || !C.holds || !C.asksMore || !C.leans || !T || !Pool || !Pool.kinds || !window.useTwoScores || !window.cvUsePoolTick || !window.ShortResults) return;
+  if (!C || !C.holds || !C.asksMore || !C.leans || !T || !Pool || !Pool.kinds || !window.useTwoScores || !window.cvUsePoolTick || !window.ShortResults || !C.bar || !Pool.split || !ME.outcomesAsync) return;
   const WIDE = 1000, GOLD = cs.amber, GREEN = cs.sageInk, AMBER = window.cvSecondInk.yellow;
   const text = { fontFamily: cs.body, fontSize: 16, lineHeight: 1.5, color: cs.ink, margin: 0 }, soft = { ...text, fontSize: 15, color: cs.ink70 };
   const srOnly = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
@@ -130,8 +130,11 @@
     const wait = pair && second === null, H = solid || wait ? null : C.help(p, Pool.peek, ask, pair && second !== false, t && t.shell);
     // V20.17: is the plan at 90% only because of automatic cuts? The same question for the one left alone. null = still to come.
     const lean = C.leans(p, first, Pool.peek, ask, !!results.guardrailSummary && results.guardrailSummary.cutCount === 0), says = C.status(lean), alone = second ? C.leansAlone(p, second, Pool.peek, ask) : null, aloneSays = second ? C.status(alone) : null;
+    // V20.18: how the simulations end. A plan with automatic cuts needs a second run for that. null = still to come.
+    const split = results.outcomes || Pool.peek(p, 'split'); if (!split) ask(p, 'split');
+    const parts = split && !split.failed ? C.bar(p, results, split, a => window.cvAgeBoth(a, p)) : null;
     const line = C.headline(first, pair ? second : null, results.outcomeCounts, p, { goal: results.goal, lean });
-    const danger = window.cvDangerLine(results), cuts = lean && lean.on ? null : window.cvGuardrailLine(results), theme = window.cvTheme(window.cvVerdictColor(results.verdict));
+    const danger = window.cvDangerLine(results), cuts = !parts || parts.often || (lean && lean.on) ? null : window.cvGuardrailLine(results), theme = window.cvTheme(window.cvVerdictColor(results.verdict));
     const fold = (id, title, body) => <Fold key={id} id={id} title={title} open={!!open[id]} onOpen={on => show(id, on)}>{open[id] ? body() : null}</Fold>;
     const story = () => window.cvPaycheckStory(params, results.paycheck), h3 = { fontFamily: cs.display, fontWeight: 400, fontSize: 20, lineHeight: 1.25, margin: '0 0 6px' };
     return (
@@ -148,7 +151,7 @@
           <div><p style={text}>{C.scoreLine(results)}{window.InfoTip && <window.InfoTip text={window.cvChanceTooltip(params)} label="how the score counts" theme={cs} />}</p>
             <p data-status="" style={{ ...text, marginTop: 4 }}>{says ? says.word ? <strong style={{ color: AMBER }}>{says.word}.</strong> : <strong>{says.note}</strong> : <><strong style={{ color: tone(first) }}>{results.verdictWord}.</strong> <strong>{C.goal(results.verdictWord)}</strong></>}</p></div>
         </div>
-        {lean && lean.on && <Leans p={p} lean={lean} results={results} onTry={onTry} />}
+        {!split || parts ? <SpendBar parts={parts} big={!compact} onTry={lean && lean.on ? onTry : null} /> : <NoBar p={p} lean={lean} results={results} />}
         <LastsCurve lasts={results.lasts} params={params} big={!compact} />
         {results.goal > 0 && results.lasts && results.outcomeCounts && results.outcomeCounts.funded > results.outcomeCounts.success && <p data-goal-note="" style={{ ...text, marginTop: 12 }}>The picture shows only whether the money lasts. Your score also asks for {ME.formatCurrency(results.goal, { compact: true })} left at the end, and that brings it to {results.successRate}%.</p>}
         {danger && <p data-danger="" style={{ ...text, marginTop: 12 }}>{pair && <strong>Together: </strong>}{danger}</p>}
@@ -178,16 +181,41 @@
           {fold('glance', 'Your plan at a glance', () => <><window.CoverGlance params={params} results={results} /><div style={{ marginTop: 20 }}><window.CoverHealthCosts params={params} compact onFill={nums} /></div></>)}
           <window.CoverScoreDetails results={results} />
         </div>
-        <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.17</p>
+        <p style={{ ...soft, fontSize: 12, textAlign: 'center', marginTop: 30 }}>V20.18</p>
       </div>
     );
   }
-  // V20.17: a plan at 90% only because of automatic cuts: what it asks of them, and the score without.
-  function Leans({ p, lean, results, onTry }) {
+  // V20.18: can you spend what you planned? The score as 100 lines, the 90% goal across them, and each part in words. Shorter lines had less to live on,
+  // so it doesn't rest on color. parts null = still working it out: the space is held, so that nothing jumps far.
+  const PART = { plan: [cs.sage, GREEN], cuts: [GOLD, AMBER], goal: ['#8d8472', '#5b564c'], out: [cs.clay, cs.clay] };
+  function SpendBar({ parts, big, onTry }) {
+    const H = big ? 84 : 70, wide = big ? 620 : 440; let at = 0;
+    return (
+      <section data-bar={parts ? 'ready' : 'wait'} style={{ marginTop: 22, maxWidth: wide }}>
+        <p style={{ ...text, fontWeight: 600 }}>Can you spend what you planned?{parts && window.InfoTip && ' '}{parts && window.InfoTip && <window.InfoTip text={parts.tip} label="this bar" theme={cs} />}</p>
+        {!parts ? <p role="status" style={{ ...soft, minHeight: big ? 340 : 500, marginTop: 6 }}>Working out how much of this depends on cutting back&hellip;</p> : <>
+          <div role="img" aria-label="The score as a bar of 100 lines, with the goal marked at 90%. Its parts are listed below." style={{ position: 'relative', height: H, marginTop: 28 }}>
+            <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: '100%' }}>
+              {parts.rows.map(r => { const from = at; at += r.ticks; const h = (100 * r.high).toFixed(1); return <path key={r.id} data-part={r.id} fill={PART[r.id][0]} d={Array.from({ length: r.ticks }, (_, i) => `M${from + i} 100V${(100 - h).toFixed(1)}h${r.id === 'goal' ? 0.3 : 0.7}V100Z`).join('')} />; })}
+            </svg>
+            <span aria-hidden="true" style={{ position: 'absolute', left: '90%', top: -5, bottom: -5, width: 2, marginLeft: -1, background: cs.ink }} />
+            <span aria-hidden="true" style={{ position: 'absolute', right: 0, bottom: 'calc(100% + 6px)', fontSize: 13, lineHeight: '16px', fontWeight: 600, whiteSpace: 'nowrap' }}>Goal: 90%</span>
+          </div>
+          <p style={{ ...soft, fontSize: 14, marginTop: 10 }}>{parts.note}</p>
+          <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, borderBottom: `1px solid ${cs.rule}` }}>
+            {parts.rows.map(r => <li key={r.id} data-part-row={r.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(62px, max-content) minmax(0, 1fr)', gap: 10, alignItems: 'baseline', padding: '9px 0', borderTop: `1px solid ${cs.rule}` }}>
+              <span style={{ ...num, fontSize: r.share.length > 4 ? 19 : 27, lineHeight: 1.1, color: PART[r.id][1] }}>{r.share}</span>
+              <span style={{ ...text, lineHeight: 1.4 }}>{r.words.map((w, i) => (w.b ? <strong key={i} style={{ fontWeight: 600 }}>{w.b}</strong> : w))}</span></li>)}
+          </ul>
+          {parts.often && <p data-often="" style={{ ...text, marginTop: 12 }}>{parts.often}</p>}
+          {onTry && <button type="button" data-lean-try="" onClick={onTry} style={link}>See what would help without cuts</button>}</>}
+      </section>
+    );
+  }
+  // The bar couldn't be worked out here (an old file in the background worker). What V20.17 said in its place is still known.
+  function NoBar({ p, lean, results }) {
     const said = C.cutsLine(p, results);
-    return <div data-leans="">{said && <p style={{ ...text, marginTop: 18 }}>{said}</p>}
-      <details style={{ marginTop: 2 }}><summary style={{ ...link, display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}><span className="cv-chev" aria-hidden="true" /><span style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>What if {p.hasPartner ? 'we' : 'I'} don&rsquo;t cut back?</span></summary>
-        <div style={{ borderLeft: `3px solid ${AMBER}`, padding: '2px 0 2px 14px', margin: '4px 0 8px' }}><p style={text}>Without automatic cuts, your score would be <strong>{lean.score}%</strong>. The goal is 90%.</p><button type="button" data-lean-try="" onClick={onTry} style={link}>See what would help</button></div></details></div>;
+    return <div data-bar="none" style={{ marginTop: 18 }}>{said && <p style={text}>{said}</p>}{lean && lean.on && <p style={{ ...text, marginTop: 8 }}>Without automatic cuts, your score would be <strong>{lean.score}%</strong>.</p>}</div>;
   }
   // What gets it there: the best three changes of different kinds, and all of them together.
   function Help({ H, wait, p, t, first, results, low, onTry }) {
