@@ -1,5 +1,20 @@
 # Change log
 
+## 20.18.0 &mdash; 2026-12-31
+
+The score on Results now shows what it is made of. No plan&rsquo;s score changes, and nothing new is asked.
+
+- **&ldquo;Can you spend what you planned?&rdquo;** stands under the score as a bar of 100 lines, each 1% of the simulations, with the 90% goal marked across it. Green lines last on the spending in the plan. Amber lines last only because of automatic cuts. Red lines run out of money. Shorter lines had less to live on, so it can be read without the colors.
+- **Each part in words and dollars:** &ldquo;72% last on the everyday spending you planned, $7,920 a month. 19% last only if you cut that to about $6,730 a month, typically for most of retirement. 9% run out of money even so, typically around age 90.&rdquo; Green and amber add up to the score exactly.
+- **Amber means the cuts made the difference,** not only that there were some. Every simulation is run with and without the cuts, on the same markets. In that plan cuts happened in 69% of the simulations and decided 19%. The (i) says so.
+- **The amount to cut back to** comes from the simulations that needed it. The sentence it replaces used every simulation that had a cut, which can be a smaller one.
+- **A plan with automatic cuts off** has two parts and is ready with the score. With an amount to leave behind there is a part for money that lasts but leaves less.
+- **It replaces** the sentence about cuts and &ldquo;What if we don&rsquo;t cut back?&rdquo;, because it answers both. If it can&rsquo;t be worked out, that sentence comes back.
+
+**Under the hood:** `engine.js` and the scoring are unchanged. `MockEngine.outcomesAsync` counts the outcomes in the background (`ScorePool` kind `split`); `PlanChanges.bar` has the words.
+
+**Known limits:** the height of a color is a typical figure for its group, not each line&rsquo;s own. The bar speaks of the two of you together; the second score keeps its own box and has no bar.
+
 ## 20.17.0 &mdash; 2026-12-30
 
 A plan that is at 90% only because it cuts back now says so. No plan&rsquo;s main score changes. A plan that never cuts back sees what it saw before.

@@ -358,10 +358,13 @@
   var Pool = (function () {
     var done = new Map(), queue = [], pool = [], small = null, mode = 'off', heard = [], src = '', stopSlow = null, KEEP = 600;
     // V20.10: kind 'left' = the list of scores for one of a couple alone (MockEngine.survivorAsync); anything else is the plan's own score.
-    function key(p, kind) { return (kind === 'left' ? 'left:' : '') + JSON.stringify(p); }
+    // V20.18: 'split' = how its simulations end, with and without automatic cuts (MockEngine.outcomesAsync).
+    var OTHER = { left: 1, split: 1 };
+    function key(p, kind) { return (OTHER[kind] ? kind + ':' : '') + JSON.stringify(p); }
     function tell() { heard.slice().forEach(function (f) { f(); }); }
     // The oldest scores go first; anything on screen was asked for more recently (see want).
     function land(k, r) { if (k.slice(0, 5) === 'left:' && !Array.isArray(r)) r = null;      // an older worker file answers with one score
+      if (k.slice(0, 6) === 'split:' && !(r && r.plan && r.out)) r = null;
       done.delete(k); done.set(k, r || { failed: true }); while (done.size > KEEP) done.delete(done.keys().next().value); pump(); tell(); }
     function give(r) { return r && { score: r.successRate, exact: r.successExact, verdict: r.verdict, word: r.verdictWord, lasts: r.lasts }; }
     function boot() {
@@ -390,14 +393,15 @@
     function pump() {
       if (mode === 'fast') pool.forEach(function (w) {
         if (!w.ok || w.busy || !queue.length) return;
-        w.busy = queue.shift(); w.late = win.setTimeout(fail, w.busy.kind === 'left' ? 120000 : 60000); w.w.postMessage({ key: w.busy.key, plan: w.busy.plan, kind: w.busy.kind });
+        w.busy = queue.shift(); w.late = win.setTimeout(fail, OTHER[w.busy.kind] ? 120000 : 60000); w.w.postMessage({ key: w.busy.key, plan: w.busy.plan, kind: w.busy.kind });
       });
       if (mode === 'slow' && !small && queue.length) {
         var q = small = queue.shift();
-        try { stopSlow = q.kind === 'left' ? ME().survivorAsync(q.plan, function (r) { small = null; land(q.key, r); }) : ME().scoreAsync(q.plan, function (r) { small = null; land(q.key, give(r)); }); } catch (e) { small = null; land(q.key, null); }
+        try { stopSlow = OTHER[q.kind] ? ME()[q.kind === 'left' ? 'survivorAsync' : 'outcomesAsync'](q.plan, function (r) { small = null; land(q.key, r); }) : ME().scoreAsync(q.plan, function (r) { small = null; land(q.key, give(r)); }); } catch (e) { small = null; land(q.key, null); }
       }
     }
     return {
+      split: true,                                        // V20.18: understands kind 'split'. results-page.jsx asks for a reload beside an older copy.
       kinds: true,                                        // V20.10: understands `kind`. two-scores.jsx stays out of the way of an older copy of this file.
       setup: function (url) { src = url; },
       on: function (f) { heard.push(f); return function () { heard = heard.filter(function (g) { return g !== f; }); }; },
