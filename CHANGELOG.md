@@ -1,5 +1,14 @@
 # Change log
 
+## 20.19.0 &mdash; 2026-12-31
+
+The amber row under the score now says how big the cut is next to what was planned. Words only: no score and no line of the bar changes.
+
+- **One planned amount:** &ldquo;last only if you cut back to about $6,730 a month, 15% less than planned, typically for most of retirement.&rdquo;
+- **Spending that drops later:** &ldquo;last only if you spend about 20% less than planned, a cut of around $1,740 a month, typically for most of retirement.&rdquo; It gave only the dollars, with nothing to compare them with. The share comes first there because each year&rsquo;s cut is measured against that year&rsquo;s own planned amount.
+
+**Known limits:** when spending drops later, the dollars are a typical cut across two planned amounts, so they can be several points away from the percentage of either one.
+
 ## 20.18.0 &mdash; 2026-12-31
 
 The score on Results now shows what it is made of. No plan&rsquo;s score changes, and nothing new is asked.

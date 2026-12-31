@@ -12,7 +12,7 @@
   window._engineReady = new Promise(function (resolve) {
     document.addEventListener('DOMContentLoaded', function () {
       var s = document.createElement('script');
-      s.src = 'engine.js?v=20.18';
+      s.src = 'engine.js?v=20.19';
       // V19.20 (F5): a script with a syntax error, or one that throws at top level, still
       // fires 'load'. Ready means the math actually arrived, not merely that a file did.
       s.onload = function () {
@@ -730,7 +730,8 @@
   function pieceOf(r, goal) {
     var cuts = (r.log || []).filter(isCutYear), failed = failedOf(r);
     return { paid: !failed, ok: !failed && r.finalBalance >= goal, age: firstFailAgeOf(r), lean: leanestOf(r.log), years: cuts.length,
-      less: cuts.length ? medianLow(cuts.map(function (y) { return y.lifestylePlanned * (1 - y.guardrailMult); })) : null };
+      less: cuts.length ? medianLow(cuts.map(function (y) { return y.lifestylePlanned * (1 - y.guardrailMult); })) : null,
+      part: cuts.length ? medianLow(cuts.map(function (y) { return 1 - y.guardrailMult; })) : null };      // V20.19: the same cut as a share of what was planned for that year
   }
   // The four ways a simulation can end, which add up to all of them. plan = it lasts on the spending in the plan. cuts = it lasts only because of
   // automatic cuts: the same markets without them fall short. goal = every bill is paid, but less is left than the plan asks for. out = the money
@@ -742,7 +743,7 @@
     var ages = g.out.map(function (x) { return x.age; }).filter(function (a) { return a != null; }).sort(function (a, b) { return a - b; });
     return { n: pieces.length,
       plan: { count: g.plan.length, lean: 1 },
-      cuts: { count: g.cuts.length, lean: mid(g.cuts, 'lean'), years: mid(g.cuts, 'years'), less: less == null ? null : Math.round(less / 100) * 100 },     // to the $100 a year, as guardrailSummaryOf does
+      cuts: { count: g.cuts.length, lean: mid(g.cuts, 'lean'), years: mid(g.cuts, 'years'), less: less == null ? null : Math.round(less / 100) * 100, part: mid(g.cuts, 'part') },     // to the $100 a year, as guardrailSummaryOf does
       goal: { count: g.goal.length, lean: mid(g.goal, 'lean') },
       out: { count: g.out.length, lean: mid(g.out, 'lean'), age: ages.length ? ages[Math.floor(ages.length / 2)] : null } };                              // the same middle as depletionSummaryOf
   }

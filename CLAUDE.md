@@ -5,12 +5,13 @@ React shell loading the "Compass" components in `cover-app/`, backed by the real
 (`engine.js`) through the `real-engine.js` adapter. `engine.js` is reused as a pure math library
 &mdash; only its DOM init is bypassed.
 
-**Current Version:** 20.18 &mdash; released 2026-12-31 (Cris picked the drawing and approved the release in advance, if testing went well)
-**Resume point (2026-12-31):** V20.18 is live: a bar under the score shows what it is made of (see the V20.18 contract; drawings: https://claude.ai/artifact/AFDoyV6nFHM6wrzxJ653No). No score changed. Rollback: V20.17, main `7cc0d0e`.
+**Current Version:** 20.19 &mdash; released 2026-12-31 (Cris approved the wording and the release in advance, if testing went well)
+**Resume point (2026-12-31):** V20.19 is live: the amber row of the bar says how big the cut is next to the plan. No score changed. Rollback: V20.18, main `5a0f68b`.
 Nothing is approved to build next: ask Cris to pick from the to-do list.
 Early January: recheck the 2027 tax and Medicare figures for late law changes.
-Not checked: Cris's own iPhone, a screen reader, his own plan on V20.14 to V20.18. V20.18 was checked in Safari's engine (Playwright WebKit) at phone sizes. The "Known limits" lines in the CHANGELOG are not approved work. Never merge
+Cris's own iPhone showed the V20.18 bar and his plan correctly (his screenshot, 2026-12-31). Not checked: a screen reader. V20.19 was checked in Safari's engine (Playwright WebKit) at phone sizes. The "Known limits" lines in the CHANGELOG are not approved work. Never merge
 `ux-mockups-preview`, `v20.15-preview`, `v20.14-preview`, `v20.13-preview`, `v20.12-preview`, `v20.11-preview`, `v20.10-preview`, `v20.9-preview`, `v20.8-preview`, `v20.7-preview`, `v20.6-preview` or `v20.5-preview` (test pages).
+**Released before that (2026-12-31):** V20.18, a bar under the score shows what it is made of (drawings: https://claude.ai/artifact/AFDoyV6nFHM6wrzxJ653No). No score changed. Rollback = V20.17 (main `7cc0d0e`).
 **Released before that (2026-12-30):** V20.17, a plan at 90% only because of automatic cuts says so. No main score changed. Rollback = V20.16 (main `4b0cdf7`).
 **Released before that (2026-12-30):** V20.16, no advice on the strength of automatic cuts. No score changed. Rollback = V20.15 (main `1b222ce`).
 **Released before that (2026-12-28):** V20.15, a couple's second score stands once. No score changed. Rollback = V20.14 (main `cd871d2`).
@@ -458,6 +459,7 @@ Deriving values instead of using actual simulation data causes mismatches.
 - **`plan` (green) means it would last WITHOUT cuts, not that there were none.** In the runs themselves most of green can have been cut (72% green, 31% never cut in one plan). So its words say "would &hellip; without automatic cuts", and `often`, the sentence with how often cuts came, stays on the page and never only behind the (i). `cvGuardrailLine` steps aside when it does.
 - **`PlanChanges.bar` returns null when its counts aren't the ones behind the score.** Then, or when the pool fails, `NoBar` shows V20.17's sentence. Green + amber = the score, all parts = 100, by rounding down like `successOf`.
 - **The amount in the amber row** is the typical cut among the simulations that needed it (`cuts.less`), not `medianCutDollars` over all that had one. Heights are each group's typical leanest year.
+- **The share beside it (V20.19) is `cuts.part`,** each year's cut against that year's own planned amount. Never work it out from the dollars: a plan whose spending drops later has two planned amounts.
 - **The guard line at the top of `results-page.jsx`** is matched word for word by `tests/v20-14.test.js`: add new checks at its end.
 
 ### V20.17 contract (2026-12-30)
@@ -841,7 +843,7 @@ Measured in Chrome on the deployed app, 5,000 paths, three identical runs:
   Every change is documented at `tests/audit-adapter.test.js` above the check.
 - **DEFAULTS are pinned** in `tests/state-fix.test.js` (V19.20). "Sample plan" is detected by exact
   equality with DEFAULTS in five places, so changing a default relabels every stored sample plan &mdash;
-  decide a migration before updating the pin. Suite: 684 checks (V20.18). It takes 10 to 18 minutes on a two-core cloud machine, 3 on four cores.
+  decide a migration before updating the pin. Suite: 688 checks (V20.19). It takes 10 to 18 minutes on a two-core cloud machine, 3 on four cores.
 - **The built-in browser can't beat the Welcome score** to the "Update my numbers" click, even at
   10,000 paths (tool round trips are slower), so the unknown-before-score path is covered by
   `updateHeadline` tests, not a live repro.
